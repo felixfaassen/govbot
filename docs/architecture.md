@@ -1568,7 +1568,9 @@ index it handled.
 **First run.** With an empty database the run looks back over the last seven days: it scans the
 votes and the index reports of those days, files each candidate under the day of its vote or
 report, and publishes up to five facts for each of those days. Later runs file what they find
-under today.
+under today. Every run publishes for today and for each day of the last seven that still holds
+unpublished candidates and fewer than five facts, so a look back whose publishing failed is
+finished by a later run.
 
 **Dry run.** `govbot-facts --country nl --dry-run --days 7` does the first run on an empty
 database in memory and prints the candidates and the written facts as JSON, for a review before

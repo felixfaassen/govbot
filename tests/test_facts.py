@@ -563,3 +563,21 @@ def test_without_every_one_run():
 
     asyncio.run(repeat(once, None))
     assert runs == [1]
+
+
+def test_a_look_back_whose_publishing_failed_is_finished_by_a_later_run(db):
+    votes = [vote("a", day="2026-12-04"), vote("b", day="2026-12-08")]
+    votes[1]["case"] = votes[1]["case"] | {
+        "title": "Motie van het lid Smit over treinen"
+    }
+
+    async def broken(messages):
+        raise ValueError("too many values to unpack")
+
+    with pytest.raises(ValueError):
+        go(db, Tools(votes), write=broken)
+    assert db.execute("SELECT count(*) FROM facts").fetchone()[0] == 0
+
+    go(db, Tools(votes), today=date(2026, 12, 10))
+    days = {r[0] for r in db.execute("SELECT day FROM facts")}
+    assert days == {"2026-12-04", "2026-12-08"}

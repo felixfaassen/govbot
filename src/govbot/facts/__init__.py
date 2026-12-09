@@ -580,11 +580,18 @@ async def run(
         db, "laws_through", await collect_laws(db, call, laws_index, after, day, tz)
     )
 
+    # every day of the window that still holds unpublished candidates, oldest first, so a
+    # look back whose publishing failed is finished by a later run
+    waiting = {
+        r[0]
+        for r in db.execute(
+            "SELECT DISTINCT day FROM candidates WHERE status = 'new' AND day >= ?",
+            (first.isoformat(),),
+        )
+    }
     try:
-        for n in range(days - 1, -1, -1) if backfill else [0]:
-            await publish_day(
-                db, (today - timedelta(days=n)).isoformat(), call, write, today
-            )
+        for day in sorted(waiting | {today.isoformat()}):
+            await publish_day(db, day, call, write, today)
     except llm.ModelError as e:
         log("error", "facts_model", detail=str(e))
 
