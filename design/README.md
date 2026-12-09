@@ -46,7 +46,7 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 
 ## What Govbot does with it
 
-Five review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
+Six review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
 cards, pill buttons, amber accents). Round 2 went to a museum and modern-art style after Decidim
 (gallery white, ultramarine, an abstract artwork, wall labels). Round 3, this version, mixes the
 two: friendly to use, with taste.
@@ -85,6 +85,22 @@ Round 5, asked by the user through the coordinator:
   logo, the favicon, the chat and the hero avatar form one identity. It stays legible at 16 to
   32 px: a blue head, two white eyes, an amber antenna.
 
+Round 6, after "black and blue do not work well for contrast":
+
+- Black never touches blue. The avatar and logo mark have a white face with blue eyes and
+  smile, and no black outline. The wordmark "govbot" is one colour (ink).
+- The "against" bars are burnt amber `#b45309` with dark stripes; the "for" bars stay blue. The
+  bars are grouped under "for · 99 seats" and "against · 51 seats", so the vote reads without
+  colour, next to the stripes, the summary sentence and the data table.
+
+Measured contrast of the chart (WCAG 1.4.11 asks 3:1 for graphics, 1.4.3 asks 4.5:1 for text):
+
+| Pair | Ratio |
+| --- | --- |
+| "for" bar `#1f36d6` on bar track `#eeebe3` / chart background `#f7f5f0` | 6.89 / 7.54 |
+| "against" bar `#b45309` on bar track / chart background | 4.22 / 4.61 |
+| White seat count on "for" / "against" bar | 8.21 / 5.02 |
+
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |
 | `--gov-paper` | `#f7f5f0` | page | PublicSpaces WildSand `#f4f4f4`, warmer |
@@ -95,6 +111,7 @@ Round 5, asked by the user through the coordinator:
 | `--gov-accent` | `#1f36d6` | buttons, links, focus, "for" bars, art | own |
 | `--gov-accent-ink` | `#1a2db3` | link text | own |
 | `--gov-highlight` | `#ffc94a` | logo, heading marker, step numbers, call to action | Waag learn `#f6a500`, PublicSpaces `#fcb900` |
+| `--gov-against` | `#b45309` | "against" bars in charts | burnt version of the amber |
 
 **Type.** Barlow (400, 500, 700) and Barlow Condensed 600, both SIL OFL and self-hosted in
 `fonts/` with their licence. Geomanist, Maax and Waax are commercial and are left out. Mono text
