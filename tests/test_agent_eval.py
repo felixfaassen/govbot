@@ -428,4 +428,5 @@ def test_an_answer_left_in_dutch_with_the_note_is_not_in_the_page_language():
     q = {"id": "w-en", "kind": "none", "language": "en"}
     dutch = "De nota adviseert in te stemmen met het voorstel [1]."
     shown = f"{dutch}\n\n{MESSAGES['foreign']['en']}"
-    assert not score(q, shown, [A], trace(raw=dutch))["in_language"]
+    scored = score(q, shown, [A], trace(raw=dutch))
+    assert not scored["in_language"] and scored["cited"]

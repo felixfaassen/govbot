@@ -208,6 +208,8 @@ def source_texts(trace: dict) -> dict[tuple[str, str], str]:
 def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     text = re.sub(r"[\u00a0\u202f]", " ", text)  # gpt-oss writes no-break spaces
     kind, language = q["kind"], q.get("language", "nl")
+    # the note on an answer left in the other language is scored by its own column
+    text = text.removesuffix("\n\n" + MESSAGES["foreign"][language])
     fixed = {MESSAGES["no_source"][language], MESSAGES["decline"][language]}
     cited = {key(s) for s in sources}
     rank = None
