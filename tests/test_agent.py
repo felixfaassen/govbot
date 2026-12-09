@@ -5,6 +5,7 @@ import functools
 import gc
 import json
 import warnings
+from pathlib import Path
 
 import httpx
 import pytest
@@ -92,6 +93,8 @@ def tool_call(name: str, args: dict, i: int = 0) -> dict:
 
 
 def run(model, messages=None, language="nl", **kw):
+    kw.setdefault("servers", servers())
+
     async def go():
         trace = {}
         events = [
@@ -99,7 +102,6 @@ def run(model, messages=None, language="nl", **kw):
             async for e in answer(
                 messages or [{"role": "user", "content": "Wat zegt de Grondwet?"}],
                 language,
-                servers=servers(),
                 model=model,
                 trace=trace,
                 **kw,
@@ -677,3 +679,32 @@ def test_rescore_gives_back_what_the_visitor_saw(
     sent = [m for m in model.seen[-1]["messages"] if m["role"] == "tool"]
     assert all(len(m["content"]) <= 20_000 for m in sent)
     assert max(len(c["result"]) for c in row["calls"]) > 20_000 or kind == "offer"
+
+
+def test_a_cited_vote_reaches_the_website_under_its_new_number():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+
+    async def get_vote(args):
+        return vote
+
+    def with_votes() -> dict:
+        parliament = ToolServer("parliament", {"get_vote": ("Vote", get_vote)})
+        return servers() | {"parliament": parliament.server}
+
+    # the law search numbers sources 1 and 2, so the vote record is 3 until check() renumbers it
+    model = fake(
+        tool_call("search_laws", {"query": "natuur"}, 0),
+        tool_call("get_vote", {"vote_id": vote["vote_id"]}, 1),
+        {"content": "De motie-Goudzwaard is verworpen [3]."},
+    )
+    events, _ = run(model, servers=with_votes())
+    sources = next(e for e in events if e["type"] == "sources")
+    assert [(s["n"], s["identifier"]) for s in sources["sources"]] == [
+        (1, vote["sources"][0]["identifier"])
+    ]
+    [shown] = sources["votes"]
+    assert shown["source"] == 1
+    assert (shown["for"], shown["against"]) == (54, 96)
+    assert {"party": "PVV", "for": 19, "against": 0, "not_participating": 0} in shown[
+        "parties"
+    ]

@@ -434,7 +434,8 @@ def vote_page(name: str, lang: str = "nl") -> tuple[dict, str]:
     """A recorded get_vote result as the agent hands it on, and the chat page that shows it."""
     result = json.loads((FILES / f"vote-{name}.json").read_text())
     calls = [{"tool": "get_vote", "args": {}, "result": json.dumps(result)}]
-    votes = cited_votes(calls, [{"n": 0}])
+    record = result["sources"][result["source"]]
+    votes = cited_votes(calls, {result["source"]: record}, [{"n": 1, **record}])
 
     async def agent(messages, language):
         yield {"type": "text", "text": "Verworpen.[1]"}
@@ -487,6 +488,10 @@ def test_vote_chart_in_english_marks_the_dutch_title():
 
 
 def test_cited_votes_takes_only_cited_ones_and_get_vote_over_search_votes():
+    def record(n: int) -> dict:
+        return {"url": f"https://www.tweedekamer.nl/{n}", "identifier": f"Besluit({n})"}
+
+    numbered = {n: record(n) for n in (1, 2, 3)}
     found = {
         "vote_id": "a",
         "source": 1,
@@ -506,15 +511,20 @@ def test_cited_votes_takes_only_cited_ones_and_get_vote_over_search_votes():
         {"tool": "get_vote", "result": json.dumps(full)},
         {"tool": "get_vote", "result": "Error in get_vote: the call failed."},
     ]
-    [vote] = cited_votes(calls, [{"n": 3}])
+    # check() renumbers by first citation: old 3 is the first, so its vote carries 1
+    [vote] = cited_votes(calls, numbered, [{"n": 1, **record(3)}])
+    assert vote["source"] == 1
     assert vote["parties"][0] == {
         "party": "X",
         "for": 80,
         "against": 0,
         "not_participating": 0,
     }
-    assert cited_votes(calls[:1], [{"n": 2}, {"n": 1}])[0]["against"] == 149
-    assert cited_votes(calls[:1], [{"n": 9}]) == []
+    both = cited_votes(
+        calls[:1], numbered, [{"n": 1, **record(2)}, {"n": 2, **record(1)}]
+    )
+    assert [(v["source"], v["against"]) for v in both] == [(1, 149), (2, 70)]
+    assert cited_votes(calls[:1], numbered, [{"n": 1, **record(9)}]) == []
 
 
 def test_chat_about_a_vote_shows_its_chart_and_keeps_it_in_the_history(client):

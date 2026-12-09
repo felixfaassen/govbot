@@ -183,9 +183,15 @@ def chart_vote(vote: dict) -> dict:
     }
 
 
-def cited_votes(calls: list[dict], cited: list[dict]) -> list[dict]:
+def cited_votes(
+    calls: list[dict], numbered: dict[int, dict], cited: list[dict]
+) -> list[dict]:
     """The votes behind the cited sources, in order of citation, at most MAX_CHARTS; a vote
-    get_vote returned wins over the same vote in search_votes, which has no groups."""
+    get_vote returned wins over the same vote in search_votes, which has no groups.
+
+    The tool results number the sources as `numbered` does; check() renumbered the cited ones,
+    so a vote reaches its new number through its source's url and identifier, and carries it."""
+    new = {(s["url"], s.get("identifier", "")): s["n"] for s in cited}
     found: dict[str, dict] = {}
     for call in calls:
         if call["tool"] not in ("get_vote", "search_votes"):
@@ -195,16 +201,15 @@ def cited_votes(calls: list[dict], cited: list[dict]) -> list[dict]:
         except ValueError:  # a failed call is a plain message
             continue
         for vote in result.get("results", [result]):
-            if "vote_id" in vote and (
-                call["tool"] == "get_vote" or vote["vote_id"] not in found
+            source = numbered.get(vote.get("source"))
+            n = source and new.get((source["url"], source.get("identifier", "")))
+            if (
+                "vote_id" in vote
+                and n
+                and (call["tool"] == "get_vote" or vote["vote_id"] not in found)
             ):
-                found[vote["vote_id"]] = chart_vote(vote)
-    order = [s["n"] for s in cited]
-    votes = sorted(
-        (v for v in found.values() if v["source"] in order),
-        key=lambda v: order.index(v["source"]),
-    )
-    return votes[:MAX_CHARTS]
+                found[vote["vote_id"]] = chart_vote(vote) | {"source": n}
+    return sorted(found.values(), key=lambda v: v["source"])[:MAX_CHARTS]
 
 
 async def answer(
@@ -404,6 +409,6 @@ async def answer(
     yield {
         "type": "sources",
         "sources": cited,
-        "votes": cited_votes(trace["tool_calls"], cited),
+        "votes": cited_votes(trace["tool_calls"], numbering.sources, cited),
     }
     yield {"type": "done", "request_id": request_id}

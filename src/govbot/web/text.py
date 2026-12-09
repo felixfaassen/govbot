@@ -48,7 +48,6 @@ TEXT = {
         "vote_total": "Totaal",
         "vote_votes": "stemmen",
         "vote_table": "Bekijk de cijfers als tabel",
-        "vote_together": "samen",
         "vote_none": "geen enkele partij",
         "and": "en",
         "outcomes": {
@@ -106,7 +105,6 @@ TEXT = {
         "vote_total": "Total",
         "vote_votes": "votes",
         "vote_table": "View the figures as a table",
-        "vote_together": "together",
         "vote_none": "no party",
         "and": "and",
         "outcomes": {
