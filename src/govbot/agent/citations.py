@@ -8,19 +8,23 @@ MARKER = re.compile(r"[\[【]\s*(\d+(?:\s*,\s*\d+)*)(?:†[^\]】]*)?\s*[\]】]"
 
 
 class Numbering:
-    """Gives every source a number for the whole answer; the same URL keeps its number."""
+    """Gives every source a number for the whole answer; the same source keeps its number.
+
+    A source is its URL and identifier, as in `Sources.add`: decisions on one case share the
+    case page but are different records."""
 
     def __init__(self) -> None:
         self.sources: dict[int, dict] = {}
-        self._by_url: dict[str, int] = {}
+        self._by_key: dict[tuple[str, str], int] = {}
 
     def number(self, result: dict[str, Any]) -> dict[str, Any]:
         """The result with `sources` numbered and every `source` index turned into that number."""
         numbers = []
         for source in result["sources"]:
-            n = self._by_url.get(source["url"])
+            key = (source["url"], source.get("identifier", ""))
+            n = self._by_key.get(key)
             if n is None:
-                n = self._by_url[source["url"]] = len(self.sources) + 1
+                n = self._by_key[key] = len(self.sources) + 1
                 self.sources[n] = source
             numbers.append(n)
 

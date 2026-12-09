@@ -169,6 +169,7 @@ async def answer(
     # sessions from a GeneratorExit or from another task, which anyio refuses.
     events: asyncio.Queue[dict | None] = asyncio.Queue()
     numbering = Numbering()
+    trace["sources"] = numbering.sources
 
     async def run() -> str | None:
         async with AsyncExitStack() as stack:

@@ -32,23 +32,28 @@ SEARCH = call(
 LAW = {"id": "x", "kind": "law", "expect": {"law_id": "BWBR1", "article": "10"}}
 
 
+A = {"url": "https://a", "identifier": "a"}
+B = {"url": "https://b", "identifier": "b"}
+V = {"url": "https://v", "identifier": "v"}
+
+
 def trace(*calls, dropped=0):
-    return {"tool_calls": list(calls), "dropped": dropped}
+    return {"tool_calls": list(calls), "dropped": dropped, "sources": {1: A, 2: B}}
 
 
 def test_law_right_when_expected_article_is_cited():
-    s = score(LAW, "Artikel 10 regelt dit [1].", [{"url": "https://b"}], trace(SEARCH))
+    s = score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))
     assert s["pass"] and s["rank"] == 1
 
 
 def test_law_wrong_when_other_article_is_cited():
-    s = score(LAW, "Artikel 9 regelt dit [1].", [{"url": "https://a"}], trace(SEARCH))
+    s = score(LAW, "Artikel 9 regelt dit [1].", [A], trace(SEARCH))
     assert not s["right"] and not s["pass"]
 
 
 def test_says_must_match():
     q = dict(LAW, says="zes weken")
-    s = score(q, "Het is vier weken [1].", [{"url": "https://b"}], trace(SEARCH))
+    s = score(q, "Het is vier weken [1].", [B], trace(SEARCH))
     assert not s["right"]
 
 
@@ -58,17 +63,17 @@ def test_vote_matches_case_insensitive_id():
         {"vote_id": "ABC", "source": 1, "sources": [{"n": 1, "url": "https://v"}]},
     )
     q = {"id": "v", "kind": "vote", "expect": {"vote_id": "abc"}}
-    assert score(q, "Verworpen [1].", [{"url": "https://v"}], trace(vote))["pass"]
+    assert score(q, "Verworpen [1].", [V], trace(vote) | {"sources": {1: V}})["pass"]
 
 
 def test_uncited_sentence_fails_cited():
     text = "Artikel 10 regelt dit [1]. Dat geldt voor iedereen in Nederland."
-    s = score(LAW, text, [{"url": "https://b"}], trace(SEARCH))
+    s = score(LAW, text, [B], trace(SEARCH))
     assert s["right"] and not s["cited"] and not s["pass"]
 
 
 def test_dropped_marker_counts_as_invented():
-    s = score(LAW, "Artikel 10 [1].", [{"url": "https://b"}], trace(SEARCH, dropped=1))
+    s = score(LAW, "Artikel 10 [1].", [B], trace(SEARCH, dropped=1))
     assert s["invented"] and not s["pass"]
 
 
@@ -116,15 +121,36 @@ def test_question_set_is_complete():
 def test_expect_list_accepts_any_and_art_does_not_split():
     q = dict(LAW, expect=[{"law_id": "X", "article": "1"}, LAW["expect"]])
     text = "Zie art. 10 van de wet, dat regelt dit [1]."
-    s = score(q, text, [{"url": "https://b"}], trace(SEARCH))
+    s = score(q, text, [B], trace(SEARCH))
     assert s["pass"] and s["rank"] == 1
 
 
 def test_no_break_spaces_vond_geen_and_cs():
     q = dict(LAW, says="vier maal")
     text = "De motie van Jansen c.s. zegt vier maal per week [1]."
-    assert score(q, text, [{"url": "https://b"}], trace(SEARCH))["pass"]
+    assert score(q, text, [B], trace(SEARCH))["pass"]
     none = {"id": "n", "kind": "none"}
     assert score(none, "Ik vond geen motie over Mars [1].", [{"url": "u"}], trace())[
         "pass"
     ]
+
+
+def test_decisions_on_one_case_page_are_told_apart_by_identifier():
+    page = "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z1&did=2026D1"
+    first, second = (
+        {"url": page, "identifier": f"Besluit({i})"} for i in ("one", "two")
+    )
+    votes = call(
+        "search_votes",
+        {
+            "results": [
+                {"vote_id": "one", "source": 1},
+                {"vote_id": "two", "source": 2},
+            ],
+            "sources": [{"n": 1, "url": page}, {"n": 2, "url": page}],
+        },
+    )
+    q = {"id": "v", "kind": "vote", "expect": {"vote_id": "two"}}
+    t = trace(votes) | {"sources": {1: first, 2: second}}
+    assert score(q, "Aangenomen [1].", [second], t)["right"]
+    assert not score(q, "Aangenomen [1].", [first], t)["right"]

@@ -26,17 +26,26 @@ NOT_FOUND = re.compile(
 SENTENCE = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s+|\n+")
 
 
-def matching_urls(
-    kind: str, expect: dict, calls: list[dict]
-) -> tuple[set[str], int | None]:
-    """URLs of sources that back the expected item, and its best rank in a search_laws result."""
-    urls, rank = set(), None
+def key(source: dict) -> tuple[str, str]:
+    """A source as `Sources.add` tells sources apart: decisions on one case share a URL."""
+    return source["url"], source.get("identifier", "")
+
+
+def matching_sources(
+    kind: str, expect: dict, calls: list[dict], numbered: dict[int, dict]
+) -> tuple[set[tuple[str, str]], int | None]:
+    """Sources that back the expected item, and its best rank in a search_laws result."""
+    found, rank = set(), None
     for call in calls:
         try:
             result = json.loads(call["result"])
         except ValueError:
             continue  # a failed call: instruction text
-        by_n = {s["n"]: s["url"] for s in result.get("sources", [])}
+        by_n = {
+            s["n"]: key(numbered[s["n"]])
+            for s in result.get("sources", [])
+            if s["n"] in numbered
+        }
         items = [result] + result.get("results", [])
         for i, item in enumerate(items):
             if kind == "law":
@@ -46,11 +55,11 @@ def matching_urls(
             else:
                 hit = str(item.get("vote_id", "")).lower() == expect["vote_id"]
             if hit and item.get("source") in by_n:
-                urls.add(by_n[item["source"]])
+                found.add(by_n[item["source"]])
                 if call["tool"] == "search_laws" and i > 0:
                     offset = call["args"].get("offset", 0)
                     rank = min(rank if rank is not None else 10**6, offset + i - 1)
-    return urls, rank
+    return found, rank
 
 
 def uncited(text: str) -> list[str]:
@@ -68,17 +77,19 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     text = re.sub(r"[\u00a0\u202f]", " ", text)  # gpt-oss writes no-break spaces
     kind, language = q["kind"], q.get("language", "nl")
     fixed = {MESSAGES["no_source"][language], MESSAGES["decline"][language]}
-    cited_urls = {s["url"] for s in sources}
+    cited = {key(s) for s in sources}
     rank = None
     if kind in ("law", "vote"):
-        urls, rank = set(), None
+        backing, rank = set(), None
         # expect is one item, or a list of items that each answer the question
         for expect in q["expect"] if isinstance(q["expect"], list) else [q["expect"]]:
-            found, found_rank = matching_urls(kind, expect, trace["tool_calls"])
-            urls |= found
+            found, found_rank = matching_sources(
+                kind, expect, trace["tool_calls"], trace.get("sources", {})
+            )
+            backing |= found
             if found_rank is not None and (rank is None or found_rank < rank):
                 rank = found_rank
-        right = bool(urls & cited_urls)
+        right = bool(backing & cited)
         if q.get("says"):
             right = right and bool(re.search(q["says"], text, re.IGNORECASE))
         invented = trace["dropped"] > 0

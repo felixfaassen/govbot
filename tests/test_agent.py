@@ -207,7 +207,7 @@ def test_earlier_markers_are_stripped():
     assert model.seen[0]["messages"][-2]["content"] == "Antwoord ."
 
 
-def test_numbering_keeps_number_per_url():
+def test_numbering_keeps_number_per_source():
     numbering = Numbering()
     numbering.number({"sources": [source(1)], "results": [{"source": 0}]})
     second = numbering.number(
@@ -215,6 +215,22 @@ def test_numbering_keeps_number_per_url():
     )
     assert second["results"][0]["source"] == 1 and second["source"] == 2
     assert sorted(numbering.sources) == [1, 2]
+
+
+def test_numbering_tells_records_on_one_page_apart():
+    page = "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z1&did=2026D1"
+    first, second = (
+        source(1) | {"url": page, "identifier": f"Besluit({i})", "title": i}
+        for i in ("one", "two")
+    )
+    numbering = Numbering()
+    result = numbering.number(
+        {"sources": [first, second], "results": [{"source": 0}, {"source": 1}]}
+    )
+    assert [r["source"] for r in result["results"]] == [1, 2]
+    assert [s["title"] for s in result["sources"]] == ["one", "two"]
+    again = numbering.number({"sources": [second], "results": [{"source": 0}]})
+    assert again["results"][0]["source"] == 2
 
 
 @pytest.mark.parametrize(

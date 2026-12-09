@@ -1301,7 +1301,8 @@ sequenceDiagram
    when nothing was found, and on a failed tool call tell the visitor and not guess.
 2. The agent lists the tools of both servers at start-up and offers them to the model.
 3. For each tool result, the agent gives every entry in `sources` a number for the whole answer
-   (the same URL keeps its number) and passes the result to the model with those numbers, so the
+   (the same URL and identifier keep their number, so decisions that share a case page
+   stay apart) and passes the result to the model with those numbers, so the
    model cites `[3]`.
 4. A failed call (see Errors) goes to the model as the instruction text only.
    A protocol error, a timeout and a success result without `sources` go to the model as a
