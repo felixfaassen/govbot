@@ -8,7 +8,6 @@
 data
 design
 docs
-prompts
 tests
 countries/*/fixtures
 node_modules

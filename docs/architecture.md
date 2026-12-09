@@ -976,17 +976,18 @@ Endpoints, as verified in [sources-nl.md](sources-nl.md):
 | Tweede Kamer change feed | `https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed` |
 | Parliamentary papers and transcripts | `https://repository.overheid.nl/sru` |
 | Paper or transcript page for readers | `https://zoek.officielebekendmakingen.nl/<identifier>.html` |
+| Tweede Kamer pages for readers | `https://www.tweedekamer.nl`: forms in the table below |
 
 | Tool | Source and entity | `url` in the source entry | `identifier` |
 | --- | --- | --- | --- |
 | `search_laws` | laws index | law page on `wetten.overheid.nl` with the article anchor | juriconnect reference |
 | `get_law`, `get_article` | index for today; otherwise the BWB XML repository manifest and the version folder valid on `date` | law page on `wetten.overheid.nl` for the version date, with the article anchor | juriconnect reference |
-| `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise the OData record of the `Document` | `kst-…` id, or `Document(<guid>)` |
-| `search_debates` | OData `Activiteit` (debates); `report_id` is `<Vergadering guid>:<Activiteit Nummer>` for the `Vergadering` on the debate's day with a `Verslag`: the plenary meeting, or the committee meeting with the debate's subject. For today, and on a day with more than one such meeting, the meeting whose newest `Verslag` holds the debate, or none | OData record of the `Activiteit` | `Activiteit(<guid>)` |
-| `get_report` | XML of the meeting's newest `Verslag` (final before draft; each draft holds the meeting so far), only the turns of the activity whose `parlisid` is that `Nummer` | OData record of the `Verslag` | `Verslag(<guid>)` |
-| `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the OData record of the `Besluit` | `Besluit(<guid>)` |
-| `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the OData record of the `Besluit` with its `Stemming` rows | `Besluit(<guid>)` |
-| `list_parties` | OData `Fractie` | OData record of the `Fractie` | `Fractie(<guid>)` |
+| `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise `tweedekamer.nl/kamerstukken/detail?id=<DocumentNummer>&did=<DocumentNummer>` | `kst-…` id, or `Document(<guid>)` |
+| `search_debates` | OData `Activiteit` (debates); `report_id` is `<Vergadering guid>:<Activiteit Nummer>` for the `Vergadering` on the debate's day with a `Verslag`: the plenary meeting, or the committee meeting with the debate's subject. For today, and on a day with more than one such meeting, the meeting whose newest `Verslag` holds the debate, or none | `tweedekamer.nl/debat_en_vergadering/plenaire_vergaderingen/details/activiteit?id=<Nummer>` for a plenary debate, `…/commissievergaderingen/details?id=<Nummer>` for a committee one | `Activiteit(<guid>)` |
+| `get_report` | XML of the meeting's newest `Verslag` (final before draft; each draft holds the meeting so far), only the turns of the activity whose `parlisid` is that `Nummer` | for a past plenary meeting `tweedekamer.nl/kamerstukken/plenaire_verslagen/detail/<Vergaderjaar>/<VergaderingNummer>`; otherwise the debate's page as in `search_debates` (a committee report's page has a document number the `Verslag` does not give) | `Verslag(<guid>)` |
+| `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the case page `tweedekamer.nl/kamerstukken/detail?id=<Zaak Nummer>&did=<DocumentNummer>` with the newest document of the `Zaak`; the OData record only for a `Zaak` without documents | `Besluit(<guid>)` |
+| `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the case page as in `search_decisions`, which shows the result per party | `Besluit(<guid>)` |
+| `list_parties` | OData `Fractie`; the party pages from the links on `tweedekamer.nl/kamerleden_en_commissies/fracties`, by `NaamNL` | the party's page, such as `…/fracties/partij_voor_de_vrijheid`; the parties page for a party without one (a former party) or when that page fails | `Fractie(<guid>)` |
 | `changes` | Tweede Kamer SyncFeed, categories `Document`, `Besluit`, `Stemming`, `Activiteit`; consecutive `Stemming` rows of one `Besluit` give one `vote` change with the cursor of the last row | n/a | n/a |
 
 Mapping of values:
@@ -1010,6 +1011,20 @@ Mapping of values:
   `Antwoord schriftelijke vragen` → `answers`, `Verslag` → `report`, anything else → `other`.
 - OData queries skip records with `Verwijderd eq true`.
 - Searches in OData use `contains(...)` on `Titel` and `Onderwerp`, sorted newest first.
+- A query keeps its distinctive words: Dutch and English stopwords are dropped and at most six
+  words remain, because the source refuses a filter over 100 nodes. `search_decisions` and
+  `search_votes` look the words up in `Zaak` first (the 100 most recently changed cases that
+  hold every word), then filter `Besluit` by those case ids: a word search on `Besluit` takes
+  15 to 30 s at the source for two words or more. An HTTP 400 from the source becomes
+  `invalid_input` with the advice to search with fewer words.
+- A search with no hits cites the tweedekamer.nl page of the collection: `kamerstukken`,
+  `kamerstukken/stemmingsuitslagen`, `debat_en_vergadering` or `kamerleden_en_commissies/fracties`.
+- The forms on `tweedekamer.nl` were each checked with a plain request (200, and 404 for a
+  made-up number). Only the case page shows the vote result; `detail?id=<Zaak Nummer>` without
+  `did` is 404, and a `did` from another case is 404 too.
+- When the publications source (officiële bekendmakingen) fails, search results and `get_vote`
+  cite the tweedekamer.nl page instead of the paper; `get_document` still fails, because its text comes
+  from that source.
 - Parliament searches return `total` as `null`: `$count` makes a `contains(...)` search exceed
   the request timeout. One extra row tells whether `next_offset` is set.
 
@@ -1170,18 +1185,41 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 ### Search
 
 - The query is split into words; each word becomes a quoted FTS5 term, so FTS5 operators in the
-  input have no effect. Text in double quotes becomes one phrase. Terms are combined with AND.
+  input have no effect. Text in double quotes becomes one phrase. Terms are combined with OR, so
+  a query with one word the law does not use still finds the article; bm25 ranks rows with more
+  of the terms first.
 - Ranking is `bm25(articles_fts, 10.0, 5.0, 1.0)`: a match in the law title weighs most, then
-  the heading, then the text.
+  the heading, then the text. The score of a row of an act (`type` = `act`) counts double, so a
+  provision of the Grondwet or a code comes before a ministerial regulation with the same words.
+- Words in a short Dutch stopword list (`de`, `op`, `wat`, ...) are left out unless they stand
+  in a quoted phrase; a query of stopwords only is `invalid_input`. With OR, such a word matches
+  nearly every article: `recht op bijstand` took 2.1 s on the full index and `wat zegt de wet
+  over op` 4.2 s.
+- Only the 1000 best matches by bm25 (within `type`, when given) are ranked, capped per law and
+  counted, so `total` counts at most those. With the stopwords left out, every query above runs
+  in under 0.6 s; an act just past the 1000 is not lifted by its boost.
+- The ranking is chosen on the 20 laws questions of the fixed question set, replaying the
+  agent's own queries against the full index and counting the questions whose expected article
+  is in the first ten results. With the queries the agent sent while search used AND: AND
+  without the boost 10 of 20, OR with the boost 13. With the queries of a later run: AND without
+  the boost 6 of 20, OR with the boost 15, and 15 with the stopwords and the 1000 cap as well.
+  Other weights (2/2/1, 5/3/1) and a boost of 3 moved this by at most two questions either way.
 - At most three hits per law appear in the whole result, so one long law does not fill it. The
   cap applies before paging, and `total` counts the hits after the cap:
 
   ```sql
   SELECT * FROM (
-    SELECT a.*, f.rank,
+    SELECT a.*, f.rank * CASE l.type WHEN 'act' THEN 2.0 ELSE 1.0 END AS rank,
            ROW_NUMBER() OVER (PARTITION BY a.law_id ORDER BY f.rank) AS n
-    FROM articles_fts AS f JOIN articles AS a ON a.id = f.rowid
-    WHERE articles_fts MATCH :query
+    FROM (
+      SELECT rowid, rank FROM articles_fts
+      WHERE articles_fts MATCH :query
+        AND (:type IS NULL OR rowid IN (SELECT a.id FROM articles AS a
+          JOIN laws AS l ON l.law_id = a.law_id WHERE l.type = :type))
+      ORDER BY rank LIMIT 1000
+    ) AS f
+    JOIN articles AS a ON a.id = f.rowid
+    JOIN laws AS l ON l.law_id = a.law_id
   ) WHERE n <= 3
   ORDER BY rank
   LIMIT :limit OFFSET :offset;
@@ -1263,12 +1301,38 @@ sequenceDiagram
    when nothing was found, and on a failed tool call tell the visitor and not guess.
 2. The agent lists the tools of both servers at start-up and offers them to the model.
 3. For each tool result, the agent gives every entry in `sources` a number for the whole answer
-   (the same URL keeps its number) and passes the result to the model with those numbers, so the
+   (the same URL and identifier keep their number, so decisions that share a case page
+   stay apart) and passes the result to the model with those numbers, so the
    model cites `[3]`.
 4. A failed call (see Errors) goes to the model as the instruction text only.
-5. After the final answer, the agent removes markers that point to no source. An answer that
-   states facts with no marker left is replaced by a fixed message that no source was found.
-6. The website receives the answer as a stream and the sources in order of first citation.
+   A protocol error, a timeout and a success result without `sources` go to the model as a
+   generic failure instruction in the same form. A result longer than 20,000 characters is cut.
+5. After the final answer, the agent removes markers that point to no source and renumbers the
+   rest in order of first citation. An answer with no marker left is replaced by a fixed message
+   that no source was found. For voting advice, an opinion or an off-topic question the model
+   answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
+   the only answer without a source.
+6. The website receives the answer as a stream of text pieces, then the sources in order of
+   first citation. The agent asks the model for the whole answer and streams it after the
+   citation check, because the check can replace the whole answer.
+
+`govbot.agent.answer(messages, language)` is the interface: it takes the conversation (the last
+message is the new question) and the page language (`nl` or `en`), and yields events: `status`
+(such as "Searching laws") before each tool call, `text` pieces, one `sources` list, and `done`
+with a request id; or one `error` with a code (`model_unavailable`, `tools_unavailable`,
+`internal`), a plain message in the page language and the request id. The server URLs come from
+`GOVBOT_LAWS_URL` and `GOVBOT_PARLIAMENT_URL` (defaults `http://localhost:8001/mcp` and
+`http://localhost:8002/mcp`). Markers in earlier answers of the conversation are removed before it
+goes to the model, because their numbers belong to an earlier call.
+The model also gets today's date in Europe/Amsterdam, so it can fill date filters for a
+question such as "this week's votes". The MCP sessions live in a task of their own, so when the
+website stops reading the stream (a visitor closes the tab during a tool call), the agent cancels
+that task and the sessions close.
+
+The fixed question set in `tests/questions/nl.yaml` is the gate for a change to the prompt, the
+model or the search ranking: `govbot-eval` runs it against the configured model and scores each
+question on the right answer (the expected article or vote is cited, or the fixed message), every
+sentence cited, and nothing invented, with tokens and cost per question.
 
 The agent keeps no state between questions beyond the conversation the website sends with each
 request.
@@ -1414,5 +1478,10 @@ Each component reads its own setting first and falls back to the `GOVBOT_LLM_*` 
 setting. This lets a deployment run the chat on a fast model and the facts on a cheaper one, or put
 both on one provider with four settings.
 
-Changing provider is a change of these settings. The fixed question set in CI runs against the
-configured provider, so a switch shows its effect on correctness and citation before it goes live.
+The default deployment uses `gpt-oss-120b` on Scaleway Generative APIs
+(`GOVBOT_LLM_BASE_URL=https://api.scaleway.ai/v1`), which supports tool calling.
+
+Changing provider is a change of these settings. The fixed question set (`govbot-eval`) runs
+against the configured provider, so a switch shows its effect on correctness and citation before
+it goes live. It calls a paid model, so it runs by hand and not in CI; the scoring code has unit
+tests that do.

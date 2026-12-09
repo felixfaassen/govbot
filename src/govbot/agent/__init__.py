@@ -1,0 +1,306 @@
+"""The agent: answers a visitor's question with a language model and the two MCP servers.
+
+`answer()` is the interface the website uses; the flow is "Flows: Agent" in docs/architecture.md.
+"""
+
+import asyncio
+import json
+import os
+import re
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack
+from datetime import UTC, date, datetime
+from functools import partial
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from mcp.client import Client
+
+from govbot.agent import llm
+from govbot.agent.citations import Numbering, check, strip_markers
+from govbot.core.log import log
+
+MAX_TOOL_CALLS = 8
+# shortcut: a long result (a whole law's table of contents) is cut, not paged; page it if answers need more
+MAX_RESULT_CHARS = 20_000
+DECLINE = "DECLINE"
+LAST_TURN = (
+    "You have used all tool calls. Answer the visitor now from the tool results above, with "
+    "markers, or say that you found nothing."
+)
+
+MESSAGES = {
+    "no_source": {
+        "nl": "Ik heb hier geen bron voor gevonden in de wetten of bij de Tweede Kamer, "
+        "dus ik kan deze vraag niet beantwoorden. Probeer een vraag over een wet, "
+        "een stemming of een debat.",
+        "en": "I found no source for this in the laws or in the House of Representatives, "
+        "so I cannot answer this question. Try a question about a law, a vote or a debate.",
+    },
+    "decline": {
+        "nl": "Ik geef geen stemadvies en geen mening. Ik kan wel laten zien wat er in de "
+        "wet staat, hoe partijen hebben gestemd of wat er in een debat is gezegd.",
+        "en": "I do not give voting advice or opinions. I can show what a law says, how "
+        "parties voted, or what was said in a debate.",
+    },
+    "model_unavailable": {
+        "nl": "Het taalmodel is nu niet bereikbaar. Probeer het over een paar minuten opnieuw.",
+        "en": "The language model cannot be reached right now. Try again in a few minutes.",
+    },
+    "tools_unavailable": {
+        "nl": "De bronnen zijn nu niet bereikbaar. Probeer het over een paar minuten opnieuw.",
+        "en": "The sources cannot be reached right now. Try again in a few minutes.",
+    },
+    "internal": {
+        "nl": "Er ging iets mis bij het maken van het antwoord.",
+        "en": "Something went wrong while making the answer.",
+    },
+}
+STATUS = {
+    "laws": {"nl": "Wetten doorzoeken", "en": "Searching laws"},
+    "parliament": {"nl": "Tweede Kamer doorzoeken", "en": "Searching parliament"},
+}
+
+Model = Callable[[list[dict], list[dict] | None], Awaitable[tuple[dict, dict]]]
+
+
+def prompt() -> str:
+    # shortcut: prompts/ sits next to src/ and is not in the wheel; GOVBOT_PROMPTS overrides
+    folder = Path(
+        os.environ.get("GOVBOT_PROMPTS")
+        or Path(__file__).resolve().parents[3] / "prompts"
+    )
+    return (folder / "agent.md").read_text(encoding="utf-8")
+
+
+# The website serves the Dutch servers; "today" is Dutch today, as in the country pack's config.
+TIMEZONE = ZoneInfo("Europe/Amsterdam")
+
+
+def today(now: datetime | None = None) -> date:
+    return (now or datetime.now(UTC)).astimezone(TIMEZONE).date()
+
+
+def default_servers() -> dict[str, str]:
+    return {
+        "laws": os.environ.get("GOVBOT_LAWS_URL", "http://localhost:8001/mcp"),
+        "parliament": os.environ.get(
+            "GOVBOT_PARLIAMENT_URL", "http://localhost:8002/mcp"
+        ),
+    }
+
+
+def _failed(tool: str) -> str:
+    return (
+        f"Error in {tool}: the call failed. Tell the user this information cannot be "
+        "retrieved right now. Do not answer from memory and do not guess."
+    )
+
+
+async def _call(client: Client, tool: str, args: dict, numbering: Numbering) -> str:
+    """The text the model sees for one tool call; a failed call is the instruction only."""
+    try:
+        result = await client.call_tool(tool, args)
+    except Exception as e:  # noqa: BLE001 - any failure is a failed call, never a fact
+        log("warning", "agent_tool_failed", tool=tool, exception=type(e).__name__)
+        return _failed(tool)
+    if result.is_error:
+        text = result.content[0].text if result.content else ""
+        return text if text.startswith("Error in ") else _failed(tool)
+    data = result.structured_content
+    if not isinstance(data, dict) or not data.get("sources"):
+        return _failed(tool)
+    text = json.dumps(numbering.number(data), ensure_ascii=False)
+    return text[:MAX_RESULT_CHARS]
+
+
+async def answer(
+    messages: list[dict],
+    language: str,
+    *,
+    servers: dict[str, Any] | None = None,
+    model: Model | None = None,
+    trace: dict | None = None,
+) -> AsyncIterator[dict]:
+    """Stream the answer to the last message as events (see the website interface).
+
+    `servers` maps "laws" and "parliament" to anything mcp's Client accepts (a URL by default),
+    `model` replaces the configured language model, and `trace`, when given, collects the tool
+    calls, token usage and raw answer for the question set.
+    """
+    request_id = uuid.uuid4().hex[:16]
+    language = language if language in ("nl", "en") else "en"
+    trace = trace if trace is not None else {}
+    trace.update(
+        tool_calls=[],
+        usage={"prompt_tokens": 0, "completion_tokens": 0},
+        raw="",
+        dropped=0,
+    )
+    started = time.monotonic()
+
+    def error(code: str) -> dict:
+        log(
+            "error",
+            "agent_failed",
+            request_id=request_id,
+            code=code,
+            duration_ms=round((time.monotonic() - started) * 1000),
+        )
+        return {
+            "type": "error",
+            "code": code,
+            "message": MESSAGES[code][language],
+            "request_id": request_id,
+        }
+
+    try:
+        model = model or partial(llm.chat, llm.settings("AGENT"))
+        system = prompt()
+    except (llm.ModelError, OSError):
+        yield error("internal")
+        return
+
+    # The sessions live in their own task, which enters and leaves them: when the website stops
+    # reading (a visitor closes the tab), the stream cancels that task instead of closing the
+    # sessions from a GeneratorExit or from another task, which anyio refuses.
+    events: asyncio.Queue[dict | None] = asyncio.Queue()
+    numbering = Numbering()
+    trace["sources"] = numbering.sources
+
+    async def run() -> str | None:
+        async with AsyncExitStack() as stack:
+            clients: dict[str, Client] = {}
+            server_of: dict[str, str] = {}
+            tools: list[dict] = []
+            try:
+                for name, target in (servers or default_servers()).items():
+                    client = await stack.enter_async_context(Client(target))
+                    for tool in (await client.list_tools()).tools:
+                        clients[tool.name] = client
+                        server_of[tool.name] = name
+                        tools.append(
+                            {
+                                "type": "function",
+                                "function": {
+                                    "name": tool.name,
+                                    "description": tool.description or "",
+                                    "parameters": tool.input_schema,
+                                },
+                            }
+                        )
+            except Exception as e:  # noqa: BLE001 - a server that cannot be reached
+                log("error", "agent_servers", exception=type(e).__name__, detail=str(e))
+                events.put_nowait(error("tools_unavailable"))
+                return None
+
+            conversation = [
+                {"role": "system", "content": system},
+                {
+                    "role": "system",
+                    "content": f"Today is {today().isoformat()}. The website page is in "
+                    f"{'Dutch' if language == 'nl' else 'English'}.",
+                },
+            ] + [
+                {"role": m["role"], "content": strip_markers(m["content"])}
+                for m in messages
+                if m.get("role") in ("user", "assistant")
+            ]
+            calls = 0
+            text = ""
+            while True:
+                if (
+                    calls >= MAX_TOOL_CALLS
+                ):  # without this, gpt-oss answers the last turn empty
+                    conversation.append({"role": "system", "content": LAST_TURN})
+                try:
+                    message, usage = await model(
+                        conversation, tools if calls < MAX_TOOL_CALLS else None
+                    )
+                except llm.ModelError as e:
+                    log("error", "agent_model", detail=str(e))
+                    events.put_nowait(error("model_unavailable"))
+                    return None
+                for key in usage:
+                    trace["usage"][key] += usage[key]
+                tool_calls = message.get("tool_calls") or []
+                if not tool_calls or calls >= MAX_TOOL_CALLS:
+                    text = message.get("content") or ""
+                    break
+                conversation.append(
+                    {
+                        "role": "assistant",
+                        "content": message.get("content") or "",
+                        "tool_calls": tool_calls,
+                    }
+                )
+                for call in tool_calls:
+                    name = call["function"]["name"]
+                    calls += 1
+                    raw = call["function"].get("arguments") or "{}"
+                    try:  # some providers send the arguments as an object
+                        args = raw if isinstance(raw, dict) else json.loads(raw)
+                    except (TypeError, ValueError):
+                        args = None
+                    if isinstance(
+                        args, dict
+                    ):  # gpt-oss sends null for arguments it leaves out
+                        args = {k: v for k, v in args.items() if v is not None}
+                    if name not in clients or not isinstance(args, dict):
+                        content = (
+                            f"Error in {name}: unknown tool or arguments that are not a "
+                            "JSON object. Correct the call."
+                        )
+                    elif calls > MAX_TOOL_CALLS:
+                        content = "No more tool calls: answer with what you have."
+                    else:
+                        events.put_nowait(
+                            {
+                                "type": "status",
+                                "text": STATUS.get(server_of[name], {}).get(
+                                    language, name
+                                ),
+                            }
+                        )
+                        content = await _call(clients[name], name, args, numbering)
+                        trace["tool_calls"].append(
+                            {"tool": name, "args": args, "result": content}
+                        )
+                    conversation.append(
+                        {"role": "tool", "tool_call_id": call["id"], "content": content}
+                    )
+        return text
+
+    task = asyncio.create_task(run())
+    task.add_done_callback(lambda _: events.put_nowait(None))
+    try:
+        while (event := await events.get()) is not None:
+            yield event
+    finally:
+        task.cancel()
+        await asyncio.wait(
+            [task]
+        )  # unlike await task, does not raise the task's error here
+    try:
+        text = task.result()
+    except Exception as e:  # noqa: BLE001 - an odd model reply or a session that fails to close
+        log("error", "agent_internal", exception=type(e).__name__, detail=str(e))
+        yield error("internal")
+        return
+    if text is None:
+        return
+
+    trace["raw"] = text
+    if text.strip() == DECLINE:
+        checked, cited = MESSAGES["decline"][language], []
+    else:
+        checked, cited, trace["dropped"] = check(text, numbering.sources)
+        if not cited:
+            checked = MESSAGES["no_source"][language]
+    for piece in re.findall(r"\S+\s*", checked):
+        yield {"type": "text", "text": piece}
+    yield {"type": "sources", "sources": cited}
+    yield {"type": "done", "request_id": request_id}
