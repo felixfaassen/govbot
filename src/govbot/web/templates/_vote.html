@@ -50,7 +50,7 @@
   {% if vote.seats %}
   <div class="legend" aria-hidden="true"><span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span><span class="majority">{{ t.vote_majority }}</span></div>
   <div class="bars" aria-hidden="true">
-    <div class="bar-row"><span>{{ t.vote_total }}</span><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span><span class="majority" style="left:{{ c.majority_at }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
+    <div class="bar-row"><span>{{ t.vote_total }}</span><div class="total"><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span></div><span class="majority" style="left:{{ c.majority_at }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
   </div>
   {% endif %}
   {% if vote.parties %}
