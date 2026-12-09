@@ -876,7 +876,10 @@ class Adapter:
         return found["value"][0]["Id"]
 
     async def get_document(self, args: dict[str, Any]) -> dict[str, Any]:
-        if args["document_id"].startswith("kst-"):
+        key = args["document_id"].strip()
+        if key.lower().startswith("kst-"):
+            # the SRU matches ids exactly: kst-36947-K, kst-36800-XVII-G
+            args = {**args, "document_id": "kst-" + key[4:].upper()}
             # a published paper: the Senate's is read from its record, the House's is the
             # House document with the same dossier and number
             meta, response = await self.senate.paper(args["document_id"])
@@ -1672,7 +1675,7 @@ class Adapter:
         )
 
     async def get_vote(self, args: dict[str, Any]) -> dict[str, Any]:
-        if args["vote_id"].startswith("h-ek-"):
+        if args["vote_id"].strip().lower().startswith("h-ek-"):
             return await self.senate.get_vote(args)
         key = args["vote_id"].lower()
         if not GUID.match(key):

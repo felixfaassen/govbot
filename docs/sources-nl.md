@@ -259,7 +259,11 @@ name that election when it counts them. Groups formed between elections, such as
 (`Fractie-Walenkamp`), are not in the results, and their seats stay with the list the member was
 elected on. A vote in which such a group takes part therefore gets no seat counts: its totals and
 each group's `seats` are null and `seats_note` says why, while the groups for and against are
-still listed. The same holds for a vote before June 2015, for which no election is loaded, and for
+still listed. From the first day the Handelingen name a split-off group in a term
+(`first_split` in the YAML: Fractie Duthler on 14 May 2019, Fractie-Otten on 10 September 2019,
+Fractie-Kemperman on 20 May 2025), every vote of that term gets no seat counts, a unanimous one
+included, since the seats per list no longer give the seats per group. The same holds for a vote
+before June 2015, for which no election is loaded, and for
 a result sentence that names no groups for or against. A new election's file is added to the YAML by hand.
 
 ## LiDO

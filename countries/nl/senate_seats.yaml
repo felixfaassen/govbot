@@ -3,12 +3,15 @@
 # abbreviation the Senate uses; `lists` are the Kiesraad's registered list names it won with,
 # `names` other names the chair uses for the group in the Handelingen. A group formed after an
 # election (a split or a merger) is not in it: its seats stay with the lists the members were
-# elected on. See docs/sources-nl.md, "Senate seats: Kiesraad".
+# elected on. `first_split` is the first day the Handelingen name a group that split off in that
+# term; from then on the seats per list are no longer the seats per group, so a vote gets none.
+# See docs/sources-nl.md, "Senate seats: Kiesraad".
 
 - election: "2015-05-26"
   seated_from: "2015-06-09"
   url: https://data.overheid.nl/dataset/verkiezingsuitslagen-van-de-eerste-kamer
   retrieved: "2026-12-09"
+  first_split: { date: "2019-05-14", group: Fractie Duthler, source: h-ek-20182019-28-4 }
   groups:
     VVD: { seats: 13, lists: [VVD] }
     CDA: { seats: 12, lists: [CDA] }
@@ -27,6 +30,7 @@
   seated_from: "2019-06-11"
   url: https://data.overheid.nl/dataset/verkiezingsuitslag-eerste-kamer-2019
   retrieved: "2026-12-09"
+  first_split: { date: "2019-09-10", group: Fractie-Otten, source: h-ek-20182019-39-2 }
   groups:
     VVD: { seats: 12, lists: [VVD] }
     FVD: { seats: 12, lists: [Forum voor Democratie] }
@@ -46,6 +50,7 @@
   seated_from: "2023-06-13"
   url: https://data.overheid.nl/dataset/verkiezingsuitslag-eerste-kamer-20233
   retrieved: "2026-12-09"
+  first_split: { date: "2025-05-20", group: Fractie-Kemperman, source: h-ek-20242025-29-6 }
   groups:
     BBB: { seats: 16, lists: [BBB] }
     # GroenLinks and PvdA ran two lists and sit as one group, GroenLinks-PvdA, later named PRO

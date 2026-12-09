@@ -597,6 +597,8 @@ class Senate:
             note = NO_ELECTION
         elif not vote["unanimous"] and not (vote["for"] and vote["against"]):
             note = UNREAD  # "Ik constateer dat de motie is aangenomen.": no groups to count
+        elif meta["date"] >= election.get("first_split", {}).get("date", "9999"):
+            note = SEATS_UNKNOWN  # the split group's seats left its list, even when unnamed
         elif not all(p["seats"] for p in parties.values()):
             note = SEATS_UNKNOWN
         else:

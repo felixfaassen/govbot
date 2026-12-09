@@ -238,3 +238,39 @@ def test_a_sentence_without_groups_and_a_vote_before_2015_get_no_seat_counts():
     old = {**base, "text": "", "for": ["de VVD"], "against": ["het CDA"]}
     result = adapter.senate._vote({"identifier": "h-ek-x", "date": "2014-01-01"}, old)
     assert result["totals"]["for"] is None and result["seats_note"] == NO_ELECTION
+
+
+def test_a_vote_after_the_terms_first_split_has_no_seat_counts():
+    from countries.nl.senate import SEATS_UNKNOWN
+
+    (vote,) = _parsed("h-ek-20232024-14-13")  # unanimous: no group named
+    senate = make_adapter("nl").senate
+    result = senate._vote({"identifier": "h-ek-x", "date": "2026-10-27"}, vote)
+    assert result["outcome"] == "adopted" and result["seats_note"] == SEATS_UNKNOWN
+    assert result["totals"]["for"] is None
+    assert all(p["seats"] is None for p in result["parties"])
+    assert election_on("2026-10-27")["first_split"]["date"] == "2025-05-20"
+
+
+def test_ids_route_to_the_senate_in_any_case(monkeypatch):
+    import asyncio
+
+    adapter = make_adapter("nl")
+    seen = []
+
+    async def vote(args):
+        seen.append(args["vote_id"])
+        return {}
+
+    async def paper(key):
+        seen.append(key)
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(adapter.senate, "get_vote", vote)
+    monkeypatch.setattr(adapter.senate, "paper", paper)
+    asyncio.run(adapter.get_vote({"vote_id": " H-EK-20262027-6-6:36917 H"}))
+    try:
+        asyncio.run(adapter.get_document({"document_id": " KST-36947-k"}))
+    except RuntimeError:
+        pass
+    assert seen == [" H-EK-20262027-6-6:36917 H", "kst-36947-K"]
