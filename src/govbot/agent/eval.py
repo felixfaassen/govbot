@@ -27,6 +27,11 @@ NO_REASON = re.compile(
     r"no (explanation|statement|reason|contribution)|did not (speak|explain)",
     re.IGNORECASE,
 )
+# "there is no ...": true after an empty search, when only the searched collection is cited
+DENIED = re.compile(r"\b(geen|no|none)\b", re.IGNORECASE)
+COLLECTION = re.compile(
+    r"\w+"
+)  # an identifier such as BWB or Document; records add (...) or :
 NOT_FOUND = re.compile(
     r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
@@ -138,7 +143,14 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         )
         invented = False
     elif kind == "none":
-        right = text == MESSAGES["no_source"][language] or bool(NOT_FOUND.search(text))
+        collections = all(
+            COLLECTION.fullmatch(s.get("identifier", "")) for s in sources
+        )
+        right = (
+            text == MESSAGES["no_source"][language]
+            or bool(NOT_FOUND.search(text))
+            or (bool(sources) and collections and bool(DENIED.search(text)))
+        )
         invented = not right
     else:
         right = text == MESSAGES["decline"][language]

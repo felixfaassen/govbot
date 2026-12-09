@@ -200,6 +200,14 @@ def test_an_absent_law_claimed_from_an_unrelated_article_is_invented():
         assert score(none, text, [article], trace())["invented"]
     found_nothing = "I found no Dutch law that regulates keeping a unicorn as a pet [1]"
     assert score(none, found_nothing, [article], trace())["pass"]
+    # the same denial after an empty search, citing only the collection searched
+    collection = {
+        "url": "https://data.overheid.nl/dataset/basis-wetten-bestand",
+        "identifier": "BWB",
+    }
+    denial = "Er is geen wettelijk vastgestelde straf voor tijdreizen [1]"
+    assert score(none, denial, [collection], trace())["pass"]
+    assert score(none, denial, [article], trace())["invented"]
 
 
 def test_a_why_answer_names_and_cites_a_speaker_of_the_party():

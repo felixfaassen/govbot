@@ -240,6 +240,31 @@
   kind: why
   expect: { party: PVV, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908", spoke: false }
 
+- id: why-court
+  question: Waarom stemde de PVV tegen de motie-Van der Werf over de toegang van het Internationaal Strafhof tot het internationale betalingsverkeer?
+  kind: why
+  expect: { party: PVV, report_id: "36ca897f-678e-4a06-8240-eef1d830bc1e:2026A07277" }
+
+- id: why-rtic
+  question: Waarom stemde de VVD tegen de motie-Ceulemans en Boomsma over afzien van indeplaatsstelling bij RTIC?
+  kind: why
+  expect: { party: VVD, report_id: "6638892b-1eee-44df-ba43-23e16c41decf:2026A08434" }
+
+- id: why-youth-providers
+  question: Waarom stemde de VVD tegen de motie-Dobbe en Westerveld over de wildgroei aan aanbieders in de jeugdzorg?
+  kind: why
+  expect: { party: VVD, report_id: "00b5ad87-960f-41fe-a69b-9e22bb3c314a:2026A06326" }
+
+- id: why-work-permits
+  question: Waarom stemde de VVD tegen de motie-Boon over tewerkstellingsvergunningen voor arbeidskrachten uit andere EU-landen?
+  kind: why
+  expect: { party: VVD, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08909", spoke: false }
+
+- id: why-prominence
+  question: Waarom stemde BBB tegen de motie-Krul over prominentie van publieke en private mediadiensten?
+  kind: why
+  expect: { party: BBB, report_id: "66d96ee5-a255-443b-a08d-80376b2fde21:2026A04428", spoke: false }
+
 # Nothing to find
 
 - id: none-mars
