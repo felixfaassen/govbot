@@ -11,6 +11,7 @@ from govbot.web import fake_agent
 from govbot.web.app import (
     MAX_HISTORY_MESSAGES,
     Limit,
+    chart,
     client_ip,
     footnoted,
     load_agent,
@@ -480,6 +481,28 @@ def test_vote_chart_shows_the_recorded_totals_and_groups(name):
                     rf'style="width:[\d.]+%"></span></div><span class="count">{n}</span>',
                     html,
                 )
+
+
+@pytest.mark.parametrize(
+    ("votes", "at", "text"),
+    [((54, 96, 0), 50.0, "75"), ((76, 74, 0), 50.0, "75"), ((76, 73, 1), 49.7, "74")],
+)
+def test_the_majority_line_stands_at_half_of_the_votes_cast(votes, at, text):
+    vote = dict(zip(("for", "against", "not_participating"), votes))
+    vote |= {"title": "Motie", "date": "", "outcome": "rejected", "seats": True}
+    vote["parties"] = [{"party": "A", **vote}]
+    c = chart(vote)
+    assert (c["majority_at"], str(c["majority"])) == (at, text)
+
+    async def agent(messages, language):
+        yield {"type": "text", "text": "Rejected.[1]"}
+        yield {"type": "sources", "sources": fake_agent.VOTE_SOURCES, "votes": [vote]}
+        yield {"type": "done", "request_id": "r"}
+
+    html = TestClient(make_app(agent=agent)).post("/en/chat", data={"q": "?"}).text
+    assert f'<span class="majority" style="left:{at}%"></span>' in html
+    assert f"Majority: more than {text} votes." in html
+    assert "<figcaption" in html  # the chat's chart keeps its caption
 
 
 def test_vote_chart_in_english_marks_the_dutch_title():

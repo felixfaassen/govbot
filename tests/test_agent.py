@@ -11,7 +11,8 @@ import httpx
 import pytest
 from mcp.client import Client
 
-from govbot.agent import LAST_TURN, MAX_TOOL_CALLS, MESSAGES, answer, llm
+import govbot.agent
+from govbot.agent import LAST_TURN, MAX_TOOL_CALLS, MESSAGES, answer, finish, llm
 from govbot.agent.citations import Numbering, check
 from govbot.core.errors import NotFound
 from govbot.core.server import ToolServer
@@ -909,3 +910,138 @@ def test_default_servers_add_the_unions_of_the_country(tmp_path, monkeypatch):
     (tmp_path / "eu" / "country.yaml").unlink()
     with pytest.raises(config.ConfigError, match="member_of 'eu'"):
         config.load("nl")
+
+
+def search_only(
+    vote: dict, totals: dict, delay: float = 0, query: dict | None = None
+) -> dict:
+    """The sources event of an answer that cites a vote the model found with search_votes
+    only; the agent fetches the vote with get_vote itself."""
+    found = {
+        k: vote[k] for k in ("vote_id", "date", "outcome", "method", "case", "debate")
+    }
+    asked = []
+
+    async def search_votes(args):
+        return {
+            "results": [found | totals | {"source": 0}],
+            "total": 1,
+            "next_offset": None,
+            "sources": [vote["sources"][-1]],
+        }
+
+    async def get_vote(args):
+        asked.append(args["vote_id"])
+        await asyncio.sleep(delay)
+        return vote
+
+    parliament = ToolServer(
+        "parliament",
+        {"search_votes": ("Votes", search_votes), "get_vote": ("Vote", get_vote)},
+    )
+    model = fake(
+        tool_call("search_votes", query or {"query": "motie"}, 0),
+        {"content": "De motie is aangenomen [1]."},
+    )
+    events, trace = run(model, servers=servers() | {"parliament": parliament.server})
+    assert asked == ([] if query and query.get("party") else [vote["vote_id"]])
+    assert len(model.seen) == 2  # the model never sees the agent's own call
+    assert [c["tool"] for c in trace["tool_calls"]] == ["search_votes"]
+    return next(e for e in events if e["type"] == "sources")
+
+
+def test_a_vote_found_by_search_only_gets_its_groups():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    [shown] = search_only(vote, {"for": 54, "against": 96})["votes"]
+    assert shown["seats"] and (shown["for"], shown["against"]) == (54, 96)
+    assert len(shown["parties"]) == len(vote["parties"])
+
+
+def test_a_senate_vote_found_by_search_only_gets_groups_without_seats():
+    path = Path(__file__).parent / "files/vote-senate-no-seats.json"
+    vote = json.loads(path.read_text())
+    [shown] = search_only(vote, {"for": None, "against": None})["votes"]
+    assert not shown["seats"] and shown["for"] is None
+    assert {"party": "PRO", "position": "for"} in shown["parties"]
+
+
+def test_a_slow_get_vote_leaves_the_vote_its_totals(monkeypatch, capsys):
+    monkeypatch.setattr(govbot.agent, "VOTE_FETCH_SECONDS", 0.1)
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    sources = search_only(vote, {"for": 54, "against": 96}, delay=1)
+    [shown] = sources["votes"]
+    assert (shown["for"], shown["against"], shown["parties"]) == (54, 96, [])
+    assert "agent_vote_fetch_timeout" in capsys.readouterr().out
+
+
+def test_a_question_about_one_partys_vote_gets_no_chart():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    query = {"query": "natuurdoelen", "party": "PVV"}
+    sources = search_only(vote, {"for": 54, "against": 96}, query=query)
+    assert sources["sources"] and sources["votes"] == []
+
+
+def test_a_party_search_also_drops_a_vote_the_model_fetched():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+
+    async def search_votes(args):
+        return {"results": [], "total": 0, "next_offset": None, "sources": []}
+
+    async def get_vote(args):
+        return vote
+
+    parliament = ToolServer(
+        "parliament",
+        {"search_votes": ("Votes", search_votes), "get_vote": ("Vote", get_vote)},
+    )
+    model = fake(
+        tool_call("search_votes", {"query": "natuurdoelen", "party": "PVV"}, 0),
+        tool_call("get_vote", {"vote_id": vote["vote_id"]}, 1),
+        {"content": "De PVV stemde voor [1]."},
+    )
+    events, _ = run(model, servers=servers() | {"parliament": parliament.server})
+    sources = next(e for e in events if e["type"] == "sources")
+    assert sources["sources"] and sources["votes"] == []
+
+
+def test_the_chart_fetch_leaves_the_checked_trace_as_the_model_saw_it():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    found = {
+        k: vote[k] for k in ("vote_id", "date", "outcome", "method", "case", "debate")
+    }
+
+    async def search_votes(args):
+        return {
+            "results": [found | {"for": 54, "against": 96, "source": 0}],
+            "total": 1,
+            "next_offset": None,
+            "sources": [vote["sources"][-1]],
+        }
+
+    async def get_vote(args):
+        return vote
+
+    # only get_vote's groups hold the 19 PVV votes: the check drops that claim
+    said = "De motie is verworpen [1].\n\nDe PVV stemde met 19 zetels voor [1]."
+
+    def answered(tools: dict) -> tuple[list[dict], dict]:
+        parliament = ToolServer("parliament", tools)
+        model = fake(
+            tool_call("search_votes", {"query": "motie"}, 0), {"content": said}
+        )
+        return run(model, servers=servers() | {"parliament": parliament.server})
+
+    search = {"search_votes": ("Votes", search_votes)}
+    events, trace = answered(search | {"get_vote": ("Vote", get_vote)})
+    _, plain = answered(search)
+    assert next(e for e in events if e["type"] == "sources")["votes"][0]["parties"]
+    for key in ("texts", "unread", "sources"):
+        assert json.dumps(trace[key], default=sorted) == json.dumps(
+            plain[key], default=sorted
+        )
+    live = text(events)
+    assert "19" not in live
+    rescored, *_ = finish(
+        trace["raw"], trace["sources"], trace["texts"], trace["unread"], "", "nl"
+    )
+    assert rescored == live
