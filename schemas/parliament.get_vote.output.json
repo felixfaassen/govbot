@@ -158,6 +158,13 @@
     "chamber": {
       "type": "string",
       "description": "Chamber code of the vote, such as tweede-kamer or eerste-kamer"
+    },
+    "debate_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why debate is null although the vote may have had one: the lookup failed just now"
     }
   },
   "$defs": {

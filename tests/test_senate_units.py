@@ -294,3 +294,100 @@ def test_parties_after_the_terms_first_split_have_no_seats():
     then = asyncio.run(senate.list_parties({"date": "2024-12-01"}))
     assert then["seats_note"] is None and then["parties"][0]["seats"] == 16
     assert then["sources"][0]["identifier"] == "EK2023"
+
+
+class QueryHttp(FakeHttp):
+    """A FakeHttp that keeps the SRU queries it was asked."""
+
+    def __init__(self, items):
+        super().__init__(items, [0.0])
+        self.queries = []
+
+    async def get(self, url, params=None, **kw):
+        if params:
+            self.queries.append(params["query"])
+        return await super().get(url, params, **kw)
+
+
+def test_a_votes_debate_is_found_by_its_dossier_without_the_motions_letter():
+    import asyncio
+
+    http = QueryHttp(["h-ek-20262027-5-2"])
+    case = {"number": "36800-XVII-G", "type": "motion"}
+    debate = asyncio.run(_senate(http).debate_of("2026-12-09", case))
+    assert 'w.behandeldDossier="36800 XVII"' in http.queries[0]
+    assert "dt.date<=2026-12-09" in http.queries[0]
+    assert debate["debate_id"] == debate["report_id"] == "h-ek-20262027-5-2"
+
+
+def test_senate_speeches_come_from_one_item_or_none_for_committees():
+    import asyncio
+
+    http = QueryHttp(["h-ek-20262027-6-6"])
+    senate = _senate(http)
+    found = asyncio.run(
+        senate.search_speeches({"report_id": "H-EK-20262027-6-6", "party": "PVV"})
+    )
+    (turn,) = found["results"]
+    assert turn["speaker"] == "Ton Van Kesteren" and "stemverklaring" in turn["passage"]
+    assert turn["report_id"] == "h-ek-20262027-6-6" and turn["status"] == "final"
+    assert found["searched"] == {"date_from": "2026-10-27", "date_to": "2026-10-27"}
+    http.queries.clear()
+    none = asyncio.run(senate.search_speeches({"query": "omroep", "kind": "committee"}))
+    assert none["results"] == [] and not http.queries
+    assert "commissievergaderingen" in none["sources"][0]["title"]
+
+
+def test_a_speech_search_stops_at_its_budget_and_says_which_days_it_searched(
+    monkeypatch,
+):
+    import asyncio
+
+    from countries.nl import senate as module
+
+    now = [0.0]
+    monkeypatch.setattr(module.clock, "monotonic", lambda: now[0])
+    # one item fetch passes the 20 s budget, so the scan stops before the next item
+    items = ["h-ek-20262027-6-6", "h-ek-20262027-6-6-n1", "h-ek-20262027-6-9"]
+    slow = FakeHttp(items, now, seconds=25.0)
+    found = asyncio.run(
+        _senate(slow).search_speeches({"chamber": "eerste-kamer", "party": "PVV"})
+    )
+    assert slow.fetched == ["h-ek-20262027-6-6.xml"]
+    # the items of 27 October may go on: only the days after it were searched in full
+    assert found["searched"]["date_from"] == "2026-10-28"
+    assert len(found["results"]) == 1
+
+
+def test_a_republished_item_is_read_once():
+    import asyncio
+
+    http = FakeHttp(["h-ek-20262027-6-6", "h-ek-20262027-6-6-n1"], [0.0])
+    found = asyncio.run(
+        _senate(http).search_speeches({"chamber": "eerste-kamer", "party": "PVV"})
+    )
+    assert http.fetched == ["h-ek-20262027-6-6.xml"] and len(found["results"]) == 1
+
+
+class BusyDebates(FakeHttp):
+    """Answers the debate lookup with HTTP 429, as the repository does under a burst."""
+
+    async def get(self, url, params=None, **kw):
+        if params and "Plenair debat" in params["query"]:
+            from datetime import UTC, datetime
+
+            from govbot.core.http import Response
+
+            return Response(url, 429, b"", datetime.now(UTC))
+        return await super().get(url, params, **kw)
+
+
+def test_a_failed_debate_lookup_keeps_the_vote():
+    import asyncio
+
+    from countries.nl.senate import DEBATE_UNKNOWN
+
+    senate = _senate(BusyDebates(["h-ek-20262027-6-6"], [0.0]))
+    vote = asyncio.run(senate.get_vote({"vote_id": "h-ek-20262027-6-6:36917-H"}))
+    assert vote["outcome"] == "adopted" and vote["debate"] is None
+    assert vote["debate_note"] == DEBATE_UNKNOWN
