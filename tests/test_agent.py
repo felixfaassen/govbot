@@ -263,19 +263,19 @@ def test_numbering_tells_records_on_one_page_apart():
         (
             (
                 "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
-                "| 83 | aangenomen [2] |\n| 82 | verworpen met een grote meerderheid |\n\n"
+                "| A | aangenomen [2] |\n| 82 | verworpen met een grote meerderheid |\n\n"
                 "Wil je meer weten over deze moties?"
             ),
             (
                 "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
-                "| 83 | aangenomen [2] |\n\nWil je meer weten over deze moties?"
+                "| A | aangenomen [2] |\n\nWil je meer weten over deze moties?"
             ),
             0,
         ),
         (
             (
                 "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
-                "| 82 | verworpen met een grote meerderheid |"
+                "| B | verworpen met een grote meerderheid |"
             ),
             "Ja [1].",
             0,
@@ -418,14 +418,14 @@ def test_arguments_as_an_object_reach_the_tool():
 def test_markdown_structure_passes_through_unchanged():
     answer_text = (
         "Twee moties:\n\n"
-        "* **Motie 83** over iets [2]\n"
-        "* **Motie 82** over iets anders [1]\n\n"
+        "* **Motie A** over iets [2]\n"
+        "* **Motie B** over iets anders [1]\n\n"
         "1. Eerst [1]\n"
         "2. Dan [2]\n\n"
         "| Motie | Uitslag |\n"
         "| --- | --- |\n"
-        "| 83 | aangenomen [2] |\n"
-        "| 82 | verworpen [1] |"
+        "| A | aangenomen [2] |\n"
+        "| B | verworpen [1] |"
     )
     model = fake(
         tool_call("search_laws", {"query": "persoonlijke levenssfeer"}),
@@ -436,3 +436,42 @@ def test_markdown_structure_passes_through_unchanged():
         answer_text.replace("[1]", "[x]").replace("[2]", "[1]").replace("[x]", "[2]")
     )
     assert text(events) == renumbered
+
+
+def test_check_leaves_out_a_number_no_cited_source_holds():
+    note = {
+        "url": "https://n",
+        "identifier": "Document(n)",
+        "title": "Beslisnota",
+        "date": None,
+    }
+    paper = {
+        "url": "https://p",
+        "identifier": "Document(p)",
+        "title": "Rapport",
+        "date": None,
+    }
+    sources = {1: note, 2: paper}
+    texts = {
+        1: '{"title": "Beslisnota bij de brief over de wet", "date": "2024-03-12"}',
+        2: '{"title": "Rapport", "text": "De kosten zijn 4,2 miljoen euro, in 2026 te betalen."}',
+    }
+    # a date after eight empty searches, cited with an unrelated older note
+    invented = "De wet treedt in werking op 31 juli 2027 [1]."
+    assert check(invented, sources, texts)[3] == [invented]
+    # a figure read from the paper's file but cited with the search hit that lacks it
+    assert check("Het kost 4,2 miljoen euro [1].", sources, texts)[3]
+    assert (
+        check("Het kost 4,2 miljoen euro [2].", sources, texts)[0]
+        == "Het kost 4,2 miljoen euro [1]."
+    )
+    assert check(
+        "Het rapport noemt 1.000 gevallen [2].", sources, {2: "1000 gevallen"}
+    )[0]
+    # a number the law writes as a word, or one the visitor asked about
+    assert check(
+        "Je moet 18 jaar zijn [1].", {1: note}, {1: "de leeftijd van achttien jaar"}
+    )[0]
+    assert check(
+        "Zaak 2026Z99999 vond ik niet [1].", {1: note}, {1: "{}"}, "Zaak 2026Z99999?"
+    )[0]

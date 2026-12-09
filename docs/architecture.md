@@ -1416,8 +1416,11 @@ sequenceDiagram
 5. After the final answer, the agent checks it per paragraph; a list item and a table row each
    count as one. A paragraph that states something (four words or more, not a heading, lead-in
    or question) needs a marker; one without a marker, or with a marker that points to no
-   source, is left out whole, so no claim reaches the visitor without its source. A lead-in,
-   heading or table header with nothing left under it goes too. The remaining markers are
+   source, is left out whole, so no claim reaches the visitor without its source. So is a
+   paragraph with a number (a count, a date, an article label) that neither the visitor's
+   messages nor the results its cited sources came with hold; a number a source writes as a
+   word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under
+   it goes too. The remaining markers are
    renumbered in order of first citation. An answer with no marker left is replaced by a fixed
    message that no source was found. For voting advice, an opinion or an off-topic question the model
    answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
@@ -1441,7 +1444,9 @@ that task and the sessions close.
 
 The fixed question set in `tests/questions/nl.yaml` is the gate for a change to the prompt, the
 model or the search ranking: `govbot-eval` runs it against the configured model and scores each
-question on the right answer (the expected article or vote is cited, or the fixed message), every
+question on the right answer (the expected article or vote is cited; for a why question, a
+speaker of the party in the debate report is named and cited, and a draft report is said to be
+one; or the fixed message), every
 paragraph that states something cited, and nothing invented (a question with nothing to find
 gets no made-up answer), with the paragraphs the check left out, tokens and cost per question.
 `--rescore` scores a stored run again without calling the model, from its raw answers and tool

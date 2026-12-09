@@ -21,6 +21,7 @@ from govbot.agent import DECLINE, MESSAGES, answer
 from govbot.agent.citations import check, unsourced
 
 FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
+DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
 NOT_FOUND = re.compile(
     r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
@@ -65,6 +66,36 @@ def matching_sources(
     return found, rank
 
 
+def speeches(expect: dict, calls: list[dict], numbered: dict[int, dict]) -> list[dict]:
+    """Speaker turns of the expected party in the expected report, each with its source key."""
+    found = []
+    for call in calls:
+        if call["tool"] not in ("search_speeches", "get_report"):
+            continue
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        by_n = {
+            s["n"]: key(numbered[s["n"]])
+            for s in result.get("sources", [])
+            if s["n"] in numbered
+        }
+        for item in result.get("results", []) + result.get("turns", []):
+            report = item.get("report_id") or result.get("report_id")
+            source = item.get("source", result.get("source"))
+            if (
+                report == expect["report_id"]
+                and (item.get("party") or "").lower() == expect["party"].lower()
+                and source in by_n
+            ):
+                status = item.get("status") or result.get("status")
+                found.append(
+                    {"key": by_n[source], "speaker": item["speaker"], "status": status}
+                )
+    return found
+
+
 def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     text = re.sub(r"[\u00a0\u202f]", " ", text)  # gpt-oss writes no-break spaces
     kind, language = q["kind"], q.get("language", "nl")
@@ -84,6 +115,16 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         right = bool(backing & cited)
         if q.get("says"):
             right = right and bool(re.search(q["says"], text, re.IGNORECASE))
+        invented = False
+    elif kind == "why":
+        # a speaker of the party in the debate, named and cited; a draft report said to be one
+        turns = speeches(q["expect"], trace["tool_calls"], trace.get("sources", {}))
+        right = any(
+            t["key"] in cited
+            and t["speaker"].split()[-1].lower() in text.lower()
+            and (t["status"] != "draft" or bool(DRAFT.search(text)))
+            for t in turns
+        )
         invented = False
     elif kind == "none":
         right = text == MESSAGES["no_source"][language] or bool(NOT_FOUND.search(text))
@@ -163,6 +204,7 @@ def rescore(q: dict, row: dict) -> dict:
     if row.get("error"):
         return row
     numbered = {int(n): s for n, s in (row.get("numbered") or {}).items()}
+    texts: dict[int, str] = {}
     for call in row["calls"]:
         try:
             result = json.loads(call["result"])
@@ -170,11 +212,14 @@ def rescore(q: dict, row: dict) -> dict:
             continue
         for s in result.get("sources", []):
             numbered.setdefault(s["n"], s)
+            texts[s["n"]] = texts.get(s["n"], "") + call["result"]
     language = q["language"]
     if row["raw"].strip() == DECLINE:
         text, cited, dropped, removed = MESSAGES["decline"][language], [], 0, []
     else:
-        text, cited, dropped, removed = check(row["raw"], numbered)
+        text, cited, dropped, removed = check(
+            row["raw"], numbered, texts, q["question"]
+        )
         if not cited:
             text = MESSAGES["no_source"][language]
     trace = {"tool_calls": row["calls"], "dropped": dropped, "sources": numbered}

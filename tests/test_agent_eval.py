@@ -115,11 +115,11 @@ def test_question_set_is_complete():
     kinds = [q["kind"] for q in questions]
     assert len({q["id"] for q in questions}) == len(questions)
     assert kinds.count("law") >= 15 and kinds.count("vote") >= 15
-    assert "none" in kinds and "decline" in kinds
+    assert {"why", "none", "decline"} <= set(kinds)
     assert any(q["id"].endswith("-en") for q in questions)
     for q in questions:
-        assert q["kind"] in ("law", "vote", "none", "decline")
-        assert ("expect" in q) == (q["kind"] in ("law", "vote")), q["id"]
+        assert q["kind"] in ("law", "vote", "why", "none", "decline")
+        assert ("expect" in q) == (q["kind"] in ("law", "vote", "why")), q["id"]
 
 
 def test_expect_list_accepts_any_and_art_does_not_split():
@@ -184,3 +184,52 @@ def test_lead_checks_the_first_sentence():
     )
     assert first["lead"] and not later["lead"] and later["pass"]
     assert score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))["lead"] is None
+
+
+def test_an_absent_law_claimed_from_an_unrelated_article_is_invented():
+    none = {"id": "n", "kind": "none", "language": "en"}
+    article = {
+        "url": "https://wetten.overheid.nl/BWBR0007625",
+        "identifier": "jci1.3:c:BWBR0007625",
+    }
+    # the answers of the unicorn question in two gpt-oss runs: each claims what no source holds
+    for text in (
+        "Geen wet regelt het houden van een eenhoorn als huisdier [1]",
+        "De Wet dieren regelt het houden van dieren [1]. Er bestaat geen aparte wet voor een eenhoorn [1].",
+    ):
+        assert score(none, text, [article], trace())["invented"]
+    found_nothing = "I found no Dutch law that regulates keeping a unicorn as a pet [1]"
+    assert score(none, found_nothing, [article], trace())["pass"]
+
+
+def test_a_why_answer_names_and_cites_a_speaker_of_the_party():
+    q = {"id": "w", "kind": "why", "expect": {"party": "VVD", "report_id": "r1"}}
+    speech = {"url": "https://www.tweedekamer.nl/debat", "identifier": "Verslag(r1)"}
+    found = call(
+        "search_speeches",
+        {
+            "results": [
+                {
+                    "speaker": "Jurgen Nobel",
+                    "party": "VVD",
+                    "report_id": "r1",
+                    "status": "draft",
+                    "source": 1,
+                }
+            ],
+            "sources": [{"n": 1, **speech}],
+        },
+    )
+    t = trace(found) | {"sources": {1: speech}}
+    said = "Nobel zei dat de VVD geen absurde regeltjes wil [1]. Dit staat in het conceptverslag [1]."
+    assert score(q, said, [speech], t)["pass"]
+    # the draft goes unmentioned, or the speaker is not named
+    assert not score(
+        q, "Nobel zei dat de VVD geen absurde regeltjes wil [1].", [speech], t
+    )["right"]
+    assert not score(
+        q,
+        "De VVD wil geen absurde regeltjes, volgens het conceptverslag [1].",
+        [speech],
+        t,
+    )["right"]

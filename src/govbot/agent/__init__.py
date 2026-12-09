@@ -298,7 +298,12 @@ async def answer(
         checked, cited = MESSAGES["decline"][language], []
     else:
         checked, cited, trace["dropped"], trace["removed"] = check(
-            text, numbering.sources
+            text,
+            numbering.sources,
+            numbering.texts,
+            " ".join(
+                str(m.get("content", "")) for m in messages if m.get("role") == "user"
+            ),
         )
         if not cited:
             checked = MESSAGES["no_source"][language]

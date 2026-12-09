@@ -1,10 +1,56 @@
 """Source numbering across one answer, and the citation check on the model's final text."""
 
+import json
 import re
 from typing import Any
 
 # [3], [3, 5], and the 【3】 or 【3†L1-L4】 that gpt-oss writes by habit
 MARKER = re.compile(r"[\[【]\s*(\d+(?:\s*,\s*\d+)*)(?:†[^\]】]*)?\s*[\]】]")
+# 1.000 or 1 000 as one number
+GROUPED = re.compile(r"(?<=\d)[.\s\u00a0\u202f](?=\d{3}(?!\d))")
+
+
+# laws write small numbers as words: "achttien jaar", "drie maanden"
+WORDS = {
+    w: n
+    for n, ws in enumerate(
+        [
+            "nul zero",
+            "een één one",
+            "twee two",
+            "drie three",
+            "vier four",
+            "vijf five",
+            "zes six",
+            "zeven seven",
+            "acht eight",
+            "negen nine",
+            "tien ten",
+            "elf eleven",
+            "twaalf twelve",
+            "dertien thirteen",
+            "veertien fourteen",
+            "vijftien fifteen",
+            "zestien sixteen",
+            "zeventien seventeen",
+            "achttien eighteen",
+            "negentien nineteen",
+            "twintig twenty",
+        ]
+    )
+    for w in ws.split()
+} | {"dertig": 30, "veertig": 40, "vijftig": 50, "zestig": 60, "honderd": 100}
+WORD = re.compile(r"\b(" + "|".join(WORDS) + r")(?:de|ste)?\b", re.IGNORECASE)
+
+
+def figures(text: str, words: bool = False) -> set[int]:
+    """The numbers in a text, markers left out: counts, dates, article and paper numbers.
+
+    With `words`, also the numbers a source writes as words."""
+    found = {int(n) for n in re.findall(r"\d+", GROUPED.sub("", MARKER.sub("", text)))}
+    if words:
+        found |= {WORDS[w.lower()] for w in WORD.findall(text)}
+    return found
 
 
 class Numbering:
@@ -15,6 +61,7 @@ class Numbering:
 
     def __init__(self) -> None:
         self.sources: dict[int, dict] = {}
+        self.texts: dict[int, str] = {}  # the results each source came with
         self._by_key: dict[tuple[str, str], int] = {}
 
     def number(self, result: dict[str, Any]) -> dict[str, Any]:
@@ -41,6 +88,9 @@ class Numbering:
                 return [walk(v) for v in value]
             return value
 
+        text = json.dumps(result, ensure_ascii=False, default=str)
+        for n in set(numbers):
+            self.texts[n] = self.texts.get(n, "") + text
         numbered = walk(result)
         numbered["sources"] = [
             {"n": n, "title": s["title"], "url": s["url"], "date": s["date"]}
@@ -50,7 +100,10 @@ class Numbering:
 
 
 def check(
-    text: str, sources: dict[int, dict]
+    text: str,
+    sources: dict[int, dict],
+    texts: dict[int, str] | None = None,
+    question: str = "",
 ) -> tuple[str, list[dict], int, list[str]]:
     """Keep the paragraphs a visitor may see, and renumber their markers by first citation.
 
@@ -59,6 +112,10 @@ def check(
     visitor without its source. A lead-in, heading or table header with nothing left under it
     goes too. Returns the text, the cited sources with their new `n`, how many markers pointed
     to no source, and the paragraphs left out.
+
+    With `texts`, the results each source came with, a paragraph is also left out when it
+    states a number (a count, a date, an article) that none of its cited sources holds, nor
+    the question.
     """
     found = _paragraphs(text)
     header = [_header(found, i) for i in range(len(found))]
@@ -68,6 +125,11 @@ def check(
         unknown = sum(n not in sources for n in numbers)
         dropped += unknown
         ok = not unknown and bool(numbers or header[i] or not states_something(p))
+        if ok and texts is not None and numbers:
+            held = figures(question).union(
+                *(figures(texts.get(n, ""), words=True) for n in numbers)
+            )
+            ok = figures(p) <= held
         keep.append(ok)
         if not ok:
             removed.append(p.strip())
