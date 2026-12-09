@@ -1513,8 +1513,8 @@ paragraph that states something cited, and nothing invented (a question with not
 gets no made-up answer), with the paragraphs the check left out, tokens and cost per question.
 `--rescore` scores a stored run again without calling the model, from its raw answers and tool
 results. It finishes each answer with the agent's own `finish` (check, no-source message,
-offer) and every user turn, so it shows what the visitor saw; stored results are cut at 20,000
-characters, as the model saw them.
+offer), the source texts and unread files the agent checked against and every user turn, so
+it shows what the visitor saw.
 
 The agent keeps no state between questions beyond the conversation the website sends with each
 request.

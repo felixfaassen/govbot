@@ -502,7 +502,11 @@ async def get_document(args):
         "number": None,
         "submitters": [],
         "case": None,
-        "text": "De nota adviseert in te stemmen." if read else None,
+        # a full page: its stored result is cut at 20,000 characters
+        "text": "De nota adviseert in te stemmen en noemt 4,2 miljoen euro. "
+        + "x" * 20_000
+        if read
+        else None,
         "page": 1,
         "pages": 1 if read else 0,
         "format": "pdf",
@@ -616,7 +620,16 @@ def test_check_reads_a_role_as_a_whole_word():
     assert check(raw, {1: source(1)}, {1: "{}"})[0] == raw
 
 
-def test_rescore_gives_back_what_the_visitor_saw(monkeypatch):
+@pytest.mark.parametrize(
+    "reads, final, offer",
+    [
+        # 2025 comes from the earlier turn only; the offer from the unread file
+        ([False], "De beslisnota uit 2025 is er [1].", True),
+        # the figure is in a read page over the stored limit
+        ([False, True], "De nota noemt 4,2 miljoen euro [1].", False),
+    ],
+)
+def test_rescore_gives_back_what_the_visitor_saw(monkeypatch, reads, final, offer):
     from govbot.agent import eval as question_set
 
     parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
@@ -627,9 +640,15 @@ def test_rescore_gives_back_what_the_visitor_saw(monkeypatch):
             answer,
             servers={"parliament": parliament.server},
             model=fake(
-                tool_call("get_document", {"document_id": "d1"}),
-                # 2025 comes from the earlier turn only; the offer from the unread file
-                {"content": "De beslisnota uit 2025 is er [1]."},
+                *[
+                    tool_call(
+                        "get_document",
+                        {"document_id": "d1"} | ({"read_file": True} if r else {}),
+                        i,
+                    )
+                    for i, r in enumerate(reads)
+                ],
+                {"content": final},
             ),
         ),
     )
@@ -644,6 +663,7 @@ def test_rescore_gives_back_what_the_visitor_saw(monkeypatch):
         "question": "Is er een beslisnota?",
         "expect": {"document_id": "d1"},
     }
-    row = asyncio.run(question_set.run_one(q))
-    assert row["text"].endswith("Zal ik dit document [1] voor je lezen?")
+    row = json.loads(json.dumps(asyncio.run(question_set.run_one(q))))  # as stored
+    assert row["text"].startswith(final[:20])
+    assert row["text"].endswith("Zal ik dit document [1] voor je lezen?") == offer
     assert question_set.rescore(q, row)["text"] == row["text"]

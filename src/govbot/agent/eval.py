@@ -297,6 +297,8 @@ async def run_one(q: dict) -> dict:
         ],
         "sources": sources,
         "numbered": trace.get("sources", {}),
+        "texts": trace.get("texts", {}),
+        "unread": sorted(trace.get("unread", set())),
         "dropped": trace.get("dropped", 0),
         "removed": trace.get("removed", []),
         **result,
@@ -305,15 +307,17 @@ async def run_one(q: dict) -> dict:
 
 def rescore(q: dict, row: dict) -> dict:
     """Score a stored answer again from its raw text and tool results, finished as the agent
-    finishes it now. Stored results are cut at MAX_RESULT_CHARS, as the model saw them, so a
-    number past that point backs no claim here although it did live. Rows from before
-    `numbered` was stored match sources by URL only."""
+    finishes it now, from the source texts and unread files the agent's finish used. Rows from
+    before those were stored rebuild them from the tool results, which are cut at
+    MAX_RESULT_CHARS; rows from before `numbered` was stored match sources by URL only."""
     if row.get("error"):
         return row
     numbered = {int(n): s for n, s in (row.get("numbered") or {}).items()}
-    texts: dict[int, str] = {}
-    unread: set[tuple[str, str]] = set()
-    for call in row["calls"]:
+    texts = {int(n): t for n, t in (row.get("texts") or {}).items()}
+    unread = {tuple(u) for u in row.get("unread") or []}
+    # older rows: rebuilt from the stored results, which are cut at MAX_RESULT_CHARS; a cut
+    # result does not parse, so its sources back nothing and a file read there stays unread
+    for call in [] if "texts" in row else row["calls"]:
         try:
             result = json.loads(call["result"])
         except ValueError:

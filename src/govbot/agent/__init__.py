@@ -142,7 +142,7 @@ def finish(
     answer (the no-source message when nothing cited is left) with an offer to read a cited
     file the server has not read. Returns the text, the cited sources, how many markers
     pointed to no source, and the parts left out. The question set's --rescore calls this
-    too, with `texts` from stored results, which are cut at MAX_RESULT_CHARS."""
+    too, with the `texts` and `unread` the agent stored in its trace."""
     if text.strip() == DECLINE:
         return MESSAGES["decline"][language], [], 0, []
     checked, cited, dropped, removed = check(text, sources, texts, asked)
@@ -209,6 +209,8 @@ async def answer(
     events: asyncio.Queue[dict | None] = asyncio.Queue()
     numbering = Numbering()
     trace["sources"] = numbering.sources
+    # what finish() checks against, so --rescore needs no cut tool results
+    trace["texts"], trace["unread"] = numbering.texts, numbering.unread
 
     async def run() -> str | None:
         async with AsyncExitStack() as stack:
