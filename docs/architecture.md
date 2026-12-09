@@ -1492,7 +1492,8 @@ sequenceDiagram
 
 `govbot.agent.answer(messages, language)` is the interface: it takes the conversation (the last
 message is the new question) and the page language (`nl` or `en`), and yields events: `status`
-(such as "Searching laws") before each tool call, `text` pieces, one `sources` list, and `done`
+(such as "Searching laws") before each tool call, `text` pieces, one `sources` list with the
+`votes` behind the cited sources (at most three, for the website's charts), and `done`
 with a request id; or one `error` with a code (`model_unavailable`, `tools_unavailable`,
 `internal`), a plain message in the page language and the request id. The server URLs come from
 `GOVBOT_LAWS_URL` and `GOVBOT_PARLIAMENT_URL` (defaults `http://localhost:8001/mcp` and
@@ -1524,6 +1525,9 @@ request.
 - `govbot-web` serves server-rendered HTML in Dutch and English. The chat works as a plain form
   post and streams the answer over server-sent events when JavaScript runs.
 - Each answer shows its footnotes with title, publisher, date and a link per source.
+- Under an answer that cites a vote, a chart shows its outcome: for and against per political
+  group (a roll call counted from the members' votes), with a text summary and a table of the
+  same figures. A vote found only by `search_votes` shows its totals; `get_vote` adds the groups.
 - Conversations live in the visitor's browser and in the request; the server stores none. Logs
   hold a request id, tool names, durations and error codes, not the question.
 - A per-visitor limit (hashed IP, in memory) caps questions per hour, with the visitor's IP taken

@@ -1,0 +1,884 @@
+{
+ "vote_id": "b4da7d15-c494-4e53-91c4-c90bb5babf25",
+ "date": "2026-11-12",
+ "outcome": "rejected",
+ "outcome_text": "Verworpen (34-116).",
+ "method": "by_member",
+ "case": {
+  "case_id": "8305bd95-af15-469e-b5ba-eef0eda6610e",
+  "number": "2026Z24736",
+  "title": "Motie van de leden Vlottes en Wilders over het vertrouwen in het kabinet opzeggen ",
+  "type": "motion"
+ },
+ "debate": {
+  "debate_id": "50475f3a-ddd2-486e-ac59-71c6da3383cf",
+  "report_id": "59ca5b00-fce9-4aba-99a3-a9bb09000997:2026A07998",
+  "title": "Aansluitend: Pakket Belastingplan 2027 (voortzetting)",
+  "date": "2026-11-10"
+ },
+ "totals": {
+  "for": 34,
+  "against": 116,
+  "not_participating": 0
+ },
+ "parties": [
+  {
+   "party": "PVV",
+   "seats": 19,
+   "position": "for"
+  },
+  {
+   "party": "CDA",
+   "seats": 18,
+   "position": "against"
+  },
+  {
+   "party": "PRO",
+   "seats": 20,
+   "position": "against"
+  },
+  {
+   "party": "D66",
+   "seats": 26,
+   "position": "against"
+  },
+  {
+   "party": "VVD",
+   "seats": 22,
+   "position": "against"
+  },
+  {
+   "party": "FVD",
+   "seats": 7,
+   "position": "for"
+  },
+  {
+   "party": "BBB",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "ChristenUnie",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "Groep Markuszower",
+   "seats": 7,
+   "position": "for"
+  },
+  {
+   "party": "JA21",
+   "seats": 9,
+   "position": "against"
+  },
+  {
+   "party": "PvdD",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "50PLUS",
+   "seats": 2,
+   "position": "against"
+  },
+  {
+   "party": "DENK",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "SGP",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "Volt",
+   "seats": 1,
+   "position": "against"
+  },
+  {
+   "party": "SP",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "Lid Keijzer",
+   "seats": 1,
+   "position": "for"
+  }
+ ],
+ "members": [
+  {
+   "name": "Mulder, E. (Edgar)",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Krul, H.M.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Mohandis, M.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Graus, D.J.G.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Straatman, J.C.G.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Huidekooper, D.J.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Klos, F.C.O.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Brekelmans, R.P.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Duijvenvoorde van, P.",
+   "party": "FVD",
+   "position": "for"
+  },
+  {
+   "name": "Hamstra, S.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Vermeer, H.",
+   "party": "BBB",
+   "position": "against"
+  },
+  {
+   "name": "Brink van den, T.A. (Tijs)",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Maes, N.C.J.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Poortman, A.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Roon de, R.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Eijk van, W.P.J.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Rajkowski, Q.M.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Klaver, J.F.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Bikker, M.H.",
+   "party": "ChristenUnie",
+   "position": "against"
+  },
+  {
+   "name": "Boelsma-Hoekstra, L.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Michon-Derkzen, I.J.M.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Claassen, R.A.B.",
+   "party": "Groep Markuszower",
+   "position": "for"
+  },
+  {
+   "name": "Jagtenberg, M.H.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Nanninga, A.",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Werf van der, J.J.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Jumelet, H.G.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Asten van, R.J.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Oosterhuis, H.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Hove ten, T.",
+   "party": "Groep Markuszower",
+   "position": "for"
+  },
+  {
+   "name": "Kostić, I.",
+   "party": "PvdD",
+   "position": "against"
+  },
+  {
+   "name": "Ceulemans, S.",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Goudzwaard, M.",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Rooderkerk, I.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Struijs, J.A.",
+   "party": "50PLUS",
+   "position": "against"
+  },
+  {
+   "name": "Becker, B.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Zwinkels, J.M.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Synhaeve, M.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Jansen, C.A. (Chris)",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Schilder, J.M.M.",
+   "party": "Groep Markuszower",
+   "position": "for"
+  },
+  {
+   "name": "Maas van der, E.J.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Schoonis, J.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Patijn, M.H.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Dijk van, E. (Emiel)",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Tseggai, M.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Kops, A.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Abdi, F.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Lanschot van, M.R.H.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Bushoff, T.J.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Bontenbal, H.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Hoop de, H.E.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Berg van den, D.J.",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Ouwehand, E.",
+   "party": "PvdD",
+   "position": "against"
+  },
+  {
+   "name": "Köse, U.I.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Schenk, M.",
+   "party": "FVD",
+   "position": "for"
+  },
+  {
+   "name": "Ergin, D.A.",
+   "party": "DENK",
+   "position": "against"
+  },
+  {
+   "name": "Ark van, A.F.J.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Dijck van, A.P.C. (Tony)",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Lee van der, T.M.T.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Clemminck, D.R.F.",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Abassi el, I.",
+   "party": "DENK",
+   "position": "against"
+  },
+  {
+   "name": "Dijk van, D.J.H. (Diederik)",
+   "party": "SGP",
+   "position": "against"
+  },
+  {
+   "name": "Oualhadj, A.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Markuszower, G.",
+   "party": "Groep Markuszower",
+   "position": "for"
+  },
+  {
+   "name": "Koorevaar, J.C.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Mutluer, S.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Müller, A.S.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Oosterhout van, A.S.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Sneller, J.C.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Moinat, N.",
+   "party": "Groep Markuszower",
+   "position": "for"
+  },
+  {
+   "name": "Bamenga, P.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Plas van der, C.A.M.",
+   "party": "BBB",
+   "position": "against"
+  },
+  {
+   "name": "Kröger, S.C.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Kisteman, A.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Vervuurt, M.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Kort de, A.H.J.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Vondeling, M.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Ceder, D.G.M.",
+   "party": "ChristenUnie",
+   "position": "against"
+  },
+  {
+   "name": "Groot de, P.C. (Peter)",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Hollander den, R.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Dassen, L.A.J.M.",
+   "party": "Volt",
+   "position": "against"
+  },
+  {
+   "name": "Meijeren van, G.F.C.",
+   "party": "FVD",
+   "position": "for"
+  },
+  {
+   "name": "Eerdmans, B.J.",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Coenradie, I.",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Meulenkamp, W.J.H.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Flach, A.J.",
+   "party": "SGP",
+   "position": "against"
+  },
+  {
+   "name": "Dijk, J.P. (Jimmy)",
+   "party": "SP",
+   "position": "against"
+  },
+  {
+   "name": "Stultiens, L.C.J.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Dekker, R.J.",
+   "party": "FVD",
+   "position": "for"
+  },
+  {
+   "name": "Paternotte, J.M.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Biekman, A.N.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Boon, M.C.H.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Dijk van, I. (Inge)",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Wendel, H.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Martens-America, C.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Neijenhuis, S.J.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Mooiman, J.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Verkuijlen, R.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Podt, A.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Vellinga-Beemsterboer, M.C.A.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Grinwis, P.A.",
+   "party": "ChristenUnie",
+   "position": "against"
+  },
+  {
+   "name": "Moorman, M.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Bühler, J.G.L.M.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Kathmann, B.C.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Tijmstra, E.S.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Hoogeveen, M.P.",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Biyati Al, I.",
+   "party": "FVD",
+   "position": "for"
+  },
+  {
+   "name": "Vlottes, E.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Huizenga, R.A.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Boujdaini el, S.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Mathlouti, M.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Meetelen van, R.F.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Bromet, L.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Zalinyan, A.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Brenk van, C.M.",
+   "party": "50PLUS",
+   "position": "against"
+  },
+  {
+   "name": "Russcher, T.K.",
+   "party": "FVD",
+   "position": "for"
+  },
+  {
+   "name": "Bikkers, B.T.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Prickaertz, E.C.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Stöteler, T.S.M.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Boomsma, D.T. (Diederik)",
+   "party": "JA21",
+   "position": "against"
+  },
+  {
+   "name": "Bosma, M. (Martin)",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Belhirch, F.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Houwelingen van, P.",
+   "party": "FVD",
+   "position": "for"
+  },
+  {
+   "name": "Dijk, H.L.O. (Heera)",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Heutink, H.D.",
+   "party": "Groep Markuszower",
+   "position": "for"
+  },
+  {
+   "name": "Maeijer, V.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Bolhuis, W.D.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Faber, M.H.M.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Stoffer, C.",
+   "party": "SGP",
+   "position": "against"
+  },
+  {
+   "name": "Wilders, G.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Baarle van, S.R.T.",
+   "party": "DENK",
+   "position": "against"
+  },
+  {
+   "name": "Piri, K.P.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Wiersma, F.M.",
+   "party": "BBB",
+   "position": "against"
+  },
+  {
+   "name": "Keijzer, M.C.G.",
+   "party": "Lid Keijzer",
+   "position": "for"
+  },
+  {
+   "name": "Leijen van, R.M.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Lohman, J.B.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Teunissen, C. (Christine)",
+   "party": "PvdD",
+   "position": "against"
+  },
+  {
+   "name": "Beckerman, S.M.",
+   "party": "SP",
+   "position": "against"
+  },
+  {
+   "name": "Nobel, J.N.J.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Westerveld, E.M.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Schutz, B.A.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Lammers, A.N.",
+   "party": "Groep Markuszower",
+   "position": "for"
+  },
+  {
+   "name": "Raijer, A.J.",
+   "party": "PVV",
+   "position": "for"
+  },
+  {
+   "name": "Beer de, M.E.E.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Ellian, U.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Dobbe, S.E.M.",
+   "party": "SP",
+   "position": "against"
+  },
+  {
+   "name": "Campen van, A.A.H.",
+   "party": "VVD",
+   "position": "against"
+  },
+  {
+   "name": "Vliegenthart, L.",
+   "party": "PRO",
+   "position": "against"
+  },
+  {
+   "name": "Paulusma, W.",
+   "party": "D66",
+   "position": "against"
+  },
+  {
+   "name": "Armut, E.",
+   "party": "CDA",
+   "position": "against"
+  },
+  {
+   "name": "Steen, H.S.",
+   "party": "CDA",
+   "position": "against"
+  }
+ ],
+ "source": 0,
+ "sources": [
+  {
+   "title": "Stemming 2026Z24736: Motie van de leden Vlottes en Wilders over het vertrouwen in het kabinet opzeggen ",
+   "publisher": "Tweede Kamer der Staten-Generaal",
+   "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z24736&did=2026D57055",
+   "identifier": "Besluit(b4da7d15-c494-4e53-91c4-c90bb5babf25)",
+   "date": "2026-11-12",
+   "retrieved_at": "2026-12-09T20:30:55Z",
+   "licence": "CC0 1.0"
+  },
+  {
+   "title": "Wijziging van enkele belastingwetten en enige andere wetten (Belastingplan 2027); Motie; Motie van de leden Vlottes en Wilders over het vertrouwen in het kabinet opzeggen",
+   "publisher": "Tweede Kamer der Staten-Generaal",
+   "url": "https://zoek.officielebekendmakingen.nl/kst-37022-53.html",
+   "identifier": "kst-37022-53",
+   "date": "2026-11-10",
+   "retrieved_at": "2026-12-09T20:30:55Z",
+   "licence": "CC0 1.0"
+  }
+ ]
+}

@@ -26,6 +26,8 @@ from govbot.core.log import log
 MAX_TOOL_CALLS = 8
 # shortcut: a long result (a whole law's table of contents) is cut, not paged; page it if answers need more
 MAX_RESULT_CHARS = 20_000
+MAX_CHARTS = 3  # vote charts under one answer
+VOTE_POSITIONS = ("for", "against", "not_participating")
 DECLINE = "DECLINE"
 LAST_TURN = (
     "You have used all tool calls. Answer the visitor now from the tool results above, with "
@@ -153,6 +155,70 @@ def finish(
         offer = MESSAGES["offer"][language].format(n=files[0]["n"])
         checked = f"{checked}\n\n{offer}"
     return checked, cited, dropped, removed
+
+
+def chart_vote(vote: dict) -> dict:
+    """A vote from get_vote or search_votes as the website's chart draws it: the totals and,
+    from get_vote, the for, against and not participating per group, a roll call counted from
+    the members' votes."""
+    groups: dict[str, dict[str, int]] = {}
+    if vote.get("method") == "by_member":
+        counted = [(m["party"], m["position"], 1) for m in vote.get("members", [])]
+    else:
+        counted = [
+            (p["party"], p["position"], p["seats"]) for p in vote.get("parties", [])
+        ]
+    for party, position, n in counted:
+        group = groups.setdefault(party, dict.fromkeys(VOTE_POSITIONS, 0))
+        if position in group:
+            group[position] += n
+    totals = vote.get("totals") or vote
+    return {
+        "source": vote["source"],
+        "title": (vote.get("case") or {}).get("title", "").strip(),
+        "date": vote.get("date", ""),
+        "outcome": vote.get("outcome", ""),
+        **{p: totals.get(p, 0) for p in VOTE_POSITIONS},
+        "parties": [{"party": party} | group for party, group in groups.items()],
+    }
+
+
+def cited_votes(
+    calls: list[dict], numbered: dict[int, dict], cited: list[dict]
+) -> list[dict]:
+    """The votes behind the cited sources, in order of citation, at most MAX_CHARTS; a vote
+    get_vote returned wins over the same vote in search_votes, which has no groups.
+
+    The tool results number the sources as `numbered` does; check() renumbered the cited ones,
+    so a vote reaches its new number through its source's url and identifier, and carries it.
+    A get_vote result counts as cited through any source it lists (its record or the motion
+    paper, which search_votes gives as the vote's source), under the first cited of them."""
+    new = {(s["url"], s.get("identifier", "")): s["n"] for s in cited}
+
+    def renumbered(old: object) -> int | None:
+        source = numbered.get(old)
+        return source and new.get((source["url"], source.get("identifier", "")))
+
+    found: dict[str, dict] = {}
+    for call in calls:
+        if call["tool"] not in ("get_vote", "search_votes"):
+            continue
+        try:
+            result = json.loads(call["result"])
+        except ValueError:  # a failed call is a plain message
+            continue
+        for vote in result.get("results", [result]):
+            olds = [vote.get("source")]
+            if call["tool"] == "get_vote":
+                olds += [s.get("n") for s in result.get("sources", [])]
+            n = min(filter(None, map(renumbered, olds)), default=None)
+            if (
+                "vote_id" in vote
+                and n
+                and (call["tool"] == "get_vote" or vote["vote_id"] not in found)
+            ):
+                found[vote["vote_id"]] = chart_vote(vote) | {"source": n}
+    return sorted(found.values(), key=lambda v: v["source"])[:MAX_CHARTS]
 
 
 async def answer(
@@ -349,5 +415,9 @@ async def answer(
     )
     for piece in re.findall(r"\S+\s*", checked):
         yield {"type": "text", "text": piece}
-    yield {"type": "sources", "sources": cited}
+    yield {
+        "type": "sources",
+        "sources": cited,
+        "votes": cited_votes(trace["tool_calls"], numbering.sources, cited),
+    }
     yield {"type": "done", "request_id": request_id}
