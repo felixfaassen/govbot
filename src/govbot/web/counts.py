@@ -239,13 +239,18 @@ def figure(c: dict, lang: str) -> dict:
     key = "over_time_party" if view == "over_time" and party else view
     # a chart of one party notes only the changes in that party's line, back through its
     # earlier names; the other charts show every party
+    # (the server matches a party name in any case and counts it under its newest name)
     changes = c["changes"]
     if key == "over_time_party":
-        line = {party}
-        for ch in sorted(changes, key=lambda ch: ch["date"], reverse=True):
-            if ch["party"] in line:
-                line.update(ch["previous"])
-        changes = [ch for ch in changes if ch["party"] in line]
+        line = {party.casefold()}
+        by_date = sorted(changes, key=lambda ch: ch["date"])
+        for ch in by_date:
+            if line & {p.casefold() for p in ch["previous"]}:
+                line.add(ch["party"].casefold())
+        for ch in reversed(by_date):
+            if ch["party"].casefold() in line:
+                line.update(p.casefold() for p in ch["previous"])
+        changes = [ch for ch in changes if ch["party"].casefold() in line]
     title = w["title"][key].format(party=party, unit=w["unit"].get(unit, ""))
 
     n = c["counted"]

@@ -872,3 +872,11 @@ def test_a_chart_of_one_party_notes_only_its_own_line_changes(client):
     shown = figure(count, "nl")
     assert len(shown["notes"]) == 1 and "PRO volgt GroenLinks-PvdA" in shown["notes"][0]
     assert [c["label"] for c in shown["columns"] if c["change"]] == ["2026-06"]
+    # the server takes any case and counts an older name under its newest line
+    for asked in ("pro", "GroenLinks-PvdA"):
+        count["selection"]["party"] = asked
+        assert figure(count, "nl")["notes"] == shown["notes"], asked
+    # from GL, the yearly line walks forward to GroenLinks-PvdA and PRO and back to PvdA
+    [years] = clean_counts(fake_agent.count_event("over_time")["counts"])
+    years["selection"]["party"] = "gl"
+    assert len(figure(years, "nl")["notes"]) == 2

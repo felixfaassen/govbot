@@ -70,9 +70,10 @@
     </div>
   </details>
   {% if count.votes %}
+  {% set list_title = (t.count_list if count.votes | length == count.counted else t.count_list_newest).format(n=count.votes | length, counted=count.counted) %}
   <details>
-    <summary>{{ (t.count_list if count.votes | length == count.counted else t.count_list_newest).format(n=count.votes | length, counted=count.counted) }}</summary>
-    <div class="table" role="region" tabindex="0" aria-label="{{ (t.count_list if count.votes | length == count.counted else t.count_list_newest).format(n=count.votes | length, counted=count.counted) }}">
+    <summary>{{ list_title }}</summary>
+    <div class="table" role="region" tabindex="0" aria-label="{{ list_title }}">
       <table>
         <thead><tr><th scope="col">{{ t.count_date }}</th><th scope="col">{{ t.count_case }}</th><th scope="col">{{ t.count_subject }}</th><th scope="col">{{ t.count_outcome }}</th><th scope="col" class="num">{{ t.vote_for }}</th><th scope="col" class="num">{{ t.vote_against }}</th></tr></thead>
         <tbody>
