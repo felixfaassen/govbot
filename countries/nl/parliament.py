@@ -22,8 +22,9 @@ from countries.nl.parliament_xml import (
 )
 from govbot.core.adapters import Change
 from govbot.core.config import CountryConfig
-from govbot.core.errors import InvalidInput, NotFound, SourceError
+from govbot.core.errors import InvalidInput, NotFound, SourceError, SourceUnavailable
 from govbot.core.http import Response, SourceClient
+from govbot.core.log import log
 from govbot.core.sources import Sources, make_source
 
 ODATA = "https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0"
@@ -307,6 +308,15 @@ class Adapter:
             rows += data["value"]
         return rows
 
+    async def _published_or_none(self, ids: list[str]) -> dict[str, dict[str, str]]:
+        """_published for results that fall back to the OData record as their source: an
+        outage of the publications source then costs the link to the paper, not the answer."""
+        try:
+            return await self._published(ids)
+        except (SourceUnavailable, SourceError) as e:
+            log("warning", "published_unavailable", detail=str(e))
+            return {}
+
     async def _published(self, ids: list[str]) -> dict[str, dict[str, str]]:
         """Of these kst-ids, those published on officiële bekendmakingen, with the url of
         their XML and their date."""
@@ -559,7 +569,7 @@ class Adapter:
                 "$expand": "Kamerstukdossier($select=Nummer,Toevoeging)",
             },
         )
-        published = await self._published([paper_id(r) for r in rows])
+        published = await self._published_or_none([paper_id(r) for r in rows])
         sources = Sources()
         results = []
         for r in rows:
@@ -814,7 +824,7 @@ class Adapter:
             },
         )
         papers = {r["Id"]: self._case_paper(r.get("Zaak") or []) for r in rows}
-        published = await self._published(list(papers.values()))
+        published = await self._published_or_none(list(papers.values()))
         sources = Sources()
         results = []
         for r in rows:
@@ -872,7 +882,7 @@ class Adapter:
             },
         )
         papers = {r["Id"]: self._case_paper(r.get("Zaak") or []) for r in rows}
-        published = await self._published(list(papers.values()))
+        published = await self._published_or_none(list(papers.values()))
         sources = Sources()
         results = []
         for r in rows:
@@ -921,7 +931,7 @@ class Adapter:
         day = self._decision_date(r)
         method, parties, members = self._positions(r)
         kst = self._case_paper(r.get("Zaak") or [])
-        published = await self._published([kst])
+        published = await self._published_or_none([kst])
         sources = Sources()
         main = sources.add(self._vote_record(r, day, response))
         if kst in published:

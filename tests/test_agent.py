@@ -112,7 +112,7 @@ def text(events) -> str:
 
 def test_answer_cites_numbered_sources():
     model = fake(
-        tool_call("search_laws", {"query": "persoonlijke levenssfeer"}),
+        tool_call("search_laws", {"query": "persoonlijke levenssfeer", "type": None}),
         {
             "content": "Artikel 11 gaat over het lichaam [2]. Artikel 10 over privacy [1][7]."
         },

@@ -1016,6 +1016,9 @@ Mapping of values:
   hold every word), then filter `Besluit` by those case ids: a word search on `Besluit` takes
   15 to 30 s at the source for two words or more. An HTTP 400 from the source becomes
   `invalid_input` with the advice to search with fewer words.
+- When the publications source (officiële bekendmakingen) fails, search results and `get_vote`
+  cite the OData record instead of the paper; `get_document` still fails, because its text comes
+  from that source.
 - Parliament searches return `total` as `null`: `$count` makes a `contains(...)` search exceed
   the request timeout. One extra row tells whether `next_offset` is set.
 

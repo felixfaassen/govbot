@@ -355,3 +355,42 @@ def test_vote_query_searches_cases_first_and_400_is_invalid_input():
     assert "Zaak" in result["sources"][0]["identifier"]
     with pytest.raises(InvalidInput):
         asyncio.run(adapter.search_votes({"party": "x"}))
+
+
+def test_search_falls_back_to_the_record_when_publications_fail():
+    besluit = {
+        "Id": "11111111-1111-1111-1111-111111111111",
+        "BesluitSoort": "Stemmen - verworpen",
+        "BesluitTekst": "Verworpen.",
+        "StemmingsSoort": None,
+        "GewijzigdOp": "2026-12-08T12:00:00Z",
+        "Agendapunt": {"Id": "a", "Activiteit": {"Datum": "2026-12-08T10:00:00"}},
+        "Zaak": [
+            {
+                "Id": "z",
+                "Nummer": "2026Z00001",
+                "Soort": "Motie",
+                "Titel": "Motie over iets",
+                "Onderwerp": "Motie over iets",
+                "Document": [
+                    {
+                        "Id": "d",
+                        "Soort": "Motie",
+                        "Volgnummer": 7,
+                        "Datum": "2026-12-01T00:00:00",
+                        "Kamerstukdossier": [{"Nummer": 37020, "Toevoeging": "XV"}],
+                    }
+                ],
+            }
+        ],
+    }
+
+    def answer(request):
+        if request.url.host != "gegevensmagazijn.tweedekamer.nl":
+            return httpx.Response(500)  # the publications source is down
+        return httpx.Response(200, json={"value": [besluit]})
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    result = asyncio.run(adapter.search_decisions({"case_number": "2026Z00001"}))
+    assert [r["decision_id"] for r in result["results"]] == [besluit["Id"]]
+    assert result["sources"][0]["identifier"] == f"Besluit({besluit['Id']})"

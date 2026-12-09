@@ -227,6 +227,10 @@ async def answer(
                     args = json.loads(call["function"].get("arguments") or "{}")
                 except ValueError:
                     args = None
+                if isinstance(
+                    args, dict
+                ):  # gpt-oss sends null for arguments it leaves out
+                    args = {k: v for k, v in args.items() if v is not None}
                 if name not in clients or not isinstance(args, dict):
                     content = (
                         f"Error in {name}: unknown tool or arguments that are not a "
