@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "results",
+    "total",
+    "next_offset",
+    "sources"
+  ],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "act",
+          "measure_id",
+          "title",
+          "publication",
+          "date",
+          "law_id",
+          "law_title",
+          "source",
+          "publication_source"
+        ],
+        "properties": {
+          "act": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "law_id",
+              "title"
+            ],
+            "properties": {
+              "law_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "description": "The EU act the measure implements"
+          },
+          "measure_id": {
+            "type": "string",
+            "description": "Id of the notified national measure"
+          },
+          "title": {
+            "type": "string",
+            "description": "Title of the measure as notified"
+          },
+          "publication": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Id of the national publication, such as stb-2023-29"
+          },
+          "date": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Date of the national publication"
+          },
+          "law_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Law in force that the measure made or amended, as the member state's laws server gives it; null when unresolved"
+          },
+          "law_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/$defs/source_ref"
+          },
+          "publication_source": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/source_ref"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The national publication"
+          }
+        }
+      }
+    },
+    "total": {
+      "$ref": "#/$defs/total"
+    },
+    "next_offset": {
+      "$ref": "#/$defs/next_offset"
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "identifier",
+        "date",
+        "retrieved_at",
+        "licence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title a reader recognises, in the source language"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organisation that publishes the source"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Page a person can open in a browser"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the document or the version"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server fetched the data, UTC"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Licence of the data, such as CC0 1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "source_ref": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index into sources"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "total": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "next_offset": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    }
+  }
+}

@@ -479,3 +479,23 @@ def test_report_page_for_past_plenary_and_otherwise_the_debate():
     committee = plenary | {"Soort": "Commissie", "VergaderingNummer": 0}
     assert adapter._report_page(committee, "2026A1") == activity_page(False, "2026A1")
     assert adapter._report_page(committee, "") is None
+
+
+def test_search_votes_abstain_matches_no_house_vote():
+    """The House records no abstentions: position abstain filters on an empty Soort and the
+    search returns an empty page, where it once raised a KeyError."""
+    adapter = make_adapter("nl", httpx.MockTransport(lambda r: httpx.Response(500)))
+    filters = []
+
+    async def party_ids(party):
+        return ["'id-x'"]
+
+    async def search(entity, given, args, orderby, **detail):
+        filters.extend(given)
+        return [], False, None
+
+    adapter._party_ids, adapter._search = party_ids, search
+    page = asyncio.run(adapter.search_votes({"party": "X", "position": "abstain"}))
+    assert any("s/Soort eq ''" in f for f in filters), filters
+    assert page["results"] == [] and page["next_offset"] is None
+    assert len(page["sources"]) == 1

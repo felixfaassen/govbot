@@ -1647,7 +1647,8 @@ class Adapter:
             ids = await self._party_ids(args["party"])
             match = f"s/Fractie_Id in ({','.join(ids)})"
             if args.get("position"):
-                soort = {v: k for k, v in POSITIONS.items()}[args["position"]]
+                # the chamber records no abstentions: "abstain" matches no vote
+                soort = {v: k for k, v in POSITIONS.items()}.get(args["position"], "")
                 match = f"({match}) and s/Soort eq {quote(soort)}"
             filters.append(f"Stemming/any(s:s/Verwijderd eq false and ({match}))")
         rows, more, response = await self._search(
