@@ -64,7 +64,7 @@ Both servers follow these rules for every tool.
 - **Transports.** Each server runs over stdio (`govbot-laws --country nl`) or over streamable HTTP
   in stateless mode (`govbot-laws --country nl --http --port 8001`). The website host exposes the
   HTTP servers publicly at the paths `/mcp/laws` and `/mcp/parliament`, without an account and with
-  a per-client rate limit.
+  a rate limit sized for individual use (see "Public endpoints and self-hosting").
 - **One country per process.** `--country` picks the country pack. A server process serves one
   country.
 - **Structured output.** Every tool declares an `inputSchema` and an `outputSchema`. A successful
@@ -1172,7 +1172,7 @@ request.
 - Each answer shows its footnotes with title, publisher, date and a link per source.
 - Conversations live in the visitor's browser and in the request; the server stores none. Logs
   hold a request id, tool names, durations and error codes, not the question.
-- A per-visitor limit (hashed IP, in memory) caps questions per hour; the public MCP paths share it.
+- A per-visitor limit (hashed IP, in memory) caps questions per hour.
 - Errors reach the visitor in plain language with the reference id.
 - The facts page and the home page read `facts.sqlite`.
 
@@ -1194,7 +1194,8 @@ request.
 
 ### Other MCP clients
 
-Any MCP client can use the servers.
+Any MCP client can use the servers. A person using their own AI assistant can connect to the
+public endpoints; a product or service that builds the servers in hosts them itself.
 
 - **Local, over stdio**, after `pip install govbot`:
 
@@ -1210,8 +1211,49 @@ Any MCP client can use the servers.
   The laws server needs a built index (`govbot-laws-index --country nl build`); without it,
   `search_laws` returns `internal` and the other laws tools keep working from the XML repository.
 
-- **Hosted, over streamable HTTP**: the paths `/mcp/laws` and `/mcp/parliament` on the Govbot
-  website, without an account, within the per-client rate limit.
+- **Public, over streamable HTTP**: the paths `/mcp/laws` and `/mcp/parliament` on the Govbot
+  website, without an account, within the limit below.
+
+#### Public endpoints and self-hosting
+
+The public endpoints serve individual use by citizens and journalists. A product or service that
+builds Govbot in runs its own copy.
+
+**Limit.** Per client (hashed IP, in memory, per process), counted in tool calls:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `GOVBOT_PUBLIC_LIMIT_HOUR` | 60 | Tool calls per client per hour |
+| `GOVBOT_PUBLIC_LIMIT_DAY` | 300 | Tool calls per client per day |
+
+The limit applies only when a server runs with `--public`, as the Govbot website runs them; a
+self-hosted server has no limit unless it sets these. `tools/list` and `initialize` do not count.
+
+**Over the limit** the HTTP layer answers before MCP handles the request:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: <seconds until the hour or day window frees a call>
+Content-Type: application/json
+
+{"error": "rate_limited",
+ "message": "The public Govbot endpoints are for individual use. To build Govbot into a product or service, host the servers yourself.",
+ "self_hosting": "/developers/self-hosting"}
+```
+
+`self_hosting` is the path of the self-hosting guide on the For developers page of the website,
+which repeats the steps below.
+
+**Self-hosting.** An integrator runs the same servers, from either:
+
+- the Python package: `pip install govbot`, then `govbot-laws --country nl --http --port 8001`
+  and `govbot-parliament --country nl --http --port 8002`;
+- the container image `ghcr.io/felixfaassen/govbot`, with the command `govbot-laws` or
+  `govbot-parliament` and the same arguments, and a volume on `/data` for the laws index.
+
+Before the first start, build the laws index with `govbot-laws-index --country nl build`, and run
+`govbot-laws-index --country nl refresh` daily (cron or a scheduled container). A self-hosted copy
+reaches the sources directly, under the same cache and one-request-per-host rules.
 
 The server `instructions` carry the citation rule, so a client that follows them cites the sources
 the same way the website does.
