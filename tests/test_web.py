@@ -1,10 +1,18 @@
 import json
+import re
 
 import pytest
 from starlette.testclient import TestClient
 
 from govbot.web import fake_agent
-from govbot.web.app import Limit, client_ip, make_app, parse_history
+from govbot.web.app import (
+    MAX_HISTORY_MESSAGES,
+    Limit,
+    client_ip,
+    load_agent,
+    make_app,
+    parse_history,
+)
 
 QUESTION = "Wat zegt de Grondwet over mijn geheime vraag?"
 
@@ -74,7 +82,7 @@ def test_sse_stream(client):
     kinds = [kind for kind, _ in events]
     assert kinds[0] == "status" and kinds[-1] == "html" and "text" in kinds
     final = events[-1][1]
-    assert 'id="s1-1"' in final["html"]
+    assert re.search(r'id="s\w+-1"', final["html"])
     assert "[1]" not in final["plain"]
     history = json.loads(final["history"])
     assert [m["role"] for m in history] == ["user", "assistant"]
@@ -176,3 +184,65 @@ def test_client_ip_rule():
     direct = FakeRequest("9.9.9.9", "1.2.3.4")
     assert client_ip(direct, trusted) == "9.9.9.9"
     assert client_ip(via_proxy, []) == "10.0.0.2"
+
+
+def stream_turn(client, question, history="[]"):
+    response = client.post(
+        "/nl/chat",
+        data={"q": question, "history": history},
+        headers={"accept": "text/event-stream"},
+    )
+    return events_of(response.text)[-1][1]
+
+
+def test_streamed_turns_get_ids_that_never_repeat():
+    calls = []
+
+    async def flaky(messages, language):
+        calls.append(1)
+        if len(calls) == 1:
+            yield {
+                "type": "error",
+                "code": "internal",
+                "message": "m",
+                "request_id": "r",
+            }
+            return
+        async for event in fake_agent.answer(messages, language):
+            yield event
+
+    client = TestClient(make_app(agent=flaky))
+    failed = stream_turn(client, "first")
+    answered = stream_turn(client, "second", failed["history"])
+    ids = [re.search(r'id="(q[^"]+)"', turn["html"])[1] for turn in (failed, answered)]
+    assert ids[0] != ids[1]
+    assert re.search(r'href="#s(\w+)-1"', answered["html"])[1] == ids[1][1:]
+
+
+def test_long_chat_keeps_its_newest_turns(client):
+    history = []
+    for i in range(MAX_HISTORY_MESSAGES // 2):
+        history += [
+            {"role": "user", "content": f"q{i}"},
+            {"role": "assistant", "content": f"a{i}", "sources": []},
+        ]
+    big = make_app(agent=fake_agent.answer, limit_per_hour=100)
+    final = stream_turn(TestClient(big), "newest", json.dumps(history))
+    kept = json.loads(final["history"])
+    assert len(kept) == MAX_HISTORY_MESSAGES
+    assert kept[0]["content"] == "q1" and kept[-2]["content"] == "newest"
+    assert parse_history(final["history"]) != []
+
+
+def test_unknown_agent_stops_with_one_clear_line(monkeypatch):
+    monkeypatch.setenv("GOVBOT_AGENT", "govbot.web.text:answer")
+    with pytest.raises(SystemExit) as stop:
+        load_agent()
+    assert "GOVBOT_AGENT=govbot.web.text:answer" in str(stop.value)
+    assert "govbot.web.fake_agent:answer" in str(stop.value)
+
+
+def test_language_without_slash_redirects_relatively(client):
+    response = client.get("/en", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/en/"

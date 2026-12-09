@@ -17,7 +17,6 @@
   const input = form.querySelector("#question");
   let busy = false;
   const announce = document.getElementById("announce");
-  let turns = main.querySelectorAll("article.turn").length;
 
   function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -27,11 +26,11 @@
   }
 
   function pendingTurn(q) {
-    turns += 1;
+    const id = "q-pending-" + Date.now();
     const article = el("article", "turn");
-    article.setAttribute("aria-labelledby", "q" + turns);
+    article.setAttribute("aria-labelledby", id);
     const h2 = el("h2", "visually-hidden", form.dataset.question + ": " + q);
-    h2.id = "q" + turns;
+    h2.id = id;
     const you = el("div", "msg from-you");
     const youAvatar = el("span", "avatar you");
     youAvatar.setAttribute("aria-hidden", "true");

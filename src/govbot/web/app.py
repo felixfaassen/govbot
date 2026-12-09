@@ -149,7 +149,7 @@ def turns_of(history: list[dict]) -> list[dict]:
     ]
 
 
-def footnoted(text: str, sources: list[dict], turn: int, lang: str) -> Markup:
+def footnoted(text: str, sources: list[dict], turn: int | str, lang: str) -> Markup:
     """Answer text as paragraphs, with each [n] marker a link to its footnote."""
     numbers = {s["n"] for s in sources}
     label = TEXT[lang]["source"]
@@ -183,7 +183,13 @@ def load_agent() -> Callable[..., AsyncIterator[dict]]:
     module, _, attr = os.environ.get("GOVBOT_AGENT", "govbot.agent:answer").partition(
         ":"
     )
-    return getattr(importlib.import_module(module), attr)
+    try:
+        return getattr(importlib.import_module(module), attr)
+    except (ImportError, AttributeError):
+        raise SystemExit(
+            f"govbot-web: GOVBOT_AGENT={module}:{attr} has no such agent; set "
+            "GOVBOT_AGENT=govbot.web.fake_agent:answer to run without a language model"
+        ) from None
 
 
 def error_event(code: str, lang: str, key: str) -> dict:
@@ -249,13 +255,17 @@ def apply(turn: dict, event: dict) -> None:
 
 
 def extended(history: list[dict], turn: dict) -> list[dict]:
-    """The conversation with this turn added; a failed turn stays out of it."""
+    """The conversation with this turn added, its oldest turns dropped past the cap; a failed
+    turn stays out of it."""
     if turn["error"]:
         return history
-    return history + [
-        {"role": "user", "content": turn["question"]},
-        {"role": "assistant", "content": turn["text"], "sources": turn["sources"]},
-    ]
+    return (
+        history
+        + [
+            {"role": "user", "content": turn["question"]},
+            {"role": "assistant", "content": turn["text"], "sources": turn["sources"]},
+        ]
+    )[-MAX_HISTORY_MESSAGES:]
 
 
 def sse(kind: str, data: dict) -> str:
@@ -291,7 +301,6 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     def page(name: str, lang: str, status: int = 200, **context) -> HTMLResponse:
         html = env.get_template(f"{name}.html").render(
             lang=lang,
-            other="en" if lang == "nl" else "nl",
             t=TEXT[lang],
             page=name,
             **context,
@@ -358,7 +367,6 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
             )
 
         turn = new_turn(question)
-        number = len(history) // 2 + 1
 
         if not streaming:
             async for event in events:
@@ -376,7 +384,12 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
                 if event.get("type") in ("status", "text", "error"):
                     yield sse(event["type"], event)
             html = env.get_template("_turn.html").render(
-                lang=lang, t=TEXT[lang], turn=turn, number=number
+                # the page may hold turns the history left out, so a streamed turn's ids
+                # (q<id>, s<id>-<n>) come from a value that cannot repeat
+                lang=lang,
+                t=TEXT[lang],
+                turn=turn,
+                number=uuid.uuid4().hex[:8],
             )
             spoken = turn["error"]["message"] if turn["error"] else plain(turn["text"])
             yield sse(
@@ -397,6 +410,13 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     routes = [
         Route("/", root),
         Route("/developers/self-hosting", self_hosting),
+        # a relative redirect, so the browser keeps https behind the proxy
+        Route(
+            "/{lang}",
+            lambda request: RedirectResponse(
+                f"/{request.path_params['lang']}/", status_code=302
+            ),
+        ),
         Mount("/static", StaticFiles(directory=design_dir()), name="design"),
         Mount("/assets", StaticFiles(directory=HERE / "static"), name="assets"),
         Route("/{lang}/", home),
