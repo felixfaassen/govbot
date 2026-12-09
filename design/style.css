@@ -148,19 +148,26 @@ section.rebrave-band .wrap { display: grid; gap: var(--space-4); }
 .sponsor-slot { display: grid; justify-items: start; gap: var(--space-3); border: 2px dashed var(--gov-line-strong); border-radius: var(--radius); padding: var(--space-5); }
 
 /* Chat */
-.chat { max-width: 52rem; margin-inline: auto; padding: var(--space-5) clamp(1.25rem, 4vw, 3rem) var(--space-6); display: grid; gap: var(--space-5); }
-.turn { display: grid; gap: var(--space-3); }
+.chat { max-width: 58rem; margin-inline: auto; padding: var(--space-5) clamp(1.25rem, 4vw, 3rem) var(--space-6); display: grid; gap: var(--space-5); }
+.turn { display: grid; gap: var(--space-4); }
+/* A conversation: Govbot with its avatar on the left, you on the right */
+.msg { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.msg.from-you { grid-template-columns: minmax(0, 1fr) auto; }
+.msg.from-you .avatar { order: 2; }
+.avatar { width: 3rem; height: 3rem; flex: none; background: center / contain no-repeat; }
+.avatar.govbot { background-image: url("favicon.svg"); }
+.avatar.you { background-image: url("img/avatar-you.svg"); }
+.who { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--gov-ink-soft); }
 .question {
   justify-self: end; max-width: 85%; background: var(--gov-ink); color: #fff; font-weight: 500;
-  padding: var(--space-3) var(--space-4); border-radius: var(--radius) var(--radius) 0.25rem var(--radius);
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius) 0.25rem var(--radius) var(--radius);
 }
+.question .who { color: #c9c9cf; font-weight: 400; margin-bottom: 0.25rem; }
 .answer {
-  background: var(--gov-surface); border: 1px solid var(--gov-line); border-left: 5px solid var(--gov-accent);
-  border-radius: var(--radius); padding: var(--space-4); display: grid; gap: var(--space-3);
+  background: var(--gov-surface); border: 1px solid var(--gov-line);
+  border-radius: 0.25rem var(--radius) var(--radius) var(--radius); padding: var(--space-4); display: grid; gap: var(--space-3);
 }
-.answer .who { display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--gov-ink-soft); }
-/* Mini avatar: the logo mark */
-.answer .who::before { content: ""; width: 1.5rem; height: 1.5rem; background: url("favicon.svg") center / contain no-repeat; }
+@media (max-width: 40rem) { .avatar { width: 2.25rem; height: 2.25rem; } .msg { gap: var(--space-2); } .question { max-width: 100%; } }
 .answer sup a { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; text-decoration: none; padding: 0.05em 0.4em; border-radius: 0.3em; background: var(--gov-accent-soft); }
 .sources { border-top: 1px solid var(--gov-line); padding-top: var(--space-3); }
 .sources h2, .sources h3 { font-size: var(--text-sm); font-family: var(--font-mono); font-weight: 400; color: var(--gov-ink-soft); margin-bottom: var(--space-3); }
@@ -169,8 +176,8 @@ section.rebrave-band .wrap { display: grid; gap: var(--space-4); }
 .sources .src-title { font-weight: 700; display: block; }
 .sources .button { padding: 0.35rem 0.95rem; font-size: var(--text-sm); margin-top: var(--space-2); }
 .composer { background: var(--gov-band); padding-block: var(--space-4); }
-.composer .ask { margin-inline: auto; max-width: 52rem; padding-inline: clamp(1.25rem, 4vw, 3rem); }
-.composer p { max-width: 52rem; margin: var(--space-2) auto 0; padding-inline: clamp(1.25rem, 4vw, 3rem); font-size: var(--text-sm); color: var(--gov-ink-soft); }
+.composer .ask { margin-inline: auto; max-width: 58rem; padding-inline: clamp(1.25rem, 4vw, 3rem); }
+.composer p { max-width: 58rem; margin: var(--space-2) auto 0; padding-inline: clamp(1.25rem, 4vw, 3rem); font-size: var(--text-sm); color: var(--gov-ink-soft); }
 
 /* Chart */
 figure { margin: 0; }

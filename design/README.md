@@ -47,7 +47,7 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 
 ## What Govbot does with it
 
-Nine review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
+Eleven review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
 cards, pill buttons, amber accents). Round 2 went to a museum and modern-art style after Decidim
 (gallery white, ultramarine, an abstract artwork, wall labels). Round 3, this version, mixes the
 two: friendly to use, with taste.
@@ -110,6 +110,10 @@ Round 7, after round 6 asked for a sponsors page in the style of omarchy.org:
   Rebrave line on the grey band `#eeebe3`: "Sponsored and hosted by" in black ink and the official Rebrave
   wordmark SVG, unchanged, in Rebrave Dark Blue `#303841`. It links to the sponsors page; on the
   sponsors page the same band is the sponsor section. No payoff, no lockup, no teal. Round 10 renamed "incubated by" to "sponsored by": Rebrave sponsors and hosts Govbot.
+- Round 11 made the chat a conversation: each message sits in a row with an avatar, Govbot
+  (the logo mark) on the left and you on the right ([img/avatar-you.svg](img/avatar-you.svg), a
+  person in amber on black). The avatars are decorative; the "Govbot" and "You" labels in the
+  bubbles carry the names.
 - Contrast on the grey band: ink text 15.8:1, wordmark 9.97:1, secondary text 6.49:1.
 
 | Token | Value | Role | Related to |
