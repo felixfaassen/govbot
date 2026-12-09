@@ -837,7 +837,9 @@ def test_vote_facts_show_their_chart_and_older_facts_none(site):
     assert page.count('<figure class="chart compact"') == 1
     assert "54 voor, 96 tegen." in page
     # compact: the totals bar shows, the groups' bars and table wait behind one disclosure
-    before, _, inside = page.partition("<summary>Bekijk per partij</summary>")
+    before, _, inside = page.partition('">Bekijk per partij</summary>')
+    # the fact names the motion in its headline: its chart has no caption
+    assert "<figcaption" not in page and "Meerderheid: meer dan 75 stemmen." in before
     assert "<span>Totaal</span>" in before and "<span>PVV</span>" not in before
     assert "<span>PVV</span>" in inside and "Bekijk de cijfers als tabel" not in page
     assert (
