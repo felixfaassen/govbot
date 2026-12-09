@@ -56,7 +56,8 @@ class SourceClient:
         """GET a URL. 2xx and 4xx come back as a Response; the adapter decides what a 404
         means. A connection error, timeout, 429 or 5xx after the retry raises
         SourceUnavailable."""
-        full = httpx.URL(url, params=params)
+        # params=None would drop a query already in url, such as a next-page link
+        full = httpx.URL(url, params=params) if params else httpx.URL(url)
         host = full.host
         store = self._caches.get(host) if cache else None
         key = str(full)

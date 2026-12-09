@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Activiteit(Id,Soort,Nummer,Onderwerp,Datum,Voortouwnaam)","value":[{"Id":"37c7946d-2947-4e5a-852b-0d03aa02d5d8","Soort":"Notaoverleg","Nummer":"2026A02983","Onderwerp":"Meerjarenprogramma Infrastructuur, Ruimte en Transport (MIRT)","Datum":"2026-12-07T10:00:00+01:00","Voortouwnaam":"vaste commissie voor Infrastructuur en Waterstaat"}]}

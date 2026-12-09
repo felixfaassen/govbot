@@ -60,3 +60,75 @@
   tool: search_laws
   args: { query: '"recht op bijstand"' }
   expect_in_results: { law_id: BWBR0015703 }
+
+# Parliament: ids taken from the Tweede Kamer open data on 2026-12-09.
+
+- server: parliament
+  tool: get_vote
+  args: { vote_id: 615100cc-3ca3-46fe-a102-fe420fe1ced5 }
+  expect: { outcome: rejected, method: by_party, case.number: 2026Z26127, totals.for: 54, totals.against: 96 }
+
+- server: parliament
+  tool: get_vote
+  args: { vote_id: b4da7d15-c494-4e53-91c4-c90bb5babf25 }
+  expect: { outcome: rejected, method: by_member, case.number: 2026Z24736, totals.for: 34, totals.against: 116 }
+
+- server: parliament
+  tool: search_votes
+  args: { case_number: 2026Z26127 }
+  expect_in_results: { vote_id: 615100cc-3ca3-46fe-a102-fe420fe1ced5 }
+
+- server: parliament
+  tool: search_votes
+  args: { date_from: "2026-12-08", date_to: "2026-12-08", party: PVV, position: for, limit: 50 }
+  expect_in_results: { case.number: 2026Z26127 }
+
+- server: parliament
+  tool: search_decisions
+  args: { case_number: 2026Z26127 }
+  expect_in_results: { outcome: postponed }
+
+- server: parliament
+  tool: search_decisions
+  args: { query: natuurdoelen, outcome: adopted, date_to: "2026-06-30" }
+  expect_in_results: { case.number: 2026Z08159 }
+
+- server: parliament
+  tool: search_documents
+  args: { dossier: 37020-J, type: motion, limit: 50 }
+  expect_in_results: { document_id: f33ef5b4-42a5-4d8c-a9c0-c5f5a6f6759f }
+
+- server: parliament
+  tool: search_documents
+  args: { query: natuurdoelen, date_from: "2026-11-24", date_to: "2026-11-24" }
+  expect_in_results: { dossier: 37020-J, number: "11" }
+
+- server: parliament
+  tool: get_document
+  args: { document_id: f33ef5b4-42a5-4d8c-a9c0-c5f5a6f6759f }
+  expect: { type: motion, dossier: 37020-J, number: "11", case.number: 2026Z26127 }
+
+- server: parliament
+  tool: search_debates
+  args: { query: MIRT, kind: committee, date_from: "2026-12-07", date_to: "2026-12-07" }
+  expect_in_results: { debate_id: 37c7946d-2947-4e5a-852b-0d03aa02d5d8 }
+
+- server: parliament
+  tool: search_debates
+  args: { query: Belastingplan, kind: plenary, date_from: "2026-11-12", date_to: "2026-11-12" }
+  expect_in_results: { report_id: "1609f035-ccb4-466f-996c-6de4ceba89a3:2026A08376" }
+
+- server: parliament
+  tool: get_report
+  args: { report_id: "1c5bbd67-0ecf-4049-bcdb-0c8dac3320e6:2026A02983" }
+  expect: { title: "Meerjarenprogramma Infrastructuur, Ruimte en Transport (MIRT)", date: "2026-12-07" }
+
+- server: parliament
+  tool: list_parties
+  args: { date: "2026-12-01" }
+  expect: { parties.0.abbreviation: D66, parties.0.seats: 26 }
+
+- server: parliament
+  tool: list_parties
+  args: { date: "2020-01-01" }
+  expect: { parties.0.abbreviation: VVD, parties.0.seats: 32 }

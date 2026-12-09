@@ -98,6 +98,51 @@ async def main():
 asyncio.run(main())
 ```
 
+## Run the parliament server
+
+The parliament server searches the documents, debates, decisions and votes of the Dutch House of
+Representatives (Tweede Kamer), with the vote of every party, each with a link to the paper on
+zoek.officielebekendmakingen.nl or to the open-data record of the Tweede Kamer. It needs no
+index.
+
+### With uv
+
+```sh
+uv sync
+uv run govbot-parliament --country nl                         # over stdio
+uv run govbot-parliament --country nl --http --port 8002      # over HTTP at http://localhost:8002/mcp
+```
+
+### With Docker Compose
+
+```sh
+docker compose build
+docker compose up parliament                     # http://localhost:8002/mcp
+```
+
+### Connect an MCP client
+
+Over HTTP, point the client at `http://localhost:8002/mcp`. Over stdio, use the same form as for
+the laws server with `govbot-parliament`. A call from Python with the official SDK:
+
+```python
+import asyncio
+from mcp.client import Client
+
+
+async def main():
+    async with Client("http://localhost:8002/mcp") as client:
+        found = await client.call_tool("search_votes", {"query": "natuurdoelen"})
+        vote_id = found.structured_content["results"][0]["vote_id"]
+        vote = (
+            await client.call_tool("get_vote", {"vote_id": vote_id})
+        ).structured_content
+        print(vote["outcome"], vote["totals"], vote["sources"][0]["url"])
+
+
+asyncio.run(main())
+```
+
 ## Contributing
 
 Contributions are welcome, from code to a country pack for your own country. Code, documentation

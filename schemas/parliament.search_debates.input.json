@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "query"
+  ],
+  "properties": {
+    "query": {
+      "$ref": "#/$defs/query"
+    },
+    "kind": {
+      "enum": [
+        "plenary",
+        "committee"
+      ]
+    },
+    "date_from": {
+      "$ref": "#/$defs/date"
+    },
+    "date_to": {
+      "$ref": "#/$defs/date"
+    },
+    "chamber": {
+      "$ref": "#/$defs/chamber"
+    },
+    "limit": {
+      "$ref": "#/$defs/limit"
+    },
+    "offset": {
+      "$ref": "#/$defs/offset"
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "query": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "chamber": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Chamber code from the country pack"
+    }
+  }
+}

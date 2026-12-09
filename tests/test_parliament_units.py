@@ -1,0 +1,318 @@
+"""Unit tests for the nl parliament adapter: value mappings, vote totals, text and paging,
+and the change feed."""
+
+import asyncio
+import xml.etree.ElementTree as ET
+
+import httpx
+import pytest
+
+from countries.nl.parliament import (
+    ODATA,
+    document_type,
+    outcome,
+    paper_id,
+    seat_counts,
+    vote_totals,
+)
+from countries.nl.parliament_xml import paginate, paper_text, report, text_pages
+from govbot.core.errors import SourceError
+from govbot.servers.parliament import make_adapter
+
+
+@pytest.mark.parametrize(
+    ("soort", "expected"),
+    [
+        ("Wetsvoorstel", "bill"),
+        ("Voorstel van wet (initiatiefvoorstel)", "bill"),
+        ("Wetgeving", "bill"),
+        ("Amendement (gewijzigd/nader/vervangend)", "amendment"),
+        ("Motie (gewijzigd/nader)", "motion"),
+        ("Brief regering", "letter"),
+        ("Brief Kamer", "letter"),
+        ("Schriftelijke vragen", "written_questions"),
+        ("Antwoord schriftelijke vragen", "answers"),
+        ("Verslag van een commissiedebat", "report"),
+        ("Bijlage", "other"),
+        (None, "other"),
+    ],
+)
+def test_document_type(soort, expected):
+    assert document_type(soort) == expected
+
+
+@pytest.mark.parametrize(
+    ("soort", "expected"),
+    [
+        ("Stemmen - aangenomen", "adopted"),
+        ("Stemmen - verworpen", "rejected"),
+        ("Stemmen - ingetrokken", "withdrawn"),
+        ("Stemmen - aangehouden (al tijdens debat)", "postponed"),
+        ("Stemmen - uitgesteld", "postponed"),
+        ("Behandelen [en afdoen]", "other"),
+        (None, "other"),
+    ],
+)
+def test_outcome(soort, expected):
+    assert outcome(soort) == expected
+
+
+def test_vote_totals_by_party_and_by_member():
+    parties = [
+        {"party": "A", "seats": 20, "position": "for"},
+        {"party": "B", "seats": 5, "position": "against"},
+        {"party": "C", "seats": 1, "position": "not_participating"},
+    ]
+    assert vote_totals("by_party", parties, []) == {
+        "for": 20,
+        "against": 5,
+        "not_participating": 1,
+    }
+    members = [{"position": "for"}, {"position": "for"}, {"position": "against"}]
+    assert vote_totals("by_member", [], members) == {
+        "for": 2,
+        "against": 1,
+        "not_participating": 0,
+    }
+
+
+def test_paper_id():
+    dossier = [{"Nummer": 37020, "Toevoeging": "J"}]
+    assert paper_id({"Kamerstukdossier": dossier, "Volgnummer": 11}) == "kst-37020-J-11"
+    assert (
+        paper_id({"Kamerstukdossier": [{"Nummer": 36200}], "Volgnummer": 1})
+        == "kst-36200-1"
+    )
+    assert paper_id({"Kamerstukdossier": [], "Volgnummer": 1}) is None
+    assert (
+        paper_id({"Kamerstukdossier": dossier, "Volgnummer": 11, "Soort": "Bijlage"})
+        is None
+    )
+
+
+def test_paginate_and_text_pages():
+    assert paginate(["a" * 6, "b" * 6, "c" * 3, "d" * 20], size=10) == [
+        [0],
+        [1, 2],
+        [3],
+    ]
+    pages = text_pages("x" * 25 + "\nshort", size=10)
+    assert all(len(p) <= 11 for p in pages)
+    assert "".join(pages).replace("\n", "") == "x" * 25 + "short"
+
+
+def test_paper_text_puts_blocks_on_lines():
+    root = ET.fromstring(
+        "<officiele-publicatie><kamerstuk><titel>MOTIE</titel>"
+        "<al>De Kamer,</al><al>verzoekt   de regering</al></kamerstuk></officiele-publicatie>"
+    )
+    assert paper_text(root) == "MOTIE\nDe Kamer,\nverzoekt de regering"
+
+
+VLOS = "http://www.tweedekamer.nl/ggm/vergaderverslag/v1.0"
+
+
+def test_report_turns_of_one_activity():
+    speaker = (
+        "<spreker><fractie>VVD</fractie><verslagnaam>Van Campen</verslagnaam>"
+        "<voornaam>Thom</voornaam><functie>lid Tweede Kamer</functie></spreker>"
+    )
+    root = ET.fromstring(
+        f'<vlosCoreDocument xmlns="{VLOS}"><vergadering><titel>34e vergadering</titel>'
+        "<datum>2026-12-08T00:00:00</datum>"
+        "<activiteit><onderwerp>Other</onderwerp><parlisid>2026A00001</parlisid></activiteit>"
+        "<activiteit><onderwerp>Milieuraad</onderwerp><parlisid>2026A09193</parlisid>"
+        f"<woordvoerder>{speaker}<isvoorzitter>true</isvoorzitter><tekst><alinea>"
+        "<alineaitem>De <nadruk>voorzitter</nadruk>:</alineaitem>"
+        "<alineaitem>Ik heropen de vergadering.</alineaitem></alinea></tekst></woordvoerder>"
+        "</activiteit></vergadering></vlosCoreDocument>"
+    )
+    found = report(root, "2026A09193")
+    assert found == {
+        "title": "Milieuraad",
+        "date": "2026-12-08",
+        "turns": [
+            {
+                "speaker": "Thom Van Campen",
+                "party": "VVD",
+                "role": "chair",
+                "text": "Ik heropen de vergadering.",
+            }
+        ],
+    }
+    assert report(root, "2026A99999") is None
+
+
+def _feed(category: str, entries: list[tuple[int, str]], more: str | None) -> str:
+    """An Atom page; entries are (token of the entry, timestamp)."""
+    tag = category.lower()
+    body = "".join(
+        "<entry>"
+        f'<updated>{at}</updated><link rel="next" href="{FEED_URL}?skiptoken={token}&amp;category={category}"/>'
+        f'<content type="application/xml"><{tag} xmlns="{TK}" id="{category}-{token}">'
+        + ('<besluit ref="B-1"/>' if category == "Stemming" else "")
+        + ("<soort>Commissiedebat</soort>" if category == "Activiteit" else "")
+        + f"</{tag}></content></entry>"
+        for token, at in entries
+    )
+    link = f'<link rel="next" href="{more.replace("&", "&amp;")}"/>' if more else ""
+    return f'<feed xmlns="http://www.w3.org/2005/Atom">{link}{body}</feed>'
+
+
+FEED_URL = "https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed"
+TK = "http://www.tweedekamer.nl/xsd/tkData/v1-0"
+
+
+def test_changes_merges_categories_oldest_first_one_change_per_vote():
+    pages = {
+        ("Besluit", "100"): _feed(
+            "Besluit",
+            [(101, "2026-12-09T10:00:00Z")],
+            f"{FEED_URL}?skiptoken=101&category=Besluit",
+        ),
+        ("Besluit", "101"): _feed("Besluit", [(105, "2026-12-09T10:04:00Z")], None),
+        # two Stemming rows of one vote (Besluit B-1)
+        ("Stemming", "100"): _feed(
+            "Stemming",
+            [(102, "2026-12-09T10:01:00Z"), (103, "2026-12-09T10:01:00Z")],
+            None,
+        ),
+        ("Document", "100"): _feed("Document", [(104, "2026-12-09T10:02:00Z")], None),
+        ("Activiteit", "100"): _feed("Activiteit", [], None),
+    }
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        key = (request.url.params["category"], request.url.params["skiptoken"])
+        return httpx.Response(200, text=pages[key])
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+
+    async def collect():
+        return [c async for c in adapter.changes("100")]
+
+    changes = asyncio.run(collect())
+    assert [(c.kind, c.id, c.cursor) for c in changes] == [
+        ("decision", "Besluit-101", "101"),
+        ("vote", "B-1", "103"),
+        ("document", "Document-104", "104"),
+        ("decision", "Besluit-105", "105"),
+    ]
+
+
+def test_feed_end_finds_the_last_token_with_a_change_after_it():
+    last = 25_046_492  # the newest change has this token
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        token = int(request.url.params["skiptoken"])
+        if token > 1_000_000_000:  # the source refuses a token beyond its range
+            return httpx.Response(400, json={"status": 400})
+        entries = [(last, "2026-12-09T10:00:00Z")] if token < last else []
+        return httpx.Response(200, text=_feed("Besluit", entries, None))
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    assert asyncio.run(adapter._feed_end()) == last - 1
+
+
+def test_next_page_with_unreadable_json_is_a_source_error():
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "$skiptoken" in request.url.params:
+            return httpx.Response(200, text="<html>not json</html>")
+        return httpx.Response(
+            200,
+            json={
+                "value": [{"Id": "a"}],
+                "@odata.nextLink": f"{ODATA}/Fractie?$skiptoken=250",
+            },
+        )
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    with pytest.raises(SourceError):
+        asyncio.run(adapter._all("Fractie", {"$select": "Id"}))
+
+
+def test_seat_counts_counts_a_seat_once_on_a_handover_day():
+    seats = [
+        {"FractieZetel_Id": "z1", "FractieZetel": {"Fractie_Id": "f1"}},
+        {"FractieZetel_Id": "z1", "FractieZetel": {"Fractie_Id": "f1"}},  # successor
+        {"FractieZetel_Id": "z2", "FractieZetel": {"Fractie_Id": "f1"}},
+        {"FractieZetel_Id": "z3", "FractieZetel": {"Fractie_Id": "f2"}},
+    ]
+    assert seat_counts(seats) == {"f1": 2, "f2": 1}
+
+
+def test_reports_today_only_for_debates_the_report_holds():
+    adapter = make_adapter("nl", httpx.MockTransport(lambda r: answer_reports(r)))
+    today = adapter.config.today().isoformat()
+
+    def answer_reports(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/Vergadering"):
+            meeting = {
+                "Id": "m1",
+                "Soort": "Plenair",
+                "Titel": "35e vergadering",
+                "Datum": f"{today}T00:00:00+01:00",
+                "Verslag": [
+                    {"Id": "v1", "Soort": "Tussenpublicatie", "GewijzigdOp": "1"},
+                    {"Id": "v2", "Soort": "Tussenpublicatie", "GewijzigdOp": "2"},
+                ],
+            }
+            return httpx.Response(200, json={"value": [meeting]})
+        assert request.url.path.endswith("/Verslag(v2)/resource"), request.url
+        return httpx.Response(
+            200,
+            text=f'<vlosCoreDocument xmlns="{VLOS}"><vergadering><activiteit>'
+            "<parlisid>2026A00001</parlisid></activiteit></vergadering></vlosCoreDocument>",
+        )
+
+    held, later = (
+        {
+            "Id": key,
+            "Soort": "Plenair debat",
+            "Nummer": number,
+            "Datum": f"{today}T10:00:00+01:00",
+        }
+        for key, number in (("a1", "2026A00001"), ("a2", "2026A00002"))
+    )
+    assert asyncio.run(adapter._reports([held, later])) == {"a1": "m1:2026A00001"}
+
+
+def test_reports_picks_the_meeting_that_holds_the_debate_on_a_day_with_two():
+    day = "2020-12-08"  # the source has two plenary meetings that day
+    holds = {"v1": "2020A00001", "v2": "2020A00002"}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/Vergadering"):
+            meetings = [
+                {
+                    "Id": f"m{n}",
+                    "Soort": "Plenair",
+                    "Titel": f"{n}e vergadering",
+                    "Datum": f"{day}T00:00:00+01:00",
+                    "Verslag": [
+                        {"Id": f"v{n}", "Soort": "Eindpublicatie", "GewijzigdOp": "1"}
+                    ],
+                }
+                for n in (1, 2)
+            ]
+            return httpx.Response(200, json={"value": meetings})
+        key = request.url.path.split("Verslag(")[1].split(")")[0]
+        return httpx.Response(
+            200,
+            text=f'<vlosCoreDocument xmlns="{VLOS}"><vergadering><activiteit>'
+            f"<parlisid>{holds[key]}</parlisid></activiteit></vergadering></vlosCoreDocument>",
+        )
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    debates = [
+        {
+            "Id": f"a{n}",
+            "Soort": "Plenair debat",
+            "Nummer": f"2020A0000{n}",
+            "Datum": f"{day}T10:00:00+01:00",
+        }
+        for n in (1, 2, 3)
+    ]
+    assert asyncio.run(adapter._reports(debates)) == {
+        "a1": "m1:2020A00001",
+        "a2": "m2:2020A00002",
+    }

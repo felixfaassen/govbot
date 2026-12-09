@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "date": {
+      "$ref": "#/$defs/date",
+      "description": "Default today"
+    },
+    "chamber": {
+      "$ref": "#/$defs/chamber"
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "chamber": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Chamber code from the country pack"
+    }
+  }
+}

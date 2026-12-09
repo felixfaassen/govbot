@@ -10,19 +10,20 @@ You are adding or changing a country pack: a folder under `countries/` that conn
 - The `nl` pack in `countries/nl/`, the worked example.
 - [docs/sources-nl.md](../docs/sources-nl.md), the form your sources document follows.
 
-`src/govbot/core/adapters.py` holds the `LawsAdapter` protocol; `countries/nl/laws.py`
-implements it.
+`src/govbot/core/adapters.py` holds the `LawsAdapter` and `ParliamentAdapter` protocols;
+`countries/nl/laws.py` and `countries/nl/parliament.py` implement them.
 
 ## Files of a pack
 
 - `country.yaml`: configuration; the core refuses to start on an unknown key or a missing value.
-- `__init__.py`, and `laws.py` with a class `Adapter(config, http)`: every request goes through
-  `http.get(...)` (the core's `SourceClient`), every source entry through
+- `__init__.py`, and `laws.py` and `parliament.py`, each with a class `Adapter(config, http)`:
+  every request goes through `http.get(...)` (the core's `SourceClient`), every source entry through
   `govbot.core.sources.make_source(...)`, and every failure is one of the exceptions in
   `govbot.core.errors`.
 - `examples.yaml`: a list of calls, each with `server`, `tool`, `args` and either `expect` (fields
   of the result, dotted paths allowed) or `expect_in_results` (fields of at least one item in
   `results`). The law ids the examples name are the laws of the test index for `search_laws`.
+  A dotted path can index a list, such as `parties.0.abbreviation`.
 - `fixtures/`: recorded responses, `<host>/<sha1 of "GET <url>">.http`, and `today.txt`, the day
   of the recording, which offline runs use as today so the request URLs match.
 

@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 govbot-laws = "govbot.servers.laws:main"
 govbot-laws-index = "govbot.servers.laws:index_main"
+govbot-parliament = "govbot.servers.parliament:main"
 
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]

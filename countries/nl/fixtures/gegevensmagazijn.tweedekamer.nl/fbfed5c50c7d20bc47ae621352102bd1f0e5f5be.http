@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Document(Id,Soort,Titel,Onderwerp,Datum,Volgnummer,Kamerstukdossier(Nummer,Toevoeging))","value":[{"Id":"f33ef5b4-42a5-4d8c-a9c0-c5f5a6f6759f","Soort":"Motie","Titel":"Vaststelling van de begrotingsstaat van het Deltafonds voor het jaar 2027","Onderwerp":"Motie van het lid Goudzwaard over bij de Europese Commissie pleiten voor een herbeoordeling van natuurdoelen die door klimaatverandering niet langer haalbaar zijn ","Datum":"2026-11-24T00:00:00+01:00","Volgnummer":11,"Kamerstukdossier":[{"Nummer":37020,"Toevoeging":"J"}]}]}
