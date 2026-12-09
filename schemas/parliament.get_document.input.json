@@ -9,7 +9,7 @@
     "document_id": {
       "type": "string",
       "minLength": 1,
-      "description": "The document_id from a result, or the number the chamber gives the document, such as 2026D55799"
+      "description": "The document_id from a result, or the number the chamber gives the document, such as 2026D55799, or a published paper such as kst-36947-K"
     },
     "page": {
       "type": "integer",

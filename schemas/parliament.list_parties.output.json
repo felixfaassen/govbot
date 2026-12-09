@@ -32,8 +32,12 @@
             "type": "string"
           },
           "seats": {
-            "type": "integer",
-            "minimum": 0
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Seats of the group; null when they are unknown, see seats_note"
           },
           "seated_from": {
             "$ref": "#/$defs/date"
@@ -53,6 +57,13 @@
     },
     "sources": {
       "$ref": "#/$defs/sources"
+    },
+    "seats_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the seats are null: groups split off since the election, so its seats per list are no longer the group sizes"
     }
   },
   "$defs": {

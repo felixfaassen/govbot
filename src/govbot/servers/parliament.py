@@ -32,10 +32,14 @@ DESCRIPTIONS = {
     "get_report": "The report (verbatim record) of a debate, as speaker turns, in pages.",
     "search_decisions": (
         "Search decisions the chamber took on a case: adopted, rejected, withdrawn, postponed "
-        "and others."
+        "and others. Senate decisions (chamber eerste-kamer), bills passed without a vote "
+        "included, come from the Handelingen, about six weeks after the meeting."
     ),
     "search_votes": (
-        "Search votes, optionally only those in which a given party voted a given way."
+        "Search votes, optionally only those in which a given party voted a given way. Senate "
+        "votes (chamber eerste-kamer) come from the Handelingen, parsed from the chair's words, "
+        "about six weeks after the meeting; their seats are those each group's list won at the "
+        "last election, and null when a group split off since then."
     ),
     "get_vote": (
         "One vote with the position of every party and, for a roll call, every member, with "

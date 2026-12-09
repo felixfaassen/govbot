@@ -16,6 +16,9 @@
       <p class="meta">{{ t.reference }}: {{ turn.error.request_id }}</p>
       {% else %}
       {{ turn.text | footnoted(turn.sources, number, lang) }}
+      {% for vote in turn.votes %}
+      {% with id = "v" ~ number ~ "-" ~ loop.index %}{% include "_vote.html" %}{% endwith %}
+      {% endfor %}
       {% if turn.sources %}
       <div class="sources">
         <h3>{{ t.sources }}</h3>

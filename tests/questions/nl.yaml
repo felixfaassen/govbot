@@ -239,6 +239,31 @@
   expect: { vote_id: 53b9a622-d038-4dc6-859e-afda55bbac55 }
   says: rejected|not adopted
 
+# The Senate: votes from the Handelingen EK (published about six weeks after the meeting).
+# Vote ids are written in lower case, as the scorer compares them.
+
+- id: senate-bill
+  question: Heeft de Eerste Kamer de Fiscale verzamelwet 2027 aangenomen?
+  kind: vote
+  expect: { vote_id: "h-ek-20262027-6-9:36938" }
+  says: (?<!niet )aangenomen|aanvaard|ja
+
+- id: senate-motion
+  question: Hoe stemde de Eerste Kamer over de motie-Roovers over de verdeelsleutel voor de financiering van lokale omroepen?
+  kind: vote
+  expect: { vote_id: "h-ek-20262027-6-6:36917-h" }
+  says: (?<!niet )aangenomen|aanvaard
+
+- id: senate-roll-call
+  question: Hoeveel senatoren stemden voor de Wet strafbaarstelling conversiehandelingen?
+  kind: vote
+  expect: { vote_id: "h-ek-20252026-34-14:36178" }
+  says: "57"
+
+- id: senate-not-yet
+  question: Heeft de Eerste Kamer al gestemd over de Wet bijmengverplichting groen gas?
+  kind: none
+
 # Why a party voted as it did
 
 - id: why-vacancy

@@ -1,9 +1,12 @@
 import json
 import re
+from html import unescape as html_unescape
+from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
 
+from govbot.agent import cited_votes
 from govbot.web import fake_agent
 from govbot.web.app import (
     MAX_HISTORY_MESSAGES,
@@ -422,3 +425,130 @@ def test_rebrave_link_on_sponsors_and_in_the_footer(client, lang):
     assert ">rebrave.nl</a>" in sponsors.split('<footer class="site-footer">')[0]
     footer = client.get(f"/{lang}/about").text.split('<footer class="site-footer">')[1]
     assert ">rebrave.nl</a>" in footer.split("</footer>")[0]
+
+
+FILES = Path(__file__).resolve().parent / "files"
+
+
+def vote_page(name: str, lang: str = "nl") -> tuple[dict, str]:
+    """A recorded get_vote result as the agent hands it on, and the chat page that shows it."""
+    result = json.loads((FILES / f"vote-{name}.json").read_text())
+    calls = [{"tool": "get_vote", "args": {}, "result": json.dumps(result)}]
+    record = result["sources"][result["source"]]
+    votes = cited_votes(calls, {result["source"]: record}, [{"n": 1, **record}])
+
+    async def agent(messages, language):
+        yield {"type": "text", "text": "Verworpen.[1]"}
+        yield {"type": "sources", "sources": fake_agent.VOTE_SOURCES, "votes": votes}
+        yield {"type": "done", "request_id": "r"}
+
+    page = TestClient(make_app(agent=agent)).post(f"/{lang}/chat", data={"q": "?"})
+    return result, page.text
+
+
+def table_rows(html: str) -> dict[str, list[int]]:
+    rows = re.findall(
+        r'<tr><th scope="row">([^<]+)</th>((?:<td class="num">\d+</td>)+)', html
+    )
+    return {party: [int(n) for n in re.findall(r"\d+", cells)] for party, cells in rows}
+
+
+@pytest.mark.parametrize("name", ["by-party", "by-member"])
+def test_vote_chart_shows_the_recorded_totals_and_groups(name):
+    result, html = vote_page(name)
+    rows = table_rows(html)
+    totals = result["totals"]
+    assert rows.pop("Totaal") == [totals["for"], totals["against"]]
+    expected: dict[str, list[int]] = {}
+    if result["method"] == "by_member":
+        for m in result["members"]:
+            row = expected.setdefault(m["party"], [0, 0])
+            row[0 if m["position"] == "for" else 1] += 1
+    else:
+        for p in result["parties"]:
+            expected[p["party"]] = [p["seats"] * (p["position"] == "for"),
+                                    p["seats"] * (p["position"] == "against")]  # fmt: skip
+    assert rows == expected
+    assert f"{totals['for']} voor, {totals['against']} tegen." in html
+    # every group is in the bars too, with its count, beside the hatched or solid colour
+    for party, (n_for, n_against) in expected.items():
+        for side, n in (("for", n_for), ("against", n_against)):
+            if n:
+                assert re.search(
+                    rf'<span>{re.escape(party)}</span><div class="bar"><span class="{side}" '
+                    rf'style="width:[\d.]+%"></span></div><span class="count">{n}</span>',
+                    html,
+                )
+
+
+def test_vote_chart_in_english_marks_the_dutch_title():
+    _, html = vote_page("by-party", "en")
+    assert "Rejected" in html and "54 for, 96 against." in html
+    assert '<span lang="nl">Motie van het lid Goudzwaard' in html
+
+
+def test_cited_votes_takes_only_cited_ones_and_get_vote_over_search_votes():
+    def record(n: int) -> dict:
+        return {"url": f"https://www.tweedekamer.nl/{n}", "identifier": f"Besluit({n})"}
+
+    numbered = {n: record(n) for n in (1, 2, 3, 4)}
+    # search_votes gives vote a the motion paper (4) as its source; get_vote lists it second
+    found = {
+        "vote_id": "a",
+        "source": 4,
+        "for": 80,
+        "against": 70,
+        "outcome": "adopted",
+    }
+    other = {"vote_id": "b", "source": 2, "for": 1, "against": 149}
+    full = {
+        "vote_id": "a", "source": 3, "method": "by_party",
+        "sources": [{"n": 3, **record(3)}, {"n": 4, **record(4)}],
+        "totals": {"for": 80, "against": 70, "not_participating": 0},
+        "parties": [{"party": "X", "seats": 80, "position": "for"},
+                    {"party": "Y", "seats": 70, "position": "against"}],
+    }  # fmt: skip
+    calls = [
+        {"tool": "search_votes", "result": json.dumps({"results": [found, other]})},
+        {"tool": "get_vote", "result": json.dumps(full)},
+        {"tool": "get_vote", "result": "Error in get_vote: the call failed."},
+    ]
+    # check() renumbers by first citation: old 3 is the first, so its vote carries 1
+    [vote] = cited_votes(calls, numbered, [{"n": 1, **record(3)}])
+    assert vote["source"] == 1
+    assert vote["parties"][0] == {
+        "party": "X",
+        "for": 80,
+        "against": 0,
+        "not_participating": 0,
+    }
+    # cited only through the paper, the vote still comes from get_vote, with its groups
+    [vote] = cited_votes(calls, numbered, [{"n": 1, **record(4)}])
+    assert vote["source"] == 1 and len(vote["parties"]) == 2
+    both = cited_votes(
+        calls[:1], numbered, [{"n": 1, **record(2)}, {"n": 2, **record(4)}]
+    )
+    assert [(v["source"], v["against"]) for v in both] == [(1, 149), (2, 70)]
+    assert cited_votes(calls[:1], numbered, [{"n": 1, **record(9)}]) == []
+
+
+def test_chat_about_a_vote_shows_its_chart_and_keeps_it_in_the_history(client):
+    page = client.post("/nl/chat", data={"q": "Hoe is er gestemd over de motie?"}).text
+    assert '<figure class="chart"' in page and "Verworpen" in page
+    history = re.search(r'name="history" value="([^"]*)"', page)[1]
+    again = client.post(
+        "/nl/chat", data={"q": "", "history": html_unescape(history)}
+    ).text
+    assert again.count('<figure class="chart"') == 1
+
+
+def test_history_votes_are_cleaned():
+    history = [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "a", "sources": [],
+         "votes": [{"title": "<b>", "for": "9", "against": -1, "parties": [{"party": 5}]}] * 5},
+    ]  # fmt: skip
+    votes = parse_history(json.dumps(history))[1]["votes"]
+    assert len(votes) == 3
+    assert votes[0]["for"] == 0 and votes[0]["against"] == 0
+    assert votes[0]["parties"][0]["party"] == "5"

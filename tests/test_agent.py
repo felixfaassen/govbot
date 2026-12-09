@@ -5,6 +5,7 @@ import functools
 import gc
 import json
 import warnings
+from pathlib import Path
 
 import httpx
 import pytest
@@ -92,6 +93,8 @@ def tool_call(name: str, args: dict, i: int = 0) -> dict:
 
 
 def run(model, messages=None, language="nl", **kw):
+    kw.setdefault("servers", servers())
+
     async def go():
         trace = {}
         events = [
@@ -99,7 +102,6 @@ def run(model, messages=None, language="nl", **kw):
             async for e in answer(
                 messages or [{"role": "user", "content": "Wat zegt de Grondwet?"}],
                 language,
-                servers=servers(),
                 model=model,
                 trace=trace,
                 **kw,
@@ -148,7 +150,7 @@ def test_answer_cites_numbered_sources():
 def test_answer_without_source_is_replaced():
     events, _ = run(fake({"content": "De Grondwet is uit 1815."}))
     assert text(events) == MESSAGES["no_source"]["nl"]
-    assert events[-2] == {"type": "sources", "sources": []}
+    assert events[-2] == {"type": "sources", "sources": [], "votes": []}
 
 
 def test_decline_gives_fixed_message():
@@ -757,3 +759,68 @@ def test_count_votes_keeps_its_vote_list_from_the_model():
 def test_a_count_only_the_hidden_votes_hold_is_removed():
     _, events, _ = count_with_hidden_votes("Er stemden 99 Kamerleden voor [1].")
     assert "99" not in text(events)
+
+
+def test_a_cited_vote_reaches_the_website_under_its_new_number():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+
+    async def get_vote(args):
+        return vote
+
+    def with_votes() -> dict:
+        parliament = ToolServer("parliament", {"get_vote": ("Vote", get_vote)})
+        return servers() | {"parliament": parliament.server}
+
+    # the law search numbers sources 1 and 2, so the vote record is 3 until check() renumbers it
+    model = fake(
+        tool_call("search_laws", {"query": "natuur"}, 0),
+        tool_call("get_vote", {"vote_id": vote["vote_id"]}, 1),
+        {"content": "De motie-Goudzwaard is verworpen [3]."},
+    )
+    events, _ = run(model, servers=with_votes())
+    sources = next(e for e in events if e["type"] == "sources")
+    assert [(s["n"], s["identifier"]) for s in sources["sources"]] == [
+        (1, vote["sources"][0]["identifier"])
+    ]
+    [shown] = sources["votes"]
+    assert shown["source"] == 1
+    assert (shown["for"], shown["against"]) == (54, 96)
+    assert {"party": "PVV", "for": 19, "against": 0, "not_participating": 0} in shown[
+        "parties"
+    ]
+
+
+def test_a_vote_cited_through_its_motion_paper_keeps_its_groups():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    paper = vote["sources"][
+        1
+    ]  # search_votes gives the vote the motion paper as its source
+    found = {
+        k: vote[k] for k in ("vote_id", "date", "outcome", "method", "case", "debate")
+    }
+
+    async def search_votes(args):
+        return {
+            "results": [found | {"for": 54, "against": 96, "source": 0}],
+            "total": 1,
+            "next_offset": None,
+            "sources": [paper],
+        }
+
+    async def get_vote(args):
+        return vote
+
+    parliament = ToolServer(
+        "parliament",
+        {"search_votes": ("Votes", search_votes), "get_vote": ("Vote", get_vote)},
+    )
+    model = fake(
+        tool_call("search_votes", {"query": "natuurdoelen"}, 0),
+        tool_call("get_vote", {"vote_id": vote["vote_id"]}, 1),
+        {"content": "De motie-Goudzwaard is verworpen [1]."},
+    )
+    events, _ = run(model, servers=servers() | {"parliament": parliament.server})
+    sources = next(e for e in events if e["type"] == "sources")
+    assert [s["identifier"] for s in sources["sources"]] == [paper["identifier"]]
+    [shown] = sources["votes"]
+    assert shown["source"] == 1 and len(shown["parties"]) == len(vote["parties"])

@@ -33,6 +33,24 @@
         "click element .composer button[type=submit]",
         "wait for element .sources li to be visible"
       ]
+    },
+    {
+      "url": "http://localhost:8000/nl/chat",
+      "actions": [
+        "set field #question to Hoe is er gestemd over de motie over natuurdoelen?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart summary to be visible",
+        "click element .chart summary"
+      ]
+    },
+    {
+      "url": "http://localhost:8000/en/chat",
+      "actions": [
+        "set field #question to How did the parties vote on the motion on nature targets?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart summary to be visible",
+        "click element .chart summary"
+      ]
     }
   ]
 }

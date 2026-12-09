@@ -114,6 +114,61 @@ def clean_sources(sources: object) -> list[dict]:
     return out
 
 
+MAX_CHARTS = 3
+POSITIONS = ("for", "against", "not_participating")
+
+
+def count(value: object) -> int:
+    return value if isinstance(value, int) and 0 <= value <= 1000 else 0
+
+
+def clean_votes(votes: object) -> list[dict]:
+    """The votes to chart under an answer, from the agent or from the visitor's history."""
+    if not isinstance(votes, list):
+        return []
+    out = []
+    for v in votes[:MAX_CHARTS]:
+        if not isinstance(v, dict) or not isinstance(v.get("parties", []), list):
+            continue
+        out.append(
+            {
+                "title": str(v.get("title") or ""),
+                "date": str(v.get("date") or ""),
+                "outcome": str(v.get("outcome") or ""),
+                **{p: count(v.get(p)) for p in POSITIONS},
+                "parties": [
+                    {"party": str(g.get("party") or "")}
+                    | {p: count(g.get(p)) for p in POSITIONS}
+                    for g in v.get("parties", [])[:50]
+                    if isinstance(g, dict)
+                ],
+            }
+        )
+    return out
+
+
+def chart(vote: dict) -> dict:
+    """A vote's bars: the groups for and the groups against, largest first, each width a
+    percentage of the largest group, and the totals bar as percentages of all votes."""
+    top = max([g[p] for g in vote["parties"] for p in ("for", "against")] + [1])
+    all_votes = max(sum(vote[p] for p in POSITIONS), 1)
+    return {
+        side: [
+            {"party": g["party"], "n": g[side], "width": round(100 * g[side] / top, 1)}
+            for g in sorted(vote["parties"], key=lambda g: (-g[side], g["party"]))
+            if g[side]
+        ]
+        for side in ("for", "against")
+    } | {
+        "for_width": round(100 * vote["for"] / all_votes, 1),
+        "against_width": round(100 * vote["against"] / all_votes, 1),
+        "absent": any(g["not_participating"] for g in vote["parties"]),
+        "table": sorted(
+            vote["parties"], key=lambda g: (-sum(g[p] for p in POSITIONS), g["party"])
+        ),
+    }
+
+
 def parse_history(raw: str) -> list[dict]:
     """The conversation from the hidden field: user and assistant in turn, else empty."""
     if not raw or len(raw) > MAX_HISTORY_BYTES:
@@ -136,6 +191,7 @@ def parse_history(raw: str) -> list[dict]:
         entry = {"role": role, "content": item["content"]}
         if role == "assistant":
             entry["sources"] = clean_sources(item.get("sources"))
+            entry["votes"] = clean_votes(item.get("votes"))
         history.append(entry)
     return history if len(history) % 2 == 0 else []
 
@@ -146,6 +202,7 @@ def turns_of(history: list[dict]) -> list[dict]:
             "question": history[i]["content"],
             "text": history[i + 1]["content"],
             "sources": history[i + 1]["sources"],
+            "votes": history[i + 1]["votes"],
             "error": None,
         }
         for i in range(0, len(history), 2)
@@ -317,7 +374,7 @@ async def answer_events(
 
 
 def new_turn(question: str) -> dict:
-    return {"question": question, "text": "", "sources": [], "error": None}
+    return {"question": question, "text": "", "sources": [], "votes": [], "error": None}
 
 
 def apply(turn: dict, event: dict) -> None:
@@ -326,6 +383,7 @@ def apply(turn: dict, event: dict) -> None:
         turn["text"] += str(event.get("text", ""))
     elif kind == "sources":
         turn["sources"] = clean_sources(event.get("sources"))
+        turn["votes"] = clean_votes(event.get("votes"))
     elif kind == "error":
         turn["error"] = {
             "message": str(event.get("message", "")),
@@ -342,7 +400,12 @@ def extended(history: list[dict], turn: dict) -> list[dict]:
         history
         + [
             {"role": "user", "content": turn["question"]},
-            {"role": "assistant", "content": turn["text"], "sources": turn["sources"]},
+            {
+                "role": "assistant",
+                "content": turn["text"],
+                "sources": turn["sources"],
+                "votes": turn["votes"],
+            },
         ]
     )[-MAX_HISTORY_MESSAGES:]
 
@@ -371,6 +434,7 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     )
     env.filters["footnoted"] = footnoted
     env.filters["nice_date"] = nice_date
+    env.filters["chart"] = chart
     env.filters["long_date"] = long_date
     env.filters["safe_url"] = safe_url
     # what the About page says about the language model, from the settings that choose it

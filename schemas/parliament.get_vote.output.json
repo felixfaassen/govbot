@@ -48,18 +48,28 @@
       ],
       "properties": {
         "for": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "against": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "not_participating": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         }
-      }
+      },
+      "description": "Seats or members per position; null when the seats are unknown, see seats_note"
     },
     "parties": {
       "type": "array",
@@ -77,7 +87,10 @@
             "description": "Abbreviation as list_parties gives it"
           },
           "seats": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0
           },
           "position": {
@@ -126,6 +139,17 @@
     },
     "debate": {
       "$ref": "#/$defs/debate"
+    },
+    "seats_note": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election"
+    },
+    "chamber": {
+      "type": "string",
+      "description": "Chamber code of the vote, such as tweede-kamer or eerste-kamer"
     }
   },
   "$defs": {
@@ -242,7 +266,7 @@
             "string",
             "null"
           ],
-          "description": "Number used by the chamber, such as 2026Z26415"
+          "description": "Number used by the chamber, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H"
         },
         "title": {
           "type": "string"

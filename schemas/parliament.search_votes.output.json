@@ -43,12 +43,18 @@
             "description": "Show of hands per party, or roll call per member"
           },
           "for": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0,
-            "description": "Seats or members for"
+            "description": "Seats or members for; null when the seats are unknown, see seats_note"
           },
           "against": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0
           },
           "case": {
@@ -59,6 +65,17 @@
           },
           "debate": {
             "$ref": "#/$defs/debate"
+          },
+          "seats_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election"
+          },
+          "chamber": {
+            "type": "string",
+            "description": "Chamber code of the vote, such as tweede-kamer or eerste-kamer"
           }
         }
       }
@@ -194,7 +211,7 @@
             "string",
             "null"
           ],
-          "description": "Number used by the chamber, such as 2026Z26415"
+          "description": "Number used by the chamber, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H"
         },
         "title": {
           "type": "string"

@@ -332,6 +332,8 @@ def test_count_refuses_unknown_area_and_party(tmp_path):
         asyncio.run(adapter.count_votes({"view": "agreement", "party": "XYZ"}))
     with pytest.raises(InvalidInput, match="needs a party"):
         asyncio.run(adapter.count_votes({"view": "agreement"}))
+    with pytest.raises(InvalidInput, match="Tweede Kamer votes only"):
+        asyncio.run(adapter.count_votes({"chamber": "eerste-kamer"}))
 
 
 def test_count_without_index(tmp_path):

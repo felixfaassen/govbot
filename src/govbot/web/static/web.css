@@ -23,6 +23,17 @@
   .avatar.busy circle ~ circle { transform-box: fill-box; transform-origin: center; animation: blink 5s ease-in-out 1s infinite; }
 }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+/* A vote chart's table scrolls inside its own region, as an answer's table does: grid items
+   lose their min-content width, so at 320 px the table never widens the answer */
+.chart, .chart > * { min-width: 0; }
+.chart .table { overflow-x: auto; }
+.chart figcaption { overflow-wrap: anywhere; }
+.bar-row > span:first-child { overflow-wrap: anywhere; }
+/* On a narrow screen a group's name and count sit above its bar, which gets the whole width */
+@media (max-width: 40rem) {
+  .chart .bar-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.2rem; }
+  .chart .bar-row .bar { grid-column: 1 / -1; grid-row: 2; }
+}
 /* A fact's sources under its text, numbered as its footnote markers */
 .fact-sources { margin: 0; padding: var(--space-2) 0 0 1.5rem; border-top: 1px solid var(--gov-line); display: grid; gap: var(--space-2); font-size: var(--text-sm); }
 .fact-sources li::marker { font-family: var(--font-mono); font-weight: 700; color: var(--gov-accent-ink); }
