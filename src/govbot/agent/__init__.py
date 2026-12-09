@@ -36,10 +36,10 @@ LAST_TURN = (
 
 MESSAGES = {
     "no_source": {
-        "nl": "Ik heb hier geen bron voor gevonden in de wetten of bij de Tweede Kamer, "
+        "nl": "Ik heb hier geen bron voor gevonden in de wetten of bij het parlement, "
         "dus ik kan deze vraag niet beantwoorden. Probeer een vraag over een wet, "
         "een stemming of een debat.",
-        "en": "I found no source for this in the laws or in the House of Representatives, "
+        "en": "I found no source for this in the laws or in parliament, "
         "so I cannot answer this question. Try a question about a law, a vote or a debate.",
     },
     "offer": {
@@ -67,7 +67,7 @@ MESSAGES = {
 }
 STATUS = {
     "laws": {"nl": "Wetten doorzoeken", "en": "Searching laws"},
-    "parliament": {"nl": "Tweede Kamer doorzoeken", "en": "Searching parliament"},
+    "parliament": {"nl": "Parlement doorzoeken", "en": "Searching parliament"},
 }
 
 Model = Callable[[list[dict], list[dict] | None], Awaitable[tuple[dict, dict]]]

@@ -31,6 +31,13 @@ def tools() -> set[str]:
 
 
 def check_totals(data: dict, label: str) -> None:
+    if data["totals"]["for"] is None:  # seats unknown: no count anywhere, and a reason
+        assert set(data["totals"].values()) == {None}, f"{label}: totals partly null"
+        assert all(p["seats"] is None for p in data["parties"]), (
+            f"{label}: totals are null but parties carry seats"
+        )
+        assert data.get("seats_note"), f"{label}: totals are null without a seats_note"
+        return
     if data["method"] == "by_member":
         counted = {p: 0 for p in data["totals"]}
         for m in data["members"]:
@@ -91,6 +98,13 @@ def test_rule2_3_4_7_examples(
     check_sources(data, where(3, "Sources", tool, args))
     if tool == "get_vote":
         check_totals(data, where(7, "Contract tests", tool, args))
+    if tool == "list_parties":
+        seats = {p["seats"] is None for p in data["parties"]}
+        label = where(7, "Contract tests", tool, args)
+        assert len(seats) <= 1, f"{label}: some parties have seats, others not"
+        assert seats != {True} or data.get("seats_note"), (
+            f"{label}: null seats, no note"
+        )
     if frozen_today == "offline":
         return
     patterns = country_config.load(pack.name).pattern_only

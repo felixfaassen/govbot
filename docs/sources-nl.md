@@ -12,7 +12,8 @@ checked against the live service on 2026-12-09 with the request shown.
 | House: documents, decisions, votes, reports | Tweede Kamer OData v4 | `zoek.officielebekendmakingen.nl/<id>.html` for published papers, otherwise a page on `tweedekamer.nl` |
 | House: what changed | Tweede Kamer SyncFeed | idem |
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
-| Senate | Officiële bekendmakingen SRU (`h-ek-…`, `kst-…`) | idem |
+| Senate: papers, votes, decisions | Officiële bekendmakingen SRU (`kst-…`, `h-ek-…`) | idem |
+| Senate: seats per group | Kiesraad election results (EML) | the dataset on `data.overheid.nl` |
 
 All sources below are free, need no account and are published under CC0 1.0 unless stated.
 
@@ -195,9 +196,83 @@ request. "Nog niet bekend", "Niet beschikbaar bij gewijzigde moties en/of amende
 ## Senate
 
 No open-data API was found on `eerstekamer.nl` (`/open_data` and `opendata.eerstekamer.nl` do not
-exist). The Senate's papers and debate transcripts are in the officiële bekendmakingen SRU above,
-so the `nl` pack can cover the Senate from there. Vote results of the Senate appear in its
-transcripts as text; turning them into structured votes is work for the Senate milestone.
+exist). The `nl` pack serves the Senate (chamber `eerste-kamer`) from open data only: its papers
+and its Handelingen in the officiële bekendmakingen SRU above (CC0), and seats per group from the
+Kiesraad's election results (CC0). The server reads no page of `eerstekamer.nl`.
+
+**Papers.** The Senate's Kamerstukken, by creator; `subrubriek` gives the kind (Motie, Voorstel
+van wet, Brief, Verslag, Overig), `ondernummer` the letter, `indiener` the submitter.
+
+```text
+query=c.product-area==officielepublicaties AND w.publicatienaam==Kamerstuk AND dt.type==Kamerstuk
+      AND dt.creator="Eerste Kamer der Staten-Generaal" AND w.dossiernummer=="36947"
+→ kst-36947-A (Voorstel van wet), kst-1278319 (Verslag, B), kst-36947-G … L (Motie), kst-1284136 (Brief, M)
+```
+
+Some papers carry a numeric id (`kst-1284136`) instead of `kst-<dossier>-<letter>`; the
+`ondernummer` still gives the letter. A motion filed on 30 November was there on 3 December.
+
+**Votes and decisions: the Handelingen.** One record per agenda item; `subrubriek` `Stemmingen` for
+votes and `Hamerstukken` for bills passed without a vote; `behandeldDossier` names the dossier
+(`36938`) or the motion (`36917;H`) an item treats and matches exactly.
+
+```text
+query=c.product-area==officielepublicaties AND w.publicatienaam==Handelingen
+      AND dt.creator="Eerste Kamer der Staten-Generaal" AND w.subrubriek==Stemmingen
+      AND w.behandeldDossier=="36917;H"
+→ h-ek-20262027-6-6 "Stemmingen moties Wijziging van de Mediawet 2008 …", meeting of 2026-10-27
+```
+
+The Handelingen reach the SRU 36 to 42 days after the meeting (on 2026-12-09 the newest meeting
+was that of 27 October, published 4 December), so Senate votes of the last six weeks are not yet
+there. The vote result is one sentence of the chair after "In stemming komt …", the same form in
+every item checked from 2015 to 2026 (80 items sampled):
+
+```text
+In stemming komt de motie-Roovers c.s. (36917, letter H).
+Ik constateer dat de leden van de fracties van PRO, Volt, de ChristenUnie, … voor deze motie
+  hebben gestemd en de leden van de fracties van de PVV, JA21, … ertegen, zodat zij is aanvaard.
+Ik teken hierbij aan dat de Fractie-Van de Sanden afwezig is.
+```
+
+Other forms: "… met algemene stemmen is aangenomen" (every group for), a roll call ("Vóór stemmen
+de leden: …", "Tegen stemmen de leden: …", by name without group) and, for hamerstukken, "Deze
+wetsvoorstellen worden zonder beraadslaging en zonder stemming aanvaard" after the list of bills.
+A vote's id is the item and the paper, `h-ek-20262027-6-6:36917-H`. Withdrawn and held motions,
+and votes on other things than a paper (the rules of procedure, a committee proposal), are left
+out. The public link is the item's page, `zoek.officielebekendmakingen.nl/h-ek-….html`.
+
+The repository answers bursts of requests with HTTP 429; the server fetches items one by one.
+
+## Senate seats: Kiesraad
+
+The chair names groups, not seats. Seats per group come from the Kiesraad's official results of
+the Senate elections, as EML files on data.overheid.nl (CC0):
+
+```text
+https://data.overheid.nl/dataset/verkiezingsuitslagen-van-de-eerste-kamer  (2011 and 2015)
+https://data.overheid.nl/dataset/verkiezingsuitslag-eerste-kamer-2019
+https://data.overheid.nl/dataset/verkiezingsuitslag-eerste-kamer-20233
+→ EML_bestanden_EK<year>.zip, of which Resultaat_EK<year>.eml.xml marks each elected candidate
+  (<Elected>yes</Elected>) under the list (<AffiliationIdentifier>) they ran on
+```
+
+`countries/nl/senate_seats.yaml` holds the seats per list counted from those files for 2015, 2019
+and 2023 (75 each), the date the elected members took their seats (9 June 2015, 11 June 2019,
+13 June 2023, the first meeting of each term in the Handelingen) and the names the chair uses for
+each group. A vote counts the seats of the election whose members sat on its date, and its sources
+name that election when it counts them. Groups formed between elections, such as a member who leaves a group
+(`Fractie-Walenkamp`), are not in the results, and their seats stay with the list the member was
+elected on. A vote in which such a group takes part therefore gets no seat counts: its totals and
+each group's `seats` are null and `seats_note` says why, while the groups for and against are
+still listed. From the first day the Handelingen name a split-off group in a term
+(`first_split` in the YAML: Fractie Duthler on 14 May 2019, Fractie-Otten on 10 September 2019,
+Fractie-Kemperman on 20 May 2025), every vote of that term gets no seat counts, a unanimous one
+included, since the seats per list no longer give the seats per group; `list_parties` then gives
+the groups with `seats` null and a `seats_note`, and names the election's seats per list only in
+the Kiesraad source's title. The same holds for a vote
+before June 2015, for which no election is loaded, and for
+a result sentence that names no groups for or against. A new election's file is added to the YAML by hand.
 
 ## LiDO
 

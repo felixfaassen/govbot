@@ -1,0 +1,137 @@
+200
+application/xml;charset=UTF-8
+
+﻿<?xml version="1.0" encoding="utf-8"?>
+<officiele-publicatie xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://repository.officiele-overheidspublicaties.nl/Schema/OP/2020-10-12/xsd/OP.xsd">
+  <metadata>
+    <meta name="OVERHEIDop.externMetadataRecord" scheme="" content="https://zoek.officielebekendmakingen.nl/h-ek-20262027-6-7/metadata.xml" />
+  </metadata>
+  <handelingen>
+    <agendapunt>
+      <nr>7</nr>
+      <item-titel>Stemming Wijziging van de Mediawet 2008 in verband met de versterking van de uitvoering van de publieke mediaopdracht op lokaal niveau</item-titel>
+      <onderwerp>
+        <al-groep>
+          <al>Stemming Wijziging van de Mediawet 2008 in verband met de versterking van de uitvoering van de publieke mediaopdracht op lokaal niveau</al>
+        </al-groep>
+        <al-groep>
+          <al>Aan de orde is <nadruk type="vet">de stemming</nadruk> in verband met het wetsvoorstel <nadruk type="vet">Wijziging van de Mediawet 2008 in verband met de versterking van de uitvoering van de publieke mediaopdracht op lokaal niveau (</nadruk><extref soort="document" status="actief" doc="dossier/36917"><nadruk type="vet">36917</nadruk></extref><nadruk type="vet">)</nadruk>.</al>
+        </al-groep>
+      </onderwerp>
+      <tekst status="goed">
+        <al-groep>
+          <al>(Zie vergadering van 26 oktober 2026.)</al>
+        </al-groep>
+      </tekst>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Mei Li</voornaam>
+            <achternaam>Vos</achternaam>
+          </naam>
+          <politiek>PRO</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dan stemmen wij over het wetsvoorstel 36917, Wijziging van de Mediawet 2008 in verband met de versterking van de uitvoering van de publieke mediaopdracht op lokaal niveau. Wenst een van de leden een stemverklaring over het wetsvoorstel af te leggen? Dat is het geval. De heer Kemperman van FVD.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Eric</voornaam>
+            <achternaam>Kemperman</achternaam>
+          </naam>
+          <politiek>FVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Kemperman</nadruk> (FVD):</al>
+            <al>Forum voor Democratie hecht waarde aan een publieke mediafunctie die stevig verankerd dient te zijn in de haarvaten van onze samenleving. Met dit wetsvoorstel wordt dat anker gelicht en raakt de publieke mediafunctie los van haar ankerplaats in die samenleving. Door verdere centralisatie, schaalvergroting en toenemende afhankelijkheid van overheidsfinanciering krijgt de overheid meer grip op de lokale publieke media en verliezen die hun autonomie en hun positie in de maatschappij om vooral overheidskritisch te zijn. Dat is precies het paard achter de wagen spannen. De overheid versterkt met dit wetsvoorstel haar invloed op de lokale publieke media. Mijn fractie vreest dat dit zal leiden tot voorspelbare overheidsberichtgeving: top-down, eenzijdig en passend binnen bestaande politiek heersende opvattingen. Wij zullen daarom tegen dit wetsvoorstel stemmen.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Mei Li</voornaam>
+            <achternaam>Vos</achternaam>
+          </naam>
+          <politiek>PRO</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank u wel. Dan mevrouw Lagas van de fractie van de BBB voor een stemverklaring.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ilona</voornaam>
+            <achternaam>Lagas</achternaam>
+          </naam>
+          <politiek>BBB</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Lagas</nadruk> (BBB):</al>
+            <al>Lokale omroepen zijn van groot belang voor lokale gemeenschappen, cultuur en politiek. Gedurende de behandeling van deze wet heeft de BBB-fractie veel zorgen naar voren gebracht. De regering heeft een aantal zorgen weten weg te nemen. Belangrijk en positief is dat lokale omroepen meer geld krijgen en dat ervaringen van besturen van de omroepen zelf in evaluaties worden meegenomen. We maken ons echter nog steeds zorgen over de administratieve lastendruk, de complexiteit van het nieuwe stelsel en de vraag of omroepen diverse lokale geluiden kunnen blijven laten horen. Na een moeizame afweging geeft de BBB-fractie deze wet het voordeel van de twijfel en stemt voor de wet. Wel wil de BBB daarbij aangeven dat we hechten aan een goede evaluatie van de effecten van de invoering van deze wet. Daarom hebben we mede de motie-Straus gesteund, en omdat de regering heeft toegezegd in te grijpen mochten die effecten negatief zijn.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Mei Li</voornaam>
+            <achternaam>Vos</achternaam>
+          </naam>
+          <politiek>PRO</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank u wel.</al>
+          </al-groep>
+          <al-groep>
+            <al>Wij stemmen bij zitten en opstaan.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <tekst status="goed">
+        <al-groep>
+          <al>In stemming komt het wetsvoorstel.</al>
+        </al-groep>
+      </tekst>
+      <tekst status="goed">
+        <al-groep>
+          <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+          <al>Ik constateer dat de leden van de fracties van PRO, Volt, de ChristenUnie, het CDA, de SGP, D66, de SP, de PvdD, de VVD, JA21, BBB, 50PLUS, OPNL, Fractie-Visseren-Hamakers en Fractie-Walenkamp voor dit wetsvoorstel hebben gestemd en de leden van de fracties van FVD, de PVV, Fractie-Beukering en Fractie-Van Gasteren ertegen, zodat het is aanvaard.</al>
+        </al-groep>
+      </tekst>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Mei Li</voornaam>
+            <achternaam>Vos</achternaam>
+          </naam>
+          <politiek>PRO</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Ik merk op dat de Fractie-Van de Sanden afwezig is.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+    </agendapunt>
+  </handelingen>
+</officiele-publicatie>

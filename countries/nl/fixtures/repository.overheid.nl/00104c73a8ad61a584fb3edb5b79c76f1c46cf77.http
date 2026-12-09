@@ -1,0 +1,44 @@
+200
+application/xml;charset=UTF-8
+
+﻿<?xml version="1.0" encoding="utf-8"?>
+<officiele-publicatie xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://technische-documentatie.oep.overheid.nl/repository/schemas/op-consolidated/op-consolidated_2014-05-15/xsd/op-xsd-2014-05-15.xsd">
+  <metadata>
+    <meta name="OVERHEIDop.externMetadataRecord" scheme="" content="https://zoek.officielebekendmakingen.nl/kst-36947-K/metadata.xml" />
+  </metadata>
+  <kamerstuk>
+    <kamerstukkop>
+      <tekstregel inhoud="vergaderjaar">Vergaderjaar 2026-2027</tekstregel>
+      <tekstregel inhoud="kameraanduiding">Eerste Kamer der Staten-Generaal</tekstregel>
+      <tekstregel inhoud="kamernummer">1</tekstregel>
+      <tekstregel inhoud="documenttype">Kamerstukken</tekstregel>
+    </kamerstukkop>
+    <dossier>
+      <dossiernummer>
+        <dossiernr>36 947</dossiernr>
+      </dossiernummer>
+      <titel>Wijziging van de Wet milieubeheer en de Wet op de economische delicten in verband met het verhogen van het aandeel van gas uit hernieuwbare bronnen in de totale leveringen van gas aan afnemers (Wet bijmengverplichting groen gas)</titel>
+    </dossier>
+    <stuk>
+      <stuknr>
+        <ondernummer kamer="1">K</ondernummer>
+      </stuknr>
+      <titel>MOTIE VAN HET LID KOFFEMAN</titel>
+      <datumtekst>Voorgesteld <datum isodatum="2026-11-30">30 november 2026</datum></datumtekst>
+      <algemeen>
+        <vrije-tekst>
+          <tekst status="goed">
+            <al>De Kamer,</al>
+            <al>gehoord de beraadslaging,</al>
+            <al>constaterende dat uit onderzoek blijkt dat de aanschaf van een mestvergister door veehouders kan leiden tot een aanzienlijke uitbreiding van de hoeveelheid gehouden dieren en vermindering van de weidegang;</al>
+            <al>overwegende dat mestvergisters daarmee het risico met zich meebrengen dat zij schaalvergroting in de veehouderij stimuleren, met meer mest, stikstofuitstoot, stankoverlast en dierenleed tot gevolg;</al>
+            <al>overwegende dat de wet bijmengverplichting groen gas niet mag bijdragen aan het in stand houden of uitbreiden van de intensieve veehouderij;</al>
+            <al>verzoekt de regering om bij veehouderijen die gebruikmaken van een mestvergister een maximum te stellen aan het aantal gehouden dieren, waarbij uitbreiding van het aantal gehouden dieren na aanschaf of ingebruikname van een mestvergister wordt voorkomen,</al>
+            <al>en gaat over tot de orde van de dag.</al>
+            <al>Koffeman</al>
+          </tekst>
+        </vrije-tekst>
+      </algemeen>
+    </stuk>
+  </kamerstuk>
+</officiele-publicatie>

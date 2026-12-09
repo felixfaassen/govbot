@@ -49,6 +49,10 @@
           },
           "source": {
             "$ref": "#/$defs/source_ref"
+          },
+          "chamber": {
+            "type": "string",
+            "description": "Chamber code of the decision, such as tweede-kamer or eerste-kamer"
           }
         }
       }
@@ -184,7 +188,7 @@
             "string",
             "null"
           ],
-          "description": "Number used by the chamber, such as 2026Z26415"
+          "description": "Number used by the chamber, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H"
         },
         "title": {
           "type": "string"

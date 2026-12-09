@@ -1,0 +1,90 @@
+200
+application/xml;charset=UTF-8
+
+﻿<?xml version="1.0" encoding="utf-8"?>
+<officiele-publicatie xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://repository.officiele-overheidspublicaties.nl/Schema/OP/2020-10-12/xsd/OP.xsd">
+  <metadata>
+    <meta name="OVERHEIDop.externMetadataRecord" scheme="" content="https://zoek.officielebekendmakingen.nl/h-ek-20232024-14-17/metadata.xml" />
+  </metadata>
+  <handelingen>
+    <agendapunt>
+      <nr>17</nr>
+      <item-titel>Stemming Wet herwaardering proceskostenvergoedingen WOZ en bpm</item-titel>
+      <onderwerp>
+        <al-groep>
+          <al>Stemming Wet herwaardering proceskostenvergoedingen WOZ en bpm</al>
+        </al-groep>
+        <al-groep>
+          <al>Aan de orde is <nadruk type="vet">de stemming</nadruk> in verband met het wetsvoorstel <nadruk type="vet">Wijziging van de Wet waardering onroerende zaken en de Wet op de belasting van personenauto's en motorrijwielen 1992 in verband met het herwaarderen van de proceskostenvergoeding en vergoeding van immateriële schade wegens overschrijding van de redelijke termijn (Wet herwaardering proceskostenvergoedingen WOZ en bpm) (</nadruk><extref soort="document" status="actief" doc="dossier/36427"><nadruk type="vet">36427</nadruk></extref><nadruk type="vet">)</nadruk>.</al>
+        </al-groep>
+      </onderwerp>
+      <tekst status="goed">
+        <al-groep>
+          <al>(Zie vergadering van 12 december 2023.)</al>
+        </al-groep>
+      </tekst>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Jan Anthonie</voornaam>
+            <achternaam>Bruijn</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dan stemmen we over het wetvoorstel 36427, Wet herwaardering proceskostenvergoedingen WOZ en bpm. Wenst een van de leden een stemverklaring over het wetsvoorstel af te leggen? De heer Heijnen namens BBB.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Eugène</voornaam>
+            <achternaam>Heijnen</achternaam>
+          </naam>
+          <politiek>BBB</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Heijnen</nadruk> (BBB):</al>
+            <al>Dank u wel, voorzitter. We blijven als BBB hele grote moeite houden met dit wetsvoorstel, met name ook met het bij amendement van toepassing verklaren voor verkeersboetes. Deze wet tast naar onze mening de facto de rechtsbescherming van de burgers aan. BBB zal dan ook tegen dit wetsvoorstel stemmen.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Jan Anthonie</voornaam>
+            <achternaam>Bruijn</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank u wel. Wenst een van de andere leden nog een stemverklaring over het wetsvoorstel af te leggen? Dat is niet het geval.</al>
+          </al-groep>
+          <al-groep>
+            <al>We stemmen bij zitten en opstaan.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <tekst status="goed">
+        <al-groep>
+          <al>In stemming komt het wetsvoorstel.</al>
+        </al-groep>
+      </tekst>
+      <tekst status="goed">
+        <al-groep>
+          <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+          <al>Ik constateer dat de leden van de fracties van OPNL, GroenLinks-PvdA, D66, de PVV, het CDA, Volt, de VVD, de PvdD, de SP, de ChristenUnie en 50PLUS voor dit wetsvoorstel hebben gestemd en de leden van de fracties van de SGP, FVD, JA21 en BBB ertegen, zodat het is aanvaard.</al>
+        </al-groep>
+      </tekst>
+    </agendapunt>
+  </handelingen>
+</officiele-publicatie>

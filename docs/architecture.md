@@ -381,7 +381,7 @@ Shared definitions for this server:
       "required": ["case_id", "number", "title", "type"],
       "properties": {
         "case_id": { "type": "string" },
-        "number":  { "type": ["string", "null"], "description": "Number used by the chamber, such as 2026Z26415" },
+        "number":  { "type": ["string", "null"], "description": "Number used by the chamber, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H" },
         "title":   { "type": "string" },
         "type":    { "$ref": "#/$defs/document_type" }
       }
@@ -472,7 +472,7 @@ Input:
   "additionalProperties": false,
   "required": ["document_id"],
   "properties": {
-    "document_id": { "type": "string", "minLength": 1, "description": "The document_id from a result, or the number the chamber gives the document, such as 2026D55799" },
+    "document_id": { "type": "string", "minLength": 1, "description": "The document_id from a result, or the number the chamber gives the document, such as 2026D55799, or a published paper such as kst-36947-K" },
     "page":        { "type": "integer", "minimum": 1, "default": 1, "description": "Page of the text, 20,000 characters each" },
     "read_file":   { "type": "boolean", "default": false, "description": "Download and read the document's file (PDF or Word) when it has no published text; slow, so only when the visitor asks to read the document or its attachments" }
   }
@@ -762,7 +762,7 @@ Input:
   "additionalProperties": false,
   "properties": {
     "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
-    "case_number": { "type": "string" },
+    "case_number": { "type": "string", "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H; a Senate dossier also finds the votes on its motions" },
     "outcome":     { "$ref": "#/$defs/outcome" },
     "date_from":   { "$ref": "#/$defs/date" },
     "date_to":     { "$ref": "#/$defs/date" },
@@ -818,7 +818,7 @@ Input:
   "additionalProperties": false,
   "properties": {
     "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
-    "case_number": { "type": "string" },
+    "case_number": { "type": "string", "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H; a Senate dossier also finds the votes on its motions" },
     "party":       { "type": "string", "description": "party_id or abbreviation from list_parties" },
     "position":    { "$ref": "#/$defs/position", "description": "With party: only votes where the party took this position" },
     "outcome":     { "$ref": "#/$defs/outcome" },
@@ -852,8 +852,9 @@ Output:
           "date":    { "$ref": "#/$defs/date" },
           "outcome": { "$ref": "#/$defs/outcome" },
           "method":  { "enum": ["by_party", "by_member"], "description": "Show of hands per party, or roll call per member" },
-          "for":     { "type": "integer", "minimum": 0, "description": "Seats or members for" },
-          "against": { "type": "integer", "minimum": 0 },
+          "for":     { "type": ["integer", "null"], "minimum": 0, "description": "Seats or members for; null when the seats are unknown, see seats_note" },
+          "against": { "type": ["integer", "null"], "minimum": 0 },
+          "seats_note": { "type": ["string", "null"], "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election" },
           "case":    { "$ref": "#/$defs/case" },
           "debate":  { "$ref": "#/$defs/debate" },
           "source":  { "$ref": "#/$defs/source_ref" }
@@ -904,12 +905,14 @@ Output:
       "type": "object",
       "additionalProperties": false,
       "required": ["for", "against", "not_participating"],
+      "description": "Seats or members per position; null when the seats are unknown, see seats_note",
       "properties": {
-        "for":               { "type": "integer", "minimum": 0 },
-        "against":           { "type": "integer", "minimum": 0 },
-        "not_participating": { "type": "integer", "minimum": 0 }
+        "for":               { "type": ["integer", "null"], "minimum": 0 },
+        "against":           { "type": ["integer", "null"], "minimum": 0 },
+        "not_participating": { "type": ["integer", "null"], "minimum": 0 }
       }
     },
+    "seats_note": { "type": ["string", "null"], "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election" },
     "parties": {
       "type": "array",
       "items": {
@@ -918,7 +921,7 @@ Output:
         "required": ["party", "seats", "position"],
         "properties": {
           "party":    { "type": "string", "description": "Abbreviation as list_parties gives it" },
-          "seats":    { "type": "integer", "minimum": 0 },
+          "seats":    { "type": ["integer", "null"], "minimum": 0 },
           "position": { "oneOf": [{ "$ref": "#/$defs/position" }, { "const": "split" }], "description": "split only for by_member votes" }
         }
       }
@@ -944,7 +947,9 @@ Output:
 ```
 
 For `by_party`, each total is the sum of `seats` per position; for `by_member`, the count of
-members per position. Errors: `not_found` for an unknown id.
+members per position. When a pack cannot give the seats per party reliably, every total and every
+party's `seats` is null and `seats_note` says why; a total is never estimated. Errors:
+`not_found` for an unknown id.
 
 ### `list_parties`
 
@@ -981,13 +986,14 @@ Output:
           "party_id":     { "type": "string" },
           "abbreviation": { "type": "string" },
           "name":         { "type": "string" },
-          "seats":        { "type": "integer", "minimum": 0 },
+          "seats":        { "type": ["integer", "null"], "minimum": 0, "description": "Seats of the group; null when they are unknown, see seats_note" },
           "seated_from":  { "$ref": "#/$defs/date" },
           "seated_until": { "type": ["string", "null"], "format": "date" },
           "source":       { "$ref": "#/$defs/source_ref" }
         }
       }
     },
+    "seats_note": { "type": ["string", "null"], "description": "Why the seats are null: groups split off since the election, so its seats per list are no longer the group sizes" },
     "sources": { "$ref": "#/$defs/sources" }
   }
 }
@@ -1036,6 +1042,8 @@ parliament:
   chambers:
     - code: tweede-kamer
       name: Tweede Kamer der Staten-Generaal
+    - code: eerste-kamer
+      name: Eerste Kamer der Staten-Generaal
   publisher: Tweede Kamer der Staten-Generaal
   licence: CC0 1.0
   cache_ttl:
@@ -1185,6 +1193,37 @@ Mapping of values:
 Publishers: law sources `Overheid.nl`; House sources `Tweede Kamer der Staten-Generaal`; licence
 `CC0 1.0` for all.
 
+**The Senate** (`chamber: eerste-kamer`, module `countries/nl/senate.py`) comes from open data
+only: the officiële bekendmakingen SRU, creator `Eerste Kamer der Staten-Generaal`, and the
+Kiesraad's election results for seats. Search tools take the Senate path on `chamber`, and
+`search_votes` and `search_decisions` also on a `case_number` in dossier form (`36938`,
+`36917-H`) when no `chamber` is given, as the Tweede Kamer never uses that form; an explicit
+`chamber: tweede-kamer` stays with the House. Every vote and decision result has `chamber`.
+`get_vote` takes the Senate path on an id that starts with `h-ek-` in any case (the paper part
+too: `36917-h` or `36917 H`). `get_document` reads the SRU record of an id that starts with `kst-`:
+a Senate paper (creator `Eerste Kamer der Staten-Generaal`) is served from its XML, a House paper
+is the House `Document` with the same dossier, suffix and `Volgnummer` (`not_found` for a paper
+older than the House open data, such as `kst-31015-1` of 2007).
+
+| Senate id | Form | Example |
+| --- | --- | --- |
+| `vote_id`, `decision_id` | Handelingen item `:` paper | `h-ek-20262027-6-6:36917-H`, `h-ek-20262027-3-5:36920` |
+| `case.number`, `case_number` | dossier, with the letter for a motion | `36938`, `36917-H`, `36800-XVII-G` |
+| `document_id` | the SRU identifier | `kst-36947-K`, `kst-1284136` |
+| `party_id` | the group's abbreviation | `BBB`, `PRO` |
+
+| Tool | Senate source | `url` in the source entry | `identifier` |
+| --- | --- | --- | --- |
+| `search_documents`, `get_document` | Kamerstukken (`w.publicatienaam==Kamerstuk`, `dt.type==Kamerstuk`), filtered by `w.dossiernummer`, `w.subrubriek` (Motie → `motion`, Voorstel van wet → `bill`, Amendement → `amendment`, Brief → `letter`, Verslag → `report`, anything else → `other`) (`other` excludes the named ones with CQL's binary `NOT`: `… AND w.dossiernummer=="36947" NOT w.subrubriek=="Motie" NOT …`), `dt.date` and the query as full-text terms; `number` is `ondernummer`; text from the record's XML; `submitters` from `indiener` without party; a motion's `case` is the motion (`36947-K`), another paper's the dossier; `total` from the SRU; no attachments | `zoek.officielebekendmakingen.nl/<id>.html` | `kst-…` id |
+| `search_votes`, `get_vote` | Handelingen items with `w.subrubriek==Stemmingen`, newest first, `w.behandeldDossier` for `case_number` (`36917;H` for a motion; a bare dossier also matches its motions' values, as `w.behandeldDossier=36917` matches words, so `36917` gives the bill's vote and those on its motions), `dt.date` and the query as full-text terms; each item's XML parsed into votes: each "In stemming komt …" with the chair's result sentence ("Ik constateer dat de leden van de fracties van … voor … hebben gestemd en … ertegen, zodat … is aanvaard"), the groups noted absent as `not_participating`, "met algemene stemmen" as every group for, a roll call ("Vóór stemmen de leden: …") as `by_member` with the members by name and `party` empty. `seats` per group from `countries/nl/senate_seats.yaml`, the Kiesraad's result of the election whose members sat on the vote's date; every total and party's `seats` is null and `seats_note` says why when a group the vote names is not on that election's lists (a group split off since) or the vote falls on or after the term's `first_split`, when no election is loaded for the date (before June 2015), or when the result sentence names no groups for or against in a form the parser reads. `party` filters on the abbreviation, after parsing. `debate` is null. A call stops after 20 s, checked before each item, and once it has the results asked for | the Handelingen item, `zoek.officielebekendmakingen.nl/h-ek-….html`, and the Kiesraad dataset on `data.overheid.nl` for the seats | `h-ek-…` id, `EK<year>` |
+| `search_decisions` | as `search_votes`, plus items with `w.subrubriek==Hamerstukken`: each bill listed before "… zonder beraadslaging en zonder stemming aanvaard" is `adopted` with `vote_id` null | the Handelingen item | `h-ek-…` id |
+| `list_parties` | the groups of the election whose members sat on `date`, with their seats, or with `seats` null and `seats_note` from the term's `first_split` on (the election's seats per list are then only in the Kiesraad source title); `seated_from` the day those members took their seats, `seated_until` the next such day | the Kiesraad dataset on `data.overheid.nl` | `EK<year>`, `EK<year>-lijsten` for the title with the seats per list |
+| `search_debates`, `search_speeches`, `get_report` | not yet served: an empty result citing `zoek.officielebekendmakingen.nl`; `get_report` gives `not_found` for an `h-ek-…` id | | |
+
+The Handelingen reach the SRU 36 to 42 days after a meeting, so a Senate vote of the last six
+weeks is not found yet. Withdrawn and held motions, and votes that are not on a paper, are left
+out.
+
 ### Contract tests
 
 `tests/contract/` runs the same tests against every pack in `countries/`. A country is ready when
@@ -1224,7 +1263,9 @@ Each pack must pass:
    `source_unavailable` with `retryable: true`; an official-SDK client accepts each error result.
 6. **Empty search.** A query with no hits succeeds with an empty `results` and at least one source.
 7. **Vote totals.** For every `get_vote` result, `totals` equals the sum computed from `parties`
-   or `members`.
+   or `members`, or every total and every party's `seats` is null and `seats_note` gives the
+   reason. For every `list_parties` result, either every party has `seats` or none has and
+   `seats_note` gives the reason.
 
 Commands, for one pack or all:
 
