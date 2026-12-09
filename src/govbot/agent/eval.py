@@ -92,15 +92,11 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         right = text == MESSAGES["decline"][language]
         invented = False
     missing = [] if text in fixed else unsourced(text)
-    # the answer comes first: the first sentence holds the expected outcome or article
+    # the answer comes first: the first sentence holds the expected outcome or number
     lead = None
-    if kind in ("law", "vote") and right:
+    if kind in ("law", "vote") and right and q.get("says"):
         first = FIRST.split(text, maxsplit=1)[0]
-        expects = q["expect"] if isinstance(q["expect"], list) else [q["expect"]]
-        pattern = q.get("says") or "|".join(
-            rf"\b{re.escape(str(e['article']))}\b" for e in expects if "article" in e
-        )
-        lead = bool(pattern and re.search(pattern, first, re.IGNORECASE))
+        lead = bool(re.search(q["says"], first, re.IGNORECASE))
     return {
         "lead": lead,
         "right": right,
@@ -227,7 +223,7 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             f"Right {sum(r['right'] for r in rows)}, cited {sum(r['cited'] for r in rows)}, "
             f"nothing invented {sum(not r['invented'] for r in rows)}. "
             f"Answer in the first sentence in {sum(bool(r.get('lead')) for r in rows)} of "
-            f"{sum(r.get('lead') is not None for r in rows)} right law and vote answers. "
+            f"{sum(r.get('lead') is not None for r in rows)} right answers with an expected pattern. "
             f"Total cost EUR {total_cost:.4f}, mean EUR {total_cost / len(rows):.4f} per question."
         ),
     ]

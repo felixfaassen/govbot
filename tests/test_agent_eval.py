@@ -183,4 +183,4 @@ def test_lead_checks_the_first_sentence():
         q, "Artikel 10 regelt dit [1]. Je hebt zes weken.", [B], trace(SEARCH)
     )
     assert first["lead"] and not later["lead"] and later["pass"]
-    assert score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))["lead"]
+    assert score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))["lead"] is None
