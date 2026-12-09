@@ -1135,7 +1135,9 @@ class Adapter:
             if len(found) >= wanted:
                 break
             if clock.monotonic() > deadline:
-                covered = date.fromisoformat(_day(meeting["Datum"])) + timedelta(days=1)
+                # the days after this meeting are done, but not those left to the Handelingen
+                stop = date.fromisoformat(_day(meeting["Datum"])) + timedelta(days=1)
+                covered = max(stop, draft_start)
                 break
             found += await self._meeting_speeches(meeting, args, sources, response)
         else:
@@ -1226,7 +1228,8 @@ class Adapter:
                 raise SourceError(
                     f"HTTP {response.status}", url=response.url, status=response.status
                 )
-            items = handelingen_records(xml_root(response.content, response.url))
+            root = xml_root(response.content, response.url)
+            items = handelingen_records(root)
             debates = await self._plenary_debates(items)
             for item in items:
                 if len(found) >= wanted:
@@ -1240,7 +1243,8 @@ class Adapter:
                 covered = min(
                     covered, date.fromisoformat(item["date"]) + timedelta(days=1)
                 )
-            if len(items) < 20:
+            # count every record: attachments on a full page do not end the results
+            if sum(1 for _ in root.iter(f"{GZD}gzd")) < 20:
                 return since
             start += 20
 

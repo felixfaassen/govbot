@@ -347,3 +347,71 @@ def test_handelingen_records_skip_attachments():
             "xml": "https://repository.overheid.nl/h-tk-20262027-11-14.xml",
         }
     ]
+
+
+def _sru_page(identifiers: list[str]) -> bytes:
+    records = "".join(
+        '<gzd:gzd xmlns:dcterms="http://purl.org/dc/terms/">'
+        f"<dcterms:identifier>{i}</dcterms:identifier><dcterms:date>2026-10-07</dcterms:date>"
+        f"<gzd:url>https://repository.overheid.nl/{i}.{'pdf' if i.startswith('blg') else 'xml'}</gzd:url>"
+        "</gzd:gzd>"
+        for i in identifiers
+    )
+    return f'<r xmlns:gzd="http://standaarden.overheid.nl/sru">{records}</r>'.encode()
+
+
+def test_handelingen_pages_go_on_after_a_full_page_with_an_attachment(
+    adapter, monkeypatch
+):
+    pages = [
+        _sru_page([f"h-tk-20262027-11-{n}" for n in range(19)] + ["blg-1279669"]),
+        _sru_page(["h-tk-20262027-10-1"]),
+    ]
+    asked = []
+
+    async def get(url, params=None, **kwargs):
+        asked.append(params["startRecord"])
+        return Response(
+            url, 200, pages[len(asked) - 1], datetime(2026, 12, 9, tzinfo=UTC)
+        )
+
+    async def nothing(*args, **kwargs):
+        return {} if len(args) == 1 else []
+
+    monkeypatch.setattr(adapter.http, "get", get)
+    monkeypatch.setattr(adapter, "_plenary_debates", nothing)
+    monkeypatch.setattr(adapter, "_item_speeches", nothing)
+    since = date(2026, 1, 1)
+    covered = asyncio.run(
+        adapter._final_speeches(
+            since, TODAY, {"query": "stikstof"}, None, [], 11, float("inf"), TODAY
+        )
+    )
+    assert asked == ["1", "21"]
+    assert covered == since
+
+
+def test_searched_stops_before_days_left_to_the_handelingen(adapter, monkeypatch):
+    clock = Clock()
+    monkeypatch.setattr(parliament.clock, "monotonic", clock)
+    meetings = [
+        {"Id": "c1", "Soort": "Commissie", "Datum": "2026-10-02T00:00:00+02:00"},
+        {"Id": "c2", "Soort": "Commissie", "Datum": "2026-10-01T00:00:00+02:00"},
+    ]
+
+    async def drafts(since, until, kind):
+        # plenary meetings of 2026-10-06 and 10-07 are left to the Handelingen
+        return meetings, [date(2026, 10, 6), date(2026, 10, 7)], _stub_response()
+
+    async def speeches(*args, **kwargs):
+        clock.jump()  # time runs out at the committee meeting of 2026-10-01
+        return []
+
+    monkeypatch.setattr(adapter, "_draft_meetings", drafts)
+    monkeypatch.setattr(adapter, "_meeting_speeches", speeches)
+    out = asyncio.run(
+        adapter.search_speeches(
+            {"query": "stikstof", "date_from": "2026-09-01", "date_to": "2026-12-09"}
+        )
+    )
+    assert out["searched"]["date_from"] == "2026-10-08"
