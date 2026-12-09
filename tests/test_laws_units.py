@@ -55,9 +55,9 @@ def test_parse_structure_and_text():
 @pytest.mark.parametrize(
     ("query", "expected"),
     [
-        ("wet huur", '"wet" AND "huur"*'),
+        ("wet huur", '"wet" OR "huur"*'),
         ('"recht op bijstand" OR NOT', '"recht op bijstand"'),
-        ("art.10 -NEAR(", '"art" AND "10" AND "NEAR"*'),
+        ("art.10 -NEAR(", '"art" OR "10" OR "NEAR"*'),
         ('* " ( )', None),
     ],
 )

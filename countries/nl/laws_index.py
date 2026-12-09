@@ -59,7 +59,8 @@ INSERT INTO articles_fts(articles_fts, rank) VALUES ('rank', 'bm25(10.0, 5.0, 1.
 SEARCH = """
 SELECT * FROM (
   SELECT a.id, a.law_id, a.label, a.heading, a.anchor, a.juriconnect,
-         l.title, l.type, l.version_date, f.rank,
+         l.title, l.type, l.version_date,
+         f.rank * CASE l.type WHEN 'act' THEN 2.0 ELSE 1.0 END AS rank,
          ROW_NUMBER() OVER (PARTITION BY a.law_id ORDER BY f.rank, a.position) AS n
   FROM articles_fts AS f
   JOIN articles AS a ON a.id = f.rowid
@@ -72,9 +73,9 @@ OPERATORS = {"AND", "OR", "NOT", "NEAR"}
 
 
 def match_expression(query: str) -> str | None:
-    """The FTS5 MATCH for a visitor's query: quoted terms joined by AND, phrases in double
-    quotes kept together, words of four letters or more also as prefix. None when no word
-    is left."""
+    """The FTS5 MATCH for a visitor's query: quoted terms joined by OR (bm25 ranks rows with
+    more of them first), phrases in double quotes kept together, words of four letters or more
+    also as prefix. None when no word is left."""
     terms = []
     for phrase, word in re.findall(r'"([^"]*)"|(\S+)', query):
         if phrase:
@@ -86,7 +87,7 @@ def match_expression(query: str) -> str | None:
             continue
         for part in re.findall(r"\w+", word):
             terms.append(f'"{part}"*' if len(part) >= 4 else f'"{part}"')
-    return " AND ".join(terms) or None
+    return " OR ".join(terms) or None
 
 
 class Index:

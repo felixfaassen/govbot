@@ -1170,17 +1170,25 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 ### Search
 
 - The query is split into words; each word becomes a quoted FTS5 term, so FTS5 operators in the
-  input have no effect. Text in double quotes becomes one phrase. Terms are combined with AND.
+  input have no effect. Text in double quotes becomes one phrase. Terms are combined with OR, so
+  a query with one word the law does not use still finds the article; bm25 ranks rows with more
+  of the terms first.
 - Ranking is `bm25(articles_fts, 10.0, 5.0, 1.0)`: a match in the law title weighs most, then
-  the heading, then the text.
+  the heading, then the text. The score of a row of an act (`type` = `act`) counts double, so a
+  provision of the Grondwet or a code comes before a ministerial regulation with the same words.
+- The ranking is chosen on the laws questions of the fixed question set: with AND and no boost
+  for acts, the expected article was in the first ten results for 10 of the 20 questions; with OR
+  and the boost, for 13. A test of other weights (2/2/1, 5/3/1) and a boost of 3 moved that by at
+  most two questions either way.
 - At most three hits per law appear in the whole result, so one long law does not fill it. The
   cap applies before paging, and `total` counts the hits after the cap:
 
   ```sql
   SELECT * FROM (
-    SELECT a.*, f.rank,
+    SELECT a.*, f.rank * CASE l.type WHEN 'act' THEN 2.0 ELSE 1.0 END AS rank,
            ROW_NUMBER() OVER (PARTITION BY a.law_id ORDER BY f.rank) AS n
     FROM articles_fts AS f JOIN articles AS a ON a.id = f.rowid
+    JOIN laws AS l ON l.law_id = a.law_id
     WHERE articles_fts MATCH :query
   ) WHERE n <= 3
   ORDER BY rank
@@ -1266,9 +1274,30 @@ sequenceDiagram
    (the same URL keeps its number) and passes the result to the model with those numbers, so the
    model cites `[3]`.
 4. A failed call (see Errors) goes to the model as the instruction text only.
-5. After the final answer, the agent removes markers that point to no source. An answer that
-   states facts with no marker left is replaced by a fixed message that no source was found.
-6. The website receives the answer as a stream and the sources in order of first citation.
+   A protocol error, a timeout and a success result without `sources` go to the model as a
+   generic failure instruction in the same form. A result longer than 20,000 characters is cut.
+5. After the final answer, the agent removes markers that point to no source and renumbers the
+   rest in order of first citation. An answer with no marker left is replaced by a fixed message
+   that no source was found. For voting advice, an opinion or an off-topic question the model
+   answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
+   the only answer without a source.
+6. The website receives the answer as a stream of text pieces, then the sources in order of
+   first citation. The agent asks the model for the whole answer and streams it after the
+   citation check, because the check can replace the whole answer.
+
+`govbot.agent.answer(messages, language)` is the interface: it takes the conversation (the last
+message is the new question) and the page language (`nl` or `en`), and yields events: `status`
+(such as "Searching laws") before each tool call, `text` pieces, one `sources` list, and `done`
+with a request id; or one `error` with a code (`model_unavailable`, `tools_unavailable`,
+`internal`), a plain message in the page language and the request id. The server URLs come from
+`GOVBOT_LAWS_URL` and `GOVBOT_PARLIAMENT_URL` (defaults `http://localhost:8001/mcp` and
+`http://localhost:8002/mcp`). Markers in earlier answers of the conversation are removed before it
+goes to the model, because their numbers belong to an earlier call.
+
+The fixed question set in `tests/questions/nl.yaml` is the gate for a change to the prompt, the
+model or the search ranking: `govbot-eval` runs it against the configured model and scores each
+question on the right answer (the expected article or vote is cited, or the fixed message), every
+sentence cited, and nothing invented, with tokens and cost per question.
 
 The agent keeps no state between questions beyond the conversation the website sends with each
 request.
@@ -1414,5 +1443,10 @@ Each component reads its own setting first and falls back to the `GOVBOT_LLM_*` 
 setting. This lets a deployment run the chat on a fast model and the facts on a cheaper one, or put
 both on one provider with four settings.
 
-Changing provider is a change of these settings. The fixed question set in CI runs against the
-configured provider, so a switch shows its effect on correctness and citation before it goes live.
+The default deployment uses `gpt-oss-120b` on Scaleway Generative APIs
+(`GOVBOT_LLM_BASE_URL=https://api.scaleway.ai/v1`), which supports tool calling.
+
+Changing provider is a change of these settings. The fixed question set (`govbot-eval`) runs
+against the configured provider, so a switch shows its effect on correctness and citation before
+it goes live. It calls a paid model, so it runs by hand and not in CI; the scoring code has unit
+tests that do.
