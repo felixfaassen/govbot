@@ -621,40 +621,43 @@ def test_check_reads_a_role_as_a_whole_word():
 
 
 @pytest.mark.parametrize(
-    "reads, final, offer",
+    "kind, reads, final, offer",
     [
         # 2025 comes from the earlier turn only; the offer from the unread file
-        ([False], "De beslisnota uit 2025 is er [1].", True),
-        # the figure is in a read page over the stored limit
-        ([False, True], "De nota noemt 4,2 miljoen euro [1].", False),
+        ("offer", [False], "De beslisnota uit 2025 is er [1].", True),
+        # the figure is in a read page over the limit of what the model gets
+        ("read", [False, True], "De nota noemt 4,2 miljoen euro [1].", False),
     ],
 )
-def test_rescore_gives_back_what_the_visitor_saw(monkeypatch, reads, final, offer):
+def test_rescore_gives_back_what_the_visitor_saw(
+    monkeypatch, kind, reads, final, offer
+):
     from govbot.agent import eval as question_set
 
     parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
+    model = fake(
+        *[
+            tool_call(
+                "get_document",
+                {"document_id": "d1"} | ({"read_file": True} if r else {}),
+                i,
+            )
+            for i, r in enumerate(reads)
+        ],
+        {"content": final},
+    )
     monkeypatch.setattr(
         question_set,
         "answer",
         functools.partial(
             answer,
             servers={"parliament": parliament.server},
-            model=fake(
-                *[
-                    tool_call(
-                        "get_document",
-                        {"document_id": "d1"} | ({"read_file": True} if r else {}),
-                        i,
-                    )
-                    for i, r in enumerate(reads)
-                ],
-                {"content": final},
-            ),
+            model=model,
         ),
     )
     q = {
         "id": "q",
-        "kind": "offer",
+        "kind": kind,
         "language": "nl",
         "before": [
             {"role": "user", "content": "Ik zoek de beslisnota uit 2025."},
@@ -666,4 +669,11 @@ def test_rescore_gives_back_what_the_visitor_saw(monkeypatch, reads, final, offe
     row = json.loads(json.dumps(asyncio.run(question_set.run_one(q))))  # as stored
     assert row["text"].startswith(final[:20])
     assert row["text"].endswith("Zal ik dit document [1] voor je lezen?") == offer
-    assert question_set.rescore(q, row)["text"] == row["text"]
+    rescored = question_set.rescore(q, row)
+    assert rescored["text"] == row["text"]
+    # the read file is found in its whole result, also past the limit
+    assert rescored["right"] == row["right"] == (kind == "read" or offer)
+    # the model got every result cut; the row keeps it whole
+    sent = [m for m in model.seen[-1]["messages"] if m["role"] == "tool"]
+    assert all(len(m["content"]) <= 20_000 for m in sent)
+    assert max(len(c["result"]) for c in row["calls"]) > 20_000 or kind == "offer"

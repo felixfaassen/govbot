@@ -308,7 +308,7 @@ async def run_one(q: dict) -> dict:
 def rescore(q: dict, row: dict) -> dict:
     """Score a stored answer again from its raw text and tool results, finished as the agent
     finishes it now, from the source texts and unread files the agent's finish used. Rows from
-    before those were stored rebuild them from the tool results, which are cut at
+    before those were stored rebuild them from the tool results, which those rows hold cut at
     MAX_RESULT_CHARS; rows from before `numbered` was stored match sources by URL only."""
     if row.get("error"):
         return row

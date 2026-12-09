@@ -119,8 +119,7 @@ async def _call(client: Client, tool: str, args: dict, numbering: Numbering) -> 
     data = result.structured_content
     if not isinstance(data, dict) or not data.get("sources"):
         return _failed(tool)
-    text = json.dumps(numbering.number(data), ensure_ascii=False)
-    return text[:MAX_RESULT_CHARS]
+    return json.dumps(numbering.number(data), ensure_ascii=False)
 
 
 def user_text(messages: list[dict]) -> str:
@@ -310,8 +309,13 @@ async def answer(
                         trace["tool_calls"].append(
                             {"tool": name, "args": args, "result": content}
                         )
+                    # the trace keeps the whole result for scoring; the model gets it cut
                     conversation.append(
-                        {"role": "tool", "tool_call_id": call["id"], "content": content}
+                        {
+                            "role": "tool",
+                            "tool_call_id": call["id"],
+                            "content": content[:MAX_RESULT_CHARS],
+                        }
                     )
         return text
 

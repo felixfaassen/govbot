@@ -1467,7 +1467,7 @@ sequenceDiagram
    model cites `[3]`.
 4. A failed call (see Errors) goes to the model as the instruction text only.
    An argument the model sends empty is left out. A protocol error, a timeout and a success
-   result without `sources` go to the model as a generic failure instruction in the same form. A result longer than 20,000 characters is cut.
+   result without `sources` go to the model as a generic failure instruction in the same form. The model gets a result cut at 20,000 characters; the trace keeps it whole for scoring.
 5. After the final answer, the agent checks it per paragraph; a list item and a table row each
    count as one. A paragraph that states something (four words or more, not a heading, lead-in
    or question) needs a marker; one without a marker, or with a marker that points to no
