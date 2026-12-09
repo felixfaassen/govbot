@@ -24,6 +24,10 @@ parliament:
   cache_ttl:
     gegevensmagazijn.tweedekamer.nl: 600
     repository.overheid.nl: 3600
+  files:
+    # Hosts get_document may read a document's file from, after redirects; a file
+    # served from any other host is refused.
+    hosts: [gegevensmagazijn.tweedekamer.nl, repository.overheid.nl]
 
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these

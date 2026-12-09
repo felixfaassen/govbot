@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Document(Id)","value":[{"Id":"73c4fcb7-62a1-4dbd-be66-077722beec80"}]}
