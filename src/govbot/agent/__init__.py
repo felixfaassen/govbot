@@ -21,6 +21,7 @@ from mcp.client import Client
 
 from govbot.agent import llm
 from govbot.agent.citations import Numbering, check, strip_markers
+from govbot.agent.language import language as language_of
 from govbot.core.log import log
 
 MAX_TOOL_CALLS = 8
@@ -60,11 +61,23 @@ MESSAGES = {
         "nl": "De bronnen zijn nu niet bereikbaar. Probeer het over een paar minuten opnieuw.",
         "en": "The sources cannot be reached right now. Try again in a few minutes.",
     },
+    "foreign": {
+        "nl": "Dit antwoord kon niet in het Nederlands worden gegeven; de bronnen zijn in het "
+        "Engels.",
+        "en": "This answer could not be given in English; its sources are in Dutch.",
+    },
     "internal": {
         "nl": "Er ging iets mis bij het maken van het antwoord.",
         "en": "Something went wrong while making the answer.",
     },
 }
+# a one-time request when the answer came out in the other language than the page's
+RETELL = (
+    "Rewrite the answer below in {language}: the same statements in the same order, each "
+    "with the same markers such as [1] in the same place. Add nothing and leave nothing out. "
+    "Keep quotes, the titles of laws, motions and documents, and numbers as they are. Reply "
+    "with the rewritten answer only."
+)
 STATUS = {
     "laws": {"nl": "Wetten doorzoeken", "en": "Searching laws"},
     "parliament": {"nl": "Parlement doorzoeken", "en": "Searching parliament"},
@@ -170,6 +183,44 @@ def finish(
         offer = MESSAGES["offer"][language].format(n=files[0]["n"])
         checked = f"{checked}\n\n{offer}"
     return checked, cited, dropped, removed
+
+
+async def in_language(
+    model: Model,
+    text: str,
+    finished: tuple[str, list[dict], int, list[str]],
+    check_again: Callable[[str], tuple[str, list[dict], int, list[str]]],
+    language: str,
+    trace: dict,
+) -> tuple[str, list[dict], int, list[str]]:
+    """The finished answer in the page's language: when it came out in the other one, the
+    model rewrites it once, and the rewrite goes through the citation check again. When that
+    fails too, the first answer stays, with a note."""
+    checked, cited = finished[0], finished[1]
+    titles = [c.get("title") or "" for c in cited]
+    if not cited or language_of(checked, titles) in (None, language):
+        return finished
+    trace["retold"] = True
+    name = "Dutch" if language == "nl" else "English"
+    try:
+        message, usage = await model(
+            [
+                {"role": "system", "content": RETELL.format(language=name)},
+                {"role": "user", "content": text},
+            ],
+            None,
+        )
+        for key in usage:
+            trace["usage"][key] += usage[key]
+        again = check_again(message.get("content") or "")
+    except llm.ModelError as e:
+        log("error", "agent_retell", detail=str(e))
+        again = None
+    if again and again[1] and language_of(again[0], titles) in (None, language):
+        trace["raw"] = message.get("content") or ""
+        return again
+    log("warning", "agent_language", language=language)
+    return (f"{checked}\n\n{MESSAGES['foreign'][language]}", *finished[1:])
 
 
 def chart_vote(vote: dict) -> dict:
@@ -428,13 +479,19 @@ async def answer(
         return
 
     trace["raw"] = text
-    checked, cited, trace["dropped"], trace["removed"] = finish(
-        text,
-        numbering.sources,
-        numbering.texts,
-        numbering.unread,
-        user_text(messages),
-        language,
+
+    def checked_answer(raw: str) -> tuple[str, list[dict], int, list[str]]:
+        return finish(
+            raw,
+            numbering.sources,
+            numbering.texts,
+            numbering.unread,
+            user_text(messages),
+            language,
+        )
+
+    checked, cited, trace["dropped"], trace["removed"] = await in_language(
+        model, text, checked_answer(text), checked_answer, language, trace
     )
     for piece in re.findall(r"\S+\s*", checked):
         yield {"type": "text", "text": piece}
