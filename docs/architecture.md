@@ -948,7 +948,7 @@ class ParliamentAdapter(Protocol):
 
 
 # IndexReport: refreshed_at: datetime, laws_added, laws_updated, laws_removed: list[str] (law ids);
-#   refresh_index also writes it to the index_reports table of the laws index
+#   a refresh (full=False) also writes it to the index_reports table of the laws index
 # Change: kind ("document" | "decision" | "vote" | "debate"), id: str, changed_at: datetime, cursor: str
 ```
 
@@ -1102,9 +1102,10 @@ the index does not hold.
 
 ```sql
 PRAGMA journal_mode = WAL;            -- the server reads while the refresher writes
+PRAGMA foreign_keys = ON;             -- per connection: deleting a law deletes its articles
 
 CREATE TABLE laws (
-  law_id       TEXT PRIMARY KEY,      -- BWBR id
+  law_id       TEXT PRIMARY KEY,      -- BWB id: BWBR for regulations, BWBV for treaties
   title        TEXT NOT NULL,
   short_title  TEXT,
   type         TEXT NOT NULL,         -- act | decree | ministerial_regulation | treaty | other
@@ -1130,7 +1131,11 @@ CREATE TABLE articles (
 CREATE VIRTUAL TABLE articles_fts USING fts5(
   law_title, heading, text,
   tokenize = 'unicode61 remove_diacritics 2'
-);                                     -- rowid = articles.id; delete both rows together
+);                                     -- rowid = articles.id
+
+CREATE TRIGGER articles_ad AFTER DELETE ON articles BEGIN
+  DELETE FROM articles_fts WHERE rowid = old.id;
+END;
 
 CREATE TABLE scheduled (               -- versions published with a future start date
   law_id     TEXT NOT NULL,
@@ -1139,7 +1144,7 @@ CREATE TABLE scheduled (               -- versions published with a future start
   PRIMARY KEY (law_id, valid_from)
 );
 
-CREATE TABLE index_reports (           -- one row per build or refresh run
+CREATE TABLE index_reports (           -- one row per refresh run
   refreshed_at TEXT PRIMARY KEY,       -- UTC timestamp of the run
   report_json  TEXT NOT NULL           -- the IndexReport as JSON
 );
@@ -1161,7 +1166,7 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
   ```sql
   SELECT * FROM (
-    SELECT a.*, f.rank, snippet(articles_fts, 2, '', '', '…', 30) AS snippet,
+    SELECT a.*, f.rank,
            ROW_NUMBER() OVER (PARTITION BY a.law_id ORDER BY f.rank) AS n
     FROM articles_fts AS f JOIN articles AS a ON a.id = f.rowid
     WHERE articles_fts MATCH :query
@@ -1170,9 +1175,15 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   LIMIT :limit OFFSET :offset;
   ```
 
-  `rank` is set to the bm25 weights below with `INSERT INTO articles_fts(articles_fts, rank)
+  `rank` is set to the bm25 weights above with `INSERT INTO articles_fts(articles_fts, rank)
   VALUES ('rank', 'bm25(10.0, 5.0, 1.0)')`.
-- The snippet comes from FTS5 `snippet()` over `text`, 30 tokens, as in the query above.
+- Snippets come from a second query, only for the rows of the page:
+
+  ```sql
+  SELECT rowid, snippet(articles_fts, 2, '', '', '…', 30) AS snippet
+  FROM articles_fts
+  WHERE articles_fts MATCH :query AND rowid IN (:page_ids);
+  ```
 - Dutch stemming is absent: "huurder" does not match "huurders". Terms of four letters or more
   are also matched as a prefix (`"huurder"*`), which covers most plurals.
 
@@ -1200,7 +1211,7 @@ change.
    `scheduled`.
 4. Delete laws whose `valid_until` is before today.
 5. Store the new `watermark` and `refreshed_at`, write the `IndexReport` to `index_reports`, and
-   return it. A build writes a report too.
+   return it. Only a refresh writes a report; a build writes none.
 
 A failed law is logged and retried on the next run; the watermark only moves past laws that
 succeeded. When `refreshed_at` is older than two days, `search_laws` still answers and the server
@@ -1252,7 +1263,8 @@ request.
 - Each answer shows its footnotes with title, publisher, date and a link per source.
 - Conversations live in the visitor's browser and in the request; the server stores none. Logs
   hold a request id, tool names, durations and error codes, not the question.
-- A per-visitor limit (hashed IP, in memory) caps questions per hour.
+- A per-visitor limit (hashed IP, in memory) caps questions per hour, with the visitor's IP taken
+  as the Client rule under "Public endpoints and self-hosting" describes.
 - Errors reach the visitor in plain language with the reference id.
 - The facts page and the home page read `facts.sqlite`.
 
@@ -1267,7 +1279,9 @@ request.
    `index_reports` in the laws index (read-only, path from `country.yaml`) with a `refreshed_at`
    after the stored one.
 2. Pick candidates by rule: a law that came into force, a vote on a bill, and a vote decided by
-   ten seats or fewer. For each candidate, call the MCP tools (`get_vote`, `get_law`) like any
+   ten seats or fewer. A law that came into force is a law in a report's `laws_added` or
+   `laws_updated` whose `version_date` is on or after the day of the previous report (for the
+   first report, its own day), so a metadata change on an old version stays out. For each candidate, call the MCP tools (`get_vote`, `get_law`) like any
    client, so the figures and sources come from the same contract as a chat answer.
 3. Store each candidate in `facts.sqlite`, unpublished, with the day it belongs to (country time
    zone), and move both stored values forward. A candidate whose tool call fails is skipped and
