@@ -119,8 +119,12 @@ result has a working source link. A new country is ready when those tests pass.
 | Laws, Basiswettenbestand: SRU (`zoekservice.overheid.nl/sru/Search`, `x-connection=BWB`) | Metadata per law: id, title, type, validity period, link to the XML | Verified: CC0 1.0, updated daily. Full-text search over law text is still to verify |
 | Laws, XML repository (`repository.officiele-overheidspublicaties.nl/bwb/<id>/`) | Full text per version by date; articles with an id and a juriconnect reference | Verified. `wetten.overheid.nl` itself blocks automated requests with a bot check |
 | LiDO (`linkeddata.overheid.nl`) | Links between laws, parliamentary papers and rulings | Partly open: `get-id` is public, `get-links` needs an account |
-| Senate | Bills and votes in the Senate | To verify: no open-data entry found on `eerstekamer.nl` |
-| Public link to a law article, parliamentary paper or vote | A link on `wetten.overheid.nl`, `tweedekamer.nl` or `officielebekendmakingen.nl` a reader can open | To verify: the documentation describes API addresses only |
+| Officiële bekendmakingen SRU (`repository.overheid.nl/sru`) | Parliamentary papers and debate transcripts of both chambers, with a stable link `zoek.officielebekendmakingen.nl/<id>.html` | Verified |
+| Senate | Papers and transcripts through the officiële bekendmakingen SRU | Verified; `eerstekamer.nl` has no open-data API, and Senate votes appear as text in transcripts |
+| Public link to a law article or a House vote | A link on `wetten.overheid.nl` or `tweedekamer.nl` a reader can open | To verify; see [sources-nl.md](sources-nl.md) |
+
+Laws need an own full-text index: the BWB SRU searches titles and metadata only. Details in
+[sources-nl.md](sources-nl.md).
 
 ## MVP scope
 
