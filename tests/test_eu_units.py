@@ -105,8 +105,9 @@ def test_named_keeps_the_laws_a_title_names():
     assert named(laws, "Wet van 1 januari 1991") == laws
 
 
-def _stubbed(monkeypatch, path, laws):
-    """An eu adapter on `path` with one act and one Dutch measure, its BWB lookup `laws`."""
+def _stubbed(monkeypatch, path, laws, publications=1):
+    """An eu adapter on `path` with one act and Dutch measures in `publications` Staatsblad
+    numbers, its BWB lookup `laws`."""
     import countries.nl.eu
     from govbot.servers.laws import make_adapter
 
@@ -125,14 +126,15 @@ def _stubbed(monkeypatch, path, laws):
     async def measures(authority, only):
         return [
             {
-                "measure": "72019L1937NLD_202300029",
+                "measure": f"72019L1937NLD_2023{n:05d}",
                 "act": "32019L1937",
                 "title": "Wet van 25 januari 2023",
                 "journal": "Staatsblad",
-                "number": "2023/29",
+                "number": f"2023/{n}",
                 "jdate": "2023-02-01",
                 "wdate": "2023-01-25",
             }
+            for n in range(1, publications + 1)
         ]
 
     monkeypatch.setattr(adapter, "_titles", titles)
@@ -156,8 +158,16 @@ def test_failed_lookups_keep_the_old_index(monkeypatch, tmp_path):
 
     asyncio.run(_stubbed(monkeypatch, path, found).refresh_index(full=True))
     before = path.read_bytes()
+    calls = []
+
+    async def counted(http, pub, today):
+        calls.append(pub)
+        await down(http, pub, today)
+
     with pytest.raises(SourceUnavailable):
-        asyncio.run(_stubbed(monkeypatch, path, down).refresh_index(full=True))
+        adapter = _stubbed(monkeypatch, path, counted, publications=100)
+        asyncio.run(adapter.refresh_index(full=True))
+    assert len(calls) == 3  # 2 % of 100 publications may fail; the third stops the run
     assert path.read_bytes() == before
 
 

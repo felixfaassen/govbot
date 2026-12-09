@@ -805,8 +805,6 @@ SELECT ?measure ?act ?title ?journal ?number ?jdate ?wdate ?kind WHERE {{
             missing = sorted({m["act"] for m in measures} - set(titles))
             if missing:  # acts no longer in force keep their title in the measures
                 titles = titles | await self._titles(missing)
-            resolved: dict[str, list[dict]] = {}
-            failed = 0
             for m in measures:
                 m["publication"] = resolver.publication(
                     m.get("journal"),
@@ -815,31 +813,36 @@ SELECT ?measure ?act ?title ?journal ?number ?jdate ?wdate ?kind WHERE {{
                     m["title"],
                     m.get("kind"),
                 )
-                pub = m["publication"]
-                if pub and pub not in resolved:
-                    try:
-                        resolved[pub] = await resolver.laws(self.http, pub, today)
-                    except (SourceUnavailable, SourceError) as e:
-                        failed += 1
-                        log(
-                            "warning",
-                            "transposition_unresolved",
-                            publication=pub,
-                            detail=str(e),
-                        )
-                        resolved[pub] = []
+            publications = sorted({m["publication"] for m in measures} - {None})
+            # a source outage would write every measure without its law: keep the old index
+            allowed = (
+                UNRESOLVED_SHARE * len(publications) if self.store.exists() else None
+            )
+            resolved: dict[str, list[dict]] = {}
+            failed = 0
+            for pub in publications:
+                try:
+                    resolved[pub] = await resolver.laws(self.http, pub, today)
+                except (SourceUnavailable, SourceError) as e:
+                    failed += 1
+                    log(
+                        "warning",
+                        "transposition_unresolved",
+                        publication=pub,
+                        detail=str(e),
+                    )
+                    if allowed is not None and failed > allowed:
+                        raise SourceUnavailable(
+                            f"{failed} of {len(publications)} {member.code} publications "
+                            "unresolved, over the limit; index kept"
+                        ) from e
+                    resolved[pub] = []
             if failed:
                 log(
                     "warning",
                     "transpositions_unresolved",
                     country=member.code,
                     count=failed,
-                )
-            # a source outage would write every measure without its law: keep the old index
-            if failed > UNRESOLVED_SHARE * len(resolved) and self.store.exists():
-                raise SourceUnavailable(
-                    f"{failed} of {len(resolved)} {member.code} publications unresolved; "
-                    "index kept"
                 )
             for m in measures:
                 pub = m["publication"]
