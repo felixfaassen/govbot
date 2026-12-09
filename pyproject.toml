@@ -21,7 +21,6 @@ exclude = ["docs/**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-norecursedirs = [".*", "build", "dist", "node_modules", "*.egg"]
 
 [dependency-groups]
 dev = [

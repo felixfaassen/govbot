@@ -10,7 +10,7 @@ laws:
   licence: TODO
   index:
     path: data/TODO/laws.sqlite
-    refresh_at: "05:00"       # local time, daily
+    refresh_at: "05:00"       # local time, daily; keep the quotes, unquoted 05:00 reads as the number 300
   cache_ttl:                  # seconds, per source host
     TODO.example: 3600
 
