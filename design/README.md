@@ -46,35 +46,44 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 
 ## What Govbot does with it
 
-The first review round asked for a modern, clean design with museum and modern-art vibes in the
-style of Decidim, keeping the structure and features. Govbot now works like a gallery: white
-walls, black type and hairlines, one signal colour, and an abstract artwork with a wall label.
+Three review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
+cards, pill buttons, amber accents). Round 2 went to a museum and modern-art style after Decidim
+(gallery white, ultramarine, an abstract artwork, wall labels). Round 3, this version, mixes the
+two: friendly to use, with taste.
 
-- **Signal colour.** Ultramarine `#1f36d6`, a nod to modern-art blue. All three reference sites
-  lead with red; Govbot leaves red out, so it reads as related and never as a copy.
-- **Wall labels.** Fact cards are museum labels: a black top rule, a mono caption with a shape
-  per kind (■ law, ● vote, ▲ debate), the headline and a link. The shape carries the meaning,
-  so colour alone never does.
-- **Rooms.** Home sections carry room numbers (01, 02) in mono, as in an exhibition.
-- **Artwork.** The hero holds an SVG composition in Decidim's spirit (hatched circle, dot grid,
-  line triangle, blue disc, a black document) with a caption like a museum label.
-- **Rules.** Thick 8 px rules mark the answer (blue) and the steps (black), after Decidim.
+From round 1:
+
+- Warm paper background with white rounded cards and pill-shaped buttons, inputs and filters.
+- Sentence-case headings, a chat with question bubbles, amber step numbers and an amber call to
+  action.
+
+From round 2:
+
+- Barlow for all text, with Barlow Condensed for the step numbers.
+- Ultramarine `#1f36d6` as the signal colour. All three reference sites lead with red; Govbot
+  leaves red out, so it reads as related and never as a copy.
+- The hero artwork in Decidim's spirit (hatched circle, dot grid, line triangle, blue disc, a
+  document, an amber disc) with a caption like a museum wall label.
+- Room numbers per home section (01, 02), and a shape per kind of fact in a mono label
+  (■ law, ● vote, ▲ debate), so the kind never depends on colour alone.
 
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |
-| `--gov-paper` | `#ffffff` | page | Decidim and Waag white |
-| `--gov-band` | `#f2f1ee` | hero, steps and composer bands | Decidim hero grey, PublicSpaces WildSand `#f4f4f4` |
-| `--gov-ink` | `#0d0d0d` | text, rules, "against" bars | Waag black, Decidim black |
-| `--gov-ink-soft` | `#545454` | secondary text | |
+| `--gov-paper` | `#f7f5f0` | page | PublicSpaces WildSand `#f4f4f4`, warmer |
+| `--gov-surface` | `#ffffff` | cards, answers | Decidim and Waag white |
+| `--gov-band` | `#eeebe3` | steps and composer bands | Decidim's grey hero, warmer |
+| `--gov-ink` | `#111114` | text, question bubbles, "against" bars | Waag dark `#121216` |
+| `--gov-ink-soft` | `#52525b` | secondary text | |
 | `--gov-accent` | `#1f36d6` | buttons, links, focus, "for" bars, art | own |
 | `--gov-accent-ink` | `#1a2db3` | link text | own |
+| `--gov-highlight` | `#ffc94a` | logo, heading marker, step numbers, call to action | Waag learn `#f6a500`, PublicSpaces `#fcb900` |
 
-**Type.** Barlow for text and Barlow Condensed 600 in capitals for display headings, both SIL
-OFL and self-hosted in `fonts/` with their licence. Geomanist, Maax and Waax are commercial and
-are left out. Mono text uses the system monospace.
+**Type.** Barlow (400, 500, 700) and Barlow Condensed 600, both SIL OFL and self-hosted in
+`fonts/` with their licence. Geomanist, Maax and Waax are commercial and are left out. Mono text
+uses the system monospace.
 
-**Contrast.** Every text colour pair passes WCAG 2.2 AA (4.5:1); the lowest is 6.7:1. The
-"against" bars carry a stripe pattern so the chart does not rely on colour alone.
+**Contrast.** Every text colour pair passes WCAG 2.2 AA (4.5:1). The "against" bars carry a
+stripe pattern so the chart does not rely on colour alone.
 
 ## Chart example
 

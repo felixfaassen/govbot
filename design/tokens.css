@@ -5,28 +5,30 @@
 @font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("fonts/barlow-condensed-600.woff2") format("woff2"); }
 
 :root {
-  /* Colour: gallery white, one signal colour, black */
-  --gov-paper: #ffffff;        /* page */
-  --gov-band: #f2f1ee;         /* alternate bands; Decidim's grey hero, PublicSpaces' WildSand */
-  --gov-ink: #0d0d0d;          /* text, rules, the "against" bars */
-  --gov-ink-soft: #545454;     /* secondary text */
-  --gov-line: #0d0d0d;         /* hairlines, like a gallery wall label */
-  --gov-line-soft: #d6d4cf;    /* quiet dividers */
-  --gov-accent: #1f36d6;       /* signal colour: buttons, links, focus, "for" in charts */
+  /* Colour: warm gallery paper, ultramarine, a touch of amber */
+  --gov-paper: #f7f5f0;        /* page; PublicSpaces WildSand #f4f4f4, warmer */
+  --gov-surface: #ffffff;      /* cards, answers */
+  --gov-band: #eeebe3;         /* alternate bands; Decidim's grey hero, warmer */
+  --gov-ink: #111114;          /* text; Waag dark #121216 */
+  --gov-ink-soft: #52525b;     /* secondary text */
+  --gov-line: #dedad1;         /* card borders, dividers */
+  --gov-line-strong: #111114;  /* wall-label rules */
+  --gov-accent: #1f36d6;       /* ultramarine: buttons, links, focus, "for" bars */
   --gov-accent-ink: #1a2db3;   /* link text */
-  --gov-accent-soft: #e6e9fc;  /* tinted footnote marks */
+  --gov-accent-soft: #e6e9fc;  /* footnote marks, label pills */
+  --gov-highlight: #ffc94a;    /* amber: logo, step numbers, call to action; Waag learn #f6a500 */
 
   /* Type */
-  --font-display: "Barlow Condensed", "Barlow", "Arial Narrow", sans-serif-condensed, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", "Arial Narrow", sans-serif;
   --font-sans: "Barlow", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --text-sm: 0.875rem;
   --text-base: 1.125rem;
-  --text-lg: 1.375rem;
-  --text-xl: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
-  --text-2xl: clamp(3rem, 1.6rem + 6vw, 7.5rem);
+  --text-lg: 1.3125rem;
+  --text-xl: clamp(1.75rem, 1.3rem + 1.5vw, 2.375rem);
+  --text-2xl: clamp(2.75rem, 1.6rem + 4.5vw, 5.5rem);
   --leading: 1.55;
-  --leading-tight: 0.95;
+  --leading-tight: 1.02;
 
   /* Space and shape */
   --space-1: 0.25rem;
@@ -35,9 +37,11 @@
   --space-4: 1.5rem;
   --space-5: 2.5rem;
   --space-6: 4.5rem;
-  --space-7: 7rem;
+  --space-7: 6.5rem;
+  --radius: 1rem;
+  --radius-sm: 0.5rem;
+  --radius-pill: 999px;
   --rule: 2px;
-  --rule-heavy: 8px;           /* Decidim's border-l-8 */
   --measure: 64ch;
-  --page: 80rem;
+  --page: 76rem;
 }
