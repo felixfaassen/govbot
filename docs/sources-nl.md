@@ -92,6 +92,19 @@ attachments in `BijlageDocument`. Ten files from 2026-12-09, fetched one at a ti
 Many decision memos (beslisnota's) are images without text. Attachments run up to 159 MB
 (Nota Ruimte, `610235a3…`); `get_document` reads files up to 40 MB.
 
+**Votes index.** `count_votes` counts over a local copy of every Tweede Kamer vote; Senate votes
+are not in it (see "Votes index" in architecture.md). It is built from `Besluit` ordered by
+`Id` and paged with `Id gt <last>`: with `$top` the source gives no next-page link. One page of 250 votes with positions, cases, the
+debates of each case with their committee actors, and the bill or budget cases of the dossier
+with their lead committee took 4.4 s and 945 KB on 2026-12-09; some pages of votes in large
+dossiers pass the 10 s request timeout and are fetched in smaller pages. 250 ids in one
+`Id in (...)` filter give HTTP 414 (URI too long), 100 pass. `Commissie` (234 rows) gives each
+committee's `Afkorting` and `NaamNL`; the plenary (`TK`) has neither. The hourly refresh reads
+`Besluit` and `Stemming` with `GewijzigdOp ge <watermark>`. A renamed or merged group is a new
+`Fractie` at the source (GroenLinks and PvdA until 26 October 2023, GroenLinks-PvdA until
+10 June 2026, PRO since); `countries/nl/party_lines.yaml` joins them, each with a source on
+parlement.com.
+
 **SyncFeed** at `https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed` (Atom, `category=`
 per entity) for the facts agent.
 
@@ -106,6 +119,7 @@ request on 2026-12-09: 200 for the item, 404 for a made-up number.
 | Plenary debate | `/debat_en_vergadering/plenaire_vergaderingen/details/activiteit?id=<Activiteit Nummer>` | `2026A08729` |
 | Committee debate | `/debat_en_vergadering/commissievergaderingen/details?id=<Activiteit Nummer>` | `2026A08563` |
 | Plenary report | `/kamerstukken/plenaire_verslagen/detail/<Vergaderjaar>/<VergaderingNummer>` | `2026-2027/33` |
+| Vote results in a period | `/kamerstukken/stemmingsuitslagen?fromdate=<date>&todate=<date>`; answered in 6.8 s, so the live link check may need longer | `fromdate=2026-11-01&todate=2026-11-30` |
 | Party | `/kamerleden_en_commissies/fracties/<slug>`; the slug follows no rule (`partij_voor_de_vrijheid`, `d66`, `groep-markuszower`), so it is read from the links on `/kamerleden_en_commissies/fracties`, whose text is the `NaamNL` | `vvd` |
 
 `/kamerstukken/detail?id=<Zaak Nummer>` without `did` returns 404, and so does a `did` of another

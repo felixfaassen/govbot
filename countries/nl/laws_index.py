@@ -143,9 +143,9 @@ STOPWORDS = {
 }
 
 
-def match_expression(query: str) -> str | None:
+def match_expression(query: str, operator: str = "OR") -> str | None:
     """The FTS5 MATCH for a visitor's query: quoted terms joined by OR (bm25 ranks rows with
-    more of them first), phrases in double quotes kept together, stopwords outside phrases left
+    more of them first) or by AND for a count that needs every word, phrases in double quotes kept together, stopwords outside phrases left
     out, words of four letters or more also as prefix. None when no word is left."""
     terms = []
     for phrase, word in re.findall(r'"([^"]*)"|(\S+)', query):
@@ -158,7 +158,7 @@ def match_expression(query: str) -> str | None:
             continue
         for part in re.findall(r"\w+", word):
             terms.append(f'"{part}"*' if len(part) >= 4 else f'"{part}"')
-    return " OR ".join(terms) or None
+    return f" {operator} ".join(terms) or None
 
 
 class Index:

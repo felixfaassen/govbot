@@ -1,0 +1,26 @@
+# Parliamentary groups (Fracties) that continue earlier ones under a new name or as a merger.
+# count_votes counts a group and the groups it follows as one line when the counted votes hold
+# both, and gives each entry here as a change with its source. Ids are Fractie Ids from the
+# Tweede Kamer open data; date is the first day of the new group.
+- party: GroenLinks-PvdA
+  party_id: 0208097d-ef04-438a-8c29-eebb84956204
+  date: 2023-10-27
+  follows:
+    - { party: GL, party_id: 8fd1a907-0355-4d27-8dc1-fd5a531b471e }
+    - { party: PvdA, party_id: 8d46d23c-4f20-49be-b279-5439a2ef8d17 }
+  source:
+    title: GroenLinks en PvdA vormen officieel één fractie in de Tweede Kamer
+    publisher: Parlement.com
+    url: https://parlement.com/nieuws/202310/groenlinks-en-pvda-vormen-officieel-een-fractie-de-tweede-kamer
+    licence: Alle rechten voorbehouden
+
+- party: PRO
+  party_id: d60f373a-5bb2-477f-9979-a8f3a0514e6b
+  date: 2026-06-10
+  follows:
+    - { party: GroenLinks-PvdA, party_id: 0208097d-ef04-438a-8c29-eebb84956204 }
+  source:
+    title: Fractie GroenLinks-PvdA heet voortaan PRO
+    publisher: Parlement.com
+    url: https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro
+    licence: Alle rechten voorbehouden

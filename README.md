@@ -102,8 +102,16 @@ asyncio.run(main())
 
 The parliament server searches the documents, debates, decisions and votes of the Dutch House of
 Representatives (Tweede Kamer), with the vote of every party, each with a link to the paper on
-zoek.officielebekendmakingen.nl or to the open-data record of the Tweede Kamer. It needs no
-index.
+zoek.officielebekendmakingen.nl or to the open-data record of the Tweede Kamer. Every tool
+works live, except `count_votes`, which counts how parties voted over many votes from a local
+index of every vote since 2008. Build that index once and refresh it every hour:
+
+```sh
+uv run govbot-parliament-index --country nl build     # once; about an hour, writes data/nl/votes.sqlite
+uv run govbot-parliament-index --country nl refresh   # hourly
+```
+
+Without the index, `count_votes` answers with an internal error and the other tools keep working.
 
 ### With uv
 
@@ -117,7 +125,8 @@ uv run govbot-parliament --country nl --http --port 8002      # over HTTP at htt
 
 ```sh
 docker compose build
-docker compose up parliament                     # http://localhost:8002/mcp
+docker compose run --rm votes-index             # once; builds the votes index into the votes-index volume
+docker compose up parliament votes-refresh       # http://localhost:8002/mcp, the index refreshed hourly
 ```
 
 ### Connect an MCP client

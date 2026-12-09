@@ -1,6 +1,9 @@
-"""The parliament MCP server (govbot-parliament)."""
+"""The parliament MCP server (govbot-parliament) and its votes index command
+(govbot-parliament-index)."""
 
 import argparse
+import asyncio
+import json
 from typing import Any
 
 import httpx
@@ -43,11 +46,26 @@ DESCRIPTIONS = {
         "totals counted from those positions."
     ),
     "list_parties": "The parties (parliamentary groups) seated on a date, with their seats.",
+    "count_votes": (
+        "Count how parties voted over many votes: on a subject (words in the motion, "
+        "amendment or bill), in a policy area or of a type, in a period (default the last "
+        "year). Views: parties (share of votes each party voted for), agreement (how often "
+        "each party voted the same as party), over_time (per period the share adopted, or "
+        "with party its share for; use over_time for how a party's voting changed across "
+        "months or years) and areas (adopted and rejected per policy area). The "
+        "figures are counted by the server, with the counted votes listed."
+    ),
 }
 
 
-def make_adapter(code: str, transport: httpx.AsyncBaseTransport | None = None):
+def make_adapter(
+    code: str,
+    transport: httpx.AsyncBaseTransport | None = None,
+    index_path: str | None = None,
+):
     config = country_config.load(code)
+    if index_path:  # the contract tests point each adapter at their own index
+        config.data["parliament"]["index"] = {"path": str(index_path)}
     http = SourceClient(config.cache_ttl("parliament"), transport=transport)
     return config.adapter_class("parliament")(config, http)
 
@@ -90,3 +108,16 @@ def main() -> None:
         server.run_http(args.host, args.port)
     else:
         server.run_stdio()
+
+
+def index_main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="govbot-parliament-index",
+        description="Build or refresh the votes index that count_votes counts over.",
+    )
+    parser.add_argument("--country", required=True, help="country pack, such as nl")
+    parser.add_argument("command", choices=["build", "refresh"])
+    args = parser.parse_args()
+    adapter = make_adapter(args.country)
+    report = asyncio.run(adapter.refresh_index(full=args.command == "build"))
+    print(json.dumps(report))

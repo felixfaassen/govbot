@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Besluit(Id,BesluitSoort,StemmingsSoort,GewijzigdOp,Verwijderd,Agendapunt(Id,Activiteit(Datum)),Stemming(Soort,FractieGrootte,ActorNaam,ActorFractie,Fractie_Id,Fractie(Afkorting)),Zaak(Id,Nummer,Soort,Titel,Onderwerp,Document(DocumentNummer,Datum,Volgnummer),ZaakActor(Relatie,Commissie_Id),Besluit(Id,Agendapunt(Id,Activiteit(Id,Soort,Datum,Voortouwcommissie_Id,ActiviteitActor(Relatie,Commissie_Id)))),Kamerstukdossier(Id,Zaak(Id,ZaakActor(Relatie,Commissie_Id)))))","value":[]}

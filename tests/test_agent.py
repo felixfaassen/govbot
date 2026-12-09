@@ -493,6 +493,30 @@ def test_check_leaves_out_a_number_no_cited_source_holds():
     )[0]
 
 
+def test_check_holds_a_percentage_to_a_percentage():
+    count = {"url": "https://k", "identifier": "count_votes?x", "title": "Stemmingen"}
+    texts = {
+        1: '{"counted": 160, "parties": [{"party": "PVV", "took_part": 160, "for": 118, '
+        '"against": 42, "for_pct": 74}], "selection": {"party": "D66"}, "agreement": [{"party": "VVD", "pct": 84}]}'
+    }
+    # a count given as a percentage, and a share the source does not give
+    slips = [
+        "De PVV stemde voor 118 moties en tegen 42 % [1].",
+        "De PVV nam aan alle 160 moties deel (100 % deelname) [1].",
+        "De PVV stemde in 160 procent van de gevallen voor [1].",
+    ]
+    for slip in slips:
+        assert check(slip, {1: count}, texts)[3] == [slip], slip
+    # the percentage fields, a percentage in a source text, and one the visitor named
+    for kept, held in [
+        ("De PVV stemde in 74\u202f% van de stemmingen voor [1].", texts),
+        ("De VVD stemde in 84 procent hetzelfde als D66 [1].", texts),
+        ("Het tarief is 21% [1].", {1: "een tarief van 21 procent"}),
+    ]:
+        assert check(kept, {1: count}, held)[0] == kept, kept
+    assert check("Klopt 50%? Nee, 74 % [1].", {1: count}, texts, "Is het 50%?")[0]
+
+
 async def get_document(args):
     read = bool(args.get("read_file"))
     return {
@@ -679,6 +703,62 @@ def test_rescore_gives_back_what_the_visitor_saw(
     sent = [m for m in model.seen[-1]["messages"] if m["role"] == "tool"]
     assert all(len(m["content"]) <= 20_000 for m in sent)
     assert max(len(c["result"]) for c in row["calls"]) > 20_000 or kind == "offer"
+
+
+def count_with_hidden_votes(reply: str):
+    """count_votes with one listed vote (99 for, 51 against), answered with reply."""
+    vote = {
+        "vote_id": "v1", "date": "2026-11-12", "case_number": "2026Z1",
+        "title": "Motie over klimaatbeleid", "type": "motion", "outcome": "adopted",
+        "for": 99, "against": 51, "area": None, "url": "https://k/v1", "source": 0,
+    }  # fmt: skip
+
+    async def count_votes(args):
+        return {
+            "view": "parties",
+            "selection": {"view": "parties", "date_from": "2026-01-01", "date_to": "2026-12-09"},
+            "counted": 1, "by_member": 0, "data_until": "2026-12-09",
+            "parties": [], "agreement": [], "periods": [], "areas": [], "changes": [],
+            "source": 0, "votes": [vote], "sources": [source(1)],
+        }  # fmt: skip
+
+    parliament = ToolServer("parliament", {"count_votes": ("Count", count_votes)})
+    model = fake(tool_call("count_votes", {}), {"content": reply})
+
+    async def go():
+        trace = {}
+        events = [
+            e
+            async for e in answer(
+                [{"role": "user", "content": "How did parties vote on climate?"}],
+                "en",
+                servers={"parliament": parliament.server},
+                model=model,
+                trace=trace,
+            )
+        ]
+        return events, trace
+
+    events, trace = asyncio.run(go())
+    return model, events, trace
+
+
+def test_count_votes_keeps_its_vote_list_from_the_model():
+    model, events, trace = count_with_hidden_votes("Er was 1 stemming [1].")
+    seen = json.loads(model.seen[1]["messages"][-1]["content"])
+    assert "votes" not in seen and seen["counted"] == 1
+    # the trace keeps the whole result, for scoring and the website
+    whole = json.loads(trace["tool_calls"][0]["result"])
+    assert whole["votes"][0]["title"] == "Motie over klimaatbeleid"
+    assert whole["votes"][0]["source"] == 1
+    # the citation check holds the answer to what the model saw
+    assert "Motie over klimaatbeleid" not in trace["texts"][1]
+    assert text(events) == "Er was 1 stemming [1]."
+
+
+def test_a_count_only_the_hidden_votes_hold_is_removed():
+    _, events, _ = count_with_hidden_votes("Er stemden 99 Kamerleden voor [1].")
+    assert "99" not in text(events)
 
 
 def test_a_cited_vote_reaches_the_website_under_its_new_number():

@@ -41,6 +41,11 @@ class Adapter:
     async def list_parties(self, args: dict[str, Any]) -> dict[str, Any]:
         raise NotImplementedError("TODO")
 
+    async def count_votes(self, args: dict[str, Any]) -> dict[str, Any]:
+        # TODO: without a source for votes over time, return counted 0, every list empty,
+        # and the votes collection as the source
+        raise NotImplementedError("TODO")
+
     async def changes(self, cursor: str | None) -> AsyncIterator[Change]:
         raise NotImplementedError("TODO")
         yield  # makes this an async generator

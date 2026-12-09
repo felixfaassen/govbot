@@ -191,6 +191,28 @@
   args: { date: "2020-01-01" }
   expect: { parties.0.abbreviation: VVD, parties.0.seats: 32 }
 
+# count_votes counts over the sample votes index of 12 November 2026 (VOTE_DAYS in
+# tests/contract/conftest.py), with two roll calls
+- server: parliament
+  tool: count_votes
+  args: { date_from: "2026-11-12", date_to: "2026-11-12" }
+  expect: { counted: 79, by_member: 2, parties.0.party: ChristenUnie, parties.0.for_pct: 63 }
+
+- server: parliament
+  tool: count_votes
+  args: { view: agreement, party: VVD, date_from: "2026-11-12", date_to: "2026-11-12" }
+  expect: { agreement.0.party: CDA, agreement.0.same: 66, agreement.0.both: 79, agreement.0.pct: 84 }
+
+- server: parliament
+  tool: count_votes
+  args: { view: areas, type: motion, date_from: "2026-11-12", date_to: "2026-11-12" }
+  expect: { counted: 31, areas.0.area: FIN, areas.0.adopted: 13, areas.0.rejected: 11 }
+
+- server: parliament
+  tool: count_votes
+  args: { view: over_time, party: PRO, date_from: "2026-11-12", date_to: "2026-11-12" }
+  expect: { periods.0.period: 2026-11, periods.0.counted: 79, periods.0.for: 38, periods.0.for_pct: 48, periods.0.adopted_pct: 44 }
+
 # The Senate (eerste-kamer): papers and Handelingen from the officiële bekendmakingen SRU, seats
 # from the Kiesraad's 2023 election result; ids taken on 2026-12-09.
 
