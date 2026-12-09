@@ -890,7 +890,8 @@ parliament:
 
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these
-  # URLs against the pattern instead of fetching them.
+  # URLs against the pattern instead of fetching them. The wetten.overheid.nl
+  # form is confirmed in a browser; automated fetches hit its bot check.
   pattern_only:
     wetten.overheid.nl: '^https://wetten\.overheid\.nl/BWBR\d{7}/\d{4}-\d{2}-\d{2}(#.+)?$'
 ```
@@ -956,7 +957,7 @@ Endpoints, as verified in [sources-nl.md](sources-nl.md):
 | --- | --- |
 | BWB search (`x-connection=BWB`) | `https://zoekservice.overheid.nl/sru/Search` |
 | BWB XML per law and version | `https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001840/` (form) |
-| Law page for readers | `https://wetten.overheid.nl/BWBR0001840/2023-02-22#Hoofdstuk1_Artikel1` (form) |
+| Law page for readers | `https://wetten.overheid.nl/BWBR0001840/2023-02-22#Hoofdstuk1_Artikel1` (form, confirmed in a browser) |
 | Tweede Kamer open data | `https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0` |
 | Tweede Kamer change feed | `https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed` |
 | Parliamentary papers and transcripts | `https://repository.overheid.nl/sru` |
