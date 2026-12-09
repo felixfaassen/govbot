@@ -207,3 +207,12 @@ def test_later_pages_of_a_file_need_no_second_download():
     assert first["pages"] == second["pages"] == 2
     assert second["text"] != first["text"]
     assert len(downloads) == 1
+
+
+def test_the_file_cache_keeps_no_file_bytes():
+    adapter = _adapter(lambda r: httpx.Response(200, content=SCAN))
+    r = asyncio.run(adapter.get_document({"document_id": KEY}))
+    assert r["text_status"] == "no_text_layer"
+    [(found, response)] = adapter._files.values()
+    assert response.content == b""
+    assert found["text"] is None

@@ -12,6 +12,7 @@ import re
 import time as clock
 import xml.etree.ElementTree as ET
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -965,7 +966,9 @@ class Adapter:
                         "country pack",
                         url=response.url,
                     )
-                return await asyncio.to_thread(file_text, response.content), response
+                found = await asyncio.to_thread(file_text, response.content)
+                # the result is cached: keep the text and the retrieval time, not the file
+                return found, replace(response, content=b"")
         except TimeoutError as e:
             raise SourceUnavailable(
                 f"reading the file took longer than {FILE_SECONDS} s", url=url
