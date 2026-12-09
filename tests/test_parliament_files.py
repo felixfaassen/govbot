@@ -237,7 +237,7 @@ def _downloads(read_files, args):
 def test_files_are_not_read_when_the_server_setting_is_off():
     r, downloads = _downloads(False, {"read_file": True})
     assert downloads == []
-    assert (r["text"], r["text_status"], r["format"]) == (None, "not_read", "pdf")
+    assert (r["text"], r["text_status"], r["format"]) == (None, "reading_off", "pdf")
     assert r["size"] == len(MOTION)
     assert r["sources"][r["source"]]["url"] == RESOURCE
 
@@ -260,3 +260,19 @@ def test_files_are_read_with_the_setting_and_read_file():
 def test_the_setting_comes_from_the_environment(monkeypatch, value, on):
     monkeypatch.setenv("GOVBOT_READ_FILES", value)
     assert make_adapter("nl").read_files is on
+
+
+def test_a_file_read_once_serves_later_pages_without_read_file():
+    downloads = []
+    long = make_docx("".join(paragraph("woord " * 100) for _ in range(60)))
+
+    def file_answer(request):
+        downloads.append(request.url)
+        return httpx.Response(200, content=long)
+
+    adapter = _adapter(file_answer)
+    first = asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
+    second = asyncio.run(adapter.get_document({"document_id": KEY, "page": 2}))
+    assert first["text_status"] == second["text_status"] == "ok"
+    assert second["text"] != first["text"]
+    assert len(downloads) == 1

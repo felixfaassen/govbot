@@ -108,12 +108,13 @@
       "enum": [
         "ok",
         "not_read",
+        "reading_off",
         "no_file",
         "no_text_layer",
         "too_large",
         "unsupported_format"
       ],
-      "description": "ok: text holds the text. not_read: the document has a file that was not read; call again with read_file to read it, if the server reads files. no_file: the document has no file and no published text. no_text_layer: the file is a scan without text. too_large: the file exceeds the size or page limit. unsupported_format: the file is not PDF or Word. Unless ok, the source url opens the file"
+      "description": "ok: text holds the text. not_read: the document has a file that was not read; call again with read_file to read it. reading_off: the document has a file and this server does not read files; give the link. no_file: the document has no file and no published text. no_text_layer: the file is a scan without text. too_large: the file exceeds the size or page limit. unsupported_format: the file is not PDF or Word. Unless ok, the source url opens the file"
     },
     "pages_with_text": {
       "type": [

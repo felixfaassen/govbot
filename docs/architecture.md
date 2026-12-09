@@ -507,7 +507,7 @@ Output:
     "page":  { "type": "integer", "minimum": 1 },
     "pages": { "type": "integer", "minimum": 0 },
     "format":          { "enum": ["xml", "pdf", "docx", null], "description": "Where the text comes from: the published XML of the paper, or the file behind the document; null when there is neither" },
-    "text_status":     { "enum": ["ok", "not_read", "no_file", "no_text_layer", "too_large", "unsupported_format"] },
+    "text_status":     { "enum": ["ok", "not_read", "reading_off", "no_file", "no_text_layer", "too_large", "unsupported_format"] },
     "pages_with_text": { "type": ["integer", "null"], "minimum": 0, "description": "For a PDF file, the pages that had text" },
     "pages_total":     { "type": ["integer", "null"], "minimum": 0, "description": "For a PDF file, its number of pages" },
     "size":            { "type": ["integer", "null"], "minimum": 0, "description": "Bytes of the document's file; null when it has none" },
@@ -535,9 +535,11 @@ Output:
 
 Reading a file slows an answer down, so it happens only when two things hold: the server runs
 with `GOVBOT_READ_FILES=1` (default off), and the call passes `read_file: true`. Otherwise a
-document without published text returns `text` null and `text_status` `not_read`, with its
-`format`, `size`, `attachments` and the file as source, so the agent can link to the file and
-offer to read it.
+document without published text returns `text` null, its `format`, `size`, `attachments` and
+the file as source, and a `text_status` that tells the two cases apart: `not_read` when the
+server reads files but the call did not ask (the agent can offer to read it), `reading_off` when
+the server does not read files (the agent gives the link only). A file read before, for any
+page, serves every later page from the kept text, with or without `read_file`.
 
 A file that cannot be read is a normal result, not an error: `text` is null and `text_status`
 says why. `no_file`: the document has neither a file nor a published text. `no_text_layer`: the

@@ -881,16 +881,22 @@ class Adapter:
                 read |= {"format": "xml", "text_status": "ok"}
         file_url = f"{ODATA}/Document({key})/resource"
         from_file = not pages and bool(r.get("ContentLength"))
+        known = (key, r.get("GewijzigdOp"))
         reading = self.read_files and args.get("read_file", False)
-        if from_file and not reading and r["ContentLength"] <= MAX_BYTES:
+        # a file read before serves every later page, asked with read_file or not
+        if (
+            from_file
+            and known not in self._files
+            and not reading
+            and r["ContentLength"] <= MAX_BYTES
+        ):
             read = {
                 "format": FILE_FORMATS.get(r.get("ContentType")),
-                "text_status": "not_read",
+                "text_status": "not_read" if self.read_files else "reading_off",
                 "pages_with_text": None,
                 "pages_total": None,
             }
         elif from_file:
-            known = (key, r.get("GewijzigdOp"))
             if known not in self._files:
                 self._files[known] = await self._file(file_url, r)
             read, file_response = self._files[known]
