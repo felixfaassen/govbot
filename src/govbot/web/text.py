@@ -22,6 +22,7 @@ TEXT = {
         "question": "Vraag",
         "you": "Jij",
         "source": "bron",
+        "table": "tabel",
         "view_source": "Bekijk de bron",
         "in_dutch": "",
         "greeting": "Stel je vraag over een wet, een stemming of een debat. "
@@ -61,6 +62,7 @@ TEXT = {
         "question": "Question",
         "you": "You",
         "source": "source",
+        "table": "table",
         "view_source": "View the source",
         "in_dutch": "in Dutch",
         "greeting": "Ask about a law, a vote or a debate. "

@@ -37,11 +37,46 @@
         {% if lang == "nl" %}
         <h2 id="privacy">Privacy</h2>
         <p>Je hebt geen account nodig. Je gesprek blijft in je eigen browser: de server bewaart het niet en schrijft je vragen niet in een logboek. Om misbruik te beperken telt de server per uur hoeveel vragen er van een adres komen; dat adres houdt hij alleen als hash bij, in het geheugen.</p>
-        <p>Om je vraag te beantwoorden gaat die naar een taalmodel. Govbot gebruikt daarvoor een Europese aanbieder.</p>
         {% else %}
         <h2 id="privacy">Privacy</h2>
         <p>You need no account. Your conversation stays in your own browser: the server keeps none of it and writes no questions to a log. To limit abuse, the server counts per hour how many questions come from an address; it keeps that address only hashed, in memory.</p>
-        <p>To answer your question, it goes to a language model. Govbot uses a European provider for that.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="band" aria-labelledby="model">
+      <div class="wrap prose">
+        {% set gpt_oss = llm.model.startswith("gpt-oss") %}
+        {% set scaleway = llm.provider == "Scaleway" %}
+        {% if lang == "nl" %}
+        <h2 id="model">Het taalmodel</h2>
+        <p>De antwoorden komen van het taalmodel <strong>{{ llm.model }}</strong>{% if gpt_oss %}, een open-weight-model van OpenAI: iedereen kan het downloaden en zelf draaien{% endif %}. Het model draait bij {{ llm.provider }}, in een datacenter in {{ llm.region }}. De website en de servers die wetten en stemmingen opzoeken draaien bij Sliplane, in de EU.</p>
+        <p>Om een antwoord te maken gaan je vraag en wat Govbot in de bronnen vindt naar {{ llm.provider }}. Govbot zelf bewaart geen gesprekken en schrijft je vraag niet in een logboek.</p>
+        {% if scaleway %}
+        <p>Wat Scaleway met je vraag doet, volgens het privacybeleid van Scaleway voor Generative APIs (bijgewerkt op 3 oktober 2025):</p>
+        <ul>
+          <li>Scaleway bewaart vragen en antwoorden standaard niet.</li>
+          <li>Vragen en antwoorden worden niet gebruikt om modellen te trainen of te verbeteren. De makers van het model kunnen er niet bij.</li>
+          <li>De verwerking gebeurt in Parijs, Frankrijk, onder de AVG.</li>
+          <li>Eén uitzondering: geeft een vraag een fout of lijkt ze op misbruik, dan mag Scaleway de inhoud van die vraag tot twee weken bewaren om dat te onderzoeken.</li>
+        </ul>
+        <p><a href="https://www.scaleway.com/en/docs/generative-apis/reference-content/data-privacy/" hreflang="en">Lees het privacybeleid van Scaleway</a> (in het Engels).</p>
+        {% endif %}
+        <p>De instructies voor het taalmodel staan openbaar in de code: <a href="https://github.com/felixfaassen/govbot/tree/main/prompts">prompts/agent.md</a>.</p>
+        {% else %}
+        <h2 id="model">The language model</h2>
+        <p>The answers come from the language model <strong>{{ llm.model }}</strong>{% if gpt_oss %}, an open-weight model by OpenAI: anyone can download it and run it themselves{% endif %}. The model runs at {{ llm.provider }}, in a data centre in {{ llm.region }}. The website and the servers that look up laws and votes run at Sliplane, in the EU.</p>
+        <p>To make an answer, your question and what Govbot finds in the sources go to {{ llm.provider }}. Govbot itself stores no conversations and writes no question to a log.</p>
+        {% if scaleway %}
+        <p>What Scaleway does with your question, according to Scaleway's privacy policy for Generative APIs (reviewed on 3 October 2025):</p>
+        <ul>
+          <li>By default, Scaleway keeps no questions or answers.</li>
+          <li>Questions and answers are not used to train or improve models. The makers of the model have no access to them.</li>
+          <li>Processing takes place in Paris, France, under the GDPR.</li>
+          <li>One exception: when a question causes an error or looks like misuse, Scaleway may keep the content of that question for up to two weeks to investigate it.</li>
+        </ul>
+        <p><a href="https://www.scaleway.com/en/docs/generative-apis/reference-content/data-privacy/">Read Scaleway's privacy policy</a>.</p>
+        {% endif %}
+        <p>The instructions for the language model are public in the code: <a href="https://github.com/felixfaassen/govbot/tree/main/prompts">prompts/agent.md</a>.</p>
         {% endif %}
       </div>
     </section>

@@ -38,11 +38,12 @@
     bubble.append(el("p", "who", form.dataset.you), el("p", "", q));
     you.append(youAvatar, bubble);
     const bot = el("div", "msg from-govbot");
-    const botAvatar = el("span", "avatar govbot");
+    const botAvatar = el("span", "avatar govbot busy");
     botAvatar.setAttribute("aria-hidden", "true");
+    botAvatar.append(document.getElementById("avatar-busy").content.cloneNode(true));
     const answer = el("div", "answer");
     const status = el("p", "meta", form.dataset.busy);
-    const text = el("p");
+    const text = el("div");
     answer.append(el("p", "who", "Govbot"), status, text);
     bot.append(botAvatar, answer);
     article.append(h2, you, bot);
@@ -56,7 +57,6 @@
     input.value = "";
     announce.textContent = form.dataset.busy;
     view.article.scrollIntoView({ block: "end" });
-    let shown = "";
     try {
       const response = await fetch(form.action, {
         method: "POST",
@@ -81,8 +81,8 @@
             view.status.textContent = data.text;
             announce.textContent = data.text;
           } else if (kind === "text") {
-            shown += data.text;
-            view.text.textContent = shown.replace(/\s*\[\d+\]/g, "");
+            // the server's escaped HTML of the blocks that are complete so far
+            view.text.innerHTML = data.html;
           } else if (kind === "html") {
             const holder = document.createElement("div");
             holder.innerHTML = data.html;

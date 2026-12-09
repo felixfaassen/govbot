@@ -170,7 +170,10 @@ in a file outside the repository and start with
 
 Other settings: `GOVBOT_WEB_LIMIT_HOUR` (questions per visitor per hour, default 20) and
 `GOVBOT_TRUSTED_PROXIES` (comma-separated addresses or networks of the reverse proxy whose
-`X-Forwarded-For` counts). Check the pages for accessibility with the website running:
+`X-Forwarded-For` counts). The About page names the language model and where it runs from
+`GOVBOT_LLM_MODEL` (default `gpt-oss-120b`), `GOVBOT_LLM_PROVIDER_NAME` (default `Scaleway`) and
+`GOVBOT_LLM_PROVIDER_REGION` (default `Paris, France`); it quotes Scaleway's privacy policy only
+while the provider is Scaleway. Check the pages for accessibility with the website running:
 
 ```sh
 npx pa11y-ci --config tests/a11y/pa11yci.json

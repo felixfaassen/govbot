@@ -10,13 +10,21 @@ ANSWERS = {
         "Iedereen heeft recht op respect voor zijn persoonlijke levenssfeer. "
         "Dat staat in artikel 10 van de Grondwet.[1]\n\n"
         "De wet mag daar grenzen aan stellen. "
-        "Voor persoonsgegevens doet de Uitvoeringswet AVG dat.[2]"
+        "Voor persoonsgegevens doet de Uitvoeringswet AVG dat.[2]\n\n"
+        "| Wet | Wat ze regelt |\n|---|---|\n"
+        "| Grondwet | Het **recht** op privacy [1] |\n"
+        "| Uitvoeringswet AVG | Regels voor *persoonsgegevens* [2] |\n\n"
+        "Kort gezegd:\n\n1. Privacy is een grondrecht.\n2. De wet mag het begrenzen."
     ),
     "en": (
         "Everyone has the right to respect for their private life. "
         "That is Article 10 of the Dutch Constitution.[1]\n\n"
         "The law may set limits to it. "
-        "For personal data, the GDPR Implementation Act does so.[2]"
+        "For personal data, the GDPR Implementation Act does so.[2]\n\n"
+        "| Law | What it covers |\n|---|---|\n"
+        "| Constitution | The **right** to privacy [1] |\n"
+        "| GDPR Implementation Act | Rules for *personal data* [2] |\n\n"
+        "In short:\n\n1. Privacy is a fundamental right.\n2. The law may limit it."
     ),
 }
 STATUS = {"nl": "Zoeken in de wetten", "en": "Searching the laws"}

@@ -20,6 +20,7 @@ from pathlib import Path
 
 import uvicorn
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -149,8 +150,17 @@ def turns_of(history: list[dict]) -> list[dict]:
     ]
 
 
+# Markdown from the model, a safe subset: its HTML is escaped, and links, images and link
+# definitions stay plain text, so the only links in an answer are its footnotes
+MARKDOWN = (
+    MarkdownIt("commonmark", {"html": False})
+    .enable(["table", "strikethrough"])
+    .disable(["link", "image", "autolink", "reference"])
+)
+
+
 def footnoted(text: str, sources: list[dict], turn: int | str, lang: str) -> Markup:
-    """Answer text as paragraphs, with each [n] marker a link to its footnote."""
+    """The answer's Markdown as HTML, with each [n] marker a link to its footnote."""
     numbers = {s["n"] for s in sources}
     label = TEXT[lang]["source"]
 
@@ -160,15 +170,47 @@ def footnoted(text: str, sources: list[dict], turn: int | str, lang: str) -> Mar
             return ""
         return f'<sup><a href="#s{turn}-{n}" aria-label="{label} {n}">{n}</a></sup>'
 
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text.strip()) if p.strip()]
-    html = (
-        f"<p>{re.sub(r'\[(\d+)\]', marker, str(escape(p)))}</p>" for p in paragraphs
+    def prose(tokens, idx, options, env) -> str:
+        return re.sub(r"\s*\[(\d+)\]", marker, str(escape(tokens[idx].content)))
+
+    def th_open(tokens, idx, options, env) -> str:
+        tokens[idx].attrSet("scope", "col")
+        return renderer.renderToken(tokens, idx, options, env)
+
+    # the turn's own headings come first, so the model's headings are bold paragraphs
+    renderer = MARKDOWN.renderer.__class__()
+    renderer.rules["text"] = prose
+    renderer.rules["th_open"] = th_open
+    renderer.rules["heading_open"] = lambda *_: "<p><strong>"
+    renderer.rules["heading_close"] = lambda *_: "</strong></p>\n"
+    renderer.rules["table_open"] = lambda *_: (
+        f'<div class="table" role="region" tabindex="0" aria-label="{TEXT[lang]["table"]}">'
+        "<table>\n"
     )
-    return Markup("\n".join(html))
+    renderer.rules["table_close"] = lambda *_: "</table></div>\n"
+    tokens = MARKDOWN.parse(text)
+    return Markup(renderer.render(tokens, MARKDOWN.options, {}))
+
+
+def complete_blocks(text: str) -> str:
+    """The text up to its last blank line, so a half table or list is never shown."""
+    cut = text.rfind("\n\n")
+    return text[:cut] if cut >= 0 else ""
 
 
 def plain(text: str) -> str:
-    return re.sub(r"\s*\[\d+\]", "", text).strip()
+    """The answer as words for a screen reader's live region: no Markdown, no markers."""
+    words = []
+    for token in MARKDOWN.parse(text):
+        if token.type == "inline":
+            words.append(
+                "".join(
+                    c.content
+                    for c in token.children
+                    if c.type in ("text", "code_inline")
+                )
+            )
+    return re.sub(r"\s*\[\d+\]", "", " ".join(w for w in words if w)).strip()
 
 
 def nice_date(value: str) -> str:
@@ -293,7 +335,21 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     )
     env.filters["footnoted"] = footnoted
     env.filters["nice_date"] = nice_date
+    # what the About page says about the language model, from the settings that choose it
+    env.globals["llm"] = {
+        "model": os.environ.get("GOVBOT_LLM_MODEL") or "gpt-oss-120b",
+        "provider": os.environ.get("GOVBOT_LLM_PROVIDER_NAME") or "Scaleway",
+        "region": os.environ.get("GOVBOT_LLM_PROVIDER_REGION") or "Paris, France",
+    }
     # the hero artwork comes straight from the approved design, so the two never drift
+    # the avatar inline, so its eyes can blink while Govbot works; the span around it is aria-hidden
+    env.globals["avatar_svg"] = Markup(
+        re.sub(
+            r"\s*<title>.*?</title>",
+            "",
+            (design_dir() / "favicon.svg").read_text(encoding="utf-8"),
+        )
+    )
     design_home = (design_dir() / "nl" / "home.html").read_text(encoding="utf-8")
     env.globals["artwork"] = Markup(
         re.search(r"<svg.*?</svg>", design_home, re.DOTALL)[0]
@@ -380,10 +436,17 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
             )
 
         async def stream():
+            shown = ""
             async for event in events:
                 apply(turn, event)
-                if event.get("type") in ("status", "text", "error"):
+                if event.get("type") in ("status", "error"):
                     yield sse(event["type"], event)
+                elif event.get("type") == "text":
+                    ready = complete_blocks(turn["text"])
+                    if ready != shown:
+                        shown = ready
+                        html = footnoted(ready, turn["sources"], "pending", lang)
+                        yield sse("text", {"html": str(html)})
             html = env.get_template("_turn.html").render(
                 # the page may hold turns the history left out, so a streamed turn's ids
                 # (q<id>, s<id>-<n>) come from a value that cannot repeat

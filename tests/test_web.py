@@ -9,9 +9,11 @@ from govbot.web.app import (
     MAX_HISTORY_MESSAGES,
     Limit,
     client_ip,
+    footnoted,
     load_agent,
     make_app,
     parse_history,
+    plain,
 )
 
 QUESTION = "Wat zegt de Grondwet over mijn geheime vraag?"
@@ -256,3 +258,121 @@ def test_language_without_slash_redirects_relatively(client):
     response = client.get("/en", follow_redirects=False)
     assert response.status_code == 302
     assert response.headers["location"] == "/en/"
+
+
+SRC = [{"n": 1, "title": "t", "publisher": "p", "url": "", "date": ""}]
+
+
+@pytest.mark.parametrize(
+    ("markdown", "html"),
+    [
+        ("een\n\ntwee", "<p>een</p>\n<p>twee</p>"),
+        ("**vet**", "<strong>vet</strong>"),
+        ("*schuin*", "<em>schuin</em>"),
+        ("- a\n- b", "<ul>\n<li>a</li>\n<li>b</li>\n</ul>"),
+        ("1. a\n2. b", "<ol>\n<li>a</li>\n<li>b</li>\n</ol>"),
+        ("## Kop", "<p><strong>Kop</strong></p>"),
+        ("feit [1]", '<p>feit<sup><a href="#s4-1" aria-label="bron 1">1</a></sup></p>'),
+    ],
+)
+def test_markdown_elements(markdown, html):
+    assert html in footnoted(markdown, SRC, 4, "nl")
+
+
+def test_markdown_table_has_a_header_row():
+    html = footnoted("| A | B |\n|---|---|\n| 1 [1] | 2 |", SRC, 4, "en")
+    assert '<div class="table" role="region" tabindex="0" aria-label="table">' in html
+    assert '<th scope="col">A</th>' in html
+    assert '<td>1<sup><a href="#s4-1"' in html
+
+
+@pytest.mark.parametrize(
+    "evil",
+    [
+        "<script>alert(1)</script>",
+        '<img src=x onerror="alert(1)">',
+        "[klik](javascript:alert(1))",
+        "![x](https://example.org/x.png)",
+        "<https://example.org>",
+        "[klik][r]\n\n[r]: https://example.org",
+        "| <b>x</b> |\n|---|\n| <i>y</i> |",
+    ],
+)
+def test_markdown_lets_no_html_or_links_through(evil):
+    html = footnoted(evil, SRC, 4, "nl")
+    assert "<script" not in html and "<img" not in html and "<b>" not in html
+    assert "href" not in html
+
+
+def test_stream_shows_only_complete_blocks():
+    async def agent(messages, language):
+        for part in ["Intro.\n\n| A | B |\n", "|---|---|\n| 1 | 2 |", "\n\nEinde."]:
+            yield {"type": "text", "text": part}
+        yield {"type": "done", "request_id": "r"}
+
+    client = TestClient(make_app(agent=agent))
+    body = client.post(
+        "/nl/chat", data={"q": "q"}, headers={"accept": "text/event-stream"}
+    ).text
+    partial = [data["html"] for kind, data in events_of(body) if kind == "text"]
+    assert partial[0] == "<p>Intro.</p>\n" and len(partial) == 2
+    assert partial[1].endswith(
+        "<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table></div>\n"
+    )
+    assert "Einde." in events_of(body)[-1][1]["html"]
+
+
+def test_spoken_answer_has_no_markdown():
+    assert plain("**Vet** en *schuin* [1]\n\n- a") == "Vet en schuin a"
+
+
+@pytest.mark.parametrize(
+    ("lang", "words"),
+    [
+        (
+            "nl",
+            [
+                "Het taalmodel",
+                "open-weight-model van OpenAI",
+                "Sliplane",
+                "3 oktober 2025",
+            ],
+        ),
+        (
+            "en",
+            [
+                "The language model",
+                "open-weight model by OpenAI",
+                "Sliplane",
+                "3 October 2025",
+            ],
+        ),
+    ],
+)
+def test_about_names_the_model_and_where_it_runs(client, lang, words):
+    text = client.get(f"/{lang}/about").text
+    for word in words + [
+        "gpt-oss-120b",
+        "Scaleway",
+        "Paris, France",
+        "prompts/agent.md",
+    ]:
+        assert word in text
+
+
+def test_about_follows_the_model_settings(monkeypatch):
+    monkeypatch.setenv("GOVBOT_LLM_MODEL", "mistral-small")
+    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_NAME", "Elders")
+    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_REGION", "Amsterdam")
+    text = TestClient(make_app(agent=fake_agent.answer)).get("/en/about").text
+    assert (
+        "<strong>mistral-small</strong>. The model runs at Elders, in a data centre in Amsterdam."
+        in text
+    )
+    assert "OpenAI" not in text and "Scaleway" not in text
+
+
+def test_chat_holds_the_avatar_that_blinks_while_busy(client):
+    text = client.get("/nl/chat").text
+    template = text.split('<template id="avatar-busy">')[1].split("</template>")[0]
+    assert template.lstrip().startswith("<svg") and "<title>" not in template
