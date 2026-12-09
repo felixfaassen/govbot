@@ -8,7 +8,7 @@ checked against the live service on 2026-12-09 with the request shown.
 | Need | Source | Public link for the reader |
 | --- | --- | --- |
 | Laws: find | BWB SRU, metadata and title search | see "Link to a law" |
-| Laws: full text per date | BWB XML repository | `wetten.overheid.nl` link (to confirm in a browser) |
+| Laws: full text per date | BWB XML repository | `wetten.overheid.nl` link (confirmed in a browser) |
 | House: documents, decisions, votes, reports | Tweede Kamer OData v4 | `zoek.officielebekendmakingen.nl/<id>.html` for published papers |
 | House: what changed | Tweede Kamer SyncFeed | idem |
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
@@ -48,10 +48,11 @@ https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001840/2023-02-22_
 Each article in the XML carries an `id`, a path such as `/Hoofdstuk1/Artikel1`, and a juriconnect
 reference such as `jci1.3:c:BWBR0001840&hoofdstuk=1&artikel=1&z=2023-02-22&g=2023-02-22`.
 
-**Link to a law.** `wetten.overheid.nl` answers automated requests with a bot check, so the form
-`https://wetten.overheid.nl/BWBR0001840/2023-02-22#Hoofdstuk1_Artikel1` is unconfirmed by request;
-it needs a check in a browser. The juriconnect reference is the stable fallback, and LiDO's public
-`get-id` service turns it into a LiDO id.
+**Link to a law.** The form
+`https://wetten.overheid.nl/BWBR0001840/2023-02-22#Hoofdstuk1_Artikel1` opens article 1 of the
+Grondwet, confirmed in a browser on 2026-12-09. `wetten.overheid.nl` answers automated requests
+with a bot check, so a script cannot confirm the link by request. The juriconnect reference is the
+stable fallback, and LiDO's public `get-id` service turns it into a LiDO id.
 
 ## House of Representatives: Tweede Kamer open data
 
@@ -109,7 +110,6 @@ transcripts as text; turning them into structured votes is work for the Senate m
 
 ## Still open
 
-- Confirm the `wetten.overheid.nl` article link in a browser.
 - A public page per House vote, if one exists.
 - Rate limits of the SRU services and the XML repository: none stated; the servers cache and keep
   requests sequential until measured.
