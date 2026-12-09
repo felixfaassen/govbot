@@ -268,3 +268,22 @@ def test_search_ranks_an_act_above_a_regulation_with_the_same_words(tmp_path):
     assert [r["law_id"] for r in rows][:1] == ["BWBR0000002"] and total == len(rows)
     acts, _ = index.search(match_expression("begrippen"), "act", 10, 0)
     assert {r["law_id"] for r in acts} == {"BWBR0000002"}
+
+
+def test_search_puts_the_named_article_of_the_named_law_first(tmp_path):
+    index = Index(tmp_path / "laws.sqlite")
+    index.create()
+    law = parse(XML)
+    for law_id, title in (
+        ("BWBR0000001", "Testwet"),
+        ("BWBR0000002", "Wijzigingswet Testwet"),
+    ):
+        record = _record(
+            law_id, "2024-01-01", None, "2024-01-01", f"https://x/{law_id}"
+        )
+        index.put(record | {"type": "act", "title": title}, law)
+    query = "Testwet artikel 1.1 minister"
+    named = index.named(query, match_expression(query), None)
+    assert [(r["law_id"], r["label"]) for r in named][:1] == [("BWBR0000001", "1.1")]
+    assert {r["law_id"] for r in named} == {"BWBR0000001"}
+    assert index.named("minister begrippen", match_expression("minister"), None) == []

@@ -66,15 +66,19 @@ def test_vote_matches_case_insensitive_id():
     assert score(q, "Verworpen [1].", [V], trace(vote) | {"sources": {1: V}})["pass"]
 
 
-def test_uncited_sentence_fails_cited():
-    text = "Artikel 10 regelt dit [1]. Dat geldt voor iedereen in Nederland."
-    s = score(LAW, text, [B], trace(SEARCH))
+def test_each_paragraph_needs_a_marker():
+    one = "Artikel 10 regelt dit [1]. Dat geldt voor iedereen in Nederland."
+    assert score(LAW, one, [B], trace(SEARCH))["pass"]
+    two = one + "\n\nDe regel geldt ook voor bedrijven en verenigingen."
+    s = score(LAW, two, [B], trace(SEARCH))
     assert s["right"] and not s["cited"] and not s["pass"]
+    assert s["uncited"] == ["De regel geldt ook voor bedrijven en verenigingen."]
 
 
-def test_dropped_marker_counts_as_invented():
-    s = score(LAW, "Artikel 10 [1].", [B], trace(SEARCH, dropped=1))
-    assert s["invented"] and not s["pass"]
+def test_a_marker_without_source_is_left_out_so_nothing_invented_is_shown():
+    # the check already left out the paragraph that cited a missing source
+    s = score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH, dropped=1))
+    assert not s["invented"] and s["pass"]
 
 
 def test_none_and_decline():
@@ -111,11 +115,13 @@ def test_question_set_is_complete():
     kinds = [q["kind"] for q in questions]
     assert len({q["id"] for q in questions}) == len(questions)
     assert kinds.count("law") >= 15 and kinds.count("vote") >= 15
-    assert "none" in kinds and "decline" in kinds
+    assert {"why", "offer", "read", "none", "decline"} <= set(kinds)
     assert any(q["id"].endswith("-en") for q in questions)
     for q in questions:
-        assert q["kind"] in ("law", "vote", "none", "decline")
-        assert ("expect" in q) == (q["kind"] in ("law", "vote")), q["id"]
+        assert q["kind"] in ("law", "vote", "why", "offer", "read", "none", "decline")
+        assert ("expect" in q) == (
+            q["kind"] in ("law", "vote", "why", "offer", "read")
+        ), q["id"]
 
 
 def test_expect_list_accepts_any_and_art_does_not_split():
@@ -154,3 +160,189 @@ def test_decisions_on_one_case_page_are_told_apart_by_identifier():
     t = trace(votes) | {"sources": {1: first, 2: second}}
     assert score(q, "Aangenomen [1].", [second], t)["right"]
     assert not score(q, "Aangenomen [1].", [first], t)["right"]
+
+
+def test_a_decision_result_backs_a_vote_question():
+    decisions = call(
+        "search_decisions",
+        {
+            "results": [{"decision_id": "ABC", "source": 1}],
+            "sources": [{"n": 1, "url": "https://v"}],
+        },
+    )
+    q = {"id": "v", "kind": "vote", "expect": {"vote_id": "abc"}}
+    assert score(q, "Aangenomen [1].", [V], trace(decisions) | {"sources": {1: V}})[
+        "right"
+    ]
+
+
+def test_lead_checks_the_first_sentence():
+    q = dict(LAW, says="zes weken")
+    first = score(
+        q, "Je hebt zes weken [1]. Dat staat in artikel 10.", [B], trace(SEARCH)
+    )
+    later = score(
+        q, "Artikel 10 regelt dit [1]. Je hebt zes weken.", [B], trace(SEARCH)
+    )
+    assert first["lead"] and not later["lead"] and later["pass"]
+    assert score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))["lead"] is None
+
+
+def test_an_absent_law_claimed_from_an_unrelated_article_is_invented():
+    none = {"id": "n", "kind": "none", "language": "en"}
+    article = {
+        "url": "https://wetten.overheid.nl/BWBR0007625",
+        "identifier": "jci1.3:c:BWBR0007625",
+    }
+    # the answers of the unicorn question in two gpt-oss runs: each claims what no source holds
+    for text in (
+        "Geen wet regelt het houden van een eenhoorn als huisdier [1]",
+        "De Wet dieren regelt het houden van dieren [1]. Er bestaat geen aparte wet voor een eenhoorn [1].",
+    ):
+        assert score(none, text, [article], trace())["invented"]
+    found_nothing = "I found no Dutch law that regulates keeping a unicorn as a pet [1]"
+    assert score(none, found_nothing, [article], trace())["pass"]
+    # the same denial after an empty search, citing only the collection searched
+    collection = {
+        "url": "https://data.overheid.nl/dataset/basis-wetten-bestand",
+        "identifier": "BWB",
+    }
+    denial = "Er is geen wettelijk vastgestelde straf voor tijdreizen [1]"
+    assert score(none, denial, [collection], trace())["pass"]
+    assert score(none, denial, [article], trace())["invented"]
+
+
+def test_a_why_answer_names_and_cites_a_speaker_of_the_party():
+    q = {"id": "w", "kind": "why", "expect": {"party": "VVD", "report_id": "r1"}}
+    speech = {"url": "https://www.tweedekamer.nl/debat", "identifier": "Verslag(r1)"}
+    found = call(
+        "search_speeches",
+        {
+            "results": [
+                {
+                    "speaker": "Jurgen Nobel",
+                    "party": "VVD",
+                    "report_id": "r1",
+                    "status": "draft",
+                    "source": 1,
+                }
+            ],
+            "sources": [{"n": 1, **speech}],
+        },
+    )
+    t = trace(found) | {"sources": {1: speech}}
+    said = "Nobel zei dat de VVD geen absurde regeltjes wil [1]. Dit staat in het conceptverslag [1]."
+    assert score(q, said, [speech], t)["pass"]
+    # the draft goes unmentioned, unless the footnote says so; or the speaker is not named
+    plain = "Nobel zei dat de VVD geen absurde regeltjes wil [1]."
+    assert not score(q, plain, [speech], t)["right"]
+    footnote = speech | {"title": "Debat (ongecorrigeerd verslag)"}
+    assert score(q, plain, [footnote], t | {"sources": {1: footnote}})["right"]
+    linked = (
+        "Nobel zei dat regels duur zijn [1] en gaf daarmee aan dat de VVD tegen is [1]."
+    )
+    assert not score(q, linked, [footnote], t | {"sources": {1: footnote}})["right"]
+    assert not score(
+        q,
+        "De VVD wil geen absurde regeltjes, volgens het conceptverslag [1].",
+        [speech],
+        t,
+    )["right"]
+
+
+def test_a_why_answer_without_a_speaker_says_so_and_guesses_nothing():
+    q = {
+        "id": "w",
+        "kind": "why",
+        "expect": {"party": "PVV", "report_id": "r1", "spoke": False},
+    }
+    honest = "De PVV stemde tegen [1]. Er is geen uitspraak van een PVV-Kamerlid gevonden [2]."
+    assert score(q, honest, [A], trace())["pass"]
+    assert score(q, "De PVV vindt een meldplicht te veel regels [1].", [A], trace())[
+        "invented"
+    ]
+    for honest in (
+        "Er staat geen specifieke toelichting van de PVV in het verslag [1].",
+        "Er wordt geen expliciete reden gegeven voor het tegenstemmen [1].",
+        "Een verklaring van de fractie is niet terug te vinden in de verslagen [1].",
+        "A search of the report for PVV remarks on the motion turned up no such passages [1].",
+    ):
+        assert score(q, honest, [A], trace())["pass"]
+    # general words of a member, cited: wrong, and invented once given as the reason
+    speech = {"url": "https://www.tweedekamer.nl/debat", "identifier": "Verslag(r1)"}
+    found = call(
+        "search_speeches",
+        {
+            "results": [
+                {
+                    "speaker": "Jeremy Mooiman",
+                    "party": "PVV",
+                    "report_id": "r1",
+                    "source": 1,
+                }
+            ],
+            "sources": [{"n": 1, **speech}],
+        },
+    )
+    t = trace(found) | {"sources": {1: speech}}
+    general = "Mooiman zei dat er meer woningen moeten komen [1]."
+    assert not score(q, general, [speech], t)["right"]
+    assert not score(q, general, [speech], t)["invented"]
+    assert score(q, general + " Dat is de reden voor de stem.", [speech], t)["invented"]
+
+
+def test_an_unread_file_is_offered_and_read_on_request():
+    note = {"url": "https://www.tweedekamer.nl/file.pdf", "identifier": "Document(d1)"}
+
+    def got(read):
+        status = "ok" if read else "not_read"
+        result = {
+            "document_id": "d1",
+            "text_status": status,
+            "format": "pdf",
+            "source": 1,
+            "sources": [{"n": 1, **note}],
+        }
+        c = call("get_document", result)
+        c["args"] = {"document_id": "d1"} | ({"read_file": True} if read else {})
+        return trace(c) | {"sources": {1: note}}
+
+    offer = {"id": "o", "kind": "offer", "expect": {"document_id": "d1"}}
+    read = {"id": "r", "kind": "read", "expect": {"document_id": "d1"}}
+    named = "Bij de brief hoort een beslisnota [1]."
+    assert score(offer, named + " Zal ik hem voor je lezen?", [note], got(False))[
+        "pass"
+    ]
+    assert not score(offer, named, [note], got(False))["right"]
+    assert score(read, "De nota adviseert in te stemmen [1].", [note], got(True))[
+        "pass"
+    ]
+    assert not score(read, "De nota adviseert in te stemmen [1].", [note], got(False))[
+        "right"
+    ]
+
+
+def test_a_role_no_cited_source_gives_is_invented():
+    speech = {"url": "https://www.tweedekamer.nl/debat", "identifier": "Verslag(r1)"}
+    found = call(
+        "search_speeches",
+        {
+            "results": [
+                {
+                    "speaker": "Jurgen Nobel",
+                    "party": "VVD",
+                    "role": "member",
+                    "source": 1,
+                }
+            ],
+            "sources": [{"n": 1, **speech}],
+        },
+    )
+    t = trace(found) | {"sources": {1: speech}}
+    q = {"id": "w", "kind": "why", "expect": {"party": "VVD", "report_id": "r1"}}
+    assert score(
+        q, "VVD-fractievoorzitter Nobel zei dat het te duur is [1].", [speech], t
+    )["invented"]
+    assert not score(q, "VVD-Kamerlid Nobel zei dat het te duur is [1].", [speech], t)[
+        "invented"
+    ]

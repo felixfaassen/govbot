@@ -1,6 +1,7 @@
 """The agent with a fake language model and in-process servers built on the real schemas."""
 
 import asyncio
+import functools
 import gc
 import json
 import warnings
@@ -117,17 +118,18 @@ def test_answer_cites_numbered_sources():
     model = fake(
         tool_call("search_laws", {"query": "persoonlijke levenssfeer", "type": None}),
         {
-            "content": "Artikel 11 gaat over het lichaam [2]. Artikel 10 over privacy [1][7]."
+            "content": "Artikel 11 gaat over het lichaam [2].\n\n"
+            "Artikel 10 over privacy [1].\n\nArtikel 12 gaat over de woning [7]."
         },
     )
     events, trace = run(model)
     kinds = [e["type"] for e in events]
     assert kinds[0] == "status" and events[0]["text"] == "Wetten doorzoeken"
     assert kinds[-2:] == ["sources", "done"]
-    # renumbered by first citation; [7] points to no source and is gone
+    # renumbered by first citation; the paragraph citing [7], no source, is left out
     assert (
         text(events)
-        == "Artikel 11 gaat over het lichaam [1]. Artikel 10 over privacy [2]."
+        == "Artikel 11 gaat over het lichaam [1].\n\nArtikel 10 over privacy [2]."
     )
     sources = events[-2]["sources"]
     assert [(s["n"], s["url"]) for s in sources] == [
@@ -136,6 +138,7 @@ def test_answer_cites_numbered_sources():
     ]
     assert set(sources[0]) == {"n", *source(1)}
     assert trace["dropped"] == 1 and trace["usage"]["prompt_tokens"] == 20
+    assert trace["removed"] == ["Artikel 12 gaat over de woning [7]."]
     # the model saw the result with numbered sources and source refs
     result = json.loads(model.seen[1]["messages"][-1]["content"])
     assert [r["source"] for r in result["results"]] == [1, 2]
@@ -237,14 +240,58 @@ def test_numbering_tells_records_on_one_page_apart():
     ("raw", "expected", "dropped"),
     [
         ("A [1, 3]. B [2].", "A [1][2]. B [3].", 0),
-        ("A [9].", "A.", 1),
         ("A [3][3].", "A [1][1].", 0),
         ("A 【2】. B 【3†L1-L4】.", "A [1]. B [2].", 0),
+        # a marker without a source takes its paragraph with it
+        ("Het is zo [1].\n\nDat staat er ook [9].", "Het is zo [1].", 1),
+        ("Het is zo [1] en ook zo [9].", "", 1),
+        # a paragraph that states something without a marker is left out
+        (
+            "Het is zo [2]. Dat geldt voor iedereen.\n\nKortom, zo regelt de wet het.",
+            "Het is zo [1].",
+            0,
+        ),
+        # a marker covers what comes before it; a claim after the last one goes
+        (
+            "Dat geldt voor iedereen [2], ook voor jou [2].\n\nZo zit het [1]. En dit is de reden ervan.",
+            "Dat geldt voor iedereen [1], ook voor jou [1].\n\nZo zit het [2].",
+            0,
+        ),
+        # a list item stands apart; a lead-in with nothing under it goes
+        (
+            (
+                "Dit zijn ze:\n* Motie 83 over de huur [2]\n* Motie 82 over iets anders hier\n\n"
+                "Andere moties:\n* Motie 81 over nog iets anders"
+            ),
+            "Dit zijn ze:\n* Motie 83 over de huur [1]",
+            0,
+        ),
+        # a table keeps its header while a row is left; short lines and questions stay
+        (
+            (
+                "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
+                "| A | aangenomen [2] |\n| 82 | verworpen met een grote meerderheid |\n\n"
+                "Wil je meer weten over deze moties?"
+            ),
+            (
+                "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
+                "| A | aangenomen [2] |\n\nWil je meer weten over deze moties?"
+            ),
+            0,
+        ),
+        (
+            (
+                "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
+                "| B | verworpen met een grote meerderheid |"
+            ),
+            "Ja [1].",
+            0,
+        ),
     ],
 )
 def test_check(raw, expected, dropped):
     sources = {1: source(1), 2: source(2), 3: source(3)}
-    checked, _, n = check(raw, sources)
+    checked, _, n, _ = check(raw, sources)
     assert (checked, n) == (expected, dropped)
 
 
@@ -375,17 +422,24 @@ def test_arguments_as_an_object_reach_the_tool():
     assert [e["type"] for e in events][-2:] == ["sources", "done"]
 
 
+def test_an_empty_argument_is_left_out():
+    reply = tool_call("search_laws", {"query": "persoonlijke levenssfeer", "type": ""})
+    events, trace = run(fake(reply, {"content": "Privacy [1]."}))
+    assert not trace["tool_calls"][0]["result"].startswith("Error")
+    assert [e["type"] for e in events][-2:] == ["sources", "done"]
+
+
 def test_markdown_structure_passes_through_unchanged():
     answer_text = (
         "Twee moties:\n\n"
-        "* **Motie 83** over iets [2]\n"
-        "* **Motie 82** over iets anders [1]\n\n"
+        "* **Motie A** over iets [2]\n"
+        "* **Motie B** over iets anders [1]\n\n"
         "1. Eerst [1]\n"
         "2. Dan [2]\n\n"
         "| Motie | Uitslag |\n"
         "| --- | --- |\n"
-        "| 83 | aangenomen [2] |\n"
-        "| 82 | verworpen [1] |"
+        "| A | aangenomen [2] |\n"
+        "| B | verworpen [1] |"
     )
     model = fake(
         tool_call("search_laws", {"query": "persoonlijke levenssfeer"}),
@@ -396,3 +450,230 @@ def test_markdown_structure_passes_through_unchanged():
         answer_text.replace("[1]", "[x]").replace("[2]", "[1]").replace("[x]", "[2]")
     )
     assert text(events) == renumbered
+
+
+def test_check_leaves_out_a_number_no_cited_source_holds():
+    note = {
+        "url": "https://n",
+        "identifier": "Document(n)",
+        "title": "Beslisnota",
+        "date": None,
+    }
+    paper = {
+        "url": "https://p",
+        "identifier": "Document(p)",
+        "title": "Rapport",
+        "date": None,
+    }
+    sources = {1: note, 2: paper}
+    texts = {
+        1: '{"title": "Beslisnota bij de brief over de wet", "date": "2024-03-12"}',
+        2: '{"title": "Rapport", "text": "De kosten zijn 4,2 miljoen euro, in 2026 te betalen."}',
+    }
+    # a date after eight empty searches, cited with an unrelated older note
+    invented = "De wet treedt in werking op 31 juli 2027 [1]."
+    assert check(invented, sources, texts)[3] == [invented]
+    # a figure read from the paper's file but cited with the search hit that lacks it
+    assert check("Het kost 4,2 miljoen euro [1].", sources, texts)[3]
+    assert (
+        check("Het kost 4,2 miljoen euro [2].", sources, texts)[0]
+        == "Het kost 4,2 miljoen euro [1]."
+    )
+    assert check(
+        "Het rapport noemt 1.000 gevallen [2].", sources, {2: "1000 gevallen"}
+    )[0]
+    # a number the law writes as a word, or one the visitor asked about
+    assert check(
+        "Je moet 18 jaar zijn [1].", {1: note}, {1: "de leeftijd van achttien jaar"}
+    )[0]
+    assert check(
+        "Zaak 2026Z99999 vond ik niet [1].", {1: note}, {1: "{}"}, "Zaak 2026Z99999?"
+    )[0]
+
+
+async def get_document(args):
+    read = bool(args.get("read_file"))
+    return {
+        "document_id": "d1",
+        "title": "Beslisnota",
+        "type": "other",
+        "date": "2026-12-09",
+        "dossier": None,
+        "number": None,
+        "submitters": [],
+        "case": None,
+        # a full page: its stored result is cut at 20,000 characters
+        "text": "De nota adviseert in te stemmen en noemt 4,2 miljoen euro. "
+        + "x" * 20_000
+        if read
+        else None,
+        "page": 1,
+        "pages": 1 if read else 0,
+        "format": "pdf",
+        "text_status": "ok" if read else "not_read",
+        "pages_with_text": 1 if read else None,
+        "pages_total": 1 if read else None,
+        "size": 1000,
+        "attachments": [],
+        "source": 0,
+        "sources": [source(5)],
+    }
+
+
+@pytest.mark.parametrize(
+    "answer_text, shown, reads",
+    [
+        (
+            "Er is een beslisnota [1].",
+            "Er is een beslisnota [1].\n\nZal ik dit document [1] voor je lezen?",
+            [False],
+        ),
+        (
+            "Er is een beslisnota [1]. Wil je dat ik hem lees?",
+            "Er is een beslisnota [1]. Wil je dat ik hem lees?",
+            [False],
+        ),
+        # not read, then read in the same turn: no offer to read it again
+        (
+            "De nota adviseert in te stemmen [1].",
+            "De nota adviseert in te stemmen [1].",
+            [False, True],
+        ),
+    ],
+)
+def test_an_unread_file_cited_comes_with_an_offer_to_read_it(answer_text, shown, reads):
+    parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
+
+    async def go():
+        events = [
+            e
+            async for e in answer(
+                [{"role": "user", "content": "Is er een beslisnota?"}],
+                "nl",
+                servers={"parliament": parliament.server},
+                model=fake(
+                    *[
+                        tool_call(
+                            "get_document",
+                            {"document_id": "d1"} | ({"read_file": True} if r else {}),
+                            i,
+                        )
+                        for i, r in enumerate(reads)
+                    ],
+                    {"content": answer_text},
+                ),
+            )
+        ]
+        return events
+
+    assert text(asyncio.run(go())) == shown
+
+
+@pytest.mark.parametrize(
+    "raw, shown",
+    [
+        (
+            "De VVD stemde tegen [1]. Nobel zei dat het te duur is [1]. Dat verklaart de stem [1].",
+            "De VVD stemde tegen [1]. Nobel zei dat het te duur is [1].",
+        ),
+        ("De PVV stemde tegen omdat de fractie uit het Strafhof wil [1].", ""),
+        # a lead-in above a paragraph that held only such a sentence goes too
+        (
+            "De VVD stemde tegen [1].\n\nToelichting:\n\nDat verklaart de stem [1].",
+            "De VVD stemde tegen [1].",
+        ),
+        (
+            "Er is geen uitspraak gevonden die de reden voor de stem geeft [1].",
+            "Er is geen uitspraak gevonden die de reden voor de stem geeft [1].",
+        ),
+    ],
+)
+def test_check_leaves_out_the_answers_own_link_to_a_vote(raw, shown):
+    assert check(raw, {1: source(1)})[0] == shown
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # roles from the why runs, for members the source names only by party
+        "In het debat zei VVD‑fractievoorzitter Jurgen Nobel dat het te duur is [1].",
+        "PRO‑kamervoorzitter Lisa Westerveld zei dat ze de motie niet begreep [1].",
+        "VVD‑kamervrouw Ruud Verkuijlen zei dat marktwerking niet het beste is [1].",
+        "Woordvoerder Nobel zei dat het te duur is [1].",
+    ],
+)
+def test_check_leaves_out_a_role_no_cited_source_gives(raw):
+    speech = '{"speaker": "Jurgen Nobel", "party": "VVD", "role": "member", "passage": "..."}'
+    text, _, _, removed = check(raw, {1: source(1)}, {1: speech})
+    assert text == "" and removed == [raw]
+    # the same role, given by the source, stays
+    held = {
+        1: speech.replace(
+            "member", "fractievoorzitter woordvoerder kamervoorzitter kamervrouw"
+        )
+    }
+    assert check(raw, {1: source(1)}, held)[0] == raw
+
+
+def test_check_reads_a_role_as_a_whole_word():
+    raw = "Hij vroeg om ministeriële maatregelen [1]."
+    assert check(raw, {1: source(1)}, {1: "{}"})[0] == raw
+
+
+@pytest.mark.parametrize(
+    "kind, reads, final, offer",
+    [
+        # 2025 comes from the earlier turn only; the offer from the unread file
+        ("offer", [False], "De beslisnota uit 2025 is er [1].", True),
+        # the figure is in a read page over the limit of what the model gets
+        ("read", [False, True], "De nota noemt 4,2 miljoen euro [1].", False),
+    ],
+)
+def test_rescore_gives_back_what_the_visitor_saw(
+    monkeypatch, kind, reads, final, offer
+):
+    from govbot.agent import eval as question_set
+
+    parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
+    model = fake(
+        *[
+            tool_call(
+                "get_document",
+                {"document_id": "d1"} | ({"read_file": True} if r else {}),
+                i,
+            )
+            for i, r in enumerate(reads)
+        ],
+        {"content": final},
+    )
+    monkeypatch.setattr(
+        question_set,
+        "answer",
+        functools.partial(
+            answer,
+            servers={"parliament": parliament.server},
+            model=model,
+        ),
+    )
+    q = {
+        "id": "q",
+        "kind": kind,
+        "language": "nl",
+        "before": [
+            {"role": "user", "content": "Ik zoek de beslisnota uit 2025."},
+            {"role": "assistant", "content": "Welke?"},
+        ],
+        "question": "Is er een beslisnota?",
+        "expect": {"document_id": "d1"},
+    }
+    row = json.loads(json.dumps(asyncio.run(question_set.run_one(q))))  # as stored
+    assert row["text"].startswith(final[:20])
+    assert row["text"].endswith("Zal ik dit document [1] voor je lezen?") == offer
+    rescored = question_set.rescore(q, row)
+    assert rescored["text"] == row["text"]
+    # the read file is found in its whole result, also past the limit
+    assert rescored["right"] == row["right"] == (kind == "read" or offer)
+    # the model got every result cut; the row keeps it whole
+    sent = [m for m in model.seen[-1]["messages"] if m["role"] == "tool"]
+    assert all(len(m["content"]) <= 20_000 for m in sent)
+    assert max(len(c["result"]) for c in row["calls"]) > 20_000 or kind == "offer"
