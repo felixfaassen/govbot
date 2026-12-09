@@ -1010,6 +1010,12 @@ Mapping of values:
   `Antwoord schriftelijke vragen` → `answers`, `Verslag` → `report`, anything else → `other`.
 - OData queries skip records with `Verwijderd eq true`.
 - Searches in OData use `contains(...)` on `Titel` and `Onderwerp`, sorted newest first.
+- A query keeps its distinctive words: Dutch and English stopwords are dropped and at most six
+  words remain, because the source refuses a filter over 100 nodes. `search_decisions` and
+  `search_votes` look the words up in `Zaak` first (the 100 most recently changed cases that
+  hold every word), then filter `Besluit` by those case ids: a word search on `Besluit` takes
+  15 to 30 s at the source for two words or more. An HTTP 400 from the source becomes
+  `invalid_input` with the advice to search with fewer words.
 - Parliament searches return `total` as `null`: `$count` makes a `contains(...)` search exceed
   the request timeout. One extra row tells whether `next_offset` is set.
 

@@ -14,9 +14,10 @@ from countries.nl.parliament import (
     paper_id,
     seat_counts,
     vote_totals,
+    words,
 )
 from countries.nl.parliament_xml import paginate, paper_text, report, text_pages
-from govbot.core.errors import SourceError
+from govbot.core.errors import InvalidInput, SourceError
 from govbot.servers.parliament import make_adapter
 
 
@@ -316,3 +317,41 @@ def test_reports_picks_the_meeting_that_holds_the_debate_on_a_day_with_two():
         "a1": "m1:2020A00001",
         "a2": "m2:2020A00002",
     }
+
+
+def test_words_drop_stopwords_and_cap():
+    query = (
+        "Motie van het lid Van Brenk over de AOW-leeftijd bij dalende levensverwachting"
+    )
+    assert words(query) == ["Brenk", "AOW-leeftijd", "dalende", "levensverwachting"]
+    six = "Stoffer motion withdraw intervention South Africa genocide case Israel"
+    assert words(six) == [
+        "Stoffer",
+        "withdraw",
+        "intervention",
+        "South",
+        "Africa",
+        "genocide",
+    ]
+    assert words("de en") == ["de", "en"]  # nothing left: the query as typed
+
+
+def test_vote_query_searches_cases_first_and_400_is_invalid_input():
+    seen = []
+
+    def answer(request):
+        seen.append(request.url.path.rsplit("/", 1)[-1])
+        if request.url.path.endswith("/Zaak"):
+            flt = request.url.params["$filter"]
+            assert "'Brenk'" in flt and "'van'" not in flt
+            return httpx.Response(200, json={"value": []})
+        return httpx.Response(400, json={"error": {"message": "node count"}})
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    result = asyncio.run(
+        adapter.search_votes({"query": "motie van het lid Van Brenk over de AOW"})
+    )
+    assert result["results"] == [] and seen == ["Zaak"]
+    assert "Zaak" in result["sources"][0]["identifier"]
+    with pytest.raises(InvalidInput):
+        asyncio.run(adapter.search_votes({"party": "x"}))

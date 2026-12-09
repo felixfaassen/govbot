@@ -111,8 +111,68 @@ def quote(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
+# Words that match nearly every case title; each query word costs the source a full scan.
+STOPWORDS = {
+    "de",
+    "het",
+    "een",
+    "en",
+    "of",
+    "van",
+    "in",
+    "op",
+    "over",
+    "voor",
+    "met",
+    "door",
+    "aan",
+    "te",
+    "bij",
+    "om",
+    "als",
+    "dat",
+    "die",
+    "is",
+    "niet",
+    "naar",
+    "uit",
+    "tot",
+    "zijn",
+    "ook",
+    "dan",
+    "nog",
+    "wel",
+    "lid",
+    "leden",
+    "motie",
+    "the",
+    "a",
+    "an",
+    "and",
+    "or",
+    "to",
+    "on",
+    "for",
+    "with",
+    "by",
+    "about",
+    "be",
+    "that",
+    "this",
+    "from",
+    "at",
+    "as",
+    "motion",
+}
+CASE_LIMIT = 100  # an Id in (...) list of 100 stays within the source's limits
+MAX_WORDS = 6  # more words exceed the source's 100-node filter limit (HTTP 400)
+
+
 def words(query: str | None) -> list[str]:
-    return (query or "").replace('"', " ").split()
+    """The distinctive words of a query: stopwords out, at most MAX_WORDS; the query as typed
+    when it holds nothing else."""
+    found = (query or "").replace('"', " ").split()
+    return ([w for w in found if w.lower() not in STOPWORDS] or found)[:MAX_WORDS]
 
 
 def any_of(starts: list[str], field: str = "Soort") -> str:
@@ -190,6 +250,12 @@ class Adapter:
         response = await self.http.get(url, params)
         if response.status == 404:
             raise NotFound(f"{path} does not exist.", url=response.url, status=404)
+        if response.status == 400:  # the filter is too large for the source
+            raise InvalidInput(
+                "The source could not run this search. Search with fewer words.",
+                url=response.url,
+                status=400,
+            )
         if response.status != 200:
             raise SourceError(
                 f"HTTP {response.status}", url=response.url, status=response.status
@@ -352,12 +418,39 @@ class Adapter:
     )
     _AGENDA = "Agendapunt($select=Id;$expand=Activiteit($select=Datum))"
 
+    async def _case_ids(self, query: str) -> tuple[list[str], Response]:
+        """Ids of the cases whose title or subject holds every query word, newest first.
+
+        A word search on Besluit takes 15 to 30 s at the source for two words or more; on Zaak
+        it takes a few seconds, and Besluit filtered by these ids answers at once."""
+        # shortcut: only the CASE_LIMIT most recently changed cases count; page through Zaak
+        # when a search needs older ones
+        data, response = await self._odata(
+            "Zaak",
+            {
+                "$filter": " and ".join(
+                    ["Verwijderd eq false"]
+                    + [
+                        f"(contains(Titel,{quote(w)}) or contains(Onderwerp,{quote(w)}))"
+                        for w in words(query)
+                    ]
+                ),
+                "$top": str(CASE_LIMIT),
+                "$orderby": "GewijzigdOp desc",
+                "$select": "Id",
+            },
+        )
+        return [r["Id"] for r in data["value"]], response
+
+    async def _query_filter(self, args: dict[str, Any]):
+        """The filter for args["query"] on Besluit, or the Zaak response when no case matches."""
+        ids, response = await self._case_ids(args["query"])
+        if not ids:
+            return None, response
+        return f"Zaak/any(z:z/Id in ({','.join(ids)}))", response
+
     def _decision_filters(self, args: dict[str, Any]) -> list[str]:
         filters = ["Status eq 'Besluit'", "BesluitSoort ne null"]
-        for word in words(args.get("query")):
-            filters.append(
-                f"Zaak/any(z:contains(z/Titel,{quote(word)}) or contains(z/Onderwerp,{quote(word)}))"
-            )
         if args.get("case_number"):
             filters.append(f"Zaak/any(z:z/Nummer eq {quote(args['case_number'])})")
         wanted = args.get("outcome")
@@ -704,9 +797,15 @@ class Adapter:
         }
 
     async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]:
+        filters = self._decision_filters(args)
+        if args.get("query"):
+            match, response = await self._query_filter(args)
+            if match is None:
+                return self._page([], False, args, Sources(), "Zaak", response)
+            filters.append(match)
         rows, more, response = await self._search(
             "Besluit",
-            self._decision_filters(args),
+            filters,
             args,
             "Agendapunt/Activiteit/Datum desc,GewijzigdOp desc,Id",
             **{
@@ -747,6 +846,11 @@ class Adapter:
             "StemmingsSoort ne null",
             "Stemming/any(s:s/Verwijderd eq false)",
         ]
+        if args.get("query"):
+            match, response = await self._query_filter(args)
+            if match is None:
+                return self._page([], False, args, Sources(), "Zaak", response)
+            filters.append(match)
         if args.get("party"):
             ids = await self._party_ids(args["party"])
             match = f"s/Fractie_Id in ({','.join(ids)})"
