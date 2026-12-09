@@ -4,6 +4,7 @@
 """
 
 import asyncio
+import functools
 import json
 import os
 import re
@@ -121,6 +122,12 @@ def default_servers(unions: bool = True) -> dict[str, str]:
                 f"http://localhost:{8003 + 2 * i + j}/mcp",
             )
     return servers
+
+
+@functools.cache
+def pack_name(code: str) -> str:
+    """The name of a pack, as its country.yaml gives it; fixed while the process runs."""
+    return country_config.load(code).data["name"]
 
 
 def pack_of(server: str) -> str:
@@ -342,9 +349,7 @@ async def answer(
                 for name, target in servers.items():
                     client = await stack.enter_async_context(Client(target))
                     pack = pack_of(name)
-                    label = (
-                        f"{country_config.load(pack).data['name']}: " if pack else ""
-                    )
+                    label = f"{pack_name(pack)}: " if pack else ""
                     for tool in (await client.list_tools()).tools:
                         named = f"{pack}_{tool.name}" if pack else tool.name
                         clients[named] = client
