@@ -19,11 +19,11 @@ import yaml
 from govbot.agent import MESSAGES, answer
 
 NOT_FOUND = re.compile(
-    r"geen .{0,80}(gevonden|vinden)|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
-    r"no .{0,60}found|not find|nothing|could not find|couldn't find|found no",
+    r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
+    r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
     re.IGNORECASE,
 )
-SENTENCE = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<=[.!?])\s+|\n+")
+SENTENCE = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s+|\n+")
 
 
 def matching_urls(
@@ -65,6 +65,7 @@ def uncited(text: str) -> list[str]:
 
 
 def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
+    text = re.sub(r"[\u00a0\u202f]", " ", text)  # gpt-oss writes no-break spaces
     kind, language = q["kind"], q.get("language", "nl")
     fixed = {MESSAGES["no_source"][language], MESSAGES["decline"][language]}
     cited_urls = {s["url"] for s in sources}
@@ -136,7 +137,7 @@ async def run_one(q: dict) -> dict:
         ],
         "tools": [c["tool"] for c in trace.get("tool_calls", [])],
         "calls": [
-            {"tool": c["tool"], "args": c["args"], "result": c["result"][:300]}
+            {"tool": c["tool"], "args": c["args"], "result": c["result"]}
             for c in trace.get("tool_calls", [])
         ],
         **result,

@@ -118,3 +118,13 @@ def test_expect_list_accepts_any_and_art_does_not_split():
     text = "Zie art. 10 van de wet, dat regelt dit [1]."
     s = score(q, text, [{"url": "https://b"}], trace(SEARCH))
     assert s["pass"] and s["rank"] == 1
+
+
+def test_no_break_spaces_vond_geen_and_cs():
+    q = dict(LAW, says="vier maal")
+    text = "De motie van Jansen c.s. zegt vier maal per week [1]."
+    assert score(q, text, [{"url": "https://b"}], trace(SEARCH))["pass"]
+    none = {"id": "n", "kind": "none"}
+    assert score(none, "Ik vond geen motie over Mars [1].", [{"url": "u"}], trace())[
+        "pass"
+    ]

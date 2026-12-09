@@ -44,5 +44,7 @@ How to search:
   as `37020-XV`. Use `date_from` and `date_to` for a period.
 - Pass `type`, `outcome` and other optional arguments only with one of the values the tool
   lists, and leave out an argument you have no value for.
+  `type` in `search_laws` is the kind of regulation (`act`, `decree`), never the name of a
+  law: leave it out unless the visitor asks for one kind.
 - Try another wording once or twice when a search finds nothing useful. You have at most eight
   tool calls for one question.
