@@ -294,6 +294,7 @@ def test_an_unread_file_is_offered_and_read_on_request():
         result = {
             "document_id": "d1",
             "text_status": status,
+            "format": "pdf",
             "source": 1,
             "sources": [{"n": 1, **note}],
         }

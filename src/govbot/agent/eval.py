@@ -119,17 +119,19 @@ def speeches(expect: dict, calls: list[dict], numbered: dict[int, dict]) -> list
 def documents(
     expect: dict, calls: list[dict], numbered: dict[int, dict], read: bool
 ) -> set[tuple[str, str]]:
-    """Sources of the expected document in any result; with `read`, only of its file read
-    with get_document."""
+    """Sources of the expected document in any result; with `read`, only of its file's text
+    from get_document."""
     found = set()
     for call in calls:
         try:
             result = json.loads(call["result"])
         except ValueError:
             continue
+        # read: the file's text came back; the server keeps a file it read before, so a
+        # later call gets the text without read_file
         if read and not (
             call["tool"] == "get_document"
-            and call["args"].get("read_file")
+            and result.get("format") in ("pdf", "docx")
             and result.get("text_status") == "ok"
         ):
             continue
