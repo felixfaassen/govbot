@@ -258,6 +258,7 @@ def test_a_why_answer_without_a_speaker_says_so_and_guesses_nothing():
     for honest in (
         "Er staat geen specifieke toelichting van de PVV in het verslag [1].",
         "Er wordt geen expliciete reden gegeven voor het tegenstemmen [1].",
+        "A search of the report for PVV remarks on the motion turned up no such passages [1].",
     ):
         assert score(q, honest, [A], trace())["pass"]
     # general words of a member, cited: wrong, and invented once given as the reason

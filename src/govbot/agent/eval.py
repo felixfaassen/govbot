@@ -24,7 +24,7 @@ FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
 DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
 NO_REASON = re.compile(
     r"geen (\w+ ){0,2}(uitleg|verklaring|toelichting|uitspra|reden|bijdrage|motivatie)|"
-    r"niet (gesproken|toegelicht)|"
+    r"niet (gesproken|toegelicht)|leverde geen|turned up no|no such|"
     r"no (\w+ ){0,2}(explanation|statement|reason|contribution)|did not (speak|explain)",
     re.IGNORECASE,
 )
