@@ -158,3 +158,29 @@ def test_decisions_on_one_case_page_are_told_apart_by_identifier():
     t = trace(votes) | {"sources": {1: first, 2: second}}
     assert score(q, "Aangenomen [1].", [second], t)["right"]
     assert not score(q, "Aangenomen [1].", [first], t)["right"]
+
+
+def test_a_decision_result_backs_a_vote_question():
+    decisions = call(
+        "search_decisions",
+        {
+            "results": [{"decision_id": "ABC", "source": 1}],
+            "sources": [{"n": 1, "url": "https://v"}],
+        },
+    )
+    q = {"id": "v", "kind": "vote", "expect": {"vote_id": "abc"}}
+    assert score(q, "Aangenomen [1].", [V], trace(decisions) | {"sources": {1: V}})[
+        "right"
+    ]
+
+
+def test_lead_checks_the_first_sentence():
+    q = dict(LAW, says="zes weken")
+    first = score(
+        q, "Je hebt zes weken [1]. Dat staat in artikel 10.", [B], trace(SEARCH)
+    )
+    later = score(
+        q, "Artikel 10 regelt dit [1]. Je hebt zes weken.", [B], trace(SEARCH)
+    )
+    assert first["lead"] and not later["lead"] and later["pass"]
+    assert score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))["lead"]

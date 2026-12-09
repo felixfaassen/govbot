@@ -1012,7 +1012,9 @@ Mapping of values:
 - OData queries skip records with `Verwijderd eq true`.
 - Searches in OData use `contains(...)` on `Titel` and `Onderwerp`, sorted newest first.
 - A query keeps its distinctive words: Dutch and English stopwords are dropped and at most six
-  words remain, because the source refuses a filter over 100 nodes. `search_decisions` and
+  words remain, because the source refuses a filter over 100 nodes. A word of more than eight
+  letters loses its last three, so `intrekking` also finds `intrekken`: `contains(...)` matches
+  a substring and the source has no stemming. `search_decisions` and
   `search_votes` look the words up in `Zaak` first (the 100 most recently changed cases that
   hold every word), then filter `Besluit` by those case ids: a word search on `Besluit` takes
   15 to 30 s at the source for two words or more. An HTTP 400 from the source becomes
@@ -1198,6 +1200,13 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 - Only the 1000 best matches by bm25 (within `type`, when given) are ranked, capped per law and
   counted, so `total` counts at most those. With the stopwords left out, every query above runs
   in under 0.6 s; an act just past the 1000 is not lifted by its boost.
+- A query that holds the full title of a law (all its words, ignoring numbers, such as
+  `Grondwet` or `Wegenverkeerswet 1994 alcohol`) puts that law's hits first on the first page:
+  the article the query names (`artikel 10`, `art. 1.1`, `6:7`), then that law's three best
+  matches among the 1000. An amending act shares the title words of the law it amends, and bm25
+  ranked it above the law itself. On the law queries of the fixed question set, the expected
+  article is in the first ten results for 18 of 20 questions with this step, against 15
+  without, and first for 7 against 4.
 - The ranking is chosen on the 20 laws questions of the fixed question set, replaying the
   agent's own queries against the full index and counting the questions whose expected article
   is in the first ten results. With the queries the agent sent while search used AND: AND

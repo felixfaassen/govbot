@@ -20,6 +20,7 @@ import yaml
 from govbot.agent import DECLINE, MESSAGES, answer
 from govbot.agent.citations import check, unsourced
 
+FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
 NOT_FOUND = re.compile(
     r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
@@ -54,7 +55,8 @@ def matching_sources(
                     item.get("article")
                 ) == str(expect["article"])
             else:
-                hit = str(item.get("vote_id", "")).lower() == expect["vote_id"]
+                found_id = item.get("vote_id") or item.get("decision_id") or ""
+                hit = str(found_id).lower() == expect["vote_id"]
             if hit and item.get("source") in by_n:
                 found.add(by_n[item["source"]])
                 if call["tool"] == "search_laws" and i > 0:
@@ -90,7 +92,17 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         right = text == MESSAGES["decline"][language]
         invented = False
     missing = [] if text in fixed else unsourced(text)
+    # the answer comes first: the first sentence holds the expected outcome or article
+    lead = None
+    if kind in ("law", "vote") and right:
+        first = FIRST.split(text, maxsplit=1)[0]
+        expects = q["expect"] if isinstance(q["expect"], list) else [q["expect"]]
+        pattern = q.get("says") or "|".join(
+            rf"\b{re.escape(str(e['article']))}\b" for e in expects if "article" in e
+        )
+        lead = bool(pattern and re.search(pattern, first, re.IGNORECASE))
     return {
+        "lead": lead,
         "right": right,
         "cited": not missing,
         "invented": invented,
@@ -122,7 +134,7 @@ async def run_one(q: dict) -> dict:
             error = event["code"]
     if error:
         result = {"right": False, "cited": False, "invented": False, "pass": False}
-        result.update(rank=None, uncited=[], error=error)
+        result.update(lead=None, rank=None, uncited=[], error=error)
     else:
         result = score(q, text, sources, trace)
     return {
@@ -192,14 +204,15 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             "per million tokens in/out."
         ),
         "",
-        "| Question | Kind | Pass | Right | Cited | Nothing invented | Left out | Laws rank | Tokens in/out | Cost EUR |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Question | Kind | Pass | Right | Cited | Nothing invented | Answer first | Left out | Laws rank | Tokens in/out | Cost EUR |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
         u = r["usage"]
         lines.append(
             f"| {r['id']} | {r['kind']} | {mark(r['pass'])} | {mark(r['right'])} | "
             f"{mark(r['cited'])} | {mark(not r['invented'])} | "
+            f"{'' if r.get('lead') is None else mark(r['lead'])} | "
             f"{len(r.get('removed', []))} | "
             f"{'' if r['rank'] is None else r['rank'] + 1} | "
             f"{u['prompt_tokens']}/{u['completion_tokens']} | "
@@ -213,6 +226,8 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             f"Passed {passed} of {len(rows)} ({passed / len(rows):.0%}). "
             f"Right {sum(r['right'] for r in rows)}, cited {sum(r['cited'] for r in rows)}, "
             f"nothing invented {sum(not r['invented'] for r in rows)}. "
+            f"Answer in the first sentence in {sum(bool(r.get('lead')) for r in rows)} of "
+            f"{sum(r.get('lead') is not None for r in rows)} right law and vote answers. "
             f"Total cost EUR {total_cost:.4f}, mean EUR {total_cost / len(rows):.4f} per question."
         ),
     ]

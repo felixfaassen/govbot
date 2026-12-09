@@ -183,9 +183,11 @@ MAX_WORDS = 6  # more words exceed the source's 100-node filter limit (HTTP 400)
 
 def words(query: str | None) -> list[str]:
     """The distinctive words of a query: stopwords out, at most MAX_WORDS; the query as typed
-    when it holds nothing else."""
+    when it holds nothing else. The source matches each word as a substring of the title, so a
+    word of more than eight letters loses its last three: `intrekking` then also finds `intrekken`."""
     found = (query or "").replace('"', " ").split()
-    return ([w for w in found if w.lower() not in STOPWORDS] or found)[:MAX_WORDS]
+    kept = ([w for w in found if w.lower() not in STOPWORDS] or found)[:MAX_WORDS]
+    return [w[:-3] if len(w) > 8 else w for w in kept]
 
 
 def any_of(starts: list[str], field: str = "Soort") -> str:
