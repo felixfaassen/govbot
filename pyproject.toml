@@ -12,6 +12,7 @@ dependencies = [
     "jsonschema==4.26.0",
     "markdown-it-py==4.0.0",
     "mcp==2.3.0",
+    "pypdf==6.21.4",
     "python-multipart==0.0.34",
     "pyyaml",
     "starlette==1.10.0",
