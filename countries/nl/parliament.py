@@ -628,22 +628,27 @@ class Adapter:
         for a in activities:
             committee = a["Soort"].startswith(tuple(COMMITTEE))
             subject = (a.get("Onderwerp") or "").lower()
-            for m in meetings:
-                title = (m.get("Titel") or "").lower()
-                if _day(m["Datum"]) != _day(a["Datum"]) or not m.get("Verslag"):
-                    continue
-                if committee != (m["Soort"] == "Commissie"):
-                    continue
-                if committee and not (
-                    title and (subject.startswith(title) or title.startswith(subject))
-                ):
-                    continue
-                if _day(a["Datum"]) == today and a["Nummer"] not in await self._held(
-                    _newest(m["Verslag"])["Id"]
-                ):
-                    break  # not debated yet today
-                found[a["Id"]] = f"{m['Id']}:{a['Nummer']}"
-                break
+            candidates = [
+                m
+                for m in meetings
+                if _day(m["Datum"]) == _day(a["Datum"])
+                and m.get("Verslag")
+                and committee == (m["Soort"] == "Commissie")
+                and (
+                    not committee
+                    or (title := (m.get("Titel") or "").lower())
+                    and (subject.startswith(title) or title.startswith(subject))
+                )
+            ]
+            # One past meeting holds the whole debate; today's report may not hold it yet,
+            # and a day with two meetings (as on 2020-12-08) needs the one that holds it.
+            if len(candidates) == 1 and _day(a["Datum"]) != today:
+                found[a["Id"]] = f"{candidates[0]['Id']}:{a['Nummer']}"
+                continue
+            for m in candidates:
+                if a["Nummer"] in await self._held(_newest(m["Verslag"])["Id"]):
+                    found[a["Id"]] = f"{m['Id']}:{a['Nummer']}"
+                    break
         return found
 
     async def _report_xml(self, key: str) -> ET.Element:

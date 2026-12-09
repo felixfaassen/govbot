@@ -274,3 +274,45 @@ def test_reports_today_only_for_debates_the_report_holds():
         for key, number in (("a1", "2026A00001"), ("a2", "2026A00002"))
     )
     assert asyncio.run(adapter._reports([held, later])) == {"a1": "m1:2026A00001"}
+
+
+def test_reports_picks_the_meeting_that_holds_the_debate_on_a_day_with_two():
+    day = "2020-12-08"  # the source has two plenary meetings that day
+    holds = {"v1": "2020A00001", "v2": "2020A00002"}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/Vergadering"):
+            meetings = [
+                {
+                    "Id": f"m{n}",
+                    "Soort": "Plenair",
+                    "Titel": f"{n}e vergadering",
+                    "Datum": f"{day}T00:00:00+01:00",
+                    "Verslag": [
+                        {"Id": f"v{n}", "Soort": "Eindpublicatie", "GewijzigdOp": "1"}
+                    ],
+                }
+                for n in (1, 2)
+            ]
+            return httpx.Response(200, json={"value": meetings})
+        key = request.url.path.split("Verslag(")[1].split(")")[0]
+        return httpx.Response(
+            200,
+            text=f'<vlosCoreDocument xmlns="{VLOS}"><vergadering><activiteit>'
+            f"<parlisid>{holds[key]}</parlisid></activiteit></vergadering></vlosCoreDocument>",
+        )
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    debates = [
+        {
+            "Id": f"a{n}",
+            "Soort": "Plenair debat",
+            "Nummer": f"2020A0000{n}",
+            "Datum": f"{day}T10:00:00+01:00",
+        }
+        for n in (1, 2, 3)
+    ]
+    assert asyncio.run(adapter._reports(debates)) == {
+        "a1": "m1:2020A00001",
+        "a2": "m2:2020A00002",
+    }
