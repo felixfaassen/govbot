@@ -1572,23 +1572,33 @@ index it handled.
    move past it, so the next run tries it again.
 4. Rank the unpublished candidates of the day: new laws in force first, then votes by the
    smallest margin (seats for minus seats against, as an absolute number), then the newest.
-5. While fewer than five facts are published for the day, take the best-ranked candidate, let
-   the language model write a headline and one or two sentences in Dutch and English from its
-   tool results only (`prompts/facts.md`), and check the text: every sentence ends with a
-   marker, every marker points to a source of those results, every number in the headline
-   and text occurs in them, no word links a vote to what was said ("omdat", "daarom",
-   "because"), the Dutch text holds no common English words or "adopteerde" and names no
-   submitter as "het Kostić-c.s.", and no one-member group is named
-   as a party ("Lid Keijzer"). A fact that passes is published with its sources in both
-   languages; one that fails is set aside with its reason and never published. A vote on a
-   motion by the same members about the same subject as a vote published that day (a shared
-   word of the subject) is set aside too.
-   For a motion or amendment whose `case.appreciation` the source gives, the agent adds one
-   fixed sentence in each language, cited to the vote: "Het kabinet had de motie ontraden." /
-   "The cabinet had advised against the motion." (and so on for Oordeel Kamer, Ontijdig,
-   Overbodig and Verzocht motie aan te houden; another value is quoted as the source gives it). The model leaves the
-   appreciation out, and text that weighs the outcome against it ("tegen het advies in") is
-   rejected. Once five are published, the run makes no
+5. While fewer than five facts are published for the day, take the best-ranked candidate and
+   write its fact in Dutch and English.
+   - **A vote** is written by code from the vote's own data: "De Tweede Kamer heeft op 8
+     december 2026 de motie van Jansen over {subject} aangenomen, met 76 stemmen voor en 74
+     tegen [1]." and the headline "Kamer nam motie-Jansen over {subject} aan" (in English
+     likewise). The submitters come from the case title; a bill with a short title in
+     brackets is named by it ("het wetsvoorstel Belastingplan 2027"). The language model
+     writes only the subject, a short noun phrase in each language (`prompts/subject.md`),
+     which is checked: two to twelve words, no finite verb, no figure, source number, causal
+     link or advice the title does not hold, and in Dutch only words of the title. A subject
+     that fails is replaced by the title's own part after "over" (quoted in English), and
+     the headline leaves it out. For a motion or amendment whose `case.appreciation` the
+     source gives, a fixed sentence follows, cited to the vote: "Het kabinet had de motie
+     ontraden." / "The cabinet had advised against the motion." (and so on for Oordeel
+     Kamer, Ontijdig, Overbodig and Verzocht motie aan te houden; another value is quoted as
+     the source gives it).
+   - **A law or a speech** is written by the language model from its tool results only
+     (`prompts/facts.md`), and checked with the agent's citation check: every sentence ends
+     with a marker, every marker points to a source of those results, every number occurs in
+     the cited results, no word links a vote to what was said ("omdat", "daarom", "because"),
+     the Dutch text is in the past tense and holds no common English words or "adopteerde",
+     names no submitter as "het Kostić-c.s." and says nothing about the cabinet's advice, and
+     no one-member group is named as a party ("Lid Keijzer"). A fact that fails is set aside
+     with its reason and never published.
+
+   A vote on a motion by the same members about the same subject as a vote published that
+   day (a shared word of the subject) is set aside. Once five are published, the run makes no
    more model calls that day; the other candidates stay stored and unpublished. A fact is never
    published without a source.
 6. **A speech in the debate**, only with `GOVBOT_FACTS_SPEECHES` on (default off: in a review

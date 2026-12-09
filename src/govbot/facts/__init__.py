@@ -316,13 +316,13 @@ def ranked(db: sqlite3.Connection, day: str) -> list[sqlite3.Row]:
 # --- writing --------------------------------------------------------------------------------
 
 
-def prompt() -> str:
+def prompt(name: str = "facts.md") -> str:
     # shortcut: prompts/ sits next to src/ and is not in the wheel; GOVBOT_PROMPTS overrides
     folder = Path(
         os.environ.get("GOVBOT_PROMPTS")
         or Path(__file__).resolve().parents[3] / "prompts"
     )
-    return (folder / "facts.md").read_text(encoding="utf-8")
+    return (folder / name).read_text(encoding="utf-8")
 
 
 def sentences(text: str) -> list[str]:
@@ -477,10 +477,205 @@ def with_appreciation(fact: dict, vote: dict, lang: str) -> dict:
     }
 
 
+MONTHS = {
+    "nl": [
+        "januari",
+        "februari",
+        "maart",
+        "april",
+        "mei",
+        "juni",
+        "juli",
+        "augustus",
+        "september",
+        "oktober",
+        "november",
+        "december",
+    ],
+    "en": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ],
+}
+# "Gewijzigde motie van de leden A en B ter vervanging van nr. 3 over ... (t.v.v. ...)"
+CASE_TITLE = re.compile(
+    r"^(?P<changed>Gewijzigde? )?(?P<kind>[Mm]otie|[Aa]mendement) van "
+    r"(?:het lid |de leden |het )?(?P<names>.+?)(?: ter vervanging van nr\. \d+)? over "
+    r"(?P<subject>.+?)\s*(?:\(?t\.v\.v\..*)?$"
+)
+# a bill's short title in brackets at the end, such as "(Belastingplan 2027)"
+SHORT_TITLE = re.compile(r"\((?!Trb\.|Stb\.|t\.v\.v\.)([^()]+)\)\s*$")
+# finite verbs, which make a subject a sentence
+FINITE = re.compile(
+    r"\b(is|zijn|was|waren|wordt|worden|werd|werden|heeft|hebben|had|hadden|nam|namen|"
+    r"verwierp|verwierpen|stemde|stemden|keurde|keurden|neemt|verwerpt|verwerpte|"
+    r"are|were|has|have|adopted|rejected|voted|approved)\b",
+    re.IGNORECASE,
+)
+
+
+def title_parts(case: dict) -> dict:
+    """Who submitted the motion or amendment and what it is about, as its title gives them;
+    for a bill, its short title."""
+    title = " ".join(str(case.get("title") or "").split())
+    match = CASE_TITLE.match(title)
+    if match:
+        return {
+            "changed": bool(match["changed"]),
+            # the source doubles a word now and then: "Van der Plas Plas"
+            "names": re.sub(r"\b(\w+) \1\b", r"\1", match["names"]),
+            "subject": match["subject"],
+        }
+    short = SHORT_TITLE.search(title)
+    # a treaty's "(Trb. 2024, 68)" is a reference, not part of what the bill is about
+    plain = re.sub(r"\s*\((?:Trb|Stb)\.[^()]*\)\s*$", "", title)
+    return {
+        "short": short[1] if short else None,
+        "subject": plain[:1].lower() + plain[1:],
+    }
+
+
+def subject_ok(subject: object, title: str, lang: str) -> bool:
+    """A short noun phrase the model made of the case title: no sentence, no figure or word
+    of its own, and none of the words the fact checks reject."""
+    if not isinstance(subject, str):
+        return False
+    words = subject.split()
+    plain = title.lower()
+    return (
+        2 <= len(words) <= 12
+        and len(subject) <= 90
+        and "[" not in subject
+        and set(re.findall(r"\d+", subject)) <= set(re.findall(r"\d+", title))
+        and all(w.lower() in plain for w in FINITE.findall(subject))
+        and not LINKS.search(subject)
+        and not ADVICE.search(subject)
+        and (
+            lang == "en"
+            or (
+                not ENGLISH.search(subject)
+                # the Dutch subject keeps the title's own words
+                and all(
+                    w.lower() in plain for w in re.findall(r"[^\W\d_]{5,}", subject)
+                )
+            )
+        )
+    )
+
+
+async def subjects(case: dict, write: Write) -> dict[str, str | None]:
+    """The model's short subject of the case in both languages; None where it fails."""
+    message, _ = await write(
+        [
+            {"role": "system", "content": prompt("subject.md")},
+            {"role": "user", "content": f"Title: {case.get('title') or ''}"},
+        ]
+    )
+    raw = re.sub(r"^```(?:json)?|```$", "", (message.get("content") or "").strip())
+    try:
+        answer = json.loads(raw.strip())
+    except ValueError:
+        answer = None
+    answer = answer if isinstance(answer, dict) else {}
+    found = {}
+    for lang in ("nl", "en"):
+        subject = answer.get(lang)
+        if isinstance(subject, str):
+            subject = subject.strip().rstrip(".").replace("\u2011", "-")
+        ok = subject_ok(subject, str(case.get("title") or ""), lang)
+        found[lang] = subject if ok else None
+        if not ok:
+            log("info", "facts_subject_rejected", lang=lang, subject=subject)
+    # one language's subject alone would make the two facts differ
+    return found if all(found.values()) else {"nl": None, "en": None}
+
+
+def vote_fact(vote: dict, subject: dict[str, str | None]) -> dict:
+    """The fact on a vote, in both languages, written from the vote's own data: the model
+    gives at most the subject."""
+    case = vote["case"]
+    parts = title_parts(case)
+    adopted = vote["outcome"] == "adopted"
+    day = date.fromisoformat(vote["date"][:10])
+    yes, no = vote["totals"]["for"], vote["totals"]["against"]
+    source = vote["sources"][vote["source"]]
+    sources = [{"n": 1} | {k: source[k] for k in ("title", "publisher", "date", "url")}]
+    names = parts.get("names")
+    first = names and re.split(r" en | c\.s\.", names)[0]
+    short = first and first + (" c.s." if first != names else "")
+    fact = {}
+    for lang in ("nl", "en"):
+        nl = lang == "nl"
+        # a bill with a short title is named by it, which says what it is about
+        about = None if parts.get("short") else subject[lang]
+        title_subject = parts["subject"] if nl else f"“{parts['subject']}”"
+        if case["type"] in CASE_WORD:
+            word = CASE_WORD[case["type"]][0 if nl else 1]
+            if parts.get("changed"):
+                word = (
+                    word.replace("de ", "de gewijzigde ")
+                    .replace("het ", "het gewijzigde ")
+                    .replace("the ", "the amended ")
+                )
+            noun = word.split()[-1]
+            who = names if nl else (names or "").replace(" en ", " and ")
+            named = f"{word} van {who}" if nl else f"{word} by {who}"
+            head = (
+                f"{noun}-{short}"
+                if nl
+                else f"{noun} by {short.replace(' en ', ' and ')}"
+            )
+            if not names:  # a title the pattern does not know
+                named, head = word, noun
+        else:
+            bill = "het wetsvoorstel" if nl else "the bill"
+            named = f"{bill} {parts['short']}" if parts.get("short") else bill
+            head = named.split(" ", 1)[1]
+            title_subject = None if parts.get("short") else title_subject
+        over = " over " if nl else " on "
+        text_subject = about or title_subject
+        named_full = named + (over + text_subject if text_subject else "")
+        when = f"{day.day} {MONTHS[lang][day.month - 1]} {day.year}"
+        if nl:
+            text = (
+                f"De Tweede Kamer heeft op {when} {named_full} "
+                f"{'aangenomen' if adopted else 'verworpen'}, "
+                f"met {yes} stemmen voor en {no} tegen [1]."
+            )
+            headline = f"Kamer {'nam' if adopted else 'verwierp'} {head}"
+        else:
+            text = (
+                f"On {when} the House of Representatives "
+                f"{'adopted' if adopted else 'rejected'} {named_full}, "
+                f"by {yes} votes to {no} [1]."
+            )
+            headline = f"House {'adopted' if adopted else 'rejected'} {head}"
+        if about and len(headline) + len(about) < 110:
+            headline += over + about
+        if nl and adopted:
+            headline += " aan"
+        checked = {"headline": headline, "text": text, "sources": sources}
+        checked = with_appreciation(checked, vote, lang)
+        fact[lang] = checked | {"question": QUESTION[lang].format(headline)}
+    return fact
+
+
 async def write_fact(candidate: sqlite3.Row, write: Write, today: date) -> dict | str:
     """The fact in both languages, or the reason the model's text fails the checks.
     A model that cannot be reached raises llm.ModelError."""
     results = json.loads(candidate["results"])
+    if candidate["kind"] == "vote":
+        return vote_fact(results[0], await subjects(results[0]["case"], write))
     numbering = Numbering()
     shown = [
         json.dumps(numbering.number(r), ensure_ascii=False)[:MAX_RESULT_CHARS]
@@ -515,8 +710,6 @@ async def write_fact(candidate: sqlite3.Row, write: Write, today: date) -> dict 
         )
         if isinstance(checked, str):
             return checked
-        if candidate["kind"] == "vote":
-            checked = with_appreciation(checked, results[0], lang)
         fact[lang] = checked | {"question": QUESTION[lang].format(checked["headline"])}
     return fact
 

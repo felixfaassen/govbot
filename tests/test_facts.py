@@ -22,6 +22,7 @@ from govbot.facts import (
     run,
     store,
     subject_words,
+    vote_fact,
     wanted,
     written,
 )
@@ -137,6 +138,10 @@ class Tools:
 
 
 def good_text(messages: list[dict]) -> str:
+    if messages[1]["content"].startswith("Title: "):  # the subject of a vote
+        return json.dumps(
+            {"nl": "fietsparkeerplekken bij stations", "en": "bicycle parking"}
+        )
     return json.dumps(
         {
             "nl": {
@@ -289,21 +294,98 @@ def test_a_failing_tool_call_skips_the_candidate_and_is_tried_again(db):
         "De Kamer stemde de motie aan met 76 voor [1].",  # not Dutch
     ],
 )
-def test_a_fact_without_its_source_is_never_published(db, text):
-    def bad(messages):
-        answer = json.loads(good_text(messages))
-        answer["nl"]["text"] = text
-        return json.dumps(answer)
-
-    go(db, Tools([vote("v1")]), write=model(bad))
-    assert db.execute("SELECT count(*) FROM facts").fetchone()[0] == 0
-    status, reason = db.execute("SELECT status, reason FROM candidates").fetchone()
-    assert status == "rejected" and reason.startswith("nl: ")
+def test_a_text_the_model_wrote_without_its_source_is_never_published(text):
+    # the checks for the law and speech facts the model writes
+    language = {"headline": "Kamer nam motie aan", "text": text}
+    numbering = numbered({"totals": {"for": 76, "against": 74}})
+    assert isinstance(written(language, numbering, "nl"), str)
 
 
-def test_unreadable_model_answer_is_rejected(db):
+def test_an_unreadable_subject_falls_back_to_the_title(db):
     go(db, Tools([vote("v1")]), write=model(lambda m: "geen json"))
-    assert db.execute("SELECT count(*) FROM facts").fetchone()[0] == 0
+    fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])
+    assert fact["nl"]["text"] == (
+        "De Tweede Kamer heeft op 8 december 2026 de motie van Jansen over "
+        "fietsparkeerplekken bij stations aangenomen, met 76 stemmen voor en 74 tegen [1]."
+    )
+    assert fact["nl"]["headline"] == "Kamer nam motie-Jansen aan"
+    assert fact["en"]["text"] == (
+        "On 8 December 2026 the House of Representatives adopted the motion by Jansen on "
+        "“fietsparkeerplekken bij stations”, by 76 votes to 74 [1]."
+    )
+
+
+VOTE_SLIPS = [
+    "verwerpte motie",  # #12: a misspelt past tense
+    "Kamer nam het voorstel aan",  # #11, #19: a sentence
+    "de Motie over fietsen",  # #8: English capitals in Dutch, a word not in the title
+    "het Kostić c.s. voorstel",  # #20: a submitter, not a subject
+    "keurde fietsen goed",  # #19
+    "vermogenswinstbelasting",  # #18: one word, not in the title
+    "motie 2026Z24711",  # #12: a number not in the title
+    "fietsparkeerplekken [1]",  # a source number
+    "fietsparkeerplekken omdat stations",  # a causal link
+]
+
+
+@pytest.mark.parametrize("slip", VOTE_SLIPS)
+def test_a_vote_subject_that_slips_is_left_for_the_titles_own(db, slip):
+    go(
+        db,
+        Tools([vote("v1")]),
+        write=model(lambda m: json.dumps({"nl": slip, "en": slip})),
+    )
+    fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])
+    assert slip not in fact["nl"]["text"] + fact["nl"]["headline"]
+    assert "over fietsparkeerplekken bij stations aangenomen" in fact["nl"]["text"]
+
+
+@pytest.mark.parametrize(
+    ("title", "kind", "outcome", "nl", "head"),
+    [
+        (
+            "Gewijzigde motie van het Kostić c.s. over geen steun voor BECCS (t.v.v. 37020-XXIII-36)",
+            "motion",
+            "adopted",
+            "de gewijzigde motie van Kostić c.s. over geen steun voor BECCS aangenomen",
+            "Kamer nam motie-Kostić c.s. aan",
+        ),
+        (
+            "Amendement van de leden Inge van Dijk en Van Eijk over een forfaitair deel",
+            "amendment",
+            "rejected",
+            "het amendement van Inge van Dijk en Van Eijk over een forfaitair deel verworpen",
+            "Kamer verwierp amendement-Inge van Dijk c.s.",
+        ),
+        (
+            "Motie van de leden Nanninga en Van der Plas Plas over de Ster",
+            "motion",
+            "rejected",
+            "de motie van Nanninga en Van der Plas over de Ster verworpen",
+            "Kamer verwierp motie-Nanninga c.s.",
+        ),
+        (
+            "Goedkeuring van het Verdrag inzake luchtdiensten (Trb. 2024, 68)",
+            "bill",
+            "adopted",
+            "het wetsvoorstel over goedkeuring van het Verdrag inzake luchtdiensten aangenomen",
+            "Kamer nam wetsvoorstel aan",
+        ),
+        (
+            "Wijziging van enkele belastingwetten en enige andere wetten (Belastingplan 2027)",
+            "bill",
+            "adopted",
+            "het wetsvoorstel Belastingplan 2027 aangenomen",
+            "Kamer nam wetsvoorstel Belastingplan 2027 aan",
+        ),
+    ],
+)
+def test_code_writes_the_vote_fact_from_the_title(title, kind, outcome, nl, head):
+    v = vote("v1", kind=kind, outcome=outcome)
+    v["case"] = v["case"] | {"title": title}
+    fact = vote_fact(v, {"nl": None, "en": None})
+    assert nl in fact["nl"]["text"]
+    assert fact["nl"]["headline"] == head
 
 
 def test_model_unavailable_leaves_the_candidate_for_the_next_run(db):
@@ -470,6 +552,23 @@ def numbered(*items: dict) -> Numbering:
     return numbering
 
 
+def test_a_vote_subject_that_fails_in_one_language_is_left_out_in_both(db):
+    answer = json.dumps({"nl": "verwerpte motie", "en": "bicycle parking"})
+    go(db, Tools([vote("v1")]), write=model(lambda m: answer))
+    fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])
+    assert fact["en"]["headline"] == "House adopted motion by Jansen"
+
+
+def test_a_vote_fact_uses_the_models_subject_in_text_and_headline(db):
+    go(db, Tools([vote("v1")]))
+    fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])
+    assert fact["nl"]["headline"] == (
+        "Kamer nam motie-Jansen over fietsparkeerplekken bij stations aan"
+    )
+    assert fact["en"]["headline"] == "House adopted motion by Jansen on bicycle parking"
+    assert "the motion by Jansen on bicycle parking, by 76" in fact["en"]["text"]
+
+
 def test_written_moves_a_marker_after_the_stop_and_keeps_a_quote_with_its_marker():
     fact = written(
         {
@@ -518,14 +617,14 @@ def test_pages_show_facts(site):
         )
     home = client.get("/nl/").text
     assert home.count('class="card fact"') == 5
-    assert "Kamer nam motie over fietsen aan" in home
+    assert "Kamer nam motie-Jansen over fietsparkeerplekken bij stations aan" in home
     assert 'href="https://www.tweedekamer.nl/v9"' in home
     assert "/nl/chat?q=Vertel%20me%20meer%20over%3A%20Kamer" in home
 
     page = client.get("/en/facts").text
     assert (
         "Wednesday 9 December 2026" in page
-        and "House adopts motion on bicycles" in page
+        and "House adopted motion by Jansen on bicycle parking" in page
     )
     assert page.count("<h2>") == 7
     assert 'href="/en/facts?before=2026-12-03"' in page
@@ -625,7 +724,10 @@ def test_a_vote_fact_names_the_cabinets_appreciation(db, appreciation, nl, en):
         v["case"] = v["case"] | {"appreciation": appreciation}
     go(db, Tools([v]))
     fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])
-    written_nl = "De motie is aangenomen met 76 stemmen voor en 74 tegen [1]."
+    written_nl = (
+        "De Tweede Kamer heeft op 8 december 2026 de motie van Jansen over "
+        "fietsparkeerplekken bij stations aangenomen, met 76 stemmen voor en 74 tegen [1]."
+    )
     assert fact["nl"]["text"] == (f"{written_nl} {nl}" if nl else written_nl)
     assert fact["en"]["text"].endswith(en or "by 76 votes to 74 [1].")
     assert len(fact["nl"]["sources"]) == 1  # the sentence cites the vote's own source
