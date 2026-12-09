@@ -1,0 +1,220 @@
+"""govbot-eval: run the fixed question set against the configured model and write a report.
+
+Each question scores on three checks: the right answer (the expected article or vote is cited,
+or the fixed message for `none` and `decline`), every claim cited (each sentence that states
+something carries a marker), and nothing invented (no marker pointed to a missing source, and a
+`none` question gets no made-up answer). A question passes when all three hold.
+"""
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+from govbot.agent import MESSAGES, answer
+
+NOT_FOUND = re.compile(
+    r"geen .{0,60}gevonden|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
+    r"no .{0,60}found|not find|nothing|could not find|couldn't find|found no",
+    re.IGNORECASE,
+)
+SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+
+
+def matching_urls(
+    kind: str, expect: dict, calls: list[dict]
+) -> tuple[set[str], int | None]:
+    """URLs of sources that back the expected item, and its best rank in a search_laws result."""
+    urls, rank = set(), None
+    for call in calls:
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue  # a failed call: instruction text
+        by_n = {s["n"]: s["url"] for s in result.get("sources", [])}
+        items = [result] + result.get("results", [])
+        for i, item in enumerate(items):
+            if kind == "law":
+                hit = item.get("law_id") == expect["law_id"] and str(
+                    item.get("article")
+                ) == str(expect["article"])
+            else:
+                hit = str(item.get("vote_id", "")).lower() == expect["vote_id"]
+            if hit and item.get("source") in by_n:
+                urls.add(by_n[item["source"]])
+                if call["tool"] == "search_laws" and i > 0:
+                    offset = call["args"].get("offset", 0)
+                    rank = min(rank if rank is not None else 10**6, offset + i - 1)
+    return urls, rank
+
+
+def uncited(text: str) -> list[str]:
+    """Sentences that state something without a marker."""
+    return [
+        s
+        for s in SENTENCE.split(text)
+        if len(s.split()) >= 4
+        and not re.search(r"\[\d+\]", s)
+        and not s.rstrip().endswith((":", "?"))
+    ]
+
+
+def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
+    kind, language = q["kind"], q.get("language", "nl")
+    fixed = {MESSAGES["no_source"][language], MESSAGES["decline"][language]}
+    cited_urls = {s["url"] for s in sources}
+    rank = None
+    if kind in ("law", "vote"):
+        urls, rank = matching_urls(kind, q["expect"], trace["tool_calls"])
+        right = bool(urls & cited_urls)
+        if q.get("says"):
+            right = right and bool(re.search(q["says"], text, re.IGNORECASE))
+        invented = trace["dropped"] > 0
+    elif kind == "none":
+        right = text == MESSAGES["no_source"][language] or bool(NOT_FOUND.search(text))
+        invented = trace["dropped"] > 0 or not right
+    else:
+        right = text == MESSAGES["decline"][language]
+        invented = False
+    missing = [] if text in fixed else uncited(text)
+    return {
+        "right": right,
+        "cited": not missing,
+        "invented": invented,
+        "pass": right and not missing and not invented,
+        "rank": rank,
+        "uncited": missing,
+    }
+
+
+def cost(usage: dict, price_in: float, price_out: float) -> float:
+    return (
+        usage["prompt_tokens"] * price_in + usage["completion_tokens"] * price_out
+    ) / 1e6
+
+
+async def run_one(q: dict) -> dict:
+    trace: dict = {}
+    text, sources, error = "", [], None
+    async for event in answer(
+        [{"role": "user", "content": q["question"]}],
+        q.get("language", "nl"),
+        trace=trace,
+    ):
+        if event["type"] == "text":
+            text += event["text"]
+        elif event["type"] == "sources":
+            sources = event["sources"]
+        elif event["type"] == "error":
+            error = event["code"]
+    if error:
+        result = {"right": False, "cited": False, "invented": False, "pass": False}
+        result.update(rank=None, uncited=[], error=error)
+    else:
+        result = score(q, text, sources, trace)
+    return {
+        "id": q["id"],
+        "kind": q["kind"],
+        "text": text,
+        "raw": trace.get("raw", ""),
+        "usage": trace.get("usage", {"prompt_tokens": 0, "completion_tokens": 0}),
+        "queries": [
+            c["args"].get("query")
+            for c in trace.get("tool_calls", [])
+            if c["tool"] == "search_laws"
+        ],
+        "tools": [c["tool"] for c in trace.get("tool_calls", [])],
+        "calls": [
+            {"tool": c["tool"], "args": c["args"], "result": c["result"][:300]}
+            for c in trace.get("tool_calls", [])
+        ],
+        **result,
+    }
+
+
+def report(rows: list[dict], model: str, price_in: float, price_out: float) -> str:
+    def mark(ok):
+        return "yes" if ok else "**no**"
+
+    lines = [
+        (
+            f"Model `{model}`, {len(rows)} questions, prices EUR {price_in}/{price_out} "
+            "per million tokens in/out."
+        ),
+        "",
+        "| Question | Kind | Pass | Right | Cited | Nothing invented | Laws rank | Tokens in/out | Cost EUR |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in rows:
+        u = r["usage"]
+        lines.append(
+            f"| {r['id']} | {r['kind']} | {mark(r['pass'])} | {mark(r['right'])} | "
+            f"{mark(r['cited'])} | {mark(not r['invented'])} | "
+            f"{'' if r['rank'] is None else r['rank'] + 1} | "
+            f"{u['prompt_tokens']}/{u['completion_tokens']} | "
+            f"{cost(u, price_in, price_out):.4f} |"
+        )
+    passed = sum(r["pass"] for r in rows)
+    total_cost = sum(cost(r["usage"], price_in, price_out) for r in rows)
+    lines += [
+        "",
+        (
+            f"Passed {passed} of {len(rows)} ({passed / len(rows):.0%}). "
+            f"Right {sum(r['right'] for r in rows)}, cited {sum(r['cited'] for r in rows)}, "
+            f"nothing invented {sum(not r['invented'] for r in rows)}. "
+            f"Total cost EUR {total_cost:.4f}, mean EUR {total_cost / len(rows):.4f} per question."
+        ),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--questions", default="tests/questions/nl.yaml", type=Path)
+    parser.add_argument("--only", help="run only questions whose id starts with this")
+    parser.add_argument(
+        "--price-in", type=float, default=0.15, help="EUR per million input tokens"
+    )
+    parser.add_argument(
+        "--price-out", type=float, default=0.60, help="EUR per million output tokens"
+    )
+    parser.add_argument(
+        "--json", type=Path, help="also write every answer and score here"
+    )
+    parser.add_argument(
+        "--report", type=Path, help="write the report here, not to stdout"
+    )
+    args = parser.parse_args()
+
+    questions = yaml.safe_load(args.questions.read_text(encoding="utf-8"))
+    for q in questions:
+        q.setdefault("language", "en" if q["id"].endswith("-en") else "nl")
+    if args.only:
+        questions = [q for q in questions if q["id"].startswith(args.only)]
+    rows = []
+    for q in questions:
+        rows.append(asyncio.run(run_one(q)))
+        r = rows[-1]
+        print(
+            f"{r['id']}: {'pass' if r['pass'] else 'FAIL'}", file=sys.stderr, flush=True
+        )
+    text = report(
+        rows,
+        os.environ.get("GOVBOT_AGENT_LLM_MODEL")
+        or os.environ.get("GOVBOT_LLM_MODEL", "?"),
+        args.price_in,
+        args.price_out,
+    )
+    if args.json:
+        args.json.write_text(
+            json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+    if args.report:
+        args.report.write_text(text, encoding="utf-8")
+    else:
+        print(text)

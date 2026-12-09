@@ -1,0 +1,272 @@
+"""The agent with a fake language model and in-process servers built on the real schemas."""
+
+import asyncio
+import json
+
+import httpx
+import pytest
+
+from govbot.agent import MAX_TOOL_CALLS, MESSAGES, answer, llm
+from govbot.agent.citations import Numbering, check
+from govbot.core.errors import NotFound
+from govbot.core.server import ToolServer
+
+
+def source(n: int) -> dict:
+    return {
+        "title": f"Bron {n}",
+        "publisher": "Overheid",
+        "url": f"https://wetten.overheid.nl/{n}",
+        "identifier": f"id-{n}",
+        "date": "2026-01-01",
+        "retrieved_at": "2026-12-09T10:00:00Z",
+        "licence": "CC0 1.0",
+    }
+
+
+def hit(law_id: str, article: str, ref: int) -> dict:
+    return {
+        "law_id": law_id,
+        "law_title": "Grondwet",
+        "type": "act",
+        "article": article,
+        "heading": None,
+        "snippet": "persoonlijke levenssfeer",
+        "version_date": "2023-02-22",
+        "source": ref,
+    }
+
+
+async def search_laws(args):
+    if args["query"] == "leeg":
+        return {"results": [], "total": 0, "next_offset": None, "sources": [source(9)]}
+    return {
+        "results": [hit("BWBR0001840", "10", 0), hit("BWBR0001840", "11", 1)],
+        "total": 2,
+        "next_offset": None,
+        "sources": [source(1), source(2)],
+    }
+
+
+async def get_law(args):
+    raise NotFound(f"There is no law {args['law_id']}.")
+
+
+def servers() -> dict:
+    laws = ToolServer(
+        "laws", {"search_laws": ("Search", search_laws), "get_law": ("Law", get_law)}
+    )
+    return {"laws": laws.server}
+
+
+def fake(*replies):
+    """A model that gives the replies in order and records what it was sent."""
+    seen = []
+
+    async def model(messages, tools):
+        seen.append({"messages": list(messages), "tools": tools})
+        reply = replies[min(len(seen), len(replies)) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        return reply, {"prompt_tokens": 10, "completion_tokens": 5}
+
+    model.seen = seen
+    return model
+
+
+def tool_call(name: str, args: dict, i: int = 0) -> dict:
+    return {
+        "content": None,
+        "tool_calls": [
+            {
+                "id": f"c{i}",
+                "type": "function",
+                "function": {"name": name, "arguments": json.dumps(args)},
+            }
+        ],
+    }
+
+
+def run(model, messages=None, language="nl", **kw):
+    async def go():
+        trace = {}
+        events = [
+            e
+            async for e in answer(
+                messages or [{"role": "user", "content": "Wat zegt de Grondwet?"}],
+                language,
+                servers=servers(),
+                model=model,
+                trace=trace,
+                **kw,
+            )
+        ]
+        return events, trace
+
+    return asyncio.run(go())
+
+
+def text(events) -> str:
+    return "".join(e["text"] for e in events if e["type"] == "text")
+
+
+def test_answer_cites_numbered_sources():
+    model = fake(
+        tool_call("search_laws", {"query": "persoonlijke levenssfeer"}),
+        {
+            "content": "Artikel 11 gaat over het lichaam [2]. Artikel 10 over privacy [1][7]."
+        },
+    )
+    events, trace = run(model)
+    kinds = [e["type"] for e in events]
+    assert kinds[0] == "status" and events[0]["text"] == "Wetten doorzoeken"
+    assert kinds[-2:] == ["sources", "done"]
+    # renumbered by first citation; [7] points to no source and is gone
+    assert (
+        text(events)
+        == "Artikel 11 gaat over het lichaam [1]. Artikel 10 over privacy [2]."
+    )
+    sources = events[-2]["sources"]
+    assert [(s["n"], s["url"]) for s in sources] == [
+        (1, "https://wetten.overheid.nl/2"),
+        (2, "https://wetten.overheid.nl/1"),
+    ]
+    assert set(sources[0]) == {"n", *source(1)}
+    assert trace["dropped"] == 1 and trace["usage"]["prompt_tokens"] == 20
+    # the model saw the result with numbered sources and source refs
+    result = json.loads(model.seen[1]["messages"][-1]["content"])
+    assert [r["source"] for r in result["results"]] == [1, 2]
+    assert [s["n"] for s in result["sources"]] == [1, 2]
+
+
+def test_answer_without_source_is_replaced():
+    events, _ = run(fake({"content": "De Grondwet is uit 1815."}))
+    assert text(events) == MESSAGES["no_source"]["nl"]
+    assert events[-2] == {"type": "sources", "sources": []}
+
+
+def test_decline_gives_fixed_message():
+    events, _ = run(fake({"content": "DECLINE"}), language="en")
+    assert text(events) == MESSAGES["decline"]["en"]
+
+
+def test_failed_tool_call_reaches_model_as_instruction_only():
+    model = fake(tool_call("get_law", {"law_id": "x"}), {"content": "Niet gevonden."})
+    events, _ = run(model)
+    sent = model.seen[1]["messages"][-1]["content"]
+    assert sent.startswith("Error in get_law: There is no law x.")
+    assert text(events) == MESSAGES["no_source"]["nl"]
+
+
+def test_tool_calls_are_capped():
+    model = fake(*[tool_call("search_laws", {"query": "leeg"}, i) for i in range(20)])
+    events, trace = run(model)
+    assert len(trace["tool_calls"]) == MAX_TOOL_CALLS
+    assert model.seen[-1]["tools"] is None  # the last turn may only answer
+    assert text(events) == MESSAGES["no_source"]["nl"]
+
+
+def test_model_failure_is_an_error_event():
+    events, _ = run(fake(llm.ModelError("HTTP 503")), language="en")
+    assert [e["type"] for e in events] == ["error"]
+    assert events[0]["code"] == "model_unavailable"
+    assert events[0]["message"] == MESSAGES["model_unavailable"]["en"]
+
+
+def test_unreachable_servers_are_an_error_event():
+    async def go():
+        return [
+            e
+            async for e in answer(
+                [{"role": "user", "content": "x"}],
+                "nl",
+                servers={"laws": "http://127.0.0.1:9/mcp"},
+                model=fake({"content": "x"}),
+            )
+        ]
+
+    events = asyncio.run(go())
+    assert [e["type"] for e in events] == ["error"]
+    assert events[0]["code"] == "tools_unavailable"
+
+
+def test_earlier_markers_are_stripped():
+    model = fake({"content": "DECLINE"})
+    run(
+        model,
+        messages=[
+            {"role": "user", "content": "a"},
+            {"role": "assistant", "content": "Antwoord [1]."},
+            {"role": "user", "content": "b"},
+        ],
+    )
+    assert model.seen[0]["messages"][-2]["content"] == "Antwoord ."
+
+
+def test_numbering_keeps_number_per_url():
+    numbering = Numbering()
+    numbering.number({"sources": [source(1)], "results": [{"source": 0}]})
+    second = numbering.number(
+        {"sources": [source(2), source(1)], "results": [{"source": 1}], "source": 0}
+    )
+    assert second["results"][0]["source"] == 1 and second["source"] == 2
+    assert sorted(numbering.sources) == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected", "dropped"),
+    [
+        ("A [1, 3]. B [2].", "A [1][2]. B [3].", 0),
+        ("A [9].", "A.", 1),
+        ("A [3][3].", "A [1][1].", 0),
+        ("A 【2】. B 【3†L1-L4】.", "A [1]. B [2].", 0),
+    ],
+)
+def test_check(raw, expected, dropped):
+    sources = {1: source(1), 2: source(2), 3: source(3)}
+    checked, _, n = check(raw, sources)
+    assert (checked, n) == (expected, dropped)
+
+
+def test_settings_fall_back_per_setting(monkeypatch):
+    monkeypatch.setenv("GOVBOT_LLM_BASE_URL", "https://a.test/v1")
+    monkeypatch.setenv("GOVBOT_LLM_MODEL", "m")
+    monkeypatch.setenv("GOVBOT_AGENT_LLM_MODEL", "agent-m")
+    monkeypatch.setenv("GOVBOT_LLM_API_KEY", "k")
+    assert llm.settings("AGENT") == {
+        "base_url": "https://a.test/v1",
+        "model": "agent-m",
+        "api_key": "k",
+        "timeout": "60",
+    }
+    monkeypatch.delenv("GOVBOT_LLM_API_KEY")
+    with pytest.raises(llm.ModelError):
+        llm.settings("AGENT")
+
+
+def test_chat_sends_tools_and_reads_usage():
+    def handler(request):
+        body = json.loads(request.content)
+        assert request.url == "https://a.test/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer k" and body["tools"]
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"role": "assistant", "content": "hoi"}}],
+                "usage": {"prompt_tokens": 3, "completion_tokens": 1},
+            },
+        )
+
+    config = {
+        "base_url": "https://a.test/v1/",
+        "model": "m",
+        "api_key": "k",
+        "timeout": "5",
+    }
+    message, usage = asyncio.run(
+        llm.chat(config, [], [{"x": 1}], transport=httpx.MockTransport(handler))
+    )
+    assert message["content"] == "hoi" and usage["completion_tokens"] == 1
+    bad = httpx.MockTransport(lambda r: httpx.Response(503))
+    with pytest.raises(llm.ModelError):
+        asyncio.run(llm.chat(config, [], None, transport=bad))

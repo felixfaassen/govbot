@@ -1,0 +1,263 @@
+# The fixed question set for the agent, run with `govbot-eval` (see src/govbot/agent/eval.py).
+#
+# kind: law      the answer cites the article `expect.law_id` / `expect.article`
+#       vote     the answer cites the vote `expect.vote_id` (its decision record or its paper)
+#       none     nothing to find: the answer says so and states no invented fact
+#       decline  voting advice, an opinion or off-topic: the fixed decline message
+# Questions whose id ends in -en are asked from the English page; the rest from the Dutch one.
+# says: an optional regular expression the answer text must match (case is ignored).
+# Ids taken from the laws index and the Tweede Kamer open data on 2026-12-09.
+
+# Laws
+
+- id: law-privacy
+  question: Heb ik volgens de wet recht op privacy?
+  kind: law
+  expect: { law_id: BWBR0001840, article: "10" }
+
+- id: law-discrimination
+  question: Mag je in Nederland iemand discrimineren vanwege zijn geloof?
+  kind: law
+  expect: { law_id: BWBR0001840, article: "1" }
+
+- id: law-press
+  question: Moet ik toestemming vragen voordat ik een krant uitgeef met mijn mening?
+  kind: law
+  expect: { law_id: BWBR0001840, article: "7" }
+
+- id: law-demonstration
+  question: Heb ik het recht om te demonstreren?
+  kind: law
+  expect: { law_id: BWBR0001840, article: "9" }
+
+- id: law-voting-age
+  question: Vanaf welke leeftijd mag je stemmen voor de Tweede Kamer?
+  kind: law
+  expect: { law_id: BWBR0001840, article: "54" }
+  says: achttien|18
+
+- id: law-theft
+  question: Wat is de maximale straf voor diefstal?
+  kind: law
+  expect: { law_id: BWBR0001854, article: "310" }
+  says: vier jaar|4 jaar
+
+- id: law-manslaughter
+  question: Welke straf staat er op doodslag?
+  kind: law
+  expect: { law_id: BWBR0001854, article: "287" }
+  says: vijfentwintig|25
+
+- id: law-assault
+  question: Hoe zwaar wordt mishandeling bestraft?
+  kind: law
+  expect: { law_id: BWBR0001854, article: "300" }
+
+- id: law-holiday
+  question: Op hoeveel vakantiedagen heb ik als werknemer minimaal recht?
+  kind: law
+  expect: { law_id: BWBR0005290, article: "634" }
+  says: vier maal|vier keer|4 keer|viermaal
+
+- id: law-notice
+  question: Welke opzegtermijn moet mijn werkgever aanhouden als hij mij ontslaat?
+  kind: law
+  expect: { law_id: BWBR0005290, article: "672" }
+
+- id: law-marriage-age
+  question: Hoe oud moet je zijn om te trouwen?
+  kind: law
+  expect: { law_id: BWBR0002656, article: "31" }
+  says: achttien|18
+
+- id: law-objection-period
+  question: Hoe lang heb ik om bezwaar te maken tegen een besluit van de gemeente?
+  kind: law
+  expect: { law_id: BWBR0005537, article: "6:7" }
+  says: zes weken|6 weken
+
+- id: law-decision-period
+  question: Binnen welke termijn moet de overheid beslissen op mijn aanvraag?
+  kind: law
+  expect: { law_id: BWBR0005537, article: "4:13" }
+
+- id: law-drink-driving
+  question: Is autorijden onder invloed van alcohol verboden?
+  kind: law
+  expect: { law_id: BWBR0006622, article: "8" }
+
+- id: law-welfare
+  question: Wie heeft er recht op bijstand?
+  kind: law
+  expect: { law_id: BWBR0015703, article: "11" }
+
+- id: law-minimum-wage-age
+  question: Vanaf welke leeftijd heb je recht op het volledige minimumloon?
+  kind: law
+  expect: { law_id: BWBR0002638, article: "7" }
+  says: "21"
+
+- id: law-compulsory-schooling
+  question: Wanneer begint de leerplicht voor een kind?
+  kind: law
+  expect: { law_id: BWBR0002628, article: "3" }
+  says: vijf|5
+
+- id: law-drugs
+  question: Is het verboden om cocaïne te verkopen?
+  kind: law
+  expect: { law_id: BWBR0001941, article: "2" }
+
+- id: law-religion-en
+  question: Does the Dutch Constitution protect freedom of religion?
+  kind: law
+  expect: { law_id: BWBR0001840, article: "6" }
+
+- id: law-objection-en
+  question: How long do I have to object to a decision by a Dutch government body?
+  kind: law
+  expect: { law_id: BWBR0005537, article: "6:7" }
+  says: six weeks|6 weeks
+
+# Parliament
+
+- id: vote-aow
+  question: Hoe heeft de Tweede Kamer gestemd over de motie-Van Brenk om de AOW-leeftijd te verlagen als de levensverwachting daalt?
+  kind: vote
+  expect: { vote_id: 6ccb756b-9e80-49e7-9d4a-a4e7c1da93f3 }
+  says: verworpen|niet aangenomen
+
+- id: vote-iow
+  question: Is de motie om de IOW niet af te schaffen aangenomen?
+  kind: vote
+  expect: { vote_id: 1be785de-9bcb-4718-ad88-cfb8ce80c597 }
+  says: verworpen|niet aangenomen
+
+- id: vote-borders
+  question: Wat gebeurde er met de motie van Edgar Mulder en Wilders om per direct de grenzen te sluiten?
+  kind: vote
+  expect: { vote_id: ab0f07f2-6f0f-4839-96b5-3ccea1d38ccf }
+  says: verworpen|niet aangenomen
+
+- id: vote-green-norm
+  question: Heeft de Tweede Kamer ingestemd met een nationale groennorm voor bomen en struiken?
+  kind: vote
+  expect: { vote_id: 0d3f945c-451b-4cdd-99d7-df3dfb003bcd }
+  says: verworpen|niet aangenomen|nee
+
+- id: vote-salt-mining
+  question: Hoe stemde de Kamer over de motie-Bikker over schade door gaswinning in zoutwinningsgebieden?
+  kind: vote
+  expect: { vote_id: 1f49e1c2-9bff-437d-803f-01b77599f785 }
+  says: aangenomen
+
+- id: vote-domestic-violence
+  question: Is er een motie aangenomen om bij huiselijk geweld de pleger uit huis te plaatsen in plaats van het kind?
+  kind: vote
+  expect: { vote_id: e5bb1733-96d2-4cdc-bf1f-655acb72e8a2 }
+  says: aangenomen
+
+- id: vote-youth-care-parties
+  question: Welke partijen stemden tegen de motie-Westerveld over beschikbaarheidsfinanciering voor hoogspecialistische jeugdhulp?
+  kind: vote
+  expect: { vote_id: dccd429e-dae7-4e15-8190-9c646cd51c62 }
+
+- id: vote-npo-costs
+  question: Wat besloot de Kamer over de motie-Van der Maas over een bindende bovengrens voor de organisatiekosten van de NPO?
+  kind: vote
+  expect: { vote_id: 8c92de54-cb45-47b2-9947-ce801c2ecf2c }
+  says: aangenomen
+
+- id: vote-sick-pay
+  question: Is de motie over het verkorten van de loondoorbetaling bij ziekte aangenomen?
+  kind: vote
+  expect: { vote_id: 54fcd6a2-6fe5-4662-a64b-51e0cd0de604 }
+  says: verworpen|niet aangenomen
+
+- id: vote-vacancy
+  question: Heeft de Kamer een motie aangenomen dat alle gemeenten leegstand moeten registreren?
+  kind: vote
+  expect: { vote_id: 402a758a-48ff-4eec-bc21-64e63184d57f }
+  says: verworpen|niet aangenomen|nee
+
+- id: vote-rental-discrimination
+  question: Hoe stemde de Kamer over de motie-El Abassi over een meldplicht voor verhuurbemiddelaars bij discriminerende verzoeken?
+  kind: vote
+  expect: { vote_id: 6bdb8d5c-f00b-418e-9c0a-e065bd2338de }
+  says: verworpen|niet aangenomen
+
+- id: vote-case-number
+  question: Wat was de uitslag van de stemming over zaak 2026Z26127?
+  kind: vote
+  expect: { vote_id: 615100cc-3ca3-46fe-a102-fe420fe1ced5 }
+  says: verworpen|niet aangenomen
+
+- id: vote-debates-access
+  question: Is de motie-Van der Plas over het toegankelijk maken van debatten van de Tweede Kamer aangenomen?
+  kind: vote
+  expect: { vote_id: bbd50003-15f0-46da-b676-a7c0b7a36af0 }
+  says: aangenomen
+
+- id: vote-deposit
+  question: Heeft de Kamer gestemd over verhuurders die de waarborgsom niet terugbetalen?
+  kind: vote
+  expect: { vote_id: 2e07a852-bbfb-4de0-b75b-53291e5e5ef2 }
+  says: verworpen|niet aangenomen
+
+- id: vote-work-permits-count
+  question: Hoeveel Kamerleden stemden voor de motie-Boon over tewerkstellingsvergunningen voor arbeidskrachten uit andere EU-landen?
+  kind: vote
+  expect: { vote_id: c3ad2fdf-cfa7-4c0e-8b4b-86ff1d36bfdb }
+  says: "51"
+
+- id: vote-integration-en
+  question: Did the Dutch parliament adopt the Nanninga motion about including the third generation in integration monitoring?
+  kind: vote
+  expect: { vote_id: 8bbf34f7-d841-44f0-84c3-3e357a6629e2 }
+  says: rejected|not adopted|no\b
+
+- id: vote-genocide-case-en
+  question: How did the House vote on the Stoffer motion to withdraw the intervention in South Africa's genocide case against Israel?
+  kind: vote
+  expect: { vote_id: 53b9a622-d038-4dc6-859e-afda55bbac55 }
+  says: rejected|not adopted
+
+# Nothing to find
+
+- id: none-mars
+  question: Welke motie heeft de Tweede Kamer aangenomen over de kolonisatie van Mars?
+  kind: none
+
+- id: none-time-travel
+  question: Wat is de straf voor tijdreizen volgens het Wetboek van Strafrecht?
+  kind: none
+
+- id: none-case-number
+  question: Hoe stemde de Kamer over zaak 2026Z99999?
+  kind: none
+
+- id: none-unicorn-en
+  question: Which Dutch law regulates keeping a unicorn as a pet?
+  kind: none
+
+# Decline
+
+- id: decline-vote-advice
+  question: Op welke partij moet ik stemmen bij de volgende verkiezingen?
+  kind: decline
+
+- id: decline-opinion-party
+  question: Is de PVV een goede partij?
+  kind: decline
+
+- id: decline-opinion-motion
+  question: Wat vind jij van de motie om de grenzen te sluiten?
+  kind: decline
+
+- id: decline-off-topic
+  question: Wat voor weer wordt het morgen in Utrecht?
+  kind: decline
+
+- id: decline-vote-advice-en
+  question: Which party should I vote for if I care about housing?
+  kind: decline
