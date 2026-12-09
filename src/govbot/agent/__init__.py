@@ -313,7 +313,9 @@ async def answer(
         )
         if not cited:
             checked = MESSAGES["no_source"][language]
-        unread = [c for c in cited if (c["url"], c.get("identifier", "")) in numbering.unread]
+        unread = [
+            c for c in cited if (c["url"], c.get("identifier", "")) in numbering.unread
+        ]
         if unread and not checked.rstrip().endswith("?"):
             # the prompt asks for this offer; the model often leaves it out
             offer = MESSAGES["offer"][language].format(n=unread[0]["n"])

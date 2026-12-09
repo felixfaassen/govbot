@@ -62,7 +62,9 @@ class Numbering:
     def __init__(self) -> None:
         self.sources: dict[int, dict] = {}
         self.texts: dict[int, str] = {}  # the results each source came with
-        self.unread: set[tuple[str, str]] = set()  # files the server can read on request
+        self.unread: set[tuple[str, str]] = (
+            set()
+        )  # files the server can read on request
         self._by_key: dict[tuple[str, str], int] = {}
 
     def number(self, result: dict[str, Any]) -> dict[str, Any]:
