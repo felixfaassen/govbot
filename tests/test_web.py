@@ -491,10 +491,11 @@ def test_cited_votes_takes_only_cited_ones_and_get_vote_over_search_votes():
     def record(n: int) -> dict:
         return {"url": f"https://www.tweedekamer.nl/{n}", "identifier": f"Besluit({n})"}
 
-    numbered = {n: record(n) for n in (1, 2, 3)}
+    numbered = {n: record(n) for n in (1, 2, 3, 4)}
+    # search_votes gives vote a the motion paper (4) as its source; get_vote lists it second
     found = {
         "vote_id": "a",
-        "source": 1,
+        "source": 4,
         "for": 80,
         "against": 70,
         "outcome": "adopted",
@@ -502,6 +503,7 @@ def test_cited_votes_takes_only_cited_ones_and_get_vote_over_search_votes():
     other = {"vote_id": "b", "source": 2, "for": 1, "against": 149}
     full = {
         "vote_id": "a", "source": 3, "method": "by_party",
+        "sources": [{"n": 3, **record(3)}, {"n": 4, **record(4)}],
         "totals": {"for": 80, "against": 70, "not_participating": 0},
         "parties": [{"party": "X", "seats": 80, "position": "for"},
                     {"party": "Y", "seats": 70, "position": "against"}],
@@ -520,8 +522,11 @@ def test_cited_votes_takes_only_cited_ones_and_get_vote_over_search_votes():
         "against": 0,
         "not_participating": 0,
     }
+    # cited only through the paper, the vote still comes from get_vote, with its groups
+    [vote] = cited_votes(calls, numbered, [{"n": 1, **record(4)}])
+    assert vote["source"] == 1 and len(vote["parties"]) == 2
     both = cited_votes(
-        calls[:1], numbered, [{"n": 1, **record(2)}, {"n": 2, **record(1)}]
+        calls[:1], numbered, [{"n": 1, **record(2)}, {"n": 2, **record(4)}]
     )
     assert [(v["source"], v["against"]) for v in both] == [(1, 149), (2, 70)]
     assert cited_votes(calls[:1], numbered, [{"n": 1, **record(9)}]) == []

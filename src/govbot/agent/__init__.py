@@ -190,8 +190,15 @@ def cited_votes(
     get_vote returned wins over the same vote in search_votes, which has no groups.
 
     The tool results number the sources as `numbered` does; check() renumbered the cited ones,
-    so a vote reaches its new number through its source's url and identifier, and carries it."""
+    so a vote reaches its new number through its source's url and identifier, and carries it.
+    A get_vote result counts as cited through any source it lists (its record or the motion
+    paper, which search_votes gives as the vote's source), under the first cited of them."""
     new = {(s["url"], s.get("identifier", "")): s["n"] for s in cited}
+
+    def renumbered(old: object) -> int | None:
+        source = numbered.get(old)
+        return source and new.get((source["url"], source.get("identifier", "")))
+
     found: dict[str, dict] = {}
     for call in calls:
         if call["tool"] not in ("get_vote", "search_votes"):
@@ -201,8 +208,10 @@ def cited_votes(
         except ValueError:  # a failed call is a plain message
             continue
         for vote in result.get("results", [result]):
-            source = numbered.get(vote.get("source"))
-            n = source and new.get((source["url"], source.get("identifier", "")))
+            olds = [vote.get("source")]
+            if call["tool"] == "get_vote":
+                olds += [s.get("n") for s in result.get("sources", [])]
+            n = min(filter(None, map(renumbered, olds)), default=None)
             if (
                 "vote_id" in vote
                 and n
