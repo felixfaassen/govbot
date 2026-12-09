@@ -1778,7 +1778,7 @@ sequenceDiagram
    the cited titles left out). In the other language, the model is asked once, without tools,
    to give the same answer in the page language with every marker; the rewrite goes through the
    citation check again. When it is still in the other language, the first answer stays with a
-   one-line note that its sources are in the other language.
+   one-line note; on an English page it says the sources are in Dutch.
 6. The website receives the answer as a stream of text pieces, then the sources in order of
    first citation. The agent asks the model for the whole answer and streams it after the
    citation check, because the check can replace the whole answer.
