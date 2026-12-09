@@ -211,3 +211,40 @@ def test_stdio_keeps_log_lines_off_stdout(tmp_path):
         and found.structured_content["results"][0]["law_id"] == "BWBR0000001"
     )
     assert '"event": "tool_failed"' in errlog.read_text()  # the log line went to stderr
+
+
+def test_build_schedules_a_failed_law_and_refresh_indexes_it(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from govbot.servers.laws import make_adapter
+
+    adapter = make_adapter("nl", index_path=tmp_path / "laws.sqlite")
+    today = adapter.config.today().isoformat()
+    record = _record("BWBR0000001", "2024-01-01", None, "2024-01-01", "https://x/a")
+    source_down = True
+
+    async def in_force(law_ids):
+        return {"BWBR0000001": record}
+
+    async def law_xml(url, *, cache=True):
+        if source_down:
+            raise SourceUnavailable("down")
+        return parse(XML), datetime.now(UTC)
+
+    async def records(query):
+        return []
+
+    monkeypatch.setattr(adapter, "_in_force", in_force)
+    monkeypatch.setattr(adapter, "_law_xml", law_xml)
+    monkeypatch.setattr(adapter, "_records", records)
+
+    asyncio.run(adapter.refresh_index(full=True))
+    assert adapter.index.law("BWBR0000001") is None
+    assert [r["law_id"] for r in adapter.index.due(today)] == ["BWBR0000001"]
+
+    source_down = False
+    report = asyncio.run(adapter.refresh_index())
+    assert report.laws_added == ["BWBR0000001"]
+    assert (
+        adapter.index.law("BWBR0000001") is not None and adapter.index.due(today) == []
+    )

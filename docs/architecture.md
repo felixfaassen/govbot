@@ -1198,7 +1198,8 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 2. For each law, fetch the XML of the version valid today from the `locatie_toestand` in its SRU
    record, parse it into articles and insert it in one transaction per law. The repository
    manifest stays in use for `get_law` and `get_article` with a `date`.
-3. Set `watermark` to the highest `dcterms.modified` seen.
+3. Set `watermark` to the highest `dcterms.modified` seen. A law that failed goes into `scheduled`
+   with today's date, so the first refresh retries it.
 
 Requests stay sequential per host, so a full build takes about 15 minutes; it runs once and after a schema
 change.

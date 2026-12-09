@@ -363,6 +363,8 @@ class Adapter:
                 continue  # already indexed by an earlier, interrupted build
             if await self._put(record):
                 report.laws_added.append(record["law_id"])
+            else:  # retried by the next refresh through due()
+                self.index.schedule(record["law_id"], self._today(), "")
             if n % 500 == 0:
                 log("info", "index_build_progress", done=n, of=len(wanted))
         watermark = max(
