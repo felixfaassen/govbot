@@ -2,9 +2,11 @@
 website without a language model: GOVBOT_AGENT=govbot.web.fake_agent:answer."""
 
 import asyncio
+import json
 import re
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 ANSWERS = {
     "nl": (
@@ -111,6 +113,62 @@ VOTES = [
         ],
     },
 ]
+# recorded count_votes results of the full votes index, their vote lists cut to eight
+COUNTS = json.loads(
+    (Path(__file__).parent / "fake_counts.json").read_text(encoding="utf-8")
+)
+ROWS = {
+    "parties": "parties",
+    "agreement": "agreement",
+    "over_time": "periods",
+    "areas": "areas",
+}
+# a question naming one of these words gets that view of the recorded counts
+COUNT_WORDS = [
+    ("agreement", r"hetzelfde|the same"),
+    ("over_time", r"jaren|years"),
+    ("areas", r"beleidsterrein|policy area"),
+    ("parties", r"klimaat|climate"),
+]
+COUNT_ANSWERS = {
+    "nl": {
+        "parties": "In 2026 stemde de Tweede Kamer over 40 moties en amendementen met "
+        "“klimaat” in het onderwerp. PRO stemde het vaakst voor (63%), JA21 het minst "
+        "vaak (35%).[1]",
+        "agreement": "Tussen 1 september en 30 november 2026 stemde de VVD in 84% van de "
+        "1594 stemmingen hetzelfde als D66.[1]",
+        "over_time": "PRO en zijn voorgangers stemden voor in 70% van de klimaatstemmingen "
+        "in 2022 en in 63% in 2026.[1]",
+        "areas": "In 2026 vielen de meeste wetsvoorstellen onder Justitie en Veiligheid: 12, "
+        "alle aangenomen.[1]",
+    },
+    "en": {
+        "parties": "In 2026 the House voted on 40 motions and amendments with “klimaat” in "
+        "the subject. PRO voted for most often (63%), JA21 least often (35%).[1]",
+        "agreement": "Between 1 September and 30 November 2026 the VVD voted the same as "
+        "D66 in 84% of 1594 votes.[1]",
+        "over_time": "PRO and its predecessors voted for in 70% of the climate votes in 2022 "
+        "and in 63% in 2026.[1]",
+        "areas": "In 2026 most bills fell under Justice and Security: 12, all adopted.[1]",
+    },
+}
+
+
+def count_event(view: str) -> dict:
+    """The sources event of an answer citing the recorded count, as the agent sends it."""
+    result = COUNTS[view]
+    source = result["sources"][result["source"]] | {"n": 1}
+    count = {
+        k: result[k]
+        for k in ("view", "selection", "counted", "by_member", "data_until")
+    }
+    count |= {"source": 1, "rows": result[ROWS[view]], "votes": result["votes"]}
+    count["changes"] = [
+        {k: c[k] for k in ("date", "party", "previous")} for c in result["changes"]
+    ]
+    return {"type": "sources", "sources": [source], "counts": [count]}
+
+
 STATUS = {"nl": "Zoeken in de wetten", "en": "Searching the laws"}
 SOURCES = [
     {
@@ -137,14 +195,26 @@ SOURCES = [
 
 
 async def answer(messages: list[dict], language: str) -> AsyncIterator[dict]:
+    question = messages[-1]["content"]
+    view = next(
+        (v for v, words in COUNT_WORDS if re.search(words, question, re.IGNORECASE)),
+        None,
+    )
     # a question about a vote ("stem", "vote", "motie", "motion") gets the recorded vote
-    vote = re.search(r"stem|vote|moti", messages[-1]["content"], re.IGNORECASE)
+    vote = not view and re.search(r"stem|vote|moti", question, re.IGNORECASE)
     yield {"type": "status", "text": STATUS[language]}
     await asyncio.sleep(0.2)
-    for word in (VOTE_ANSWERS if vote else ANSWERS)[language].split(" "):
+    text = (
+        COUNT_ANSWERS[language][view]
+        if view
+        else (VOTE_ANSWERS if vote else ANSWERS)[language]
+    )
+    for word in text.split(" "):
         yield {"type": "text", "text": word + " "}
         await asyncio.sleep(0.01)
-    if vote:
+    if view:
+        yield count_event(view)
+    elif vote:
         yield {"type": "sources", "sources": VOTE_SOURCES, "votes": VOTES}
     else:
         yield {"type": "sources", "sources": SOURCES}

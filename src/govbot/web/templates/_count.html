@@ -1,0 +1,88 @@
+{# A count_votes chart: `count` from clean_counts, `id` unique on the page. The bars and columns
+   are aria-hidden; the caption, the text alternative and the table carry the figures. #}
+{% set f = count | count_figure(lang) %}
+{% set rows = count.rows %}
+{% set dutch = ' lang="nl"' | safe if lang != "nl" else "" %}
+<figure class="chart count" aria-labelledby="{{ id }}">
+  <figcaption id="{{ id }}">{{ f.title }}</figcaption>
+  <p class="muted">{{ f.line }} {{ f.summary }}{% for note in f.notes %} {{ note }}{% endfor %} {{ f.until }}</p>
+  {% if count.view == "over_time" %}
+  {% set wide = f.columns | length > 12 %}
+  <div class="columns-wrap"{% if wide %} role="region" tabindex="0" aria-label="{{ f.title }}"{% endif %}>
+    <div class="columns" aria-hidden="true">
+      {% for col in f.columns %}
+      <div class="column{% if col.change %} change{% endif %}">
+        <span class="value">{{ col.value if col.value is not none else "–" }}{% if col.value is not none %}%{% endif %}</span>
+        <span class="track"><span class="fill" style="height:{{ col.height }}%"></span></span>
+        <span class="period">{% if col.change %}◆ {% endif %}{{ col.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% if f.columns | selectattr("change") | list %}
+  <p class="legend" aria-hidden="true"><span class="marker">◆ {{ t.count_change }}</span></p>
+  {% endif %}
+  {% else %}
+  {% if count.view in ("parties", "areas") %}
+  <div class="legend" aria-hidden="true">{% if count.view == "parties" %}<span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span>{% else %}<span>{{ t.count_adopted }}</span><span class="against">{{ t.count_rejected }}</span>{% endif %}</div>
+  {% endif %}
+  <div class="bars" aria-hidden="true">
+    {% for bar in f.bars %}
+    <div class="bar-row"><span>{{ bar.label }}</span><div class="bar"><span class="for" style="width:{{ bar.for }}%"></span>{% if bar.against %}<span class="against" style="width:{{ bar.against }}%"></span>{% endif %}</div><span class="count">{{ bar.value }}</span></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <details>
+    <summary>{{ t.vote_table }}</summary>
+    <div class="table" role="region" tabindex="0" aria-labelledby="{{ id }}">
+      <table>
+        <caption class="visually-hidden">{{ f.title }}</caption>
+        {% if count.view == "parties" %}
+        <thead><tr><th scope="col">{{ t.vote_party }}</th><th scope="col" class="num">{{ t.vote_for }}</th><th scope="col" class="num">{{ t.vote_against }}</th><th scope="col" class="num">{{ t.count_split }}</th><th scope="col" class="num">{{ t.vote_absent }}</th><th scope="col" class="num">{{ t.count_took_part }}</th><th scope="col" class="num">% {{ t.vote_for }}</th><th scope="col" class="num">% {{ t.vote_against }}</th></tr></thead>
+        <tbody>
+          {% for r in rows %}
+          <tr><th scope="row">{{ r.party }}</th><td class="num">{{ r.for }}</td><td class="num">{{ r.against }}</td><td class="num">{{ r.split }}</td><td class="num">{{ r.not_participating }}</td><td class="num">{{ r.took_part }}</td><td class="num">{{ r.for_pct if r.for_pct is not none else "–" }}</td><td class="num">{{ r.against_pct if r.against_pct is not none else "–" }}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% elif count.view == "agreement" %}
+        <thead><tr><th scope="col">{{ t.vote_party }}</th><th scope="col" class="num">{{ t.count_same }}</th><th scope="col" class="num">{{ t.count_both }}</th><th scope="col" class="num">%</th></tr></thead>
+        <tbody>
+          {% for r in rows %}
+          <tr><th scope="row">{{ r.party }}</th><td class="num">{{ r.same }}</td><td class="num">{{ r.both }}</td><td class="num">{{ r.pct if r.pct is not none else "–" }}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% elif count.view == "over_time" %}
+        <thead><tr><th scope="col">{{ t.count_period }}</th><th scope="col" class="num">{{ t.count_votes }}</th><th scope="col" class="num">{{ t.count_adopted }}</th><th scope="col" class="num">% {{ t.count_adopted }}</th>{% if count.selection.party %}<th scope="col" class="num">{{ t.vote_for }}</th><th scope="col" class="num">% {{ t.vote_for }}</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for r in rows %}
+          {% set col = f.columns[loop.index0] %}
+          <tr><th scope="row">{{ r.period }}{% for c in col.change %}<br><span class="muted">{{ c }}</span>{% endfor %}</th><td class="num">{{ r.counted }}</td><td class="num">{{ r.adopted }}</td><td class="num">{{ r.adopted_pct if r.adopted_pct is not none else "–" }}</td>{% if count.selection.party %}<td class="num">{{ r.for if r.for is not none else "–" }}</td><td class="num">{{ r.for_pct if r.for_pct is not none else "–" }}</td>{% endif %}</tr>
+          {% endfor %}
+        </tbody>
+        {% else %}
+        <thead><tr><th scope="col">{{ t.count_area }}</th><th scope="col" class="num">{{ t.count_votes }}</th><th scope="col" class="num">{{ t.count_adopted }}</th><th scope="col" class="num">{{ t.count_rejected }}</th></tr></thead>
+        <tbody>
+          {% for r in rows %}
+          <tr><th scope="row">{% if r.area %}{{ r.area }}<span class="visually-hidden">:</span> <span class="muted"{{ dutch }}>{{ r.name }}</span>{% else %}{{ t.count_unknown }}{% endif %}</th><td class="num">{{ r.counted }}</td><td class="num">{{ r.adopted }}</td><td class="num">{{ r.rejected }}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% endif %}
+      </table>
+    </div>
+  </details>
+  {% if count.votes %}
+  <details>
+    <summary>{{ (t.count_list if count.votes | length == count.counted else t.count_list_newest).format(n=count.votes | length, counted=count.counted) }}</summary>
+    <div class="table" role="region" tabindex="0" aria-label="{{ (t.count_list if count.votes | length == count.counted else t.count_list_newest).format(n=count.votes | length, counted=count.counted) }}">
+      <table>
+        <thead><tr><th scope="col">{{ t.count_date }}</th><th scope="col">{{ t.count_case }}</th><th scope="col">{{ t.count_subject }}</th><th scope="col">{{ t.count_outcome }}</th><th scope="col" class="num">{{ t.vote_for }}</th><th scope="col" class="num">{{ t.vote_against }}</th></tr></thead>
+        <tbody>
+          {% for v in count.votes %}
+          <tr><td>{{ v.date | nice_date }}</td><td>{% if v.url %}<a href="{{ v.url }}">{{ v.case_number or t.count_case }}</a>{% else %}{{ v.case_number }}{% endif %}</td><td{{ dutch }}>{{ v.title }}</td><td>{{ t.outcomes[v.outcome] or t.outcomes.other }}</td><td class="num">{{ v.for }}</td><td class="num">{{ v.against }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+</figure>

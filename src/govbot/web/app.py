@@ -31,6 +31,7 @@ from starlette.staticfiles import StaticFiles
 
 from govbot.core.log import log
 from govbot.facts import MONTHS, store
+from govbot.web.counts import clean_counts, figure
 from govbot.web.text import TEXT
 
 LANGUAGES = ("nl", "en")
@@ -209,6 +210,7 @@ def parse_history(raw: str) -> list[dict]:
         if role == "assistant":
             entry["sources"] = clean_sources(item.get("sources"))
             entry["votes"] = clean_votes(item.get("votes"))
+            entry["counts"] = clean_counts(item.get("counts"), votes=False)
         history.append(entry)
     return history if len(history) % 2 == 0 else []
 
@@ -220,6 +222,7 @@ def turns_of(history: list[dict]) -> list[dict]:
             "text": history[i + 1]["content"],
             "sources": history[i + 1]["sources"],
             "votes": history[i + 1]["votes"],
+            "counts": history[i + 1]["counts"],
             "error": None,
         }
         for i in range(0, len(history), 2)
@@ -391,7 +394,14 @@ async def answer_events(
 
 
 def new_turn(question: str) -> dict:
-    return {"question": question, "text": "", "sources": [], "votes": [], "error": None}
+    return {
+        "question": question,
+        "text": "",
+        "sources": [],
+        "votes": [],
+        "counts": [],
+        "error": None,
+    }
 
 
 def apply(turn: dict, event: dict) -> None:
@@ -401,6 +411,7 @@ def apply(turn: dict, event: dict) -> None:
     elif kind == "sources":
         turn["sources"] = clean_sources(event.get("sources"))
         turn["votes"] = clean_votes(event.get("votes"))
+        turn["counts"] = clean_counts(event.get("counts"))
     elif kind == "error":
         turn["error"] = {
             "message": str(event.get("message", "")),
@@ -422,6 +433,8 @@ def extended(history: list[dict], turn: dict) -> list[dict]:
                 "content": turn["text"],
                 "sources": turn["sources"],
                 "votes": turn["votes"],
+                # the figures only: the vote list comes with the newest answer
+                "counts": [c | {"votes": []} for c in turn["counts"]],
             },
         ]
     )[-MAX_HISTORY_MESSAGES:]
@@ -453,6 +466,7 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     env.filters["nice_date"] = nice_date
     env.filters["chart"] = chart
     env.filters["clean_votes"] = clean_votes
+    env.filters["count_figure"] = figure
     env.filters["long_date"] = long_date
     env.filters["safe_url"] = safe_url
     # what the About page says about the language model, from the settings that choose it

@@ -242,6 +242,51 @@ def cited_votes(
     return sorted(found.values(), key=lambda v: v["source"])[:MAX_CHARTS]
 
 
+COUNT_ROWS = {
+    "parties": "parties",
+    "agreement": "agreement",
+    "over_time": "periods",
+    "areas": "areas",
+}
+
+
+def cited_counts(
+    calls: list[dict], numbered: dict[int, dict], cited: list[dict]
+) -> list[dict]:
+    """The count_votes results behind the cited sources, in order of citation, at most
+    MAX_CHARTS, each under its new number; a count of no votes draws nothing. Each keeps its
+    view's rows (as `rows`), the party-line changes and the vote list the model never saw."""
+    new = {(s["url"], s.get("identifier", "")): s["n"] for s in cited}
+    found: dict[int, dict] = {}
+    for call in calls:
+        if call["tool"] != "count_votes":
+            continue
+        try:
+            result = json.loads(call["result"])
+        except ValueError:  # a failed call is a plain message
+            continue
+        source = numbered.get(result.get("source"))
+        n = source and new.get((source["url"], source.get("identifier", "")))
+        if not n or not result.get("counted") or n in found:
+            continue
+        rows = COUNT_ROWS.get(result.get("view"), "")
+        found[n] = {
+            "source": n,
+            "view": result["view"],
+            "selection": result.get("selection", {}),
+            "counted": result["counted"],
+            "by_member": result.get("by_member", 0),
+            "data_until": result.get("data_until", ""),
+            "rows": result.get(rows, []),
+            "changes": [
+                {k: c.get(k) for k in ("date", "party", "previous")}
+                for c in result.get("changes", [])
+            ],
+            "votes": result.get("votes", []),
+        }
+    return sorted(found.values(), key=lambda c: c["source"])[:MAX_CHARTS]
+
+
 async def answer(
     messages: list[dict],
     language: str,
@@ -442,5 +487,6 @@ async def answer(
         "type": "sources",
         "sources": cited,
         "votes": cited_votes(trace["tool_calls"], numbering.sources, cited),
+        "counts": cited_counts(trace["tool_calls"], numbering.sources, cited),
     }
     yield {"type": "done", "request_id": request_id}
