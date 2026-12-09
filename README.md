@@ -190,7 +190,9 @@ npx pa11y-ci --config tests/a11y/pa11yci.json
 The facts agent turns new laws and votes into short facts in Dutch and English, each with its
 source, for the home page and the Facts page. It calls the two servers like the website does, and
 writes a headline and one or two sentences with the language model (`GOVBOT_FACTS_LLM_*`, falling
-back to `GOVBOT_LLM_*`). It publishes at most five facts a day into `facts.sqlite`
+back to `GOVBOT_LLM_*`). Facts that quote a member in the debate on a vote are off by default,
+because the quotes found were mostly questions rather than positions; `GOVBOT_FACTS_SPEECHES=1`
+turns them on. It publishes at most five facts a day into `facts.sqlite`
 (`GOVBOT_FACTS_DB`, default `data/facts.sqlite`), which the website reads. Its first run looks
 back over the last seven days.
 

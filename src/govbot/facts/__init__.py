@@ -356,9 +356,12 @@ LINKS = re.compile(
     re.IGNORECASE,
 )
 ENGLISH = re.compile(
-    r"\b(the|and|motion|amendment|vote|votes|voted|house|adopted|rejected|passed)\b",
+    r"\b(the|and|motion|amendment|vote|votes|voted|house|adopted|rejected|passed|"
+    r"adopteerde|adopteren|geadopteerd)\b",
     re.IGNORECASE,
 )
+# "het Kostić-c.s." for "de motie van Kostić c.s."
+SUBMITTER = re.compile(r"\w-c\.s\.")
 ONE_MEMBER = re.compile(r"\bLid\s+[A-Z]")  # how the source names a one-member group
 
 
@@ -388,6 +391,7 @@ def written(
         ),
         (bool(ONE_MEMBER.search(both)), "a one-member group named as a party"),
         (bool(re.search(r"\b(\w+)\s+\1\b", both)), "a doubled word"),
+        (lang == "nl" and bool(SUBMITTER.search(both)), "a garbled submitter name"),
     ]:
         if failed:
             return f"{lang}: {reason}"
@@ -474,6 +478,16 @@ def duplicate(db: sqlite3.Connection, candidate: sqlite3.Row) -> str | None:
     return None
 
 
+def speeches() -> bool:
+    """Speech facts only with GOVBOT_FACTS_SPEECHES on: the turns found were mostly questions."""
+    return os.environ.get("GOVBOT_FACTS_SPEECHES", "").lower() in {
+        "1",
+        "true",
+        "on",
+        "yes",
+    }
+
+
 async def publish_day(
     db: sqlite3.Connection, day: str, call: Call, write: Write, today: date
 ) -> None:
@@ -516,7 +530,7 @@ async def publish_day(
         )
         db.commit()
         log("info", "facts_published", id=candidate["id"], day=day)
-        if candidate["kind"] == "vote":
+        if candidate["kind"] == "vote" and speeches():
             vote = json.loads(candidate["results"])[0]
             speech = await find_speech(call, vote)
             if speech is not None:

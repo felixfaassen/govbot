@@ -279,6 +279,8 @@ def test_a_failing_tool_call_skips_the_candidate_and_is_tried_again(db):
         "De motie is aangenomen omdat 76 leden voor stemden [1].",  # a causal link
         "Lid\u00a0Keijzer stemde voor, 76 voor [1].",  # also with a non-breaking space
         "De motie van Van der Plas Plas is aangenomen [1].",  # a doubled word
+        "De Kamer adopteerde de motie met 76 voor [1].",  # an anglicism
+        "De Kamer nam het Jansen-c.s. motie aan met 76 voor [1].",  # a garbled submitter
     ],
 )
 def test_a_fact_without_its_source_is_never_published(db, text):
@@ -348,7 +350,11 @@ def test_backfill_files_each_vote_under_its_own_day_then_runs_file_under_today(d
     ) in tools.calls
 
 
-def test_a_published_vote_brings_a_speech_by_a_member_who_voted(db):
+@pytest.mark.parametrize("setting", ["", "on"])
+def test_a_published_vote_brings_a_speech_only_with_the_setting_on(
+    db, monkeypatch, setting
+):
+    monkeypatch.setenv("GOVBOT_FACTS_SPEECHES", setting)
     turn = {
         "report_id": "r1",
         "debate_id": "d1",
@@ -363,8 +369,13 @@ def test_a_published_vote_brings_a_speech_by_a_member_who_voted(db):
         "source": 0,
     }
     chair = turn | {"role": "chair", "party": None, "speaker": "Voorzitter"}
-    go(db, Tools([vote("v1")], speeches=[chair, turn]))
+    tools = Tools([vote("v1")], speeches=[chair, turn])
+    go(db, tools)
     row = db.execute("SELECT results FROM candidates WHERE id = 'speech:v1'").fetchone()
+    if not setting:  # off by default: no debate search at all
+        assert row is None
+        assert "search_speeches" not in {tool for tool, _ in tools.calls}
+        return
     assert json.loads(row[0])[1]["results"] == [turn]
 
 

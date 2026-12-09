@@ -28,7 +28,10 @@ How to write:
   the past tense ("verwierp", "nam aan"). Quote the law or the speaker in Dutch, also in the
   English text.
 - The Dutch text is Dutch only: no English words such as "motion" or "vote". Write correct
-  Dutch: "Kamerlid", "de Kamer nam de motie aan".
+  Dutch: "Kamerlid", "de Kamer nam de motie aan". For the outcome use only "aangenomen" and
+  "verworpen" (or "nam aan", "verwierp"), never "adopteerde".
+- Name the submitters as the title does: "de motie van Kostić c.s.", "het amendement van het
+  lid Stoffer c.s.", never "het Kostić-c.s.".
 - A party named "Lid Keijzer" in the results is a one-member group: write "Keijzer
   (eenmansfractie)" in Dutch and "Keijzer (one-member group)" in English, never "Lid Keijzer".
 - The headline: at most ten words, no full stop, no source number. For a vote, use "Kamer nam

@@ -1544,14 +1544,17 @@ index it handled.
    tool results only (`prompts/facts.md`), and check the text: every sentence ends with a
    marker, every marker points to a source of those results, every number in the headline
    and text occurs in them, no word links a vote to what was said ("omdat", "daarom",
-   "because"), the Dutch text holds no common English words, and no one-member group is named
+   "because"), the Dutch text holds no common English words or "adopteerde" and names no
+   submitter as "het Kostić-c.s.", and no one-member group is named
    as a party ("Lid Keijzer"). A fact that passes is published with its sources in both
    languages; one that fails is set aside with its reason and never published. A vote on a
    motion by the same members about the same subject as a vote published that day (a shared
    word of the subject) is set aside too. Once five are published, the run makes no
    more model calls that day; the other candidates stay stored and unpublished. A fact is never
    published without a source.
-6. **A speech in the debate**: when a vote is published, the agent looks in the debate in which
+6. **A speech in the debate**, only with `GOVBOT_FACTS_SPEECHES` on (default off: in a review
+   of the first written facts, the turns found were mostly questions to the minister, not
+   positions): when a vote is published, the agent looks in the debate in which
    the motion was submitted (`get_vote` → `debate.report_id`) with `search_speeches`, once for
    each of the two longest words of what the motion is about (the title after "over"). A turn
    counts when its speaker is a member, not the chair or a minister, of a party that voted for
