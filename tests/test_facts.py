@@ -791,7 +791,7 @@ def test_a_candidate_that_fails_to_write_never_blocks_the_next(db, monkeypatch):
         return real(v, subject)
 
     monkeypatch.setattr(facts, "vote_fact", broken)
-    bad = vote("bad", yes=77, no=73)
+    bad = vote("bad", yes=76, no=75)  # the smaller margin, so it is written first
     bad["case"] = bad["case"] | {"title": "Motie van het lid Smit over treinen"}
     go(db, Tools([bad, vote("good")]))
     rows = dict(db.execute("SELECT id, status FROM candidates"))
