@@ -381,7 +381,7 @@ Shared definitions for this server:
       "required": ["case_id", "number", "title", "type"],
       "properties": {
         "case_id": { "type": "string" },
-        "number":  { "type": ["string", "null"], "description": "Number used by the chamber, such as 2026Z26415" },
+        "number":  { "type": ["string", "null"], "description": "Number used by the chamber, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H" },
         "title":   { "type": "string" },
         "type":    { "$ref": "#/$defs/document_type" }
       }
@@ -472,7 +472,7 @@ Input:
   "additionalProperties": false,
   "required": ["document_id"],
   "properties": {
-    "document_id": { "type": "string", "minLength": 1, "description": "The document_id from a result, or the number the chamber gives the document, such as 2026D55799" },
+    "document_id": { "type": "string", "minLength": 1, "description": "The document_id from a result, or the number the chamber gives the document, such as 2026D55799, or a published paper such as kst-36947-K" },
     "page":        { "type": "integer", "minimum": 1, "default": 1, "description": "Page of the text, 20,000 characters each" },
     "read_file":   { "type": "boolean", "default": false, "description": "Download and read the document's file (PDF or Word) when it has no published text; slow, so only when the visitor asks to read the document or its attachments" }
   }
@@ -762,7 +762,7 @@ Input:
   "additionalProperties": false,
   "properties": {
     "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
-    "case_number": { "type": "string" },
+    "case_number": { "type": "string", "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H" },
     "outcome":     { "$ref": "#/$defs/outcome" },
     "date_from":   { "$ref": "#/$defs/date" },
     "date_to":     { "$ref": "#/$defs/date" },
@@ -818,7 +818,7 @@ Input:
   "additionalProperties": false,
   "properties": {
     "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
-    "case_number": { "type": "string" },
+    "case_number": { "type": "string", "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H" },
     "party":       { "type": "string", "description": "party_id or abbreviation from list_parties" },
     "position":    { "$ref": "#/$defs/position", "description": "With party: only votes where the party took this position" },
     "outcome":     { "$ref": "#/$defs/outcome" },
@@ -1036,6 +1036,8 @@ parliament:
   chambers:
     - code: tweede-kamer
       name: Tweede Kamer der Staten-Generaal
+    - code: eerste-kamer
+      name: Eerste Kamer der Staten-Generaal
   publisher: Tweede Kamer der Staten-Generaal
   licence: CC0 1.0
   cache_ttl:
@@ -1184,6 +1186,31 @@ Mapping of values:
 
 Publishers: law sources `Overheid.nl`; House sources `Tweede Kamer der Staten-Generaal`; licence
 `CC0 1.0` for all.
+
+**The Senate** (`chamber: eerste-kamer`, module `countries/nl/senate.py`) comes from open data
+only: the officiële bekendmakingen SRU, creator `Eerste Kamer der Staten-Generaal`, and the
+Kiesraad's election results for seats. Search tools take the Senate path on `chamber`; `get_vote`
+on an id that starts with `h-ek-`, `get_document` on one that starts with `kst-` (a published
+paper of either chamber).
+
+| Senate id | Form | Example |
+| --- | --- | --- |
+| `vote_id`, `decision_id` | Handelingen item `:` paper | `h-ek-20262027-6-6:36917-H`, `h-ek-20262027-3-5:36920` |
+| `case.number`, `case_number` | dossier, with the letter for a motion | `36938`, `36917-H`, `36800-XVII-G` |
+| `document_id` | the SRU identifier | `kst-36947-K`, `kst-1284136` |
+| `party_id` | the group's abbreviation | `BBB`, `PRO` |
+
+| Tool | Senate source | `url` in the source entry | `identifier` |
+| --- | --- | --- | --- |
+| `search_documents`, `get_document` | Kamerstukken (`w.publicatienaam==Kamerstuk`, `dt.type==Kamerstuk`), filtered by `w.dossiernummer`, `w.subrubriek` (Motie → `motion`, Voorstel van wet → `bill`, Amendement → `amendment`, Brief → `letter`, Verslag → `report`, anything else → `other`), `dt.date` and the query as full-text terms; `number` is `ondernummer`; text from the record's XML; `submitters` from `indiener` without party; a motion's `case` is the motion (`36947-K`), another paper's the dossier; `total` from the SRU; no attachments | `zoek.officielebekendmakingen.nl/<id>.html` | `kst-…` id |
+| `search_votes`, `get_vote` | Handelingen items with `w.subrubriek==Stemmingen`, newest first, `w.behandeldDossier` for `case_number` (`36917;H` for a motion), `dt.date` and the query as full-text terms; each item's XML parsed into votes: each "In stemming komt …" with the chair's result sentence ("Ik constateer dat de leden van de fracties van … voor … hebben gestemd en … ertegen, zodat … is aanvaard"), the groups noted absent as `not_participating`, "met algemene stemmen" as every group for, a roll call ("Vóór stemmen de leden: …") as `by_member` with the members by name and `party` empty. `seats` per group from `countries/nl/senate_seats.yaml`, the Kiesraad's result of the election whose members sat on the vote's date; a group not on that election's lists has 0 seats. `party` filters on the abbreviation, after parsing. `debate` is null. A call stops after 20 s | the Handelingen item, `zoek.officielebekendmakingen.nl/h-ek-….html`, and the Kiesraad dataset on `data.overheid.nl` for the seats | `h-ek-…` id, `EK<year>` |
+| `search_decisions` | as `search_votes`, plus items with `w.subrubriek==Hamerstukken`: each bill listed before "… zonder beraadslaging en zonder stemming aanvaard" is `adopted` with `vote_id` null | the Handelingen item | `h-ek-…` id |
+| `list_parties` | the groups of the election whose members sat on `date`, with their seats; `seated_from` the day those members took their seats, `seated_until` the next such day | the Kiesraad dataset on `data.overheid.nl` | `EK<year>` |
+| `search_debates`, `search_speeches`, `get_report` | not yet served: an empty result citing `zoek.officielebekendmakingen.nl`; `get_report` gives `not_found` for an `h-ek-…` id | | |
+
+The Handelingen reach the SRU 36 to 42 days after a meeting, so a Senate vote of the last six
+weeks is not found yet. Withdrawn and held motions, and votes that are not on a paper, are left
+out.
 
 ### Contract tests
 
