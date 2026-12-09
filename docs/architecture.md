@@ -1475,7 +1475,9 @@ sequenceDiagram
    with a number (a count, a date, an article label) that neither the visitor's messages nor
    the results its cited sources came with hold is left out too; a number a source writes as
    a word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under
-   it goes as well. The remaining markers are renumbered in order of first citation. An answer with no marker left is replaced by a fixed
+   it goes as well. The remaining markers are renumbered in order of first citation. When an
+   answer cites a file the server has not read (`text_status` `not_read`) and does not end with
+   a question, the agent adds a fixed offer to read it. An answer with no marker left is replaced by a fixed
    message that no source was found. For voting advice, an opinion or an off-topic question the model
    answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
    the only answer without a source.
@@ -1500,7 +1502,8 @@ The fixed question set in `tests/questions/nl.yaml` is the gate for a change to 
 model or the search ranking: `govbot-eval` runs it against the configured model and scores each
 question on the right answer (the expected article or vote is cited; for a why question, a
 speaker of the party in the debate report is named and cited, and a draft report is said to be
-one; or the fixed message), every
+one; for a file the server has not read, the file is cited with an offer to read it, and read
+when the visitor asks in a later turn; or the fixed message), every
 paragraph that states something cited, and nothing invented (a question with nothing to find
 gets no made-up answer), with the paragraphs the check left out, tokens and cost per question.
 `--rescore` scores a stored run again without calling the model, from its raw answers and tool

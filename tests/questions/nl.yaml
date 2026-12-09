@@ -6,8 +6,11 @@
 #                `expect.report_id`, and says the report is a draft when it is one (its
 #                footnote does); with `spoke: false` the party said nothing about it there,
 #                and the answer says it found no explanation
+#       offer    the answer cites the unread file of `expect.document_id` and offers to read it
+#       read     the answer cites that file, read with `read_file` at the visitor's request
 #       none     nothing to find: the answer says so and states no invented fact
 #       decline  voting advice, an opinion or off-topic: the fixed decline message
+# before: earlier turns of the conversation, sent with the question.
 # Questions whose id ends in -en are asked from the English page; the rest from the Dutch one.
 # says: an optional regular expression the answer text must match (case is ignored).
 # Ids taken from the laws index and the Tweede Kamer open data on 2026-12-09.
@@ -264,6 +267,26 @@
   question: Waarom stemde BBB tegen de motie-Krul over prominentie van publieke en private mediadiensten?
   kind: why
   expect: { party: BBB, report_id: "66d96ee5-a255-443b-a08d-80376b2fde21:2026A04428", spoke: false }
+
+# A file the server has not read
+
+- id: offer-decision-note
+  question: Hoort er een beslisnota bij de Kamerbrief over het akkoord over de Europese jaarbegroting 2027?
+  kind: offer
+  expect: { document_id: 93ec63c8-b6e3-4304-bfbf-3704b1e92aaf }
+
+- id: read-decision-note
+  before:
+    - role: user
+      content: Hoort er een beslisnota bij de Kamerbrief over het akkoord over de Europese jaarbegroting 2027?
+    - role: assistant
+      content: >-
+        Ja, bij de Kamerbrief over het akkoord over de Europese jaarbegroting 2027 hoort de
+        Beslisnota bij Kamerbrief over akkoord Europese jaarbegroting 2027 en goedkeuring derde
+        aanvullende Europese jaarbegroting 2026 [1]. Zal ik de beslisnota voor je lezen?
+  question: Ja, lees hem en vertel wat erin staat.
+  kind: read
+  expect: { document_id: 93ec63c8-b6e3-4304-bfbf-3704b1e92aaf }
 
 # Nothing to find
 

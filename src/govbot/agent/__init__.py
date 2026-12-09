@@ -40,6 +40,10 @@ MESSAGES = {
         "en": "I found no source for this in the laws or in the House of Representatives, "
         "so I cannot answer this question. Try a question about a law, a vote or a debate.",
     },
+    "offer": {
+        "nl": "Zal ik dit document [{n}] voor je lezen?",
+        "en": "Shall I read this document [{n}] for you?",
+    },
     "decline": {
         "nl": "Ik geef geen stemadvies en geen mening. Ik kan wel laten zien wat er in de "
         "wet staat, hoe partijen hebben gestemd of wat er in een debat is gezegd.",
@@ -309,6 +313,11 @@ async def answer(
         )
         if not cited:
             checked = MESSAGES["no_source"][language]
+        unread = [c for c in cited if (c["url"], c.get("identifier", "")) in numbering.unread]
+        if unread and not checked.rstrip().endswith("?"):
+            # the prompt asks for this offer; the model often leaves it out
+            offer = MESSAGES["offer"][language].format(n=unread[0]["n"])
+            checked = f"{checked}\n\n{offer}"
     for piece in re.findall(r"\S+\s*", checked):
         yield {"type": "text", "text": piece}
     yield {"type": "sources", "sources": cited}

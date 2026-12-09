@@ -62,6 +62,7 @@ class Numbering:
     def __init__(self) -> None:
         self.sources: dict[int, dict] = {}
         self.texts: dict[int, str] = {}  # the results each source came with
+        self.unread: set[tuple[str, str]] = set()  # files the server can read on request
         self._by_key: dict[tuple[str, str], int] = {}
 
     def number(self, result: dict[str, Any]) -> dict[str, Any]:
@@ -88,6 +89,14 @@ class Numbering:
                 return [walk(v) for v in value]
             return value
 
+        main = result.get("source")
+        if (
+            result.get("text_status") == "not_read"
+            and isinstance(main, int)
+            and 0 <= main < len(result["sources"])
+        ):
+            s = result["sources"][main]
+            self.unread.add((s["url"], s.get("identifier", "")))
         text = json.dumps(result, ensure_ascii=False, default=str)
         for n in set(numbers):
             self.texts[n] = self.texts.get(n, "") + text

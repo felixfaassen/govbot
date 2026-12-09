@@ -37,6 +37,11 @@ DENIED = re.compile(r"\b(geen|no|none)\b", re.IGNORECASE)
 COLLECTION = re.compile(
     r"\w+"
 )  # an identifier such as BWB or Document; records add (...) or :
+OFFER = re.compile(
+    r"zal ik|wil je dat ik|moet ik|kan ik .{0,40}(lezen|doorzoeken)|shall I|should I|"
+    r"do you want me to|would you like me to",
+    re.IGNORECASE,
+)
 NOT_FOUND = re.compile(
     r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
@@ -111,6 +116,37 @@ def speeches(expect: dict, calls: list[dict], numbered: dict[int, dict]) -> list
     return found
 
 
+def documents(
+    expect: dict, calls: list[dict], numbered: dict[int, dict], read: bool
+) -> set[tuple[str, str]]:
+    """Sources of the expected document in any result; with `read`, only of its file read
+    with get_document."""
+    found = set()
+    for call in calls:
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        if read and not (
+            call["tool"] == "get_document"
+            and call["args"].get("read_file")
+            and result.get("text_status") == "ok"
+        ):
+            continue
+        by_n = {
+            s["n"]: key(numbered[s["n"]])
+            for s in result.get("sources", [])
+            if s["n"] in numbered
+        }
+        for item in [result] + result.get("results", []):
+            if (
+                item.get("document_id") == expect["document_id"]
+                and item.get("source") in by_n
+            ):
+                found.add(by_n[item["source"]])
+    return found
+
+
 def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     text = re.sub(r"[\u00a0\u202f]", " ", text)  # gpt-oss writes no-break spaces
     kind, language = q["kind"], q.get("language", "nl")
@@ -155,6 +191,14 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
             for t in turns
         )
         invented = False
+    elif kind in ("offer", "read"):
+        # offer: the unread file is cited and the answer offers to read it; read: the file,
+        # read on the visitor's request, is cited
+        found = documents(
+            q["expect"], trace["tool_calls"], trace.get("sources", {}), kind == "read"
+        )
+        right = bool(found & cited) and (kind == "read" or bool(OFFER.search(text)))
+        invented = False
     elif kind == "none":
         collections = all(
             COLLECTION.fullmatch(s.get("identifier", "")) for s in sources
@@ -195,7 +239,7 @@ async def run_one(q: dict) -> dict:
     trace: dict = {}
     text, sources, error = "", [], None
     async for event in answer(
-        [{"role": "user", "content": q["question"]}],
+        q.get("before", []) + [{"role": "user", "content": q["question"]}],
         q.get("language", "nl"),
         trace=trace,
     ):

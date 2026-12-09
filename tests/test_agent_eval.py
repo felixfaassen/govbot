@@ -115,11 +115,13 @@ def test_question_set_is_complete():
     kinds = [q["kind"] for q in questions]
     assert len({q["id"] for q in questions}) == len(questions)
     assert kinds.count("law") >= 15 and kinds.count("vote") >= 15
-    assert {"why", "none", "decline"} <= set(kinds)
+    assert {"why", "offer", "read", "none", "decline"} <= set(kinds)
     assert any(q["id"].endswith("-en") for q in questions)
     for q in questions:
-        assert q["kind"] in ("law", "vote", "why", "none", "decline")
-        assert ("expect" in q) == (q["kind"] in ("law", "vote", "why")), q["id"]
+        assert q["kind"] in ("law", "vote", "why", "offer", "read", "none", "decline")
+        assert ("expect" in q) == (
+            q["kind"] in ("law", "vote", "why", "offer", "read")
+        ), q["id"]
 
 
 def test_expect_list_accepts_any_and_art_does_not_split():
@@ -282,3 +284,33 @@ def test_a_why_answer_without_a_speaker_says_so_and_guesses_nothing():
     assert not score(q, general, [speech], t)["right"]
     assert not score(q, general, [speech], t)["invented"]
     assert score(q, general + " Dat is de reden voor de stem.", [speech], t)["invented"]
+
+
+def test_an_unread_file_is_offered_and_read_on_request():
+    note = {"url": "https://www.tweedekamer.nl/file.pdf", "identifier": "Document(d1)"}
+
+    def got(read):
+        status = "ok" if read else "not_read"
+        result = {
+            "document_id": "d1",
+            "text_status": status,
+            "source": 1,
+            "sources": [{"n": 1, **note}],
+        }
+        c = call("get_document", result)
+        c["args"] = {"document_id": "d1"} | ({"read_file": True} if read else {})
+        return trace(c) | {"sources": {1: note}}
+
+    offer = {"id": "o", "kind": "offer", "expect": {"document_id": "d1"}}
+    read = {"id": "r", "kind": "read", "expect": {"document_id": "d1"}}
+    named = "Bij de brief hoort een beslisnota [1]."
+    assert score(offer, named + " Zal ik hem voor je lezen?", [note], got(False))[
+        "pass"
+    ]
+    assert not score(offer, named, [note], got(False))["right"]
+    assert score(read, "De nota adviseert in te stemmen [1].", [note], got(True))[
+        "pass"
+    ]
+    assert not score(read, "De nota adviseert in te stemmen [1].", [note], got(False))[
+        "right"
+    ]

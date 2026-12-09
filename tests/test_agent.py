@@ -488,3 +488,61 @@ def test_check_leaves_out_a_number_no_cited_source_holds():
     assert check(
         "Zaak 2026Z99999 vond ik niet [1].", {1: note}, {1: "{}"}, "Zaak 2026Z99999?"
     )[0]
+
+
+async def get_document(args):
+    return {
+        "document_id": "d1",
+        "title": "Beslisnota",
+        "type": "other",
+        "date": "2026-12-09",
+        "dossier": None,
+        "number": None,
+        "submitters": [],
+        "case": None,
+        "text": None,
+        "page": 1,
+        "pages": 0,
+        "format": "pdf",
+        "text_status": "not_read",
+        "pages_with_text": None,
+        "pages_total": None,
+        "size": 1000,
+        "attachments": [],
+        "source": 0,
+        "sources": [source(5)],
+    }
+
+
+@pytest.mark.parametrize(
+    "answer_text, shown",
+    [
+        (
+            "Er is een beslisnota [1].",
+            "Er is een beslisnota [1].\n\nZal ik dit document [1] voor je lezen?",
+        ),
+        (
+            "Er is een beslisnota [1]. Wil je dat ik hem lees?",
+            "Er is een beslisnota [1]. Wil je dat ik hem lees?",
+        ),
+    ],
+)
+def test_an_unread_file_cited_comes_with_an_offer_to_read_it(answer_text, shown):
+    parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
+
+    async def go():
+        events = [
+            e
+            async for e in answer(
+                [{"role": "user", "content": "Is er een beslisnota?"}],
+                "nl",
+                servers={"parliament": parliament.server},
+                model=fake(
+                    tool_call("get_document", {"document_id": "d1"}),
+                    {"content": answer_text},
+                ),
+            )
+        ]
+        return events
+
+    assert text(asyncio.run(go())) == shown
