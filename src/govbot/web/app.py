@@ -339,7 +339,11 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     env.globals["llm"] = {
         "model": os.environ.get("GOVBOT_LLM_MODEL") or "gpt-oss-120b",
         "provider": os.environ.get("GOVBOT_LLM_PROVIDER_NAME") or "Scaleway",
-        "region": os.environ.get("GOVBOT_LLM_PROVIDER_REGION") or "Paris, France",
+        "region": {
+            "nl": os.environ.get("GOVBOT_LLM_PROVIDER_REGION_NL")
+            or "Parijs, Frankrijk",
+            "en": os.environ.get("GOVBOT_LLM_PROVIDER_REGION_EN") or "Paris, France",
+        },
     }
     # the hero artwork comes straight from the approved design, so the two never drift
     # the avatar inline, so its eyes can blink while Govbot works; the span around it is aria-hidden

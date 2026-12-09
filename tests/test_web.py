@@ -334,7 +334,7 @@ def test_spoken_answer_has_no_markdown():
             [
                 "Het taalmodel",
                 "open-weight-model van OpenAI",
-                "Sliplane",
+                "in een datacenter in Parijs, Frankrijk.",
                 "3 oktober 2025",
             ],
         ),
@@ -343,7 +343,7 @@ def test_spoken_answer_has_no_markdown():
             [
                 "The language model",
                 "open-weight model by OpenAI",
-                "Sliplane",
+                "in a data centre in Paris, France.",
                 "3 October 2025",
             ],
         ),
@@ -354,7 +354,7 @@ def test_about_names_the_model_and_where_it_runs(client, lang, words):
     for word in words + [
         "gpt-oss-120b",
         "Scaleway",
-        "Paris, France",
+        "Sliplane",
         "prompts/agent.md",
     ]:
         assert word in text
@@ -363,12 +363,15 @@ def test_about_names_the_model_and_where_it_runs(client, lang, words):
 def test_about_follows_the_model_settings(monkeypatch):
     monkeypatch.setenv("GOVBOT_LLM_MODEL", "mistral-small")
     monkeypatch.setenv("GOVBOT_LLM_PROVIDER_NAME", "Elders")
-    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_REGION", "Amsterdam")
-    text = TestClient(make_app(agent=fake_agent.answer)).get("/en/about").text
+    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_REGION_NL", "Amsterdam, Nederland")
+    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_REGION_EN", "Amsterdam, the Netherlands")
+    client = TestClient(make_app(agent=fake_agent.answer))
+    assert "in een datacenter in Amsterdam, Nederland." in client.get("/nl/about").text
+    text = client.get("/en/about").text
     assert (
-        "<strong>mistral-small</strong>. The model runs at Elders, in a data centre in Amsterdam."
-        in text
-    )
+        "<strong>mistral-small</strong>. The model runs at Elders, "
+        "in a data centre in Amsterdam, the Netherlands."
+    ) in text
     assert "OpenAI" not in text and "Scaleway" not in text
 
 

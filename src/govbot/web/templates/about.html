@@ -49,7 +49,7 @@
         {% set scaleway = llm.provider == "Scaleway" %}
         {% if lang == "nl" %}
         <h2 id="model">Het taalmodel</h2>
-        <p>De antwoorden komen van het taalmodel <strong>{{ llm.model }}</strong>{% if gpt_oss %}, een open-weight-model van OpenAI: iedereen kan het downloaden en zelf draaien{% endif %}. Het model draait bij {{ llm.provider }}, in een datacenter in {{ llm.region }}. De website en de servers die wetten en stemmingen opzoeken draaien bij Sliplane, in de EU.</p>
+        <p>De antwoorden komen van het taalmodel <strong>{{ llm.model }}</strong>{% if gpt_oss %}, een open-weight-model van OpenAI: iedereen kan het downloaden en zelf draaien{% endif %}. Het model draait bij {{ llm.provider }}, in een datacenter in {{ llm.region[lang] }}. De website en de servers die wetten en stemmingen opzoeken draaien bij Sliplane, in de EU.</p>
         <p>Om een antwoord te maken gaan je vraag en wat Govbot in de bronnen vindt naar {{ llm.provider }}. Govbot zelf bewaart geen gesprekken en schrijft je vraag niet in een logboek.</p>
         {% if scaleway %}
         <p>Wat Scaleway met je vraag doet, volgens het privacybeleid van Scaleway voor Generative APIs (bijgewerkt op 3 oktober 2025):</p>
@@ -64,7 +64,7 @@
         <p>De instructies voor het taalmodel staan openbaar in de code: <a href="https://github.com/felixfaassen/govbot/tree/main/prompts">prompts/agent.md</a>.</p>
         {% else %}
         <h2 id="model">The language model</h2>
-        <p>The answers come from the language model <strong>{{ llm.model }}</strong>{% if gpt_oss %}, an open-weight model by OpenAI: anyone can download it and run it themselves{% endif %}. The model runs at {{ llm.provider }}, in a data centre in {{ llm.region }}. The website and the servers that look up laws and votes run at Sliplane, in the EU.</p>
+        <p>The answers come from the language model <strong>{{ llm.model }}</strong>{% if gpt_oss %}, an open-weight model by OpenAI: anyone can download it and run it themselves{% endif %}. The model runs at {{ llm.provider }}, in a data centre in {{ llm.region[lang] }}. The website and the servers that look up laws and votes run at Sliplane, in the EU.</p>
         <p>To make an answer, your question and what Govbot finds in the sources go to {{ llm.provider }}. Govbot itself stores no conversations and writes no question to a log.</p>
         {% if scaleway %}
         <p>What Scaleway does with your question, according to Scaleway's privacy policy for Generative APIs (reviewed on 3 October 2025):</p>
