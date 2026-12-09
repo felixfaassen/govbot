@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "law_id",
+    "article"
+  ],
+  "properties": {
+    "law_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "article": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Article label as get_law or search_laws gives it, such as \"7:2\" or \"1\""
+    },
+    "date": {
+      "$ref": "#/$defs/date",
+      "description": "Version in force on this date; default today"
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date"
+    }
+  }
+}

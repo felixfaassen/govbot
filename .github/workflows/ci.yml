@@ -21,6 +21,12 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run pytest
 
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag govbot:ci .
+
   accessibility:
     runs-on: ubuntu-latest
     steps:

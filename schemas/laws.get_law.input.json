@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "law_id"
+  ],
+  "properties": {
+    "law_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "$ref": "#/$defs/date",
+      "description": "Version in force on this date; default today"
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date"
+    }
+  }
+}

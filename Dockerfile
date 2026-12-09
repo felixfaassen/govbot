@@ -1,0 +1,23 @@
+# One image for every Govbot command, such as govbot-laws and govbot-laws-index.
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.12.9 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PATH=/app/.venv/bin:$PATH
+WORKDIR /app
+
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY src ./src
+COPY schemas ./schemas
+COPY countries ./countries
+RUN uv sync --locked --no-dev
+
+# The laws index lives on a volume at /data; country.yaml paths such as data/nl/laws.sqlite
+# resolve from /app, so /app/data points there.
+RUN useradd --system --uid 10001 govbot \
+    && mkdir /data && chown govbot /data && ln -s /data /app/data
+USER govbot
+VOLUME /data
+
+EXPOSE 8001
+CMD ["govbot-laws", "--country", "nl", "--http", "--host", "0.0.0.0", "--port", "8001"]

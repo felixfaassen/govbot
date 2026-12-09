@@ -65,7 +65,8 @@ tests/
 Both servers follow these rules for every tool.
 
 - **Transports.** Each server runs over stdio (`govbot-laws --country nl`) or over streamable HTTP
-  in stateless mode (`govbot-laws --country nl --http --port 8001`). The website host exposes the
+  in stateless mode (`govbot-laws --country nl --http --port 8001`), bound to `--host` (default
+  `127.0.0.1`; a container binds `0.0.0.0`). The website host exposes the
   HTTP servers publicly at the paths `/mcp/laws` and `/mcp/parliament`, without an account and with
   a rate limit sized for individual use (see "Public endpoints and self-hosting").
 - **One country per process.** `--country` picks the country pack. A server process serves one
@@ -929,7 +930,8 @@ class LawsAdapter(Protocol):
     async def get_law(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def get_article(self, args: dict[str, Any]) -> dict[str, Any]: ...
 
-    async def refresh_index(self, full: bool = False) -> "IndexReport": ...
+    # only: index just these law ids, as the contract tests do for their sample index
+    async def refresh_index(self, full: bool = False, only: list[str] | None = None) -> "IndexReport": ...
 
 
 class ParliamentAdapter(Protocol):
@@ -1193,8 +1195,9 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 1. Page through the BWB SRU for every regulation in force today
    (`overheidbwb.geldigheidsdatum` = today).
-2. For each law, fetch the manifest from the XML repository, pick the version valid today, fetch
-   its XML, parse it into articles and insert it in one transaction per law.
+2. For each law, fetch the XML of the version valid today from the `locatie_toestand` in its SRU
+   record, parse it into articles and insert it in one transaction per law. The repository
+   manifest stays in use for `get_law` and `get_article` with a `date`.
 3. Set `watermark` to the highest `dcterms.modified` seen.
 
 Requests stay sequential per host, so a full build takes hours; it runs once and after a schema

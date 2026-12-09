@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "results",
+    "total",
+    "next_offset",
+    "sources"
+  ],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "law_id",
+          "law_title",
+          "type",
+          "article",
+          "heading",
+          "snippet",
+          "version_date",
+          "source"
+        ],
+        "properties": {
+          "law_id": {
+            "type": "string"
+          },
+          "law_title": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "act",
+              "decree",
+              "ministerial_regulation",
+              "treaty",
+              "other"
+            ]
+          },
+          "article": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Article label such as \"7:2\"; null for a hit on the law title"
+          },
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snippet": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Text around the match"
+          },
+          "version_date": {
+            "$ref": "#/$defs/date",
+            "description": "Start of validity of the version in force"
+          },
+          "source": {
+            "$ref": "#/$defs/source_ref"
+          }
+        }
+      }
+    },
+    "total": {
+      "$ref": "#/$defs/total"
+    },
+    "next_offset": {
+      "$ref": "#/$defs/next_offset"
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "identifier",
+        "date",
+        "retrieved_at",
+        "licence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title a reader recognises, in the source language"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organisation that publishes the source"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Page a person can open in a browser"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the document or the version"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server fetched the data, UTC"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Licence of the data, such as CC0 1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "source_ref": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index into sources"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "total": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "next_offset": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    }
+  }
+}
