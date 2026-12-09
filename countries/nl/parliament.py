@@ -8,16 +8,23 @@ docs/architecture.md.
 import html
 import json
 import re
+import time as clock
 import xml.etree.ElementTree as ET
 from collections.abc import AsyncIterator
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
+from cachetools import LRUCache
+
 from countries.nl.parliament_xml import (
     VLOS,
+    activity_turns,
+    handelingen_turns,
+    matching,
     paginate,
     paper_text,
     report,
+    terms,
     text_pages,
     xml_root,
 )
@@ -74,6 +81,15 @@ FEED_KINDS = {
     "Activiteit": "debate",
 }
 FEED_END = 2**31 - 1  # largest skiptoken the SyncFeed accepts
+# shortcut: the Handelingen reach the SRU 52 to 61 days after a meeting (measured 2026-12-09),
+# so the uncorrected reports are searched for 8 weeks back; widen it if the delay grows.
+DRAFT_WINDOW = timedelta(weeks=8)
+SPEECH_BUDGET = (
+    20.0  # seconds per search_speeches call; then it reports the days it covered
+)
+HANDELINGEN = (
+    'w.publicatienaam==Handelingen AND dt.creator="Tweede Kamer der Staten-Generaal"'
+)
 
 
 def document_type(soort: str | None) -> str:
@@ -270,6 +286,65 @@ def _day(value: str | None) -> str | None:
     return value[:10] if value else None
 
 
+def terms_of(args: dict[str, Any]) -> list[str]:
+    """Words and phrases for the SRU full-text search: the query, the party and the speaker,
+    which the Handelingen print in each speaker's label."""
+    found = (
+        terms(args.get("query")) + terms(args.get("party")) + terms(args.get("speaker"))
+    )
+    cleaned = (" ".join(re.sub(r'[()=<>/\\"*?^]', " ", t).split()) for t in found)
+    return [t for t in cleaned if t]
+
+
+def _subject(text: str) -> str:
+    """A debate subject without its kind and remarks in brackets, lower case."""
+    text = re.sub(r"\([^)]*\)", " ", text.lower())
+    text = re.sub(
+        r"^(tweeminutendebat|dertigledendebat|debat over|debat)\s+", "", text.strip()
+    )
+    return " ".join(text.split())
+
+
+def same_debate(item: dict, onderwerp: str) -> bool:
+    """Whether an activity's subject names the debate of a Handelingen item: the same
+    subject, or a dossier the item treats ("Begroting Defensie (37020-X)").
+    shortcut: subjects are matched on text; an item without a match gets the whole meeting's
+    report_id and no debate_id."""
+    title, subject = _subject(item["title"]), _subject(onderwerp)
+    if title and subject and (title.startswith(subject) or subject.startswith(title)):
+        return True
+    return any(f"({d.lower()})" in onderwerp.lower() for d in item.get("dossiers", []))
+
+
+def handelingen_records(root: ET.Element) -> list[dict]:
+    """Id, title, meeting day, Vergaderjaar, meeting number and XML url of Handelingen items
+    in an SRU response."""
+    items = []
+    for record in root.iter(f"{GZD}gzd"):
+        meta = {
+            el.tag.rsplit("}", 1)[-1]: (el.text or "").strip() for el in record.iter()
+        }
+        if meta.get("identifier") and meta.get("url"):
+            items.append(
+                {
+                    "id": meta["identifier"],
+                    "title": meta.get("title") or meta["identifier"],
+                    "date": (meta.get("datumVergadering") or meta.get("date") or "")[
+                        :10
+                    ],
+                    "year": meta.get("vergaderjaar"),
+                    "meeting": meta.get("publicatienummer"),
+                    "dossiers": [
+                        el.text.strip()
+                        for el in record.iter()
+                        if el.tag.endswith("behandeldDossier") and el.text
+                    ],
+                    "xml": meta["url"],
+                }
+            )
+    return items
+
+
 class Adapter:
     def __init__(self, config: CountryConfig, http: SourceClient):
         self.config = config
@@ -277,6 +352,8 @@ class Adapter:
         section = config.section("parliament")
         self.publisher = section["publisher"]
         self.licence = section["licence"]
+        # turns of a report by (Verslag Id, GewijzigdOp): a report changes rarely once final
+        self._turns: LRUCache = LRUCache(maxsize=400)
 
     # requests
 
@@ -492,6 +569,44 @@ class Adapter:
         "$expand=Kamerstukdossier($select=Nummer,Toevoeging)))"
     )
     _AGENDA = "Agendapunt($select=Id;$expand=Activiteit($select=Datum))"
+    # the case with its decisions per agenda item: one of them sits in the debate in which
+    # the motion or amendment was submitted ("Moties ingediend tijdens het debat")
+    _ZAAK_DEBATE = (
+        _ZAAK[:-1]
+        + ",Besluit($filter=Verwijderd eq false;$select=Id;$expand=Agendapunt("
+        "$select=Id;$expand=Activiteit($select=Id,Nummer,Soort,Onderwerp,Datum))))"
+    )
+
+    @staticmethod
+    def _submitted_in(zaken: list[dict]) -> dict | None:
+        """The earliest debate among the activities the case's decisions sit in."""
+        debates = [
+            activity
+            for z in zaken
+            for b in z.get("Besluit") or []
+            if (activity := (b.get("Agendapunt") or {}).get("Activiteit"))
+            and activity["Soort"].startswith((*PLENARY, *COMMITTEE))
+        ]
+        return min(debates, key=lambda a: a["Datum"], default=None)
+
+    async def _debates(self, besluiten: list[dict]) -> dict[str, dict | None]:
+        """Per vote: the debate in which its motion or amendment was submitted."""
+        activities = {
+            b["Id"]: self._submitted_in(b.get("Zaak") or []) for b in besluiten
+        }
+        known = list({a["Id"]: a for a in activities.values() if a}.values())
+        reports = await self._reports(known) if known else {}
+        return {
+            key: {
+                "debate_id": a["Id"],
+                "report_id": reports.get(a["Id"]),
+                "title": a.get("Onderwerp") or a["Soort"],
+                "date": _day(a["Datum"]),
+            }
+            if a
+            else None
+            for key, a in activities.items()
+        }
 
     async def _case_ids(self, query: str) -> tuple[list[str], Response]:
         """Ids of the cases whose title or subject holds every query word, newest first.
@@ -893,6 +1008,334 @@ class Adapter:
             "sources": sources,
         }
 
+    # speeches
+
+    async def _report_turns(self, verslag: dict) -> list[dict]:
+        key = (verslag["Id"], verslag["GewijzigdOp"])
+        if key not in self._turns:
+            url = f"{ODATA}/Verslag({verslag['Id']})/resource"
+            content = await self.http.get(url, cache=False)  # the parsed turns are kept
+            if content.status != 200:
+                raise SourceError(
+                    f"HTTP {content.status}", url=content.url, status=content.status
+                )
+            self._turns[key] = activity_turns(xml_root(content.content, content.url))
+        return self._turns[key]
+
+    def _speech(self, turn, meeting, report_id, status, source) -> dict[str, Any]:
+        return {
+            "report_id": report_id,
+            "debate_id": None,
+            "title": turn["title"] or meeting.get("Titel") or "",
+            "kind": "plenary" if meeting["Soort"] == "Plenair" else "committee",
+            "date": _day(meeting["Datum"]),
+            "speaker": turn["speaker"],
+            "party": turn["party"],
+            "role": turn["role"],
+            "passage": turn["passage"],
+            "status": status,
+            "source": source,
+            "activity": turn.get("activity"),
+        }
+
+    async def _meeting_speeches(self, meeting, args, sources, response, activity=None):
+        """The matching turns of one meeting's newest report."""
+        verslag = _newest(meeting["Verslag"])
+        turns = await self._report_turns(verslag)
+        if activity:
+            turns = [t for t in turns if t["activity"] == activity]
+        status = "final" if verslag.get("Soort") == "Eindpublicatie" else "draft"
+        found = []
+        for turn in matching(
+            turns, args.get("query"), args.get("party"), args.get("speaker")
+        ):
+            nummer = turn["activity"]
+            report_id = f"{meeting['Id']}:{nummer}" if nummer else meeting["Id"]
+            source = sources.add(
+                self._record(
+                    "Verslag",
+                    verslag["Id"],
+                    turn["title"] or meeting.get("Titel"),
+                    _day(meeting["Datum"]),
+                    response,
+                    url=self._report_page(meeting, nummer or ""),
+                )
+            )
+            found.append(self._speech(turn, meeting, report_id, status, source))
+        return found
+
+    async def _debate_ids(self, speeches: list[dict]) -> None:
+        """Fill in debate_id from the activity Nummer the report gives."""
+        numbers = sorted({s["activity"] for s in speeches if s["activity"]})
+        ids = {}
+        for i in range(0, len(numbers), CASE_LIMIT):
+            chunk = ",".join(quote(n) for n in numbers[i : i + CASE_LIMIT])
+            rows = await self._all(
+                "Activiteit",
+                {"$filter": f"Nummer in ({chunk})", "$select": "Id,Nummer"},
+            )
+            ids |= {r["Nummer"]: r["Id"] for r in rows}
+        for s in speeches:
+            activity = s.pop("activity")
+            s["debate_id"] = s["debate_id"] or ids.get(activity)
+
+    async def search_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
+        if not args.get("query") and not args.get("report_id"):
+            raise InvalidInput("Give a query, a report_id or both.")
+        if args.get("report_id"):
+            return await self._speeches_in_report(args)
+        today = self.config.today()
+        until = (
+            min(date.fromisoformat(args["date_to"]), today)
+            if args.get("date_to")
+            else today
+        )
+        since = (
+            date.fromisoformat(args["date_from"])
+            if args.get("date_from")
+            else until - DRAFT_WINDOW
+        )
+        if since > until:
+            raise InvalidInput("date_from is after date_to.")
+        limit, offset = args.get("limit", 10), args.get("offset", 0)
+        wanted = offset + limit + 1
+        deadline = clock.monotonic() + SPEECH_BUDGET
+        sources = Sources()
+        found: list[dict] = []
+        covered = since  # the oldest day searched in full so far
+        meetings, response = await self._draft_meetings(since, until, args.get("kind"))
+        for meeting in meetings:
+            if len(found) >= wanted:
+                break
+            if clock.monotonic() > deadline:
+                covered = date.fromisoformat(_day(meeting["Datum"])) + timedelta(days=1)
+                break
+            found += await self._meeting_speeches(meeting, args, sources, response)
+        else:
+            if args.get("kind") != "committee":
+                covered = await self._final_speeches(
+                    since, until, args, sources, found, wanted, deadline
+                )
+        page = found[offset : offset + limit]
+        await self._debate_ids(page)
+        if not page:
+            sources.add(self._collection("Verslag", response))
+        return {
+            "results": page,
+            "total": None,
+            "next_offset": offset + limit if len(found) > offset + limit else None,
+            "searched": {
+                "date_from": max(covered, since).isoformat(),
+                "date_to": until.isoformat(),
+            },
+            "sources": sources,
+        }
+
+    async def _draft_meetings(self, since: date, until: date, kind: str | None):
+        """Meetings newest first whose text is not yet in the Handelingen: in the draft
+        window, plenary without a final report, and every committee meeting."""
+        start = max(since, self.config.today() - DRAFT_WINDOW)
+        filters = [
+            "Verwijderd eq false",
+            f"Datum ge {self._start(start)}",
+            f"Datum lt {self._start(until + timedelta(days=1))}",
+        ]
+        if kind:
+            filters.append(
+                f"Soort eq {quote('Plenair' if kind == 'plenary' else 'Commissie')}"
+            )
+        data, response = await self._odata(
+            "Vergadering",
+            {
+                "$filter": " and ".join(filters),
+                "$select": "Id,Soort,Titel,Datum,Vergaderjaar,VergaderingNummer",
+                "$expand": VERSLAGEN,
+                "$orderby": "Datum desc,Id",
+            },
+        )
+        rows = data["value"]
+        while data.get("@odata.nextLink"):
+            data, _ = await self._odata(data["@odata.nextLink"])
+            rows += data["value"]
+        if start > until:
+            rows = []
+        meetings = [
+            m
+            for m in rows
+            if m.get("Verslag")
+            and not (
+                m["Soort"] == "Plenair"
+                and any(v["Soort"] == "Eindpublicatie" for v in m["Verslag"])
+            )
+        ]
+        return meetings, response
+
+    async def _final_speeches(
+        self, since, until, args, sources, found, wanted, deadline
+    ):
+        """Add the matching turns of the Handelingen in the date range, newest first; returns
+        the oldest day searched in full."""
+        cql = [
+            HANDELINGEN,
+            f"dt.date>={since.isoformat()}",
+            f"dt.date<={until.isoformat()}",
+        ]
+        cql += [f'"{t}"' if " " in t else t for t in terms_of(args)]
+        covered, start = until + timedelta(days=1), 1
+        while True:
+            if clock.monotonic() > deadline:
+                return covered
+            response = await self.http.get(
+                SRU,
+                {
+                    "query": " AND ".join(cql) + " sortBy dt.date/sort.descending",
+                    "maximumRecords": "20",
+                    "startRecord": str(start),
+                },
+            )
+            if response.status != 200:
+                raise SourceError(
+                    f"HTTP {response.status}", url=response.url, status=response.status
+                )
+            items = handelingen_records(xml_root(response.content, response.url))
+            debates = await self._plenary_debates(items)
+            for item in items:
+                if len(found) >= wanted:
+                    return since
+                if clock.monotonic() > deadline:
+                    return covered
+                found += await self._item_speeches(
+                    item, debates.get(item["id"]), args, sources
+                )
+                # items of this day may follow; the days after it are done
+                covered = date.fromisoformat(item["date"]) + timedelta(days=1)
+            if len(items) < 20:
+                return since
+            start += 20
+
+    async def _plenary_debates(
+        self, items: list[dict]
+    ) -> dict[str, tuple[str, str | None]]:
+        """Per Handelingen item: the report_id and the debate_id. The meeting comes from its
+        Vergaderjaar and number; the debate is the activity of that day whose subject starts
+        like the item's title."""
+        keys = {(i["year"], i["meeting"]) for i in items if i["year"] and i["meeting"]}
+        if not keys:
+            return {}
+        match = " or ".join(
+            f"(Vergaderjaar eq {quote(y)} and VergaderingNummer eq {int(n)})"
+            for y, n in sorted(keys)
+        )
+        meetings = await self._all(
+            "Vergadering",
+            {
+                "$filter": f"Verwijderd eq false and Soort eq 'Plenair' and ({match})",
+                "$select": "Id,Datum,Vergaderjaar,VergaderingNummer",
+            },
+        )
+        days = sorted({_day(m["Datum"]) for m in meetings})
+        spans = " or ".join(
+            f"(Datum ge {self._start(d)} and Datum lt "
+            f"{self._start(date.fromisoformat(d) + timedelta(days=1))})"
+            for d in days
+        )
+        activities = (
+            await self._all(
+                "Activiteit",
+                {
+                    "$filter": f"Verwijderd eq false and {any_of(PLENARY)} and ({spans})",
+                    "$select": "Id,Nummer,Onderwerp,Datum",
+                },
+            )
+            if days
+            else []
+        )
+        by_key = {(m["Vergaderjaar"], str(m["VergaderingNummer"])): m for m in meetings}
+        found = {}
+        for item in items:
+            meeting = by_key.get((item["year"], item["meeting"]))
+            if not meeting:
+                continue
+            debate = next(
+                (
+                    a
+                    for a in activities
+                    if _day(a["Datum"]) == _day(meeting["Datum"])
+                    and same_debate(item, a.get("Onderwerp") or "")
+                ),
+                None,
+            )
+            found[item["id"]] = (
+                f"{meeting['Id']}:{debate['Nummer']}" if debate else meeting["Id"],
+                debate["Id"] if debate else None,
+            )
+        return found
+
+    async def _item_speeches(self, item, debate, args, sources) -> list[dict]:
+        content = await self.http.get(item["xml"])
+        if content.status != 200:
+            raise SourceError(
+                f"HTTP {content.status}", url=content.url, status=content.status
+            )
+        turns = handelingen_turns(xml_root(content.content, content.url))
+        hits = matching(
+            turns, args.get("query"), args.get("party"), args.get("speaker")
+        )
+        if not hits:
+            return []
+        source = sources.add(
+            self._source(
+                title=item["title"],
+                url=f"{READER}/{item['id']}.html",
+                identifier=item["id"],
+                day=item["date"],
+                retrieved_at=content.retrieved_at,
+            )
+        )
+        report_id, debate_id = debate or (None, None)
+        place = {"Soort": "Plenair", "Datum": item["date"]}
+        return [
+            {
+                **self._speech(
+                    {**t, "title": item["title"]}, place, report_id, "final", source
+                ),
+                "debate_id": debate_id,
+                "activity": None,
+            }
+            for t in hits
+        ]
+
+    async def _speeches_in_report(self, args: dict[str, Any]) -> dict[str, Any]:
+        key, _, activity = args["report_id"].lower().partition(":")
+        if not GUID.match(key):
+            raise NotFound(f"There is no report {args['report_id']}.")
+        meeting, response = await self._odata(
+            f"Vergadering({key})",
+            {
+                "$select": "Id,Verwijderd,Soort,Titel,Datum,Vergaderjaar,VergaderingNummer",
+                "$expand": VERSLAGEN,
+            },
+        )
+        if meeting.get("Verwijderd") or not meeting.get("Verslag"):
+            raise NotFound(f"There is no report {args['report_id']}.")
+        sources = Sources()
+        found = await self._meeting_speeches(
+            meeting, args, sources, response, activity.upper() or None
+        )
+        limit, offset = args.get("limit", 10), args.get("offset", 0)
+        page = found[offset : offset + limit]
+        await self._debate_ids(page)
+        if not page:
+            sources.add(self._collection("Verslag", response))
+        day = _day(meeting["Datum"])
+        return {
+            "results": page,
+            "total": len(found),
+            "next_offset": offset + limit if len(found) > offset + limit else None,
+            "searched": {"date_from": day, "date_to": day},
+            "sources": sources,
+        }
+
     def _report_page(self, meeting: dict, activity: str) -> str | None:
         """A past plenary meeting has a report page; otherwise the debate's page."""
         plenary = meeting.get("Soort") == "Plenair"
@@ -978,7 +1421,7 @@ class Adapter:
             "Agendapunt/Activiteit/Datum desc,GewijzigdOp desc,Id",
             **{
                 "$select": "Id,BesluitSoort,BesluitTekst,StemmingsSoort,GewijzigdOp",
-                "$expand": f"{self._AGENDA},{self._ZAAK},"
+                "$expand": f"{self._AGENDA},{self._ZAAK_DEBATE},"
                 "Stemming($filter=Verwijderd eq false;"
                 "$select=Soort,FractieGrootte,ActorNaam,ActorFractie;"
                 "$expand=Fractie($select=Afkorting))",
@@ -986,6 +1429,7 @@ class Adapter:
         )
         papers = {r["Id"]: self._case_paper(r.get("Zaak") or []) for r in rows}
         published = await self._published_or_none(list(papers.values()))
+        debates = await self._debates(rows)
         sources = Sources()
         results = []
         for r in rows:
@@ -1002,6 +1446,7 @@ class Adapter:
                     "for": totals["for"],
                     "against": totals["against"],
                     "case": self._case(r.get("Zaak") or []),
+                    "debate": debates[r["Id"]],
                     "source": sources.add(
                         self._paper(kst, published)
                         if kst in published
@@ -1031,7 +1476,8 @@ class Adapter:
         r, response = await self._odata(
             f"Besluit({key})",
             {
-                "$expand": f"{self._AGENDA},{self._ZAAK},Stemming($filter=Verwijderd eq false;"
+                "$expand": f"{self._AGENDA},{self._ZAAK_DEBATE},"
+                "Stemming($filter=Verwijderd eq false;"
                 "$expand=Fractie($select=Afkorting))",
             },
         )
@@ -1041,6 +1487,7 @@ class Adapter:
         method, parties, members = self._positions(r)
         kst = self._case_paper(r.get("Zaak") or [])
         published = await self._published_or_none([kst])
+        debate = (await self._debates([r]))[r["Id"]]
         sources = Sources()
         main = sources.add(self._vote_record(r, day, response))
         if kst in published:
@@ -1052,6 +1499,7 @@ class Adapter:
             "outcome_text": r.get("BesluitTekst") or r.get("BesluitSoort") or "",
             "method": method,
             "case": self._case(r.get("Zaak") or []),
+            "debate": debate,
             "totals": vote_totals(method, parties, members),
             "parties": parties,
             "members": members,

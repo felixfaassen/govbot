@@ -30,8 +30,11 @@
         ],
         "properties": {
           "report_id": {
-            "type": "string",
-            "description": "Pass to get_report"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass to get_report; null when the source names no meeting"
           },
           "debate_id": {
             "type": [

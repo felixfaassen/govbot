@@ -152,7 +152,9 @@ def activity_turns(root: ET.Element) -> list[dict]:
             if el.tag in (VLOS + "woordvoerder", VLOS + "interrumpant") and (
                 turn := _turn(el, motions=True)
             ):
-                turns.append({**turn, "activity": _child_text(a, "parlisid"), "title": title})
+                turns.append(
+                    {**turn, "activity": _child_text(a, "parlisid"), "title": title}
+                )
     return turns
 
 
@@ -187,7 +189,9 @@ def handelingen_turns(root: ET.Element) -> list[dict]:
             for info in motion.findall("motie-info"):
                 motion.remove(info)
         items = [_lines("".join(al.itertext())) for al in tekst.iter("al")]
-        label = items[0] if items and items[0].endswith(":") and len(items[0]) < 120 else ""
+        label = (
+            items[0] if items and items[0].endswith(":") and len(items[0]) < 120 else ""
+        )
         if label:
             items = items[1:]
         if label.lower().startswith("de voorzitter"):
@@ -244,5 +248,7 @@ def matching(
             continue
         if not all(t in text for t in wanted):
             continue
-        found.append({**turn, "passage": passage(turn["text"], wanted[0] if wanted else "")})
+        found.append(
+            {**turn, "passage": passage(turn["text"], wanted[0] if wanted else "")}
+        )
     return found

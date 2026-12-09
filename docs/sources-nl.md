@@ -110,6 +110,61 @@ query=… AND dt.type=Kamerstuk AND dt.creator="Eerste Kamer der Staten-Generaal
 Stable public link: `https://zoek.officielebekendmakingen.nl/<identifier>.html`, confirmed with
 200 for `kst-36200-VII-45`, `kst-36200-136` and `h-ek-20162017-12-8`.
 
+## What was said in debates: reports and Handelingen
+
+Two sources hold the words spoken in the House, and `search_speeches` uses both.
+
+**Uncorrected report (Tweede Kamer).** `GET /OData/v4/2.0/Verslag(<guid>)/resource` gives the
+report as XML (VLOS): per turn the speaker (`spreker` with `fractie`, `verslagnaam`, `functie`), the
+text, and the motions submitted in it (`draadboekfragment soort="Motie indiening"`, with
+`constaterende dat` and `overwegende dat`). Each activity carries its `Activiteit` Nummer as
+`parlisid`. A plenary day is about 1.5 MB and comes back in 0.5 s. There is no full-text search on
+it, so the server reads the reports itself. Freshness, measured on 2026-12-09 for the plenary
+meetings 7 to 34 (2026-09-29 to 2026-12-08): the first draft (`Tussenpublicatie`) is there 2 to 5
+hours after a meeting starts; the final report (`Eindpublicatie`) follows 52 to 61 days later.
+Committee meetings had drafts only.
+
+**Handelingen (officiële bekendmakingen).** The final text, one record per agenda item, searchable
+in full text in the SRU above:
+
+```text
+query=c.product-area==officielepublicaties AND w.publicatienaam==Handelingen
+  AND dt.creator="Tweede Kamer der Staten-Generaal" AND dt.date>=2026-10-01
+  AND dt.date<=2026-10-10 AND "Oekraïense ontheemden"
+→ h-tk-20262027-11-14 "Opvang Oekraïne", datumVergadering 2026-10-07, vergaderjaar 2026-2027,
+  publicatienummer 11 (the meeting number), handelingenitemnummer 14
+```
+
+`dt.type=Handelingen` also matches the "Aanhangsel van de Handelingen" (answers to written
+questions); `w.publicatienaam==Handelingen` leaves those out. The record gives no passage, only the
+XML url (about 60 KB per item): `<spreekbeurt>` with `<spreker>` (`voornaam`, `achternaam` such as
+"Asten van", `politiek`) and `<tekst>`, motions included as `<motie>`. Filters: `dt.date` (the
+meeting day), `w.vergaderjaar`, `w.publicatienummer`; a speaker can only be searched as a word of
+the text. The Handelingen appear on the same day as the final report in OData, 52 to 61 days after
+the meeting: on 2026-12-09 the newest was the meeting of 2026-10-07. Committee debates are not in
+the Handelingen. Readers' link: `zoek.officielebekendmakingen.nl/h-tk-20262027-11-14.html`.
+
+A Handelingen item's meeting is the plenary `Vergadering` with the same `Vergaderjaar` and
+`VergaderingNummer`. Its debate is found by subject: the item "Opvang Oekraïne" is the
+`Activiteit` "Tweeminutendebat Opvang Oekraïne (CD 2/7)" of that day.
+
+So `search_speeches` reads the uncorrected reports for the last eight weeks (every committee
+meeting, and plenary meetings until their final report), and the Handelingen for older plenary
+meetings. Committee debates older than eight weeks are not searched; `search_debates` and
+`get_report` still give them.
+
+**From a vote to the debate.** A motion's `Zaak` has a decision on the agenda item "Moties
+ingediend tijdens het debat" of the debate where it was submitted:
+
+```text
+/Zaak?$filter=Nummer eq '2026Z26127'&$expand=Besluit($expand=Agendapunt($expand=Activiteit))
+→ Besluit "Stemmen - aangehouden" on Activiteit 2026A08674 "Water (vervolg wetgevingsoverleg …)",
+  Wetgevingsoverleg, 2026-11-24; the other decisions sit on "Stemmingen" activities
+```
+
+`Zaak.Activiteit` was empty for the motions checked. The motion's text is in its paper (`kst-…`)
+and in the report of that debate.
+
 ## Senate
 
 No open-data API was found on `eerstekamer.nl` (`/open_data` and `opendata.eerstekamer.nl` do not

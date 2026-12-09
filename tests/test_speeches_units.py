@@ -96,11 +96,28 @@ def test_passage_centres_on_the_term():
 
 def test_matching_filters_on_terms_party_and_speaker():
     turns = [
-        {"speaker": "Ingrid Michon-Derkzen", "party": "VVD", "role": "chair", "text": "Stikstof"},
-        {"speaker": "Ulysse Ellian", "party": "VVD", "role": None, "text": "Over stikstof en natuur"},
-        {"speaker": "Henk Vermeer", "party": "BBB", "role": None, "text": "Stikstof, boeren"},
+        {
+            "speaker": "Ingrid Michon-Derkzen",
+            "party": "VVD",
+            "role": "chair",
+            "text": "Stikstof",
+        },
+        {
+            "speaker": "Ulysse Ellian",
+            "party": "VVD",
+            "role": None,
+            "text": "Over stikstof en natuur",
+        },
+        {
+            "speaker": "Henk Vermeer",
+            "party": "BBB",
+            "role": None,
+            "text": "Stikstof, boeren",
+        },
     ]
-    assert [t["speaker"] for t in matching(turns, "stikstof", party="vvd")] == ["Ulysse Ellian"]
+    assert [t["speaker"] for t in matching(turns, "stikstof", party="vvd")] == [
+        "Ulysse Ellian"
+    ]
     assert [t["speaker"] for t in matching(turns, '"stikstof en"')] == ["Ulysse Ellian"]
     assert [t["speaker"] for t in matching(turns, None, speaker="michon")] == [
         "Ingrid Michon-Derkzen"
