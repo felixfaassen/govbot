@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "results",
+    "total",
+    "next_offset",
+    "sources"
+  ],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision_id",
+          "date",
+          "outcome",
+          "outcome_text",
+          "case",
+          "vote_id",
+          "source"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string"
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "outcome": {
+            "$ref": "#/$defs/outcome"
+          },
+          "outcome_text": {
+            "type": "string",
+            "description": "Decision as the source words it"
+          },
+          "case": {
+            "$ref": "#/$defs/case"
+          },
+          "vote_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass to get_vote when the decision was voted on"
+          },
+          "source": {
+            "$ref": "#/$defs/source_ref"
+          }
+        }
+      }
+    },
+    "total": {
+      "$ref": "#/$defs/total"
+    },
+    "next_offset": {
+      "$ref": "#/$defs/next_offset"
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "identifier",
+        "date",
+        "retrieved_at",
+        "licence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title a reader recognises, in the source language"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organisation that publishes the source"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Page a person can open in a browser"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the document or the version"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server fetched the data, UTC"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Licence of the data, such as CC0 1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "source_ref": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index into sources"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "total": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "next_offset": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "document_type": {
+      "enum": [
+        "bill",
+        "amendment",
+        "motion",
+        "letter",
+        "written_questions",
+        "answers",
+        "report",
+        "other"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "adopted",
+        "rejected",
+        "withdrawn",
+        "postponed",
+        "other"
+      ]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "number",
+        "title",
+        "type"
+      ],
+      "properties": {
+        "case_id": {
+          "type": "string"
+        },
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Number used by the chamber, such as 2026Z26415"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/document_type"
+        }
+      }
+    }
+  }
+}

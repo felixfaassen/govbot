@@ -1,0 +1,177 @@
+"""Contract tests for the parliament server, rules 1 to 7 of "Contract tests" in
+docs/architecture.md."""
+
+import asyncio
+import json
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+from conftest import MADE_UP_ID, Unavailable, examples
+from mcp.client import Client
+from test_laws import NO_HITS, call, check_error, check_sources, dig
+
+from govbot.core import config as country_config
+
+DOC = "docs/architecture.md"
+SCHEMAS = Path(__file__).resolve().parents[2] / "schemas"
+SERVER = "parliament"
+
+
+def where(rule: int, section: str, tool: str, args: dict) -> str:
+    return (
+        f"Rule {rule} ({DOC}, {section}), server {SERVER}, tool {tool}, "
+        f"args {json.dumps(args)}"
+    )
+
+
+def tools() -> set[str]:
+    return {p.name.split(".")[1] for p in SCHEMAS.glob(f"{SERVER}.*.input.json")}
+
+
+def check_totals(data: dict, label: str) -> None:
+    if data["method"] == "by_member":
+        counted = {p: 0 for p in data["totals"]}
+        for m in data["members"]:
+            counted[m["position"]] += 1
+    else:
+        counted = {p: 0 for p in data["totals"]}
+        for p in data["parties"]:
+            counted[p["position"]] += p["seats"]
+    assert data["totals"] == counted, (
+        f"{label}: totals {data['totals']} differ from {counted} counted from the positions"
+    )
+
+
+def test_rule1_tools(pack, parliament_server):
+    server, _ = parliament_server(pack)
+
+    async def listing():
+        async with Client(server.server) as client:
+            return (await client.list_tools()).tools
+
+    listed = {t.name: t for t in asyncio.run(listing())}
+    assert set(listed) == tools(), (
+        f"Rule 1 ({DOC}, Contract tests), server {SERVER}: tools {sorted(listed)}, "
+        f"expected {sorted(tools())} from schemas/"
+    )
+    for name, tool in listed.items():
+        for direction, advertised in (
+            ("input", tool.input_schema),
+            ("output", tool.output_schema),
+        ):
+            path = SCHEMAS / f"{SERVER}.{name}.{direction}.json"
+            assert advertised == json.loads(path.read_text()), (
+                f"Rule 1 ({DOC}, Server conventions), server {SERVER}, tool {name}: "
+                f"advertised {direction} schema differs from schemas/{path.name}"
+            )
+
+
+def test_rule2_3_4_7_examples(
+    pack, parliament_example, parliament_server, frozen_today
+):
+    server, fixtures = parliament_server(pack)
+    example = parliament_example
+    tool, args = example["tool"], example.get("args", {})
+    result = call(server, tool, args)
+    label = where(2, "Contract tests", tool, args)
+    assert not fixtures.misses, (
+        f"{label}: no fixtures for {fixtures.misses}; run with --record"
+    )
+    assert not result.is_error, f"{label}: {result.content[0].text}"
+    data = result.structured_content
+    for key, value in example.get("expect", {}).items():
+        assert dig(data, key) == value, (
+            f"{label}: {key} is {dig(data, key)!r}, expected {value!r}"
+        )
+    for key, value in example.get("expect_in_results", {}).items():
+        found = [dig(r, key) for r in data["results"]]
+        assert value in found, f"{label}: no result with {key} {value!r}; got {found}"
+    check_sources(data, where(3, "Sources", tool, args))
+    if tool == "get_vote":
+        check_totals(data, where(7, "Contract tests", tool, args))
+    if frozen_today == "offline":
+        return
+    patterns = country_config.load(pack.name).pattern_only
+    for source in data["sources"]:
+        url, host = source["url"], urlsplit(source["url"]).hostname
+        label = where(4, "Contract tests", tool, args) + f", url {url}"
+        if host in patterns:
+            assert re.match(patterns[host], url), (
+                f"{label}: does not match {patterns[host]}"
+            )
+        else:
+            response = httpx.get(url, follow_redirects=True, timeout=30)
+            assert response.status_code == 200, (
+                f"{label}: answered {response.status_code}"
+            )
+
+
+def _get_examples(pack):
+    seen = {}
+    for e in examples(pack, SERVER):
+        if e["tool"].startswith("get_") and e["tool"] not in seen:
+            seen[e["tool"]] = e.get("args", {})
+    return seen
+
+
+def test_rule5_not_found(pack, parliament_server):
+    server, _ = parliament_server(pack)
+    for tool, args in _get_examples(pack).items():
+        args = {k: MADE_UP_ID if k.endswith("_id") else v for k, v in args.items()}
+        check_error(
+            call(server, tool, args), tool, "not_found", where(5, "Errors", tool, args)
+        )
+
+
+def test_rule5_invalid_input(pack, parliament_server):
+    server, _ = parliament_server(pack)
+    for tool in tools():
+        args = {"govbot_unknown_argument": 1}
+        check_error(
+            call(server, tool, args),
+            tool,
+            "invalid_input",
+            where(5, "Errors", tool, args),
+        )
+    args = {"chamber": "govbot-unknown-chamber"}
+    check_error(
+        call(server, "list_parties", args),
+        "list_parties",
+        "invalid_input",
+        where(5, "Errors", "list_parties", args),
+    )
+
+
+def test_rule5_source_unavailable(pack, parliament_server):
+    server, _ = parliament_server(pack, transport=Unavailable())
+    for tool, args in _get_examples(pack).items():
+        check_error(
+            call(server, tool, args),
+            tool,
+            "source_unavailable",
+            where(5, "Errors", tool, args),
+        )
+
+
+def test_rule6_empty_search(pack, parliament_server):
+    for tool in sorted(t for t in tools() if t.startswith("search_")):
+        server, fixtures = parliament_server(pack)  # one per event loop
+        args = {"query": NO_HITS}
+        label = where(6, "Contract tests", tool, args)
+        result = call(server, tool, args)
+        assert not fixtures.misses, f"{label}: no fixtures for {fixtures.misses}"
+        assert not result.is_error, f"{label}: {result.content[0].text}"
+        assert result.structured_content["results"] == [], (
+            f"{label}: expected no results"
+        )
+        check_sources(result.structured_content, label)
+
+
+def test_examples_cover_every_tool(pack):
+    found = examples(pack, SERVER)
+    assert len(found) >= 10 and tools() <= {e["tool"] for e in found}, (
+        f"Rule 2 ({DOC}, Contract tests): countries/{pack.name}/examples.yaml needs ten or "
+        f"more {SERVER} examples with at least one per tool {sorted(tools())}"
+    )

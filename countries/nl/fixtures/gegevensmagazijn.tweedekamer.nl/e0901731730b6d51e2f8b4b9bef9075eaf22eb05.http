@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Verslag(Id,Soort,Verwijderd)/$entity","Id":"10152911-7a6b-461f-b82b-5c2acf9d6173","Soort":"Tussenpublicatie","Verwijderd":false}

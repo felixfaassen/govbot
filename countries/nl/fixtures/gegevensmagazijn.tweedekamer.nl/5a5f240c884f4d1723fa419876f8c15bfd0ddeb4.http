@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Activiteit(Id,Soort,Nummer,Onderwerp,Datum,Voortouwnaam)","value":[{"Id":"d57c0d39-b2cd-4625-beaf-2c18f4be93ae","Soort":"Plenair debat (wetgeving)","Nummer":"2026A08376","Onderwerp":"Pakket Belastingplan 2027 (3e termijn)","Datum":"2026-11-12T10:16:00+01:00","Voortouwnaam":"TK"}]}

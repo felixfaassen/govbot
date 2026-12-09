@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_id",
+    "title",
+    "date",
+    "status",
+    "turns",
+    "page",
+    "pages",
+    "source",
+    "sources"
+  ],
+  "properties": {
+    "report_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "date": {
+      "$ref": "#/$defs/date"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "final"
+      ]
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "speaker",
+          "party",
+          "role",
+          "text"
+        ],
+        "properties": {
+          "speaker": {
+            "type": "string"
+          },
+          "party": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as chair or minister"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pages": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source": {
+      "$ref": "#/$defs/source_ref"
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "identifier",
+        "date",
+        "retrieved_at",
+        "licence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title a reader recognises, in the source language"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organisation that publishes the source"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Page a person can open in a browser"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the document or the version"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server fetched the data, UTC"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Licence of the data, such as CC0 1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "source_ref": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index into sources"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    }
+  }
+}

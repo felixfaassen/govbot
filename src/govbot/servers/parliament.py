@@ -1,0 +1,82 @@
+"""The parliament MCP server (govbot-parliament)."""
+
+import argparse
+from typing import Any
+
+import httpx
+
+from govbot.core import config as country_config
+from govbot.core.errors import InvalidInput
+from govbot.core.http import SourceClient
+from govbot.core.server import ToolServer
+
+DESCRIPTIONS = {
+    "search_documents": (
+        "Search parliamentary documents (bills, amendments, motions, letters, written questions "
+        "and answers, reports) by words in their title and subject, or by dossier number."
+    ),
+    "get_document": (
+        "One parliamentary document with its submitters, the case it belongs to and, when "
+        "published, its text in pages."
+    ),
+    "search_debates": "Search debates (plenary and committee meetings) by words in their subject.",
+    "get_report": "The report (verbatim record) of a debate, as speaker turns, in pages.",
+    "search_decisions": (
+        "Search decisions the chamber took on a case: adopted, rejected, withdrawn, postponed "
+        "and others."
+    ),
+    "search_votes": (
+        "Search votes, optionally only those in which a given party voted a given way."
+    ),
+    "get_vote": (
+        "One vote with the position of every party and, for a roll call, every member, with "
+        "totals counted from those positions."
+    ),
+    "list_parties": "The parties (parliamentary groups) seated on a date, with their seats.",
+}
+
+
+def make_adapter(code: str, transport: httpx.AsyncBaseTransport | None = None):
+    config = country_config.load(code)
+    http = SourceClient(config.cache_ttl("parliament"), transport=transport)
+    return config.adapter_class("parliament")(config, http)
+
+
+def make_server(adapter) -> ToolServer:
+    chambers = [c["code"] for c in adapter.config.section("parliament")["chambers"]]
+
+    def checked(handler):
+        async def call(args: dict[str, Any]) -> dict[str, Any]:
+            if "chamber" in args and args["chamber"] not in chambers:
+                raise InvalidInput(
+                    f"Unknown chamber {args['chamber']!r}; use one of {', '.join(chambers)}."
+                )
+            return await handler(args)
+
+        return call
+
+    return ToolServer(
+        "parliament",
+        {
+            tool: (text, checked(getattr(adapter, tool)))
+            for tool, text in DESCRIPTIONS.items()
+        },
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="govbot-parliament", description=__doc__)
+    parser.add_argument("--country", required=True, help="country pack, such as nl")
+    parser.add_argument(
+        "--http", action="store_true", help="serve streamable HTTP at /mcp"
+    )
+    parser.add_argument("--port", type=int, default=8002)
+    parser.add_argument(
+        "--host", default="127.0.0.1", help="address to bind with --http"
+    )
+    args = parser.parse_args()
+    server = make_server(make_adapter(args.country))
+    if args.http:
+        server.run_http(args.host, args.port)
+    else:
+        server.run_stdio()

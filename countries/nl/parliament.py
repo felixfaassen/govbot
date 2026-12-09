@@ -1,0 +1,933 @@
+"""ParliamentAdapter for the Netherlands: Tweede Kamer open data (OData and SyncFeed) and the
+officiële bekendmakingen SRU for the text of published papers.
+
+Endpoints as verified in docs/sources-nl.md; the value mappings are under "nl mapping" in
+docs/architecture.md.
+"""
+
+import json
+import re
+import xml.etree.ElementTree as ET
+from collections.abc import AsyncIterator
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from countries.nl.parliament_xml import (
+    paginate,
+    paper_text,
+    report,
+    text_pages,
+    xml_root,
+)
+from govbot.core.adapters import Change
+from govbot.core.config import CountryConfig
+from govbot.core.errors import InvalidInput, NotFound, SourceError
+from govbot.core.http import Response, SourceClient
+from govbot.core.sources import Sources, make_source
+
+ODATA = "https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0"
+FEED = "https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed"
+SRU = "https://repository.overheid.nl/sru"
+READER = "https://zoek.officielebekendmakingen.nl"
+GUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+ATOM = "{http://www.w3.org/2005/Atom}"
+TKDATA = "{http://www.tweedekamer.nl/xsd/tkData/v1-0}"
+GZD = "{http://standaarden.overheid.nl/sru}"
+DCTERMS = "{http://purl.org/dc/terms/}"
+
+# (start of Soort, document_type); the first match wins. Covers Document and Zaak.
+DOCUMENT_TYPES = [
+    ("Wetsvoorstel", "bill"),
+    ("Voorstel van wet", "bill"),
+    ("Wetgeving", "bill"),
+    ("Amendement", "amendment"),
+    ("Motie", "motion"),
+    ("Brief regering", "letter"),
+    ("Brief Kamer", "letter"),
+    ("Brief commissie", "letter"),
+    ("Schriftelijke vragen", "written_questions"),
+    ("Antwoord schriftelijke vragen", "answers"),
+    ("Verslag", "report"),
+]
+POSITIONS = {"Voor": "for", "Tegen": "against", "Niet deelgenomen": "not_participating"}
+METHODS = {"Met handopsteken": "by_party", "Hoofdelijk": "by_member"}
+PLENARY = ["Plenair debat", "Vragenuur"]  # starts of Activiteit.Soort
+COMMITTEE = ["Commissiedebat", "Wetgevingsoverleg", "Notaoverleg"]
+FEED_KINDS = {
+    "Document": "document",
+    "Besluit": "decision",
+    "Stemming": "vote",
+    "Activiteit": "debate",
+}
+FEED_END = 2**31 - 1  # largest skiptoken the SyncFeed accepts
+
+
+def document_type(soort: str | None) -> str:
+    return next(
+        (t for start, t in DOCUMENT_TYPES if (soort or "").startswith(start)), "other"
+    )
+
+
+def outcome(besluit_soort: str | None) -> str:
+    text = (besluit_soort or "").lower()
+    if text == "stemmen - aangenomen":
+        return "adopted"
+    if text == "stemmen - verworpen":
+        return "rejected"
+    if "ingetrokken" in text:
+        return "withdrawn"
+    if "aangehouden" in text or "uitgesteld" in text:
+        return "postponed"
+    return "other"
+
+
+def vote_totals(
+    method: str, parties: list[dict], members: list[dict]
+) -> dict[str, int]:
+    """Totals counted from the positions: seats per party, or one per member."""
+    totals = dict.fromkeys(POSITIONS.values(), 0)
+    if method == "by_member":
+        for m in members:
+            totals[m["position"]] += 1
+    else:
+        for p in parties:
+            totals[p["position"]] += p["seats"]
+    return totals
+
+
+def quote(text: str) -> str:
+    return "'" + text.replace("'", "''") + "'"
+
+
+def words(query: str | None) -> list[str]:
+    return (query or "").replace('"', " ").split()
+
+
+def any_of(starts: list[str], field: str = "Soort") -> str:
+    return "(" + " or ".join(f"startswith({field},{quote(s)})" for s in starts) + ")"
+
+
+def dossier_label(dossier: dict | None) -> str | None:
+    if not dossier or dossier.get("Nummer") is None:
+        return None
+    extra = dossier.get("Toevoeging")
+    return f"{dossier['Nummer']}-{extra}" if extra else str(dossier["Nummer"])
+
+
+def paper_id(document: dict) -> str | None:
+    """The kst-id of a parliamentary paper (Kamerstuk), from its dossier and number."""
+    dossiers = document.get("Kamerstukdossier") or []
+    label = dossier_label(dossiers[0] if dossiers else None)
+    number = document.get("Volgnummer")
+    if not label or number is None or document.get("Soort") == "Bijlage":
+        return None
+    return f"kst-{label}-{number}"
+
+
+def _party(stemming: dict) -> str | None:
+    """The abbreviation as list_parties gives it; ActorFractie can differ ("Keijzer")."""
+    return (stemming.get("Fractie") or {}).get("Afkorting") or stemming.get(
+        "ActorFractie"
+    )
+
+
+def _day(value: str | None) -> str | None:
+    return value[:10] if value else None
+
+
+class Adapter:
+    def __init__(self, config: CountryConfig, http: SourceClient):
+        self.config = config
+        self.http = http
+        section = config.section("parliament")
+        self.publisher = section["publisher"]
+        self.licence = section["licence"]
+
+    # requests
+
+    def _start(self, day: str | date) -> str:
+        """Midnight of a day in the country's time zone, as an OData literal."""
+        day = date.fromisoformat(day) if isinstance(day, str) else day
+        return datetime.combine(day, time(), self.config.tz).isoformat()
+
+    def _dates(self, field: str, args: dict[str, Any]) -> list[str]:
+        found = []
+        if args.get("date_from"):
+            found.append(f"{field} ge {self._start(args['date_from'])}")
+        if args.get("date_to"):
+            end = date.fromisoformat(args["date_to"]) + timedelta(days=1)
+            found.append(f"{field} lt {self._start(end)}")
+        return found
+
+    async def _odata(self, path: str, params: dict[str, str] | None = None):
+        response = await self.http.get(f"{ODATA}/{path}", params)
+        if response.status == 404:
+            raise NotFound(f"{path} does not exist.", url=response.url, status=404)
+        if response.status != 200:
+            raise SourceError(
+                f"HTTP {response.status}", url=response.url, status=response.status
+            )
+        try:
+            return json.loads(response.content), response
+        except ValueError as e:
+            raise SourceError(f"unreadable JSON: {e}", url=response.url) from e
+
+    async def _search(
+        self,
+        entity: str,
+        filters: list[str],
+        args: dict[str, Any],
+        orderby: str,
+        **detail: str,
+    ) -> tuple[list[dict], bool, Response]:
+        """One page of rows, and whether more follow. A contains() search is slow at the
+        source, so it selects ids only and a second request by id fetches the rows with
+        detail ($select, $expand). $count is slower still: total stays null and one extra
+        row tells whether a next page exists."""
+        limit, offset = args.get("limit", 10), args.get("offset", 0)
+        data, response = await self._odata(
+            entity,
+            {
+                "$filter": " and ".join(["Verwijderd eq false", *filters]),
+                "$top": str(limit + 1),
+                "$skip": str(offset),
+                "$orderby": orderby,
+                "$select": "Id",
+            },
+        )
+        ids = [r["Id"] for r in data["value"][:limit]]
+        rows = {}
+        if ids:
+            match = f"Id in ({','.join(ids)})"  # an or-chain exceeds the 100-node limit
+            rows = {
+                r["Id"]: r
+                for r in await self._all(entity, {"$filter": match, **detail})
+            }
+        found = [rows[i] for i in ids if i in rows]
+        return found, len(data["value"]) > limit, response
+
+    async def _all(self, entity: str, params: dict[str, str]) -> list[dict]:
+        data, _ = await self._odata(entity, params)
+        rows = data["value"]
+        while data.get("@odata.nextLink"):  # the source returns at most 250 per page
+            response = await self.http.get(data["@odata.nextLink"])
+            data = json.loads(response.content)
+            rows += data["value"]
+        return rows
+
+    async def _published(self, ids: list[str]) -> dict[str, dict[str, str]]:
+        """Of these kst-ids, those published on officiële bekendmakingen, with the url of
+        their XML and their date."""
+        ids = sorted(set(filter(None, ids)))
+        if not ids:
+            return {}
+        query = " OR ".join(f"dt.identifier=={i}" for i in ids)
+        response = await self.http.get(
+            SRU,
+            {
+                "query": f"c.product-area==officielepublicaties AND ({query})",
+                "maximumRecords": str(len(ids)),
+            },
+        )
+        if response.status != 200:
+            raise SourceError(
+                f"HTTP {response.status}", url=response.url, status=response.status
+            )
+        found = {}
+        for record in xml_root(response.content, response.url).iter(f"{GZD}gzd"):
+            identifier = record.findtext(f".//{DCTERMS}identifier")
+            if identifier in ids:
+                found[identifier] = {
+                    "xml": record.findtext(f".//{GZD}url") or "",
+                    "date": record.findtext(f".//{DCTERMS}date") or "",
+                    "title": record.findtext(f".//{DCTERMS}title") or identifier,
+                    "retrieved_at": response.retrieved_at,
+                }
+        return found
+
+    # sources
+
+    def _source(self, *, title, url, identifier, day, retrieved_at) -> dict[str, Any]:
+        return make_source(
+            title=title or identifier,
+            publisher=self.publisher,
+            url=url,
+            identifier=identifier,
+            date=day or self.config.today(),
+            retrieved_at=retrieved_at,
+            licence=self.licence,
+        )
+
+    def _record(self, entity: str, key: str, title, day, response, query: str = ""):
+        return self._source(
+            title=title,
+            url=f"{ODATA}/{entity}({key}){query}",
+            identifier=f"{entity}({key})",
+            day=day,
+            retrieved_at=response.retrieved_at,
+        )
+
+    def _paper(self, kst: str, published: dict) -> dict[str, Any]:
+        paper = published[kst]
+        return self._source(
+            title=paper["title"],
+            url=f"{READER}/{kst}.html",
+            identifier=kst,
+            day=paper["date"] or None,
+            retrieved_at=paper["retrieved_at"],
+        )
+
+    def _collection(self, entity: str, response: Response) -> dict[str, Any]:
+        return self._source(
+            title=f"Tweede Kamer open data: {entity}",
+            url=response.url,
+            identifier=entity,
+            day=None,
+            retrieved_at=response.retrieved_at,
+        )
+
+    def _page(self, results, more, args, sources, entity, response):
+        if not results:
+            sources.add(self._collection(entity, response))
+        return {
+            "results": results,
+            "total": None,
+            "next_offset": args.get("offset", 0) + len(results) if more else None,
+            "sources": sources,
+        }
+
+    # cases and votes
+
+    def _case(self, zaken: list[dict]) -> dict[str, Any]:
+        zaak = zaken[0] if zaken else {}
+        return {
+            "case_id": zaak.get("Id", ""),
+            "number": zaak.get("Nummer"),
+            "title": zaak.get("Onderwerp")
+            or zaak.get("Titel")
+            or zaak.get("Nummer")
+            or "",
+            "type": document_type(zaak.get("Soort")),
+        }
+
+    @staticmethod
+    def _case_paper(zaken: list[dict]) -> str | None:
+        """The kst-id of the motion, amendment or bill a decision was on: its latest version."""
+        documents = [d for z in zaken for d in z.get("Document") or []]
+        documents.sort(key=lambda d: (d.get("Datum") or "", d.get("Volgnummer") or 0))
+        ids = [paper_id(d) for d in documents]
+        return next((i for i in reversed(ids) if i), None)
+
+    _ZAAK = (
+        "Zaak($select=Id,Nummer,Soort,Titel,Onderwerp;$expand=Document("
+        "$filter=Verwijderd eq false and "
+        + any_of(["Motie", "Amendement", "Voorstel van wet"])
+        + ";$select=Id,Soort,Volgnummer,Datum;$expand=Kamerstukdossier($select=Nummer,Toevoeging)))"
+    )
+    _AGENDA = "Agendapunt($select=Id;$expand=Activiteit($select=Datum))"
+
+    def _decision_filters(self, args: dict[str, Any]) -> list[str]:
+        filters = ["Status eq 'Besluit'", "BesluitSoort ne null"]
+        for word in words(args.get("query")):
+            filters.append(
+                f"Zaak/any(z:contains(z/Titel,{quote(word)}) or contains(z/Onderwerp,{quote(word)}))"
+            )
+        if args.get("case_number"):
+            filters.append(f"Zaak/any(z:z/Nummer eq {quote(args['case_number'])})")
+        wanted = args.get("outcome")
+        if wanted:
+            adopted, rejected = (
+                "BesluitSoort eq 'Stemmen - aangenomen'",
+                "BesluitSoort eq 'Stemmen - verworpen'",
+            )
+            withdrawn = "contains(BesluitSoort,'ingetrokken')"
+            postponed = "(contains(BesluitSoort,'aangehouden') or contains(BesluitSoort,'uitgesteld'))"
+            filters.append(
+                {
+                    "adopted": adopted,
+                    "rejected": rejected,
+                    "withdrawn": withdrawn,
+                    "postponed": postponed,
+                    "other": f"not ({adopted} or {rejected} or {withdrawn} or {postponed})",
+                }[wanted]
+            )
+        return filters + self._dates("Agendapunt/Activiteit/Datum", args)
+
+    @staticmethod
+    def _decision_date(besluit: dict) -> str:
+        activity = (besluit.get("Agendapunt") or {}).get("Activiteit") or {}
+        return _day(activity.get("Datum")) or _day(besluit["GewijzigdOp"])
+
+    @staticmethod
+    def _positions(besluit: dict) -> tuple[str, list[dict], list[dict]]:
+        method = METHODS.get(besluit.get("StemmingsSoort"), "by_party")
+        rows = [s for s in besluit.get("Stemming") or [] if s.get("Soort") in POSITIONS]
+        if method == "by_party":
+            parties = [
+                {
+                    "party": _party(s) or s.get("ActorNaam") or "",
+                    "seats": s.get("FractieGrootte") or 0,
+                    "position": POSITIONS[s["Soort"]],
+                }
+                for s in rows
+            ]
+            return method, parties, []
+        members = [
+            {
+                "name": s.get("ActorNaam") or "",
+                "party": _party(s) or "",
+                "position": POSITIONS[s["Soort"]],
+            }
+            for s in rows
+        ]
+        grouped: dict[str, list[str]] = {}
+        for m in members:
+            grouped.setdefault(m["party"], []).append(m["position"])
+        parties = [
+            {
+                "party": party,
+                "seats": len(positions),
+                "position": positions[0] if len(set(positions)) == 1 else "split",
+            }
+            for party, positions in grouped.items()
+        ]
+        return method, parties, members
+
+    async def _party_ids(self, party: str) -> list[str]:
+        if GUID.match(party.lower()):
+            match = f"Id eq {party.lower()}"
+        else:
+            match = f"tolower(Afkorting) eq {quote(party.lower())}"
+        rows = await self._all(
+            "Fractie", {"$filter": f"Verwijderd eq false and {match}", "$select": "Id"}
+        )
+        if not rows:
+            raise InvalidInput(
+                f"The party {party!r} is unknown; use a party_id or abbreviation from list_parties."
+            )
+        return [r["Id"] for r in rows]
+
+    # tools
+
+    async def search_documents(self, args: dict[str, Any]) -> dict[str, Any]:
+        filters = [
+            f"(contains(Titel,{quote(w)}) or contains(Onderwerp,{quote(w)}))"
+            for w in words(args.get("query"))
+        ]
+        if args.get("dossier"):
+            number, _, extra = args["dossier"].replace(" ", "").partition("-")
+            if not number.isdigit():
+                raise InvalidInput("A dossier is a number such as 36200 or 36200-VII.")
+            match = f"k/Nummer eq {int(number)}"
+            if extra:
+                match += f" and k/Toevoeging eq {quote(extra)}"
+            filters.append(f"Kamerstukdossier/any(k:{match})")
+        if args.get("type"):
+            wanted = args["type"]
+            starts = [s for s, t in DOCUMENT_TYPES if t == wanted]
+            if wanted == "other":
+                filters.append("not " + any_of([s for s, _ in DOCUMENT_TYPES]))
+            else:
+                filters.append(any_of(starts))
+        filters += self._dates("Datum", args)
+        rows, more, response = await self._search(
+            "Document",
+            filters,
+            args,
+            "Datum desc,Volgnummer desc",
+            **{
+                "$select": "Id,Soort,Titel,Onderwerp,Datum,Volgnummer",
+                "$expand": "Kamerstukdossier($select=Nummer,Toevoeging)",
+            },
+        )
+        published = await self._published([paper_id(r) for r in rows])
+        sources = Sources()
+        results = []
+        for r in rows:
+            kst = paper_id(r)
+            title = r.get("Onderwerp") or r.get("Titel") or r["Id"]
+            source = (
+                self._paper(kst, published)
+                if kst in published
+                else self._record(
+                    "Document", r["Id"], title, _day(r["Datum"]), response
+                )
+            )
+            dossiers = r.get("Kamerstukdossier") or []
+            results.append(
+                {
+                    "document_id": r["Id"],
+                    "title": title,
+                    "type": document_type(r.get("Soort")),
+                    "date": _day(r["Datum"]),
+                    "dossier": dossier_label(dossiers[0] if dossiers else None),
+                    "number": str(r["Volgnummer"])
+                    if dossiers and r.get("Volgnummer") is not None
+                    else None,
+                    "source": sources.add(source),
+                }
+            )
+        return self._page(results, more, args, sources, "Document", response)
+
+    async def get_document(self, args: dict[str, Any]) -> dict[str, Any]:
+        key = args["document_id"].lower()
+        if not GUID.match(key):
+            raise NotFound(f"There is no document {args['document_id']}.")
+        r, response = await self._odata(
+            f"Document({key})",
+            {
+                "$expand": "DocumentActor($filter=Verwijderd eq false),"
+                "Kamerstukdossier($select=Nummer,Toevoeging),"
+                "Zaak($filter=Verwijderd eq false;$select=Id,Nummer,Soort,Titel,Onderwerp)"
+            },
+        )
+        if r.get("Verwijderd"):
+            raise NotFound(f"There is no document {args['document_id']}.")
+        kst = paper_id(r)
+        published = await self._published([kst])
+        title = r.get("Onderwerp") or r.get("Titel") or key
+        pages: list[str] = []
+        if kst in published:
+            paper = await self.http.get(published[kst]["xml"])
+            if paper.status == 200:
+                pages = text_pages(paper_text(xml_root(paper.content, paper.url)))
+        page = args.get("page", 1)
+        if page > max(1, len(pages)):
+            raise InvalidInput(
+                f"Page {page} is beyond the {len(pages)} pages of this document."
+            )
+        sources = Sources()
+        main = sources.add(
+            self._paper(kst, published)
+            if kst in published
+            else self._record("Document", key, title, _day(r["Datum"]), response)
+        )
+        dossiers = r.get("Kamerstukdossier") or []
+        zaken = r.get("Zaak") or []
+        return {
+            "document_id": r["Id"],
+            "title": title,
+            "type": document_type(r.get("Soort")),
+            "date": _day(r["Datum"]),
+            "dossier": dossier_label(dossiers[0] if dossiers else None),
+            "number": str(r["Volgnummer"])
+            if dossiers and r.get("Volgnummer") is not None
+            else None,
+            "submitters": [
+                {"name": a.get("ActorNaam") or "", "party": a.get("ActorFractie")}
+                for a in r.get("DocumentActor") or []
+            ],
+            "case": self._case(zaken) if zaken else None,
+            "text": pages[page - 1] if pages else None,
+            "page": page,
+            "pages": len(pages),
+            "source": main,
+            "sources": sources,
+        }
+
+    async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]:
+        kinds = {
+            "plenary": any_of(PLENARY),
+            "committee": "("
+            + " or ".join(f"Soort eq {quote(s)}" for s in COMMITTEE)
+            + ")",
+        }
+        filters = [
+            kinds.get(args.get("kind"))
+            or f"({kinds['plenary']} or {kinds['committee']})",
+            "Status ne 'Geannuleerd'",
+            "Status ne 'Verplaatst'",
+            *(f"contains(Onderwerp,{quote(w)})" for w in words(args.get("query"))),
+            *self._dates("Datum", args),
+        ]
+        rows, more, response = await self._search(
+            "Activiteit",
+            filters,
+            args,
+            "Datum desc",
+            **{
+                "$select": "Id,Soort,Nummer,Onderwerp,Datum,Voortouwnaam",
+            },
+        )
+        reports = await self._reports(rows)
+        sources = Sources()
+        results = []
+        for r in rows:
+            plenary = not r["Soort"].startswith(tuple(COMMITTEE))
+            results.append(
+                {
+                    "debate_id": r["Id"],
+                    "title": r.get("Onderwerp") or r["Soort"],
+                    "kind": "plenary" if plenary else "committee",
+                    "date": _day(r["Datum"]),
+                    "committee": None if plenary else r.get("Voortouwnaam"),
+                    "report_id": reports.get(r["Id"]),
+                    "source": sources.add(
+                        self._record(
+                            "Activiteit",
+                            r["Id"],
+                            r.get("Onderwerp"),
+                            _day(r["Datum"]),
+                            response,
+                        )
+                    ),
+                }
+            )
+        return self._page(results, more, args, sources, "Activiteit", response)
+
+    async def _reports(self, activities: list[dict]) -> dict[str, str]:
+        """report_id per activity: the newest report of the meeting on its day (plenary, or the
+        committee meeting with its subject), narrowed to the activity by its Nummer."""
+        today = self.config.today().isoformat()
+        days = sorted(
+            {_day(a["Datum"]) for a in activities if _day(a["Datum"]) <= today}
+        )
+        if not days:
+            return {}
+        spans = [
+            f"(Datum ge {self._start(d)} and Datum lt "
+            f"{self._start(date.fromisoformat(d) + timedelta(days=1))})"
+            for d in days
+        ]
+        meetings = await self._all(
+            "Vergadering",
+            {
+                "$filter": f"Verwijderd eq false and ({' or '.join(spans)})",
+                "$select": "Id,Soort,Titel,Datum",
+                "$expand": "Verslag($filter=Verwijderd eq false and Soort ne 'Voorpublicatie';"
+                "$select=Id,Soort,GewijzigdOp)",
+            },
+        )
+        found = {}
+        for a in activities:
+            committee = a["Soort"].startswith(tuple(COMMITTEE))
+            subject = (a.get("Onderwerp") or "").lower()
+            for m in meetings:
+                title = (m.get("Titel") or "").lower()
+                if _day(m["Datum"]) != _day(a["Datum"]) or not m.get("Verslag"):
+                    continue
+                if committee != (m["Soort"] == "Commissie"):
+                    continue
+                if committee and not (
+                    title and (subject.startswith(title) or title.startswith(subject))
+                ):
+                    continue
+                newest = max(
+                    m["Verslag"],
+                    key=lambda v: (v["Soort"] == "Eindpublicatie", v["GewijzigdOp"]),
+                )
+                found[a["Id"]] = f"{newest['Id']}:{a['Nummer']}"
+                break
+        return found
+
+    async def get_report(self, args: dict[str, Any]) -> dict[str, Any]:
+        key, _, activity = args["report_id"].lower().partition(":")
+        if not GUID.match(key):
+            raise NotFound(f"There is no report {args['report_id']}.")
+        meta, response = await self._odata(
+            f"Verslag({key})", {"$select": "Id,Soort,Verwijderd"}
+        )
+        if meta.get("Verwijderd"):
+            raise NotFound(f"There is no report {args['report_id']}.")
+        content = await self.http.get(f"{ODATA}/Verslag({key})/resource")
+        if content.status != 200:
+            raise SourceError(
+                f"HTTP {content.status}", url=content.url, status=content.status
+            )
+        found = report(xml_root(content.content, content.url), activity.upper() or None)
+        if found is None:
+            raise NotFound(f"The report {args['report_id']} does not hold this debate.")
+        turns = found["turns"]
+        pages = paginate([t["text"] for t in turns]) or [[]]
+        page = args.get("page", 1)
+        if page > len(pages):
+            raise InvalidInput(
+                f"Page {page} is beyond the {len(pages)} pages of this report."
+            )
+        sources = Sources()
+        main = sources.add(
+            self._record(
+                "Verslag", key, found["title"], found["date"] or None, response
+            )
+        )
+        return {
+            "report_id": args["report_id"],
+            "title": found["title"] or meta["Id"],
+            "date": found["date"] or self.config.today().isoformat(),
+            "status": "final" if meta.get("Soort") == "Eindpublicatie" else "draft",
+            "turns": [turns[i] for i in pages[page - 1]],
+            "page": page,
+            "pages": len(pages),
+            "source": main,
+            "sources": sources,
+        }
+
+    async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]:
+        rows, more, response = await self._search(
+            "Besluit",
+            self._decision_filters(args),
+            args,
+            "Agendapunt/Activiteit/Datum desc,GewijzigdOp desc",
+            **{
+                "$select": "Id,BesluitSoort,BesluitTekst,StemmingsSoort,GewijzigdOp",
+                "$expand": f"{self._AGENDA},{self._ZAAK}",
+            },
+        )
+        papers = {r["Id"]: self._case_paper(r.get("Zaak") or []) for r in rows}
+        published = await self._published(list(papers.values()))
+        sources = Sources()
+        results = []
+        for r in rows:
+            day = self._decision_date(r)
+            kst = papers[r["Id"]]
+            results.append(
+                {
+                    "decision_id": r["Id"],
+                    "date": day,
+                    "outcome": outcome(r.get("BesluitSoort")),
+                    "outcome_text": r.get("BesluitTekst")
+                    or r.get("BesluitSoort")
+                    or "",
+                    "case": self._case(r.get("Zaak") or []),
+                    "vote_id": r["Id"] if r.get("StemmingsSoort") else None,
+                    "source": sources.add(
+                        self._paper(kst, published)
+                        if kst in published
+                        else self._record(
+                            "Besluit", r["Id"], r.get("BesluitSoort"), day, response
+                        )
+                    ),
+                }
+            )
+        return self._page(results, more, args, sources, "Besluit", response)
+
+    async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]:
+        filters = self._decision_filters(args) + [
+            "StemmingsSoort ne null",
+            "Stemming/any(s:s/Verwijderd eq false)",
+        ]
+        if args.get("party"):
+            ids = await self._party_ids(args["party"])
+            match = f"s/Fractie_Id in ({','.join(ids)})"
+            if args.get("position"):
+                soort = {v: k for k, v in POSITIONS.items()}[args["position"]]
+                match = f"({match}) and s/Soort eq {quote(soort)}"
+            filters.append(f"Stemming/any(s:s/Verwijderd eq false and ({match}))")
+        rows, more, response = await self._search(
+            "Besluit",
+            filters,
+            args,
+            "Agendapunt/Activiteit/Datum desc,GewijzigdOp desc",
+            **{
+                "$select": "Id,BesluitSoort,BesluitTekst,StemmingsSoort,GewijzigdOp",
+                "$expand": f"{self._AGENDA},{self._ZAAK},"
+                "Stemming($filter=Verwijderd eq false;"
+                "$select=Soort,FractieGrootte,ActorNaam,ActorFractie;"
+                "$expand=Fractie($select=Afkorting))",
+            },
+        )
+        papers = {r["Id"]: self._case_paper(r.get("Zaak") or []) for r in rows}
+        published = await self._published(list(papers.values()))
+        sources = Sources()
+        results = []
+        for r in rows:
+            day = self._decision_date(r)
+            method, parties, members = self._positions(r)
+            totals = vote_totals(method, parties, members)
+            kst = papers[r["Id"]]
+            results.append(
+                {
+                    "vote_id": r["Id"],
+                    "date": day,
+                    "outcome": outcome(r.get("BesluitSoort")),
+                    "method": method,
+                    "for": totals["for"],
+                    "against": totals["against"],
+                    "case": self._case(r.get("Zaak") or []),
+                    "source": sources.add(
+                        self._paper(kst, published)
+                        if kst in published
+                        else self._vote_record(r, day, response)
+                    ),
+                }
+            )
+        return self._page(results, more, args, sources, "Besluit", response)
+
+    def _vote_record(self, besluit, day, response):
+        case = self._case(besluit.get("Zaak") or [])
+        title = f"Stemming {case['number'] or ''}: {case['title']}".replace(" :", ":")
+        return self._record(
+            "Besluit", besluit["Id"], title, day, response, "?$expand=Stemming"
+        )
+
+    async def get_vote(self, args: dict[str, Any]) -> dict[str, Any]:
+        key = args["vote_id"].lower()
+        if not GUID.match(key):
+            raise NotFound(f"There is no vote {args['vote_id']}.")
+        r, response = await self._odata(
+            f"Besluit({key})",
+            {
+                "$expand": f"{self._AGENDA},{self._ZAAK},Stemming($filter=Verwijderd eq false;"
+                "$expand=Fractie($select=Afkorting))",
+            },
+        )
+        if r.get("Verwijderd") or not r.get("StemmingsSoort"):
+            raise NotFound(f"There is no vote {args['vote_id']}.")
+        day = self._decision_date(r)
+        method, parties, members = self._positions(r)
+        kst = self._case_paper(r.get("Zaak") or [])
+        published = await self._published([kst])
+        sources = Sources()
+        main = sources.add(self._vote_record(r, day, response))
+        if kst in published:
+            sources.add(self._paper(kst, published))
+        return {
+            "vote_id": r["Id"],
+            "date": day,
+            "outcome": outcome(r.get("BesluitSoort")),
+            "outcome_text": r.get("BesluitTekst") or r.get("BesluitSoort") or "",
+            "method": method,
+            "case": self._case(r.get("Zaak") or []),
+            "totals": vote_totals(method, parties, members),
+            "parties": parties,
+            "members": members,
+            "source": main,
+            "sources": sources,
+        }
+
+    async def list_parties(self, args: dict[str, Any]) -> dict[str, Any]:
+        day = args.get("date") or self.config.today().isoformat()
+        start = self._start(day)
+        seats = await self._all(
+            "FractieZetelPersoon",
+            {
+                "$filter": f"Verwijderd eq false and Van le {start} "
+                f"and (TotEnMet eq null or TotEnMet ge {start})",
+                "$select": "Id",
+                "$expand": "FractieZetel($select=Fractie_Id)",
+            },
+        )
+        counts: dict[str, int] = {}
+        for s in seats:
+            fractie = (s.get("FractieZetel") or {}).get("Fractie_Id")
+            if fractie:
+                counts[fractie] = counts.get(fractie, 0) + 1
+        sources = Sources()
+        parties = []
+        if counts:
+            match = f"Id in ({','.join(sorted(counts))})"
+            data, response = await self._odata(
+                "Fractie",
+                {
+                    "$filter": f"Verwijderd eq false and {match}",
+                    "$select": "Id,Afkorting,NaamNL,DatumActief,DatumInactief",
+                    "$orderby": "NaamNL",
+                },
+            )
+            for f in data["value"]:
+                parties.append(
+                    {
+                        "party_id": f["Id"],
+                        "abbreviation": f.get("Afkorting")
+                        or f.get("NaamNL")
+                        or f["Id"],
+                        "name": f.get("NaamNL") or f.get("Afkorting") or f["Id"],
+                        "seats": counts[f["Id"]],
+                        "seated_from": _day(f.get("DatumActief")) or day,
+                        "seated_until": _day(f.get("DatumInactief")),
+                        "source": sources.add(
+                            self._record(
+                                "Fractie", f["Id"], f.get("NaamNL"), day, response
+                            )
+                        ),
+                    }
+                )
+        if not sources:
+            data, response = await self._odata("Fractie", {"$top": "1"})
+            sources.add(self._collection("Fractie", response))
+        parties.sort(key=lambda p: (-p["seats"], p["abbreviation"]))
+        return {"parties": parties, "sources": sources}
+
+    # change feed
+
+    async def _feed(
+        self, category: str, token: int
+    ) -> AsyncIterator[tuple[int, Change]]:
+        """The changes in one SyncFeed category after token, with their own tokens."""
+        url: str | None = FEED
+        params: dict[str, str] | None = {"category": category, "skiptoken": str(token)}
+        while url:
+            response = await self.http.get(url, params, cache=False)
+            if response.status != 200:
+                raise SourceError(
+                    f"HTTP {response.status}", url=response.url, status=response.status
+                )
+            root = xml_root(response.content, response.url)
+            for entry in root.iter(f"{ATOM}entry"):
+                found = re.search(r"skiptoken=(\d+)", _link(entry, "next") or "")
+                if not found:
+                    continue
+                own = int(found.group(1))
+                change = _change(category, entry, str(own))
+                if change:
+                    yield own, change
+            url, params = _link(root, "next"), None
+
+    async def changes(self, cursor: str | None) -> AsyncIterator[Change]:
+        """Changes to documents, decisions, votes and debates after cursor, oldest first. The
+        SyncFeed numbers every change across categories, so the number is the cursor. Without a
+        cursor the feed starts at its end: the first call only yields what changes after it."""
+        token = int(cursor) if cursor else await self._feed_end()
+        feeds = [self._feed(category, token).__aiter__() for category in FEED_KINDS]
+        heads: list[tuple[int, Change] | None] = [await anext(f, None) for f in feeds]
+        while any(heads):
+            i = min((i for i, h in enumerate(heads) if h), key=lambda i: heads[i][0])
+            yield heads[i][1]
+            heads[i] = await anext(feeds[i], None)
+
+    async def _feed_end(self) -> int:
+        """The highest token with a change after it, by bisection over the Besluit feed."""
+        low, high = 0, FEED_END
+        while high - low > 1:
+            middle = (low + high) // 2
+            response = await self.http.get(
+                FEED, {"category": "Besluit", "skiptoken": str(middle)}, cache=False
+            )
+            root = xml_root(response.content, response.url)
+            if response.status == 200 and root.find(f"{ATOM}entry") is not None:
+                low = middle
+            else:
+                high = middle
+        return low
+
+
+def _link(element: ET.Element, rel: str) -> str | None:
+    for link in element.findall(f"{ATOM}link"):
+        if link.get("rel") == rel:
+            return link.get("href")
+    return None
+
+
+def _change(category: str, entry: ET.Element, cursor: str) -> Change | None:
+    content = entry.find(f"{ATOM}content")
+    record = content[0] if content is not None and len(content) else None
+    if record is None:
+        return None
+    key = record.get("id") or entry.findtext(f"{ATOM}title") or ""
+    if category == "Stemming":  # a vote is known by its decision
+        besluit = record.find(f"{TKDATA}besluit")
+        key = besluit.get("ref") if besluit is not None else None
+    if category == "Activiteit":
+        soort = record.findtext(f"{TKDATA}soort") or ""
+        if not soort.startswith(tuple(PLENARY + COMMITTEE)):
+            return None
+    if not key:
+        return None
+    updated = (entry.findtext(f"{ATOM}updated") or "").replace("Z", "+00:00")
+    try:
+        changed_at = datetime.fromisoformat(updated)
+    except ValueError:
+        return None
+    return Change(
+        kind=FEED_KINDS[category], id=key, changed_at=changed_at, cursor=cursor
+    )

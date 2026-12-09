@@ -36,11 +36,13 @@ def examples(pack: Path, server: str) -> list[dict]:
 
 def pytest_generate_tests(metafunc):
     packs = _packs(metafunc.config)
-    if "example" in metafunc.fixturenames:
-        pairs = [(p, e) for p in packs for e in examples(p, "laws")]
-        ids = [f"{p.name}-{e['tool']}-{i}" for i, (p, e) in enumerate(pairs)]
-        metafunc.parametrize(("pack", "example"), pairs, ids=ids)
-    elif "pack" in metafunc.fixturenames:
+    for name, server in (("example", "laws"), ("parliament_example", "parliament")):
+        if name in metafunc.fixturenames:
+            pairs = [(p, e) for p in packs for e in examples(p, server)]
+            ids = [f"{p.name}-{e['tool']}-{i}" for i, (p, e) in enumerate(pairs)]
+            metafunc.parametrize(("pack", name), pairs, ids=ids)
+            return
+    if "pack" in metafunc.fixturenames:
         metafunc.parametrize("pack", packs, ids=lambda p: p.name)
 
 
@@ -83,8 +85,11 @@ class FixtureTransport(httpx.AsyncBaseTransport):
             path.write_bytes(
                 f"{response.status_code}\n{content_type}\n\n".encode() + body
             )
+            # the body is already decoded: keep the headers that describe it
             return httpx.Response(
-                response.status_code, headers=response.headers, content=body
+                response.status_code,
+                headers={"Content-Type": content_type},
+                content=body,
             )
         return response
 
@@ -170,5 +175,17 @@ def laws_server(sample_index, frozen_today):
         index_path = (tmp / "none.sqlite") if empty_index else sample_index(pack)
         adapter = make_adapter(pack.name, transport or fixtures, index_path)
         return make_server(adapter), fixtures
+
+    return make
+
+
+@pytest.fixture
+def parliament_server(frozen_today):
+    """make(pack, transport=None) -> (ToolServer, FixtureTransport)"""
+    from govbot.servers.parliament import make_adapter, make_server
+
+    def make(pack: Path, transport=None):
+        fixtures = FixtureTransport(pack, frozen_today)
+        return make_server(make_adapter(pack.name, transport or fixtures)), fixtures
 
     return make

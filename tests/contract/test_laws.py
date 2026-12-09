@@ -32,7 +32,7 @@ def call(server, tool, args):
 
 def dig(data, dotted: str):
     for key in dotted.split("."):
-        data = data[key]
+        data = data[int(key)] if isinstance(data, list) else data[key]
     return data
 
 

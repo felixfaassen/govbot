@@ -4,3 +4,7 @@
   tool: get_article
   args: { law_id: TODO, article: "TODO" }
   expect: { article: "TODO" }
+- server: parliament
+  tool: get_vote
+  args: { vote_id: TODO }
+  expect: { vote_id: TODO }
