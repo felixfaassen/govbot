@@ -14,10 +14,22 @@
       <div class="wrap">
         <h1>{{ t.facts }}</h1>
         <p class="lead">{{ s.lead }}</p>
+        {% for day, facts in days %}
+        <div class="day">
+          <h2>{{ day | long_date(lang) }}</h2>
+          <ul class="cards">
+            {% for fact in facts %}{% with key = "f" ~ day ~ "-" ~ loop.index %}{% include "_fact.html" %}{% endwith %}{% endfor %}
+          </ul>
+        </div>
+        {% else %}
         <div class="sponsor-slot">
           <p>{{ s.empty }}</p>
           <a class="button" href="/{{ lang }}/chat">{{ s.ask }}</a>
         </div>
+        {% endfor %}
+        {% if earlier %}
+        <p><a class="button secondary" href="/{{ lang }}/facts?before={{ earlier }}">{{ t.earlier }}</a></p>
+        {% endif %}
       </div>
     </section>
   </main>

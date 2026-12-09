@@ -1108,9 +1108,9 @@ class ParliamentAdapter(Protocol):
   the output schema and the source rules after it.
 - Every source entry is built with `govbot.core.sources.make_source(...)`, which fills
   `retrieved_at` from the `SourceClient` response time.
-- `changes` yields what changed at the source since `cursor`, oldest first; the facts agent stores
-  the last `cursor` it handled. Without a cursor it starts at the end of the source's feed, so a
-  first call yields only what changes after it. `refresh_index` reports what changed in the laws
+- `changes` yields what changed at the source since `cursor`, oldest first. Without a cursor it
+  starts at the end of the source's feed, so a first call yields only what changes after it.
+  The facts agent finds new votes with `search_votes` instead, over MCP. `refresh_index` reports what changed in the laws
   index.
 
 ### `nl` mapping
@@ -1529,35 +1529,100 @@ request.
 - A per-visitor limit (hashed IP, in memory) caps questions per hour, with the visitor's IP taken
   as the Client rule under "Public endpoints and self-hosting" describes.
 - Errors reach the visitor in plain language with the reference id.
-- The facts page and the home page read `facts.sqlite`.
+- The home page section "Just found" shows the five newest facts; `/{lang}/facts` shows the facts
+  per day, newest day first, seven days a page, with a link to earlier days. Each fact has its
+  headline, its text with footnote markers, its sources with title and date, and an "Ask more"
+  link to `/{lang}/chat?q=...`, which opens the chat with a question about the fact filled in;
+  the visitor sends it. Both pages read `facts.sqlite` read-only and show an empty state while
+  it holds no facts.
 
 ### Facts agent
 
-`govbot-facts --country nl` runs hourly.
+`govbot-facts --country nl --every 3600` runs every hour; without `--every` it runs once. A run
+that fails, such as one that starts before the servers listen, is tried again after 60 seconds,
+then after twice as long each time, up to the hour; the log names the error inside it. Like
+the agent, it is a client of both MCP servers over streamable HTTP (`GOVBOT_LAWS_URL`,
+`GOVBOT_PARLIAMENT_URL`), so every figure and source comes from the same contract as a chat
+answer.
 
-`facts.sqlite` keeps the agent's state next to the facts: the parliament cursor and the last
-`refreshed_at` of the laws index it handled.
+`facts.sqlite` (`GOVBOT_FACTS_DB`, default `data/facts.sqlite`) keeps the agent's state next to
+the facts: the last day the votes were scanned through, and the last `refreshed_at` of the laws
+index it handled.
 
-1. Read changes since the stored cursor from `ParliamentAdapter.changes`, and every row of
-   `index_reports` in the laws index (read-only, path from `country.yaml`) with a `refreshed_at`
-   after the stored one.
-2. Pick candidates by rule: a law that came into force, a vote on a bill, and a vote decided by
-   ten seats or fewer. A law that came into force is a law in a report's `laws_added` whose
-   `version_date` is on or after the day of the previous report (for the first report, its own
-   day), so a metadata change on an old version stays out, and amendments to laws already in
-   force (`laws_updated`) leave room for votes. For each candidate, call the MCP tools
-   (`get_vote`, `get_law`) like any client, so the figures and sources come from the same
-   contract as a chat answer.
+1. Find new votes with `search_votes` from two days before the stored day up to today, page by
+   page, because the source publishes some votes a day or two after they were cast. A vote seen
+   before is skipped by its id. Read every row of `index_reports` in the laws index (read-only,
+   path from `country.yaml`) with a `refreshed_at` after the stored one.
+2. Pick candidates by rule:
+   - **a law that came into force**: a law in a report's `laws_added` whose `version_date` is on
+     or after the day of the previous report (for the first report, its own day), so a metadata
+     change on an old version stays out, and amendments to laws already in force
+     (`laws_updated`) leave room for votes;
+   - **a vote on a bill**: a vote on a case of type `bill`;
+   - **a close vote**: a motion or amendment adopted or rejected by ten seats or fewer
+     (`|for - against| <= 10`).
+
+   A vote whose outcome contradicts its seats (adopted without more seats for than against,
+   or rejected with more) is left out: the source holds a few of those.
+
+   For each candidate, call `get_vote` or `get_law` and keep the result; a law's table of
+   contents is left out.
 3. Store each candidate in `facts.sqlite`, unpublished, with the day it belongs to (country time
-   zone), and move both stored values forward. A candidate whose tool call fails is skipped and
-   picked up again next run.
-4. Rank the unpublished candidates of today: new laws in force first, then votes by the smallest
-   margin (seats for minus seats against, as an absolute number), then the newest.
-5. While fewer than ten facts are published today, take the best-ranked candidate, let the
-   language model write a headline and at most two sentences in each website language from its
-   tool results only (`prompts/facts.md`), and publish it with its sources. Once ten are
-   published, the run makes no more model calls that day; the other candidates stay stored and
-   unpublished. A fact is never published without a source.
+   zone): today. A candidate whose tool call fails is not stored, and the stored values do not
+   move past it, so the next run tries it again.
+4. Rank the unpublished candidates of the day: new laws in force first, then votes by the
+   smallest margin (seats for minus seats against, as an absolute number), then the newest.
+5. While fewer than five facts are published for the day, take the best-ranked candidate and
+   write its fact in Dutch and English.
+   - **A vote** is written by code from the vote's own data: "De Tweede Kamer heeft op 8
+     december 2026 de motie van Jansen over {subject} aangenomen, met 76 stemmen voor en 74
+     tegen [1]." and the headline "Kamer nam motie-Jansen over {subject} aan" (in English
+     likewise). The submitters come from the case title; a bill with a short title in
+     brackets is named by it ("het wetsvoorstel Belastingplan 2027"). The language model
+     writes only the subject, a short noun phrase in each language (`prompts/subject.md`),
+     which is checked: two to twelve words, no finite verb, no figure, source number, causal
+     link or advice the title does not hold, and in Dutch only words of the title. A subject
+     that fails is replaced by the title's own part after "over" (quoted in English),
+     without case references in brackets such as "(32852, nr. 372)", and cut to about 60
+     characters in the headline. For a motion or amendment whose `case.appreciation` the
+     source gives, a fixed sentence follows, cited to the vote: "Het kabinet had de motie
+     ontraden." / "The cabinet had advised against the motion." (and so on for Oordeel
+     Kamer, Ontijdig, Overbodig and Verzocht motie aan te houden; another value is quoted as
+     the source gives it).
+   - **A law or a speech** is written by the language model from its tool results only
+     (`prompts/facts.md`), and checked with the agent's citation check: every sentence ends
+     with a marker, every marker points to a source of those results, every number occurs in
+     the cited results, no word links a vote to what was said ("omdat", "daarom", "because"),
+     the Dutch text is in the past tense and holds no common English words or "adopteerde",
+     names no submitter as "het Kostić-c.s." and says nothing about the cabinet's advice, and
+     no one-member group is named as a party ("Lid Keijzer"). A fact that fails is set aside
+     with its reason and never published.
+
+   A vote on a motion by the same members about the same subject as a vote published that
+   day (a shared word of the subject) is set aside. Once five are published, the run makes no
+   more model calls that day; the other candidates stay stored and unpublished. A fact is never
+   published without a source.
+6. **A speech in the debate**, only with `GOVBOT_FACTS_SPEECHES` on (default off: in a review
+   of the first written facts, the turns found were mostly questions to the minister, not
+   positions): when a vote is published, the agent looks in the debate in which
+   the motion was submitted (`get_vote` → `debate.report_id`) with `search_speeches`, once for
+   each of the two longest words of what the motion is about (the title after "over"). A turn
+   counts when its speaker is a member, not the chair or a minister, of a party that voted for
+   or against, it was said on or before the day of the vote, and its passage holds one of those
+   words without reading out the motion itself ("verzoekt de regering", "constaterende dat"). The first such turn becomes a candidate
+   of its own for the same day, ranked with its vote's margin, right after it. Without such a
+   turn there is no speech fact.
+
+**First run.** With an empty database the run looks back over the last seven days: it scans the
+votes and the index reports of those days, files each candidate under the day of its vote or
+report, and publishes up to five facts for each of those days. Later runs file what they find
+under today. Every run publishes for today and for each day of the last seven that still holds
+unpublished candidates and fewer than five facts, so a look back whose publishing failed is
+finished by a later run.
+
+**Dry run.** `govbot-facts --country nl --dry-run --days 7` does the first run on an empty
+database in memory and prints the candidates and the written facts as JSON, for a review before
+anything is published.
 
 ### Other MCP clients
 

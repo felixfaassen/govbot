@@ -23,3 +23,7 @@
   .avatar.busy circle ~ circle { transform-box: fill-box; transform-origin: center; animation: blink 5s ease-in-out 1s infinite; }
 }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+/* A fact's sources under its text, numbered as its footnote markers */
+.fact-sources { margin: 0; padding: var(--space-2) 0 0 1.5rem; border-top: 1px solid var(--gov-line); display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.fact-sources li::marker { font-family: var(--font-mono); font-weight: 700; color: var(--gov-accent-ink); }
+.fact-sources a { color: var(--gov-ink); display: block; }

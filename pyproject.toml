@@ -25,6 +25,7 @@ govbot-laws-index = "govbot.servers.laws:index_main"
 govbot-parliament = "govbot.servers.parliament:main"
 govbot-eval = "govbot.agent.eval:main"
 govbot-web = "govbot.web.app:main"
+govbot-facts = "govbot.facts:main"
 
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
