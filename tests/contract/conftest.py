@@ -9,6 +9,13 @@ import yaml
 
 COUNTRIES = Path(__file__).resolve().parents[2] / "countries"
 MADE_UP_ID = "govbot-made-up-id"
+# Requests --record answered with something it does not keep: they fail the run.
+REFUSED: list[str] = []
+
+
+def recordable(status: int) -> bool:
+    """Only a success or a real 404 becomes a fixture; a 5xx or 429 is the source's bad day."""
+    return 200 <= status < 300 or status == 404
 
 
 def _packs(config):
@@ -77,8 +84,18 @@ class FixtureTransport(httpx.AsyncBaseTransport):
             return httpx.Response(
                 int(status), headers={"Content-Type": content_type}, content=body
             )
-        response = await self.real.handle_async_request(request)
+        try:
+            response = await self.real.handle_async_request(request)
+        except httpx.TransportError as e:
+            if self.mode == "record":
+                REFUSED.append(f"{type(e).__name__} for {request.url}")
+            raise
         if self.mode == "record":
+            if not recordable(response.status_code):
+                REFUSED.append(f"HTTP {response.status_code} for {request.url}")
+                raise RuntimeError(
+                    f"not recorded: HTTP {response.status_code} for {request.url}"
+                )
             body = await response.aread()
             path.parent.mkdir(parents=True, exist_ok=True)
             content_type = response.headers.get("Content-Type", "")
@@ -189,3 +206,16 @@ def parliament_server(frozen_today):
         return make_server(make_adapter(pack.name, transport or fixtures)), fixtures
 
     return make
+
+
+def pytest_terminal_summary(terminalreporter):
+    if REFUSED:
+        terminalreporter.section("not recorded")
+        for line in REFUSED:
+            terminalreporter.line(line)
+        terminalreporter.line("Existing fixtures were kept; record again later.")
+
+
+def pytest_sessionfinish(session):
+    if REFUSED:
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED

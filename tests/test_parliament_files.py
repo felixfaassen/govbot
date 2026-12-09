@@ -12,7 +12,7 @@ from pypdf import PdfReader, PdfWriter
 from countries.nl import parliament, parliament_files
 from countries.nl.parliament import ODATA
 from countries.nl.parliament_files import file_format, file_text
-from govbot.core.errors import SourceError, SourceUnavailable
+from govbot.core.errors import NotFound, SourceError, SourceUnavailable
 from govbot.servers.parliament import make_adapter
 
 FILES = Path(__file__).parent / "files"
@@ -72,13 +72,17 @@ RESOURCE = f"{ODATA}/Document({KEY})/resource"
 
 
 def _adapter(file_answer):
-    """An adapter whose OData record for KEY has a PDF file, answered by file_answer."""
+    """An adapter whose OData record for KEY (document number 2026D55799) has a PDF file,
+    answered by file_answer."""
 
     def answer(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/resource"):
             return file_answer(request)
         if request.url.host != "gegevensmagazijn.tweedekamer.nl":
             return httpx.Response(200, content=MOTION)
+        if "DocumentNummer" in request.url.params.get("$filter", ""):
+            known = "'2026D55799'" in request.url.params["$filter"]
+            return httpx.Response(200, json={"value": [{"Id": KEY}] if known else []})
         return httpx.Response(
             200,
             json={
@@ -118,3 +122,15 @@ def test_get_document_keeps_to_the_time_budget(monkeypatch):
     adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
     with pytest.raises(SourceUnavailable):
         asyncio.run(adapter.get_document({"document_id": KEY}))
+
+
+def test_get_document_accepts_a_document_number():
+    adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
+    r = asyncio.run(adapter.get_document({"document_id": "2026d55799"}))
+    assert r["document_id"] == KEY
+
+
+def test_get_document_unknown_document_number_is_not_found():
+    adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
+    with pytest.raises(NotFound):
+        asyncio.run(adapter.get_document({"document_id": "2026D00000"}))

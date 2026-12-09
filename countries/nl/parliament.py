@@ -54,6 +54,8 @@ COLLECTION_PAGES = {
     "Fractie": PARTIES_PAGE,
 }
 PAPER_KINDS = ("Motie", "Amendement", "Voorstel van wet")
+# DocumentNummer, such as 2026D55799
+DOCUMENT_NUMBER = re.compile(r"^\d{4}D\d{5}$", re.IGNORECASE)
 GUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 ATOM = "{http://www.w3.org/2005/Atom}"
 TKDATA = "{http://www.tweedekamer.nl/xsd/tkData/v1-0}"
@@ -822,6 +824,18 @@ class Adapter:
 
     async def get_document(self, args: dict[str, Any]) -> dict[str, Any]:
         key = args["document_id"].lower()
+        if DOCUMENT_NUMBER.match(args["document_id"]):
+            found, _ = await self._odata(
+                "Document",
+                {
+                    "$filter": f"DocumentNummer eq {quote(args['document_id'].upper())} "
+                    "and Verwijderd eq false",
+                    "$select": "Id",
+                    "$top": "1",
+                },
+            )
+            if found["value"]:
+                key = found["value"][0]["Id"]
         if not GUID.match(key):
             raise NotFound(f"There is no document {args['document_id']}.")
         r, response = await self._odata(

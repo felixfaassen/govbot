@@ -123,6 +123,12 @@
   args: { document_id: 73c4fcb7-62a1-4dbd-be66-077722beec80 }
   expect: { format: docx, text_status: ok }
 
+# the same attachment by its document number
+- server: parliament
+  tool: get_document
+  args: { document_id: 2026D64903 }
+  expect: { document_id: 73c4fcb7-62a1-4dbd-be66-077722beec80, format: docx }
+
 - server: parliament
   tool: get_document
   args: { document_id: a8a33161-e43b-4f95-a3e0-3833ca5a0105 }
