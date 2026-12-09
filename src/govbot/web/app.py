@@ -1,0 +1,518 @@
+"""govbot-web: the website with the chat, in Dutch and English.
+
+Conversations live in the visitor's browser: each request carries the conversation so far in a
+hidden field, and the server keeps none of it. Logs never hold question text.
+"""
+
+import argparse
+import hashlib
+import importlib
+import ipaddress
+import json
+import os
+import re
+import secrets
+import time
+import uuid
+from collections import deque
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
+
+import uvicorn
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markdown_it import MarkdownIt
+from markupsafe import Markup, escape
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+
+from govbot.core.log import log
+from govbot.web.text import TEXT
+
+LANGUAGES = ("nl", "en")
+PAGES = ("facts", "sources", "developers", "about", "sponsors")
+MAX_QUESTION = 1000
+MAX_HISTORY_MESSAGES = 40
+MAX_HISTORY_BYTES = 200_000
+HERE = Path(__file__).resolve().parent
+
+
+def design_dir() -> Path:
+    # shortcut: design/ sits next to src/ and is not in the wheel; GOVBOT_DESIGN overrides
+    return Path(os.environ.get("GOVBOT_DESIGN") or HERE.parents[2] / "design")
+
+
+# --- the visitor and the limit -------------------------------------------------------------
+
+
+def trusted_proxies() -> list:
+    raw = os.environ.get("GOVBOT_TRUSTED_PROXIES", "")
+    return [ipaddress.ip_network(p.strip()) for p in raw.split(",") if p.strip()]
+
+
+def client_ip(request: Request, trusted: list) -> str:
+    """The X-Forwarded-For rightmost entry when the peer is a trusted proxy, else the peer."""
+    peer = request.client.host if request.client else ""
+    forwarded = request.headers.get("x-forwarded-for")
+    try:
+        peer_is_proxy = any(ipaddress.ip_address(peer) in net for net in trusted)
+    except ValueError:
+        peer_is_proxy = False
+    if peer_is_proxy and forwarded:
+        return forwarded.split(",")[-1].strip()
+    return peer
+
+
+class Limit:
+    """Questions per visitor per hour, keyed by a salted hash of the IP, in memory."""
+
+    def __init__(self, per_hour: int):
+        self.per_hour = per_hour
+        self.salt = secrets.token_bytes(16)
+        self.seen: dict[str, deque] = {}
+
+    def allow(self, ip: str, now: float | None = None) -> bool:
+        now = time.monotonic() if now is None else now
+        if len(self.seen) > 10_000:
+            self.seen = {k: v for k, v in self.seen.items() if v and v[-1] > now - 3600}
+        key = hashlib.sha256(self.salt + ip.encode()).hexdigest()
+        times = self.seen.setdefault(key, deque())
+        while times and times[0] <= now - 3600:
+            times.popleft()
+        if len(times) >= self.per_hour:
+            return False
+        times.append(now)
+        return True
+
+
+# --- the conversation ------------------------------------------------------------------------
+
+
+def safe_url(url: object) -> str:
+    return url if isinstance(url, str) and re.match(r"https?://", url) else ""
+
+
+def clean_sources(sources: object) -> list[dict]:
+    if not isinstance(sources, list):
+        return []
+    out = []
+    for s in sources:
+        if isinstance(s, dict) and isinstance(s.get("n"), int):
+            out.append(
+                {
+                    "n": s["n"],
+                    "title": str(s.get("title") or ""),
+                    "publisher": str(s.get("publisher") or ""),
+                    "date": str(s.get("date") or ""),
+                    "url": safe_url(s.get("url")),
+                }
+            )
+    return out
+
+
+def parse_history(raw: str) -> list[dict]:
+    """The conversation from the hidden field: user and assistant in turn, else empty."""
+    if not raw or len(raw) > MAX_HISTORY_BYTES:
+        return []
+    try:
+        items = json.loads(raw)
+    except ValueError:
+        return []
+    if not isinstance(items, list) or len(items) > MAX_HISTORY_MESSAGES:
+        return []
+    history = []
+    for i, item in enumerate(items):
+        role = "user" if i % 2 == 0 else "assistant"
+        if not (
+            isinstance(item, dict)
+            and item.get("role") == role
+            and isinstance(item.get("content"), str)
+        ):
+            return []
+        entry = {"role": role, "content": item["content"]}
+        if role == "assistant":
+            entry["sources"] = clean_sources(item.get("sources"))
+        history.append(entry)
+    return history if len(history) % 2 == 0 else []
+
+
+def turns_of(history: list[dict]) -> list[dict]:
+    return [
+        {
+            "question": history[i]["content"],
+            "text": history[i + 1]["content"],
+            "sources": history[i + 1]["sources"],
+            "error": None,
+        }
+        for i in range(0, len(history), 2)
+    ]
+
+
+# Markdown from the model, a safe subset: its HTML is escaped, and links, images and link
+# definitions stay plain text, so the only links in an answer are its footnotes
+MARKDOWN = (
+    MarkdownIt("commonmark", {"html": False})
+    .enable(["table", "strikethrough"])
+    .disable(["link", "image", "autolink", "reference"])
+)
+
+
+def footnoted(text: str, sources: list[dict], turn: int | str, lang: str) -> Markup:
+    """The answer's Markdown as HTML, with each [n] marker a link to its footnote."""
+    numbers = {s["n"] for s in sources}
+    label = TEXT[lang]["source"]
+
+    def marker(m: re.Match) -> str:
+        n = int(m.group(1))
+        if n not in numbers:
+            return ""
+        return f'<sup><a href="#s{turn}-{n}" aria-label="{label} {n}">{n}</a></sup>'
+
+    def prose(tokens, idx, options, env) -> str:
+        return re.sub(r"\s*\[(\d+)\]", marker, str(escape(tokens[idx].content)))
+
+    def th_open(tokens, idx, options, env) -> str:
+        tokens[idx].attrSet("scope", "col")
+        return renderer.renderToken(tokens, idx, options, env)
+
+    # the turn's own headings come first, so the model's headings are bold paragraphs
+    renderer = MARKDOWN.renderer.__class__()
+    renderer.rules["text"] = prose
+    renderer.rules["th_open"] = th_open
+    renderer.rules["heading_open"] = lambda *_: "<p><strong>"
+    renderer.rules["heading_close"] = lambda *_: "</strong></p>\n"
+    renderer.rules["table_open"] = lambda *_: (
+        f'<div class="table" role="region" tabindex="0" aria-label="{TEXT[lang]["table"]}">'
+        "<table>\n"
+    )
+    renderer.rules["table_close"] = lambda *_: "</table></div>\n"
+    tokens = MARKDOWN.parse(text)
+    return Markup(renderer.render(tokens, MARKDOWN.options, {}))
+
+
+def complete_blocks(text: str) -> str:
+    """The text up to its last blank line, so a half table or list is never shown."""
+    cut = text.rfind("\n\n")
+    return text[:cut] if cut >= 0 else ""
+
+
+def plain(text: str) -> str:
+    """The answer as words for a screen reader's live region: no Markdown, no markers."""
+    words = []
+    for token in MARKDOWN.parse(text):
+        if token.type == "inline":
+            words.append(
+                "".join(
+                    " " if c.type in ("softbreak", "hardbreak") else c.content
+                    for c in token.children
+                    if c.type in ("text", "code_inline", "softbreak", "hardbreak")
+                )
+            )
+    return re.sub(r"\s*\[\d+\]", "", " ".join(w for w in words if w)).strip()
+
+
+def nice_date(value: str) -> str:
+    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2}).*", value)
+    return f"{m[3]}-{m[2]}-{m[1]}" if m else value
+
+
+# --- answering -------------------------------------------------------------------------------
+
+
+def load_agent() -> Callable[..., AsyncIterator[dict]]:
+    module, _, attr = os.environ.get("GOVBOT_AGENT", "govbot.agent:answer").partition(
+        ":"
+    )
+    try:
+        return getattr(importlib.import_module(module), attr)
+    except (ImportError, AttributeError) as exc:
+        raise SystemExit(
+            f"govbot-web: cannot load the agent GOVBOT_AGENT={module}:{attr} (set "
+            "GOVBOT_AGENT=govbot.web.fake_agent:answer to run without a language "
+            f"model): {exc}"
+        ) from None
+
+
+def error_event(code: str, lang: str, key: str) -> dict:
+    return {
+        "type": "error",
+        "code": code,
+        "message": TEXT[lang][key],
+        "request_id": uuid.uuid4().hex[:12],
+    }
+
+
+async def answer_events(
+    agent, messages: list[dict], lang: str, transport: str
+) -> AsyncIterator[dict]:
+    """The agent's events, with a crash or a stream without an end turned into an error."""
+    started = time.monotonic()
+    last = None
+    try:
+        async for event in agent(messages, lang):
+            last = event
+            yield event
+            if event.get("type") in ("done", "error"):
+                break
+    except Exception as exc:  # noqa: BLE001 - the visitor gets a reference, not a crash
+        last = error_event("internal", lang, "err_internal")
+        log(
+            "error",
+            "agent_failed",
+            request_id=last["request_id"],
+            exception=type(exc).__name__,
+        )
+        yield last
+    if not last or last.get("type") not in ("done", "error"):
+        last = error_event("internal", lang, "err_internal")
+        log("error", "agent_no_end", request_id=last["request_id"])
+        yield last
+    log(
+        "info",
+        "answer",
+        request_id=last.get("request_id"),
+        language=lang,
+        transport=transport,
+        outcome=last.get("code", "done"),
+        duration_ms=round((time.monotonic() - started) * 1000),
+    )
+
+
+def new_turn(question: str) -> dict:
+    return {"question": question, "text": "", "sources": [], "error": None}
+
+
+def apply(turn: dict, event: dict) -> None:
+    kind = event.get("type")
+    if kind == "text":
+        turn["text"] += str(event.get("text", ""))
+    elif kind == "sources":
+        turn["sources"] = clean_sources(event.get("sources"))
+    elif kind == "error":
+        turn["error"] = {
+            "message": str(event.get("message", "")),
+            "request_id": str(event.get("request_id", "")),
+        }
+
+
+def extended(history: list[dict], turn: dict) -> list[dict]:
+    """The conversation with this turn added, its oldest turns dropped past the cap; a failed
+    turn stays out of it."""
+    if turn["error"]:
+        return history
+    return (
+        history
+        + [
+            {"role": "user", "content": turn["question"]},
+            {"role": "assistant", "content": turn["text"], "sources": turn["sources"]},
+        ]
+    )[-MAX_HISTORY_MESSAGES:]
+
+
+def sse(kind: str, data: dict) -> str:
+    return f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+# --- the application -------------------------------------------------------------------------
+
+
+def pick_language(request: Request) -> str:
+    accept = request.headers.get("accept-language", "").lower()
+    return "en" if accept.startswith("en") else "nl"
+
+
+def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
+    agent = agent or load_agent()
+    trusted = trusted_proxies()
+    limit = Limit(limit_per_hour or int(os.environ.get("GOVBOT_WEB_LIMIT_HOUR", "20")))
+    env = Environment(
+        loader=FileSystemLoader(HERE / "templates"),
+        autoescape=select_autoescape(),
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+    env.filters["footnoted"] = footnoted
+    env.filters["nice_date"] = nice_date
+    # what the About page says about the language model, from the settings that choose it
+    env.globals["llm"] = {
+        "model": os.environ.get("GOVBOT_LLM_MODEL") or "gpt-oss-120b",
+        "provider": os.environ.get("GOVBOT_LLM_PROVIDER_NAME") or "Scaleway",
+        "region": {
+            "nl": os.environ.get("GOVBOT_LLM_PROVIDER_REGION_NL")
+            or "Parijs, Frankrijk",
+            "en": os.environ.get("GOVBOT_LLM_PROVIDER_REGION_EN") or "Paris, France",
+        },
+    }
+    # the hero artwork comes straight from the approved design, so the two never drift
+    # the avatar inline, so its eyes can blink while Govbot works; the span around it is aria-hidden
+    env.globals["avatar_svg"] = Markup(
+        re.sub(
+            r"\s*<title>.*?</title>",
+            "",
+            (design_dir() / "favicon.svg").read_text(encoding="utf-8"),
+        )
+    )
+    design_home = (design_dir() / "nl" / "home.html").read_text(encoding="utf-8")
+    env.globals["artwork"] = Markup(
+        re.search(r"<svg.*?</svg>", design_home, re.DOTALL)[0]
+    )
+
+    def page(name: str, lang: str, status: int = 200, **context) -> HTMLResponse:
+        html = env.get_template(f"{name}.html").render(
+            lang=lang,
+            t=TEXT[lang],
+            page=name,
+            **context,
+        )
+        return HTMLResponse(html, status_code=status)
+
+    def not_found(request: Request) -> HTMLResponse:
+        lang = request.path_params.get("lang")
+        return page("not_found", lang if lang in LANGUAGES else "nl", status=404)
+
+    async def root(request: Request):
+        return RedirectResponse(f"/{pick_language(request)}/", status_code=302)
+
+    async def self_hosting(request: Request):
+        return RedirectResponse(
+            f"/{pick_language(request)}/developers#self-hosting", status_code=302
+        )
+
+    async def home(request: Request):
+        lang = request.path_params["lang"]
+        if lang not in LANGUAGES:
+            return not_found(request)
+        return page("home", lang)
+
+    async def static_page(request: Request):
+        lang, name = request.path_params["lang"], request.path_params["page"]
+        if lang not in LANGUAGES or name not in PAGES:
+            return not_found(request)
+        return page(name, lang)
+
+    async def chat_get(request: Request):
+        lang = request.path_params["lang"]
+        if lang not in LANGUAGES:
+            return not_found(request)
+        return page("chat", lang, turns=[], history_json="[]")
+
+    async def chat_post(request: Request):
+        lang = request.path_params["lang"]
+        if lang not in LANGUAGES:
+            return not_found(request)
+        form = await request.form()
+        # a "try" button carries its example question; otherwise the typed one
+        question = str(form.get("try") or form.get("q") or "").strip()
+        history = parse_history(str(form.get("history") or ""))
+        streaming = "text/event-stream" in request.headers.get("accept", "")
+        if not question:
+            if streaming:
+                return HTMLResponse("", status_code=400)
+            return page(
+                "chat", lang, turns=turns_of(history), history_json=json.dumps(history)
+            )
+
+        if len(question) > MAX_QUESTION:
+            events = _single(error_event("invalid_input", lang, "err_long"))
+        elif not limit.allow(client_ip(request, trusted)):
+            event = error_event("rate_limited", lang, "err_limit")
+            log("info", "rate_limited", request_id=event["request_id"])
+            events = _single(event)
+        else:
+            messages = [{"role": m["role"], "content": m["content"]} for m in history]
+            messages.append({"role": "user", "content": question})
+            events = answer_events(
+                agent, messages, lang, "sse" if streaming else "form"
+            )
+
+        turn = new_turn(question)
+
+        if not streaming:
+            async for event in events:
+                apply(turn, event)
+            return page(
+                "chat",
+                lang,
+                turns=turns_of(history) + [turn],
+                history_json=json.dumps(extended(history, turn)),
+            )
+
+        async def stream():
+            shown = ""
+            async for event in events:
+                apply(turn, event)
+                if event.get("type") in ("status", "error"):
+                    yield sse(event["type"], event)
+                elif event.get("type") == "text":
+                    ready = complete_blocks(turn["text"])
+                    if ready != shown:
+                        shown = ready
+                        html = footnoted(ready, turn["sources"], "pending", lang)
+                        yield sse("text", {"html": str(html)})
+            html = env.get_template("_turn.html").render(
+                # the page may hold turns the history left out, so a streamed turn's ids
+                # (q<id>, s<id>-<n>) come from a value that cannot repeat
+                lang=lang,
+                t=TEXT[lang],
+                turn=turn,
+                number=uuid.uuid4().hex[:8],
+            )
+            spoken = turn["error"]["message"] if turn["error"] else plain(turn["text"])
+            yield sse(
+                "html",
+                {
+                    "html": html,
+                    "history": json.dumps(extended(history, turn)),
+                    "plain": spoken,
+                },
+            )
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    routes = [
+        Route("/", root),
+        Route("/developers/self-hosting", self_hosting),
+        # a relative redirect, so the browser keeps https behind the proxy
+        Route(
+            "/{lang}",
+            lambda request: RedirectResponse(
+                f"/{request.path_params['lang']}/", status_code=302
+            ),
+        ),
+        Mount("/static", StaticFiles(directory=design_dir()), name="design"),
+        Mount("/assets", StaticFiles(directory=HERE / "static"), name="assets"),
+        Route("/{lang}/", home),
+        Route("/{lang}/chat", chat_get, methods=["GET"]),
+        Route("/{lang}/chat", chat_post, methods=["POST"]),
+        Route("/{lang}/{page}", static_page),
+    ]
+
+    async def on_404(request: Request, exc) -> HTMLResponse:
+        return not_found(request)
+
+    return Starlette(routes=routes, exception_handlers={404: on_404})
+
+
+async def _single(event: dict) -> AsyncIterator[dict]:
+    yield event
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="govbot-web", description=__doc__)
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--host", default="127.0.0.1")
+    args = parser.parse_args()
+    # no access log: it would hold visitors' IPs; proxy headers follow GOVBOT_TRUSTED_PROXIES
+    uvicorn.run(
+        make_app(),
+        host=args.host,
+        port=args.port,
+        access_log=False,
+        proxy_headers=False,
+    )

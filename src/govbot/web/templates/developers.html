@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ t.developers }} – Govbot{% endblock %}
+{% block main %}
+  <main id="content">
+    <section>
+      <div class="wrap">
+        <h1>{{ t.developers }}</h1>
+        {% if lang == "nl" %}
+        <p class="lead">Govbot draait op twee open MCP-servers: een voor de wetten en een voor de Kamer. Sluit ze aan op je eigen AI-assistent of bouw ze in je eigen product.</p>
+        {% else %}
+        <p class="lead">Govbot runs on two open MCP servers: one for the laws and one for parliament. Connect them to your own AI assistant or build them into your own product.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="band" aria-labelledby="endpoints">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="endpoints">De MCP-servers</h2>
+        <p>Elke uitkomst van een tool heeft zijn bronnen erbij, met titel, uitgever, datum en link.</p>
+        <ul>
+          <li><code>/mcp/laws</code>: wetten zoeken en artikelen lezen.</li>
+          <li><code>/mcp/parliament</code>: Kamerstukken, debatten, besluiten en stemmingen.</li>
+        </ul>
+        <p>De openbare eindpunten zijn voor eigen gebruik, zonder account en met een limiet. Bouw je Govbot in een product of dienst, host de servers dan zelf.</p>
+        <h2>Lokaal in je eigen MCP-client</h2>
+        <p>Installeer het pakket met <code>pip install govbot</code> en zet dit in de instellingen van je client:</p>
+        {% else %}
+        <h2 id="endpoints">The MCP servers</h2>
+        <p>Every tool result carries its sources, with title, publisher, date and link.</p>
+        <ul>
+          <li><code>/mcp/laws</code>: search laws and read articles.</li>
+          <li><code>/mcp/parliament</code>: parliamentary papers, debates, decisions and votes.</li>
+        </ul>
+        <p>The public endpoints are for individual use, without an account and within a limit. To build Govbot into a product or service, host the servers yourself.</p>
+        <h2>Locally in your own MCP client</h2>
+        <p>Install the package with <code>pip install govbot</code> and put this in your client's settings:</p>
+        {% endif %}
+        <pre><code>{
+  "mcpServers": {
+    "govbot-laws":       { "command": "govbot-laws",       "args": ["--country", "nl"] },
+    "govbot-parliament": { "command": "govbot-parliament", "args": ["--country", "nl"] }
+  }
+}</code></pre>
+      </div>
+    </section>
+    <section aria-labelledby="self-hosting-title" id="self-hosting">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="self-hosting-title">Zelf hosten</h2>
+        <ol>
+          <li>Installeer met <code>pip install govbot</code>, of gebruik de container <code>ghcr.io/felixfaassen/govbot</code> met een volume op <code>/data</code>.</li>
+          <li>Bouw voor de eerste start de wettenindex: <code>govbot-laws-index --country nl build</code>.</li>
+          <li>Start de servers: <code>govbot-laws --country nl --http --port 8001</code> en <code>govbot-parliament --country nl --http --port 8002</code>.</li>
+          <li>Ververs de index elke dag met <code>govbot-laws-index --country nl refresh</code>, met cron of een geplande container.</li>
+        </ol>
+        <p>Een eigen kopie haalt de bronnen rechtstreeks op en heeft geen limiet. De code staat op <a href="https://github.com/felixfaassen/govbot">GitHub</a>, onder de EUPL-1.2.</p>
+        {% else %}
+        <h2 id="self-hosting-title">Self-hosting</h2>
+        <ol>
+          <li>Install with <code>pip install govbot</code>, or use the container <code>ghcr.io/felixfaassen/govbot</code> with a volume on <code>/data</code>.</li>
+          <li>Before the first start, build the laws index: <code>govbot-laws-index --country nl build</code>.</li>
+          <li>Start the servers: <code>govbot-laws --country nl --http --port 8001</code> and <code>govbot-parliament --country nl --http --port 8002</code>.</li>
+          <li>Refresh the index daily with <code>govbot-laws-index --country nl refresh</code>, using cron or a scheduled container.</li>
+        </ol>
+        <p>Your own copy reaches the sources directly and has no limit. The code is on <a href="https://github.com/felixfaassen/govbot">GitHub</a>, under the EUPL-1.2.</p>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+{% endblock %}

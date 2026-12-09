@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% set s = {
+  "nl": {
+    "title": "Govbot – Wat besluit de politiek? Vraag het na.",
+    "h1": "Wat besluit de politiek?", "mark": "Vraag het na.",
+    "lead": "Govbot zoekt het voor je op in de wet en in de Kamer: besluiten, debatten en stemmingen. Met de bron erbij.",
+    "placeholder": "Stel je vraag over een wet of een besluit…", "button": "Stel je vraag",
+    "try": "Probeer:",
+    "tries": ["Hoe stemden de partijen over open data?", "Wat zegt de Grondwet over privacy?", "Wat zei de minister over de huurgrens?"],
+    "caption": "<em>Zoekt, leest en laat de bron zien</em>, 2026. Digitaal, open data.",
+    "uses": "Wat je met Govbot doet",
+    "cards": [
+      ["politiek volgen", "Volg wat de Kamer doet", "Waar debatteren ze over? Wie zei wat? Hoe stemde elke partij? Govbot zoekt het op in de verslagen en de stemmingen.", "chat", "Stel je vraag →"],
+      ["wetten en besluiten", "Vind de bron van een regel", "Welke wet geldt en sinds wanneer? Govbot wijst je het artikel op wetten.overheid.nl en het besluit zelf.", "sources", "Bekijk de bronnen →"],
+      ["ontwikkelaars", "Koppel de bronnen aan je eigen AI", "Govbot draait op open MCP-servers. Sluit ze aan op je eigen taalmodel en bouw je eigen tool.", "developers", "Naar de MCP-servers →"]],
+    "found": "Net gevonden", "all": "Alle weetjes",
+    "empty": "Hier komen de nieuwste wetten, stemmingen en debatten, elk met de bron erbij.",
+    "how": "Zo werkt het",
+    "steps": [["Je vraagt", "Over een wet, een stemming of een debat. Gewoon in je eigen woorden."],
+              ["Govbot zoekt in de bronnen", "In de wetten en de stukken van de Kamer. Open data van de overheid."],
+              ["Je leest het antwoord met de bron erbij", "Elk feit heeft een voetnoot. Klik en lees het zelf na."]],
+    "cta": "Open source. Bouw mee.",
+    "cta_text": "Govbot is open, eerlijk en controleerbaar. De code is van iedereen. Voeg je land toe of maak het beter.",
+    "build": "Bouw mee", "country": "Voeg je land toe"},
+  "en": {
+    "title": "Govbot – What does politics decide? Check it.",
+    "h1": "What does politics decide?", "mark": "Check it.",
+    "lead": "Govbot looks it up for you in the law and in parliament: decisions, debates and votes. With the source attached.",
+    "placeholder": "Ask about a law or a decision…", "button": "Ask your question",
+    "try": "Try:",
+    "tries": ["How did the parties vote on open data?", "What does the Constitution say about privacy?", "What did the minister say about the rent limit?"],
+    "caption": "<em>Searches, reads and shows the source</em>, 2026. Digital, open data.",
+    "uses": "What you do with Govbot",
+    "cards": [
+      ["follow politics", "Follow what parliament does", "What do they debate? Who said what? How did each party vote? Govbot looks it up in the transcripts and the votes.", "chat", "Ask your question →"],
+      ["laws and decisions", "Find the source of a rule", "Which law applies and since when? Govbot points you to the article on wetten.overheid.nl and to the decision itself.", "sources", "See the sources →"],
+      ["developers", "Connect the sources to your own AI", "Govbot runs on open MCP servers. Plug them into your own language model and build your own tool.", "developers", "Go to the MCP servers →"]],
+    "found": "Just found", "all": "All facts",
+    "empty": "The newest laws, votes and debates appear here, each with its source.",
+    "how": "How it works",
+    "steps": [["You ask", "About a law, a vote or a debate. In your own words."],
+              ["Govbot searches the sources", "The laws and the papers of parliament. Open government data."],
+              ["You read the answer with the source attached", "Every fact has a footnote. Click and read it yourself."]],
+    "cta": "Open source. Build with us.",
+    "cta_text": "Govbot is open, fair and verifiable. The code belongs to everyone. Add your country or make it better.",
+    "build": "Build with us", "country": "Add your country"}
+}[lang] %}
+{% block title %}{{ s.title }}{% endblock %}
+{% block head %}<script src="/assets/chat.js" defer></script>{% endblock %}
+{% block main %}
+  <main id="content">
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <h1>{{ s.h1 }} <span class="mark">{{ s.mark }}</span></h1>
+          <p class="lead">{{ s.lead }}</p>
+          <form class="ask" action="/{{ lang }}/chat" method="post" role="search" data-home>
+            <label class="visually-hidden" for="question">{{ t.your_question }}</label>
+            <input id="question" name="q" type="text" maxlength="1000" autocomplete="off" placeholder="{{ s.placeholder }}">
+            <button class="button" type="submit">{{ s.button }}</button>
+          </form>
+          <form class="tries" action="/{{ lang }}/chat" method="post" data-home>
+            {{ s.try }}
+            {% for q in s.tries %}<button type="submit" name="try" value="{{ q }}">{{ q }}</button>{% if not loop.last %} · {% endif %}{% endfor %}
+          </form>
+        </div>
+        <figure class="artwork">
+          {{ artwork }}
+          <figcaption><strong>Govbot</strong>, {{ s.caption | safe }}</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="uses">
+      <div class="wrap">
+        <h2 id="uses" class="section-head">{{ s.uses }}</h2>
+        <ul class="cards uses">
+          {% for kicker, title, text, target, more in s.cards %}
+          <li class="card">
+            <span class="kicker">{{ kicker }}</span>
+            <h3>{{ title }}</h3>
+            <p>{{ text }}</p>
+            <a class="more" href="/{{ lang }}/{{ target }}">{{ more }}</a>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="found">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="found">{{ s.found }}</h2>
+          <a href="/{{ lang }}/facts">{{ s.all }}</a>
+        </div>
+        <p class="empty muted">{{ s.empty }}</p>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="how-it-works">
+      <div class="wrap">
+        <h2 id="how-it-works" class="section-head">{{ s.how }}</h2>
+        <ol class="steps">
+          {% for title, text in s.steps %}
+          <li><h3>{{ title }}</h3><p class="muted">{{ text }}</p></li>
+          {% endfor %}
+        </ol>
+      </div>
+    </section>
+
+    <section class="cta" aria-labelledby="build">
+      <div class="wrap">
+        <div>
+          <h2 id="build">{{ s.cta }}</h2>
+          <p>{{ s.cta_text }}</p>
+        </div>
+        <div class="actions">
+          <a class="button" href="https://github.com/felixfaassen/govbot">{{ s.build }}</a>
+          <a class="button secondary" href="https://github.com/felixfaassen/govbot/blob/main/countries/AGENTS.md">{{ s.country }}</a>
+        </div>
+      </div>
+    </section>
+  </main>
+{% endblock %}

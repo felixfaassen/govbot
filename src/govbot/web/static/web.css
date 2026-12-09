@@ -1,0 +1,25 @@
+/* What the website adds to design/style.css: example questions as submit buttons that look like the
+   design's links, so asking one never puts the question in a URL. */
+.tries button {
+  font: inherit; color: var(--gov-ink); background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; text-align: left;
+}
+.tries button:hover { text-decoration-thickness: 2px; }
+.empty { border: 2px dashed var(--gov-line-strong); border-radius: var(--radius); padding: var(--space-5); max-width: var(--measure); }
+.prose { display: grid; gap: var(--space-4); max-width: var(--measure); }
+.prose h2 { margin-top: var(--space-4); }
+.prose pre { background: var(--gov-surface); border: 1px solid var(--gov-line); border-radius: var(--radius-sm); padding: var(--space-3); overflow-x: auto; font-size: var(--text-sm); }
+.prose ul, .prose ol { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-2); }
+/* Markdown in answers: a wide table scrolls inside its own region, which takes keyboard focus */
+.answer .table { overflow-x: auto; }
+.answer table { margin-top: 0; }
+.answer ul, .answer ol { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-1); }
+.answer pre { overflow-x: auto; font-size: var(--text-sm); }
+/* While Govbot works on an answer it blinks, once every five seconds; the finished turn replaces it,
+   so the blinking stops with the answer. The eyes are the avatar's second and third circle. */
+.avatar.busy { background-image: none; }
+.avatar.busy svg { display: block; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .avatar.busy circle ~ circle { transform-box: fill-box; transform-origin: center; animation: blink 5s ease-in-out 1s infinite; }
+}
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% set s = {
+  "nl": {"lead": "Wat er nieuw is in de wet en in de Kamer. Elke dag bijgewerkt, elk weetje met de bron erbij.",
+         "empty": "Er zijn nog geen weetjes. Zodra Govbot nieuwe wetten, stemmingen en debatten vindt, staan ze hier.",
+         "ask": "Stel intussen je vraag"},
+  "en": {"lead": "What is new in the law and in parliament. Updated every day, every fact with its source.",
+         "empty": "There are no facts yet. As soon as Govbot finds new laws, votes and debates, they appear here.",
+         "ask": "Ask your question meanwhile"}
+}[lang] %}
+{% block title %}{{ t.facts }} – Govbot{% endblock %}
+{% block main %}
+  <main id="content">
+    <section>
+      <div class="wrap">
+        <h1>{{ t.facts }}</h1>
+        <p class="lead">{{ s.lead }}</p>
+        <div class="sponsor-slot">
+          <p>{{ s.empty }}</p>
+          <a class="button" href="/{{ lang }}/chat">{{ s.ask }}</a>
+        </div>
+      </div>
+    </section>
+  </main>
+{% endblock %}

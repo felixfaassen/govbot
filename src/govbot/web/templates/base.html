@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/assets/web.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip" href="#content">{{ t.skip }}</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="/{{ lang }}/"><img class="logo-mark" src="/static/favicon.svg" alt="" width="32" height="32">gov<span>bot</span></a>
+      <nav class="site-nav" aria-label="{{ t.main_menu }}">
+        <ul>
+          {% for name in ("facts", "sources", "developers", "about") %}
+          <li><a href="/{{ lang }}/{{ name }}"{% if page == name %} aria-current="page"{% endif %}>{{ t[name] }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      <div class="lang" role="group" aria-label="{{ t.language }}">
+        {% set here = "" if page in ("home", "not_found") else page %}
+        {% for code in ("nl", "en") %}
+        {% if code == lang %}
+        <span aria-current="true" lang="{{ code }}">{{ code }}</span>
+        {% else %}
+        <a href="/{{ code }}/{{ here }}" lang="{{ code }}" hreflang="{{ code }}">{{ code }}<span class="visually-hidden"> – {{ "Nederlands" if code == "nl" else "English" }}</span></a>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </header>
+
+  {% block main %}{% endblock %}
+
+  {% block footer %}
+  <footer class="site-footer">
+    <div class="wrap">
+      <a class="logo logo-small" href="/{{ lang }}/"><img class="logo-mark" src="/static/favicon.svg" alt="" width="32" height="32">gov<span>bot</span></a>
+      <ul>
+        <li><a href="/{{ lang }}/sources">{{ t.sources }}</a></li>
+        <li><a href="/{{ lang }}/about#privacy">{{ t.privacy }}</a></li>
+        <li><a href="https://github.com/felixfaassen/govbot">{{ t.code }}</a></li>
+        <li><a href="/{{ lang }}/sponsors">{{ t.sponsors }}</a></li>
+      </ul>
+      <p class="muted">{{ t.licence }}</p>
+    </div>
+  </footer>
+  {% endblock %}
+  {% block rebrave %}
+  <aside class="rebrave-band" aria-label="Rebrave">
+    <div class="wrap">
+      <div>
+        <p class="rebrave-kicker">{{ t.sponsored_by }}</p>
+        <a class="rebrave-link" href="/{{ lang }}/sponsors"><img class="rebrave-wordmark" src="/static/img/rebrave-wordmark.svg" alt="Rebrave" width="336" height="83"><span class="visually-hidden"> – {{ t.read_sponsors }}</span></a>
+      </div>
+    </div>
+  </aside>
+  {% endblock %}
+</body>
+</html>
