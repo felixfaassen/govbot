@@ -148,9 +148,9 @@ A Handelingen item's meeting is the plenary `Vergadering` with the same `Vergade
 `VergaderingNummer`. Its debate is found by subject: the item "Opvang Oekraïne" is the
 `Activiteit` "Tweeminutendebat Opvang Oekraïne (CD 2/7)" of that day.
 
-So `search_speeches` reads the uncorrected reports for the last eight weeks (every committee
+So `search_speeches` reads the uncorrected reports for the last ten weeks, longer than the slowest delay measured (every committee
 meeting, and plenary meetings until their final report), and the Handelingen for older plenary
-meetings. Committee debates older than eight weeks are not searched; `search_debates` and
+meetings. Committee debates older than ten weeks are not searched; `search_debates` and
 `get_report` still give them.
 
 **From a vote to the debate.** A motion's `Zaak` has a decision on the agenda item "Moties

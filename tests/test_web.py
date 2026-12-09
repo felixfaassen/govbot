@@ -42,9 +42,7 @@ def test_pages(client, lang, path):
     assert f'<html lang="{lang}">' in response.text
 
 
-@pytest.mark.parametrize(
-    ("lang", "words"), [("nl", "acht weken"), ("en", "eight weeks")]
-)
+@pytest.mark.parametrize(("lang", "words"), [("nl", "tien weken"), ("en", "ten weeks")])
 def test_sources_page_says_how_recent_the_debate_text_is(client, lang, words):
     page = client.get(f"/{lang}/sources").text
     assert "Handelingen" in page and words in page

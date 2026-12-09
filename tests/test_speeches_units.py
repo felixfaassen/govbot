@@ -1,8 +1,13 @@
 """Unit tests for searching speaker turns in Tweede Kamer reports (VLOS) and Handelingen."""
 
+import asyncio
 import xml.etree.ElementTree as ET
+from datetime import UTC, date, datetime
 
-from countries.nl.parliament import Adapter, same_debate, terms_of
+import pytest
+
+from countries.nl import parliament
+from countries.nl.parliament import Adapter, handelingen_records, same_debate, terms_of
 from countries.nl.parliament_xml import (
     activity_turns,
     handelingen_turns,
@@ -10,6 +15,8 @@ from countries.nl.parliament_xml import (
     passage,
     terms,
 )
+from govbot.core.http import Response
+from govbot.servers.parliament import make_adapter
 
 VLOS = "http://www.tweedekamer.nl/ggm/vergaderverslag/v1.0"
 
@@ -171,3 +178,172 @@ def test_submitted_in_is_the_earliest_debate_of_the_case():
         Adapter._submitted_in([{"Besluit": [besluit("Stemmingen", "2026-12-01")]}])
         is None
     )
+
+
+TODAY = date(2026, 12, 9)
+
+
+@pytest.fixture
+def adapter(monkeypatch):
+    found = make_adapter("nl")
+    monkeypatch.setattr(type(found.config), "today", lambda self: TODAY)
+    return found
+
+
+class Clock:
+    """A monotonic clock that jumps past any budget once jump() is called."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def jump(self):
+        self.now += 10_000
+
+
+def _stub_response():
+    return Response(
+        "https://example.org/odata", 200, b"", datetime(2026, 12, 9, tzinfo=UTC)
+    )
+
+
+def test_searched_when_time_runs_out_between_drafts_and_handelingen(
+    adapter, monkeypatch
+):
+    clock = Clock()
+    monkeypatch.setattr(parliament.clock, "monotonic", clock)
+    meeting = {"Id": "m", "Soort": "Plenair", "Datum": "2026-12-01T00:00:00+01:00"}
+
+    async def drafts(since, until, kind):
+        # one draft meeting, and a plenary meeting of 2026-10-08 left to the Handelingen
+        return [meeting], [date(2026, 10, 8)], _stub_response()
+
+    async def speeches(*args, **kwargs):
+        clock.jump()
+        return []
+
+    monkeypatch.setattr(adapter, "_draft_meetings", drafts)
+    monkeypatch.setattr(adapter, "_meeting_speeches", speeches)
+    out = asyncio.run(
+        adapter.search_speeches(
+            {"query": "stikstof", "date_from": "2026-09-01", "date_to": "2026-12-09"}
+        )
+    )
+    # the drafts covered the window after the last meeting left to the Handelingen
+    assert out["searched"] == {"date_from": "2026-10-09", "date_to": "2026-12-09"}
+
+
+def test_searched_for_committees_stops_at_the_draft_window(adapter, monkeypatch):
+    async def drafts(since, until, kind):
+        return [], [], _stub_response()
+
+    monkeypatch.setattr(adapter, "_draft_meetings", drafts)
+    out = asyncio.run(
+        adapter.search_speeches(
+            {"query": "stikstof", "kind": "committee", "date_from": "2026-01-01"}
+        )
+    )
+    assert out["searched"]["date_from"] == (TODAY - parliament.DRAFT_WINDOW).isoformat()
+
+
+def test_any_of_splits_long_or_chains(adapter, monkeypatch):
+    filters = []
+
+    async def all_rows(entity, params):
+        filters.append(params["$filter"])
+        return [{"Id": params["$filter"]}]
+
+    monkeypatch.setattr(adapter, "_all", all_rows)
+    clauses = [f"(Id eq {i})" for i in range(20)]
+    rows = asyncio.run(
+        adapter._any_of("Vergadering", "Verwijderd eq false", clauses, {})
+    )
+    assert len(filters) == 4 and len(rows) == 4
+    assert (
+        filters[0]
+        == "Verwijderd eq false and (" + " or ".join(clauses[: parliament.CHAIN]) + ")"
+    )
+    assert filters[3].count(" or ") == 1
+
+
+def test_plenary_debates_link_only_a_single_match(adapter, monkeypatch):
+    meeting = {
+        "Id": "m11",
+        "Datum": "2026-10-07T00:00:00+02:00",
+        "Vergaderjaar": "2026-2027",
+        "VergaderingNummer": 11,
+    }
+    activities = [
+        {
+            "Id": "a1",
+            "Nummer": "2026A1",
+            "Onderwerp": "Tweeminutendebat Vreemdelingen- en asielbeleid (CD 11/6)",
+            "Datum": "2026-10-07T14:00:00+02:00",
+        },
+        {
+            "Id": "a2",
+            "Nummer": "2026A2",
+            "Onderwerp": "Tweeminutendebat Vreemdelingen- en asielbeleid (CD 10/9)",
+            "Datum": "2026-10-07T15:00:00+02:00",
+        },
+        {
+            "Id": "a3",
+            "Nummer": "2026A3",
+            "Onderwerp": "Tweeminutendebat Opvang Oekraïne (CD 2/7)",
+            "Datum": "2026-10-07T20:00:00+02:00",
+        },
+    ]
+
+    async def any_of(entity, where, clauses, params):
+        return [meeting] if entity == "Vergadering" else activities
+
+    monkeypatch.setattr(adapter, "_any_of", any_of)
+    items = [
+        {
+            "id": "h-1",
+            "title": "Vreemdelingen- en asielbeleid",
+            "year": "2026-2027",
+            "meeting": "11",
+        },
+        {"id": "h-2", "title": "Opvang Oekraïne", "year": "2026-2027", "meeting": "11"},
+    ]
+    assert asyncio.run(adapter._plenary_debates(items)) == {
+        "h-1": ("m11", None),
+        "h-2": ("m11:2026A3", "a3"),
+    }
+
+
+def test_handelingen_records_skip_attachments():
+    def record(identifier, url):
+        return (
+            '<gzd:gzd xmlns:gzd="http://standaarden.overheid.nl/sru" '
+            'xmlns:dcterms="http://purl.org/dc/terms/" xmlns:o="x">'
+            f"<dcterms:identifier>{identifier}</dcterms:identifier>"
+            "<dcterms:title>Opvang Oekraïne</dcterms:title>"
+            "<o:datumVergadering>2026-10-07</o:datumVergadering>"
+            "<o:vergaderjaar>2026-2027</o:vergaderjaar><o:publicatienummer>11</o:publicatienummer>"
+            f"<gzd:url>{url}</gzd:url></gzd:gzd>"
+        )
+
+    root = ET.fromstring(
+        "<r>"
+        + record(
+            "h-tk-20262027-11-14",
+            "https://repository.overheid.nl/h-tk-20262027-11-14.xml",
+        )
+        + record("blg-1279669", "https://repository.overheid.nl/blg-1279669.pdf")
+        + "</r>"
+    )
+    assert handelingen_records(root) == [
+        {
+            "id": "h-tk-20262027-11-14",
+            "title": "Opvang Oekraïne",
+            "date": "2026-10-07",
+            "year": "2026-2027",
+            "meeting": "11",
+            "dossiers": [],
+            "xml": "https://repository.overheid.nl/h-tk-20262027-11-14.xml",
+        }
+    ]

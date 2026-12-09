@@ -83,8 +83,9 @@ FEED_KINDS = {
 }
 FEED_END = 2**31 - 1  # largest skiptoken the SyncFeed accepts
 # shortcut: the Handelingen reach the SRU 52 to 61 days after a meeting (measured 2026-12-09),
-# so the uncorrected reports are searched for 8 weeks back; widen it if the delay grows.
-DRAFT_WINDOW = timedelta(weeks=8)
+# so the uncorrected reports are searched for 10 weeks back; widen it if the delay grows.
+DRAFT_WINDOW = timedelta(weeks=10)
+CHAIN = 6  # day spans per OData filter: 7 passed and 8 got HTTP 400 (2026-12-09)
 SPEECH_DAYS = timedelta(
     days=6
 )  # without date_from: a week up to date_to, about 2 s cold
@@ -328,7 +329,10 @@ def handelingen_records(root: ET.Element) -> list[dict]:
         meta = {
             el.tag.rsplit("}", 1)[-1]: (el.text or "").strip() for el in record.iter()
         }
-        if meta.get("identifier") and meta.get("url"):
+        # the publication name also covers attachments (blg-…, as PDF): keep the items
+        if meta.get("identifier", "").startswith("h-tk-") and meta.get(
+            "url", ""
+        ).endswith(".xml"):
             items.append(
                 {
                     "id": meta["identifier"],
@@ -429,6 +433,25 @@ class Adapter:
             }
         found = [rows[i] for i in ids if i in rows]
         return found, len(data["value"]) > limit, response
+
+    def _span(self, day: str) -> str:
+        return (
+            f"(Datum ge {self._start(day)} and Datum lt "
+            f"{self._start(date.fromisoformat(day) + timedelta(days=1))})"
+        )
+
+    async def _any_of(
+        self, entity: str, where: str, clauses: list[str], params: dict[str, str]
+    ) -> list[dict]:
+        """Rows that meet where and any of the clauses, CHAIN clauses per request: a longer
+        or-chain exceeds the source's 100-node filter limit (HTTP 400)."""
+        rows = []
+        for i in range(0, len(clauses), CHAIN):
+            chain = " or ".join(clauses[i : i + CHAIN])
+            rows += await self._all(
+                entity, {"$filter": f"{where} and ({chain})", **params}
+            )
+        return rows
 
     async def _all(self, entity: str, params: dict[str, str]) -> list[dict]:
         data, _ = await self._odata(entity, params)
@@ -912,18 +935,11 @@ class Adapter:
         )
         if not days:
             return {}
-        spans = [
-            f"(Datum ge {self._start(d)} and Datum lt "
-            f"{self._start(date.fromisoformat(d) + timedelta(days=1))})"
-            for d in days
-        ]
-        meetings = await self._all(
+        meetings = await self._any_of(
             "Vergadering",
-            {
-                "$filter": f"Verwijderd eq false and ({' or '.join(spans)})",
-                "$select": "Id,Soort,Titel,Datum",
-                "$expand": VERSLAGEN,
-            },
+            "Verwijderd eq false",
+            [self._span(d) for d in days],
+            {"$select": "Id,Soort,Titel,Datum", "$expand": VERSLAGEN},
         )
         found = {}
         for a in activities:
@@ -1107,8 +1123,14 @@ class Adapter:
         deadline = clock.monotonic() + SPEECH_BUDGET
         sources = Sources()
         found: list[dict] = []
+        meetings, finals, response = await self._draft_meetings(
+            since, until, args.get("kind")
+        )
+        # the drafts cover the window but for its plenary meetings with a final report
+        draft_start = max(since, today - DRAFT_WINDOW)
+        if finals:
+            draft_start = max(draft_start, max(finals) + timedelta(days=1))
         covered = since  # the oldest day searched in full so far
-        meetings, response = await self._draft_meetings(since, until, args.get("kind"))
         for meeting in meetings:
             if len(found) >= wanted:
                 break
@@ -1117,9 +1139,11 @@ class Adapter:
                 break
             found += await self._meeting_speeches(meeting, args, sources, response)
         else:
-            if args.get("kind") != "committee":
+            if args.get("kind") == "committee":
+                covered = max(since, today - DRAFT_WINDOW)
+            elif len(found) < wanted:
                 covered = await self._final_speeches(
-                    since, until, args, sources, found, wanted, deadline
+                    since, until, args, sources, found, wanted, deadline, draft_start
                 )
         page = found[offset : offset + limit]
         await self._debate_ids(page)
@@ -1138,10 +1162,11 @@ class Adapter:
 
     async def _draft_meetings(self, since: date, until: date, kind: str | None):
         """Meetings newest first whose text is not yet in the Handelingen: in the draft
-        window, plenary without a final report, and every committee meeting."""
+        window, plenary without a final report, and every committee meeting. Also the days of
+        the plenary meetings in the window left to the Handelingen."""
         start = max(since, self.config.today() - DRAFT_WINDOW)
         if start > until:
-            return [], None
+            return [], [], None
         filters = [
             "Verwijderd eq false",
             f"Datum ge {self._start(start)}",
@@ -1164,29 +1189,28 @@ class Adapter:
         while data.get("@odata.nextLink"):
             data, _ = await self._odata(data["@odata.nextLink"])
             rows += data["value"]
-        meetings = [
+        final = [
             m
             for m in rows
-            if m.get("Verslag")
-            and not (
-                m["Soort"] == "Plenair"
-                and any(v["Soort"] == "Eindpublicatie" for v in m["Verslag"])
-            )
+            if m["Soort"] == "Plenair"
+            and any(v["Soort"] == "Eindpublicatie" for v in m.get("Verslag") or [])
         ]
-        return meetings, response
+        meetings = [m for m in rows if m.get("Verslag") and m not in final]
+        days = [date.fromisoformat(_day(m["Datum"])) for m in final]
+        return meetings, days, response
 
     async def _final_speeches(
-        self, since, until, args, sources, found, wanted, deadline
+        self, since, until, args, sources, found, wanted, deadline, draft_start
     ):
         """Add the matching turns of the Handelingen in the date range, newest first; returns
-        the oldest day searched in full."""
+        the oldest day searched in full. The drafts searched the days from draft_start."""
         cql = [
             HANDELINGEN,
             f"dt.date>={since.isoformat()}",
             f"dt.date<={until.isoformat()}",
         ]
         cql += [f'"{t}"' if " " in t else t for t in terms_of(args)]
-        covered, start = until + timedelta(days=1), 1
+        covered, start = min(draft_start, until + timedelta(days=1)), 1
         while True:
             if clock.monotonic() > deadline:
                 return covered
@@ -1213,7 +1237,9 @@ class Adapter:
                     item, debates.get(item["id"]), args, sources
                 )
                 # items of this day may follow; the days after it are done
-                covered = date.fromisoformat(item["date"]) + timedelta(days=1)
+                covered = min(
+                    covered, date.fromisoformat(item["date"]) + timedelta(days=1)
+                )
             if len(items) < 20:
                 return since
             start += 20
@@ -1222,38 +1248,26 @@ class Adapter:
         self, items: list[dict]
     ) -> dict[str, tuple[str, str | None]]:
         """Per Handelingen item: the report_id and the debate_id. The meeting comes from its
-        Vergaderjaar and number; the debate is the activity of that day whose subject starts
-        like the item's title."""
+        Vergaderjaar and number; the debate is the one activity of that day whose subject
+        starts like the item's title."""
         keys = {(i["year"], i["meeting"]) for i in items if i["year"] and i["meeting"]}
         if not keys:
             return {}
-        match = " or ".join(
-            f"(Vergaderjaar eq {quote(y)} and VergaderingNummer eq {int(n)})"
-            for y, n in sorted(keys)
-        )
-        meetings = await self._all(
+        meetings = await self._any_of(
             "Vergadering",
-            {
-                "$filter": f"Verwijderd eq false and Soort eq 'Plenair' and ({match})",
-                "$select": "Id,Datum,Vergaderjaar,VergaderingNummer",
-            },
+            "Verwijderd eq false and Soort eq 'Plenair'",
+            [
+                f"(Vergaderjaar eq {quote(y)} and VergaderingNummer eq {int(n)})"
+                for y, n in sorted(keys)
+            ],
+            {"$select": "Id,Datum,Vergaderjaar,VergaderingNummer"},
         )
         days = sorted({_day(m["Datum"]) for m in meetings})
-        spans = " or ".join(
-            f"(Datum ge {self._start(d)} and Datum lt "
-            f"{self._start(date.fromisoformat(d) + timedelta(days=1))})"
-            for d in days
-        )
-        activities = (
-            await self._all(
-                "Activiteit",
-                {
-                    "$filter": f"Verwijderd eq false and {any_of(PLENARY)} and ({spans})",
-                    "$select": "Id,Nummer,Onderwerp,Datum",
-                },
-            )
-            if days
-            else []
+        activities = await self._any_of(
+            "Activiteit",
+            f"Verwijderd eq false and {any_of(PLENARY)}",
+            [self._span(d) for d in days],
+            {"$select": "Id,Nummer,Onderwerp,Datum"},
         )
         by_key = {(m["Vergaderjaar"], str(m["VergaderingNummer"])): m for m in meetings}
         found = {}
@@ -1261,15 +1275,14 @@ class Adapter:
             meeting = by_key.get((item["year"], item["meeting"]))
             if not meeting:
                 continue
-            debate = next(
-                (
-                    a
-                    for a in activities
-                    if _day(a["Datum"]) == _day(meeting["Datum"])
-                    and same_debate(item, a.get("Onderwerp") or "")
-                ),
-                None,
-            )
+            hits = [
+                a
+                for a in activities
+                if _day(a["Datum"]) == _day(meeting["Datum"])
+                and same_debate(item, a.get("Onderwerp") or "")
+            ]
+            # two debates on one subject that day (two tweeminutendebatten): link neither
+            debate = hits[0] if len(hits) == 1 else None
             found[item["id"]] = (
                 f"{meeting['Id']}:{debate['Nummer']}" if debate else meeting["Id"],
                 debate["Id"] if debate else None,

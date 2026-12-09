@@ -135,7 +135,7 @@
 
 - server: parliament
   tool: search_speeches
-  args: { query: '"Oekraïense ontheemden"', party: PVV, date_from: "2026-10-01", date_to: "2026-10-10" }
+  args: { query: '"Oekraïense ontheemden"', party: PVV, kind: plenary, date_from: "2026-10-06", date_to: "2026-10-07" }
   expect_in_results: { speaker: Marina Vondeling, status: final, debate_id: 8dfa2f0a-d007-49ad-bbb6-6584c00f68f8 }
 
 - server: parliament
