@@ -107,7 +107,7 @@ works live, except `count_votes`, which counts how parties voted over many votes
 index of every vote since 2008. Build that index once and refresh it every hour:
 
 ```sh
-uv run govbot-parliament-index --country nl build     # once; about half an hour, writes data/nl/votes.sqlite
+uv run govbot-parliament-index --country nl build     # once; about an hour, writes data/nl/votes.sqlite
 uv run govbot-parliament-index --country nl refresh   # hourly
 ```
 

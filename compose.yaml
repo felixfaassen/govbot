@@ -2,7 +2,7 @@
 # http://localhost:8002/mcp.
 #   docker compose run --rm laws-index     build the laws index into the volume (about 15 minutes)
 #   docker compose up laws                 start the laws server
-#   docker compose run --rm votes-index    build the votes index into its volume (about half an hour)
+#   docker compose run --rm votes-index    build the votes index into its volume (about an hour)
 #   docker compose up parliament votes-refresh
 #                                          start the parliament server, its votes index refreshed hourly
 #   docker compose up web laws parliament  start the website at http://localhost:8000

@@ -4,13 +4,14 @@ See "Votes index" in docs/architecture.md.
 """
 
 import sqlite3
-from collections import defaultdict
 from contextlib import closing
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from govbot.core.errors import InvalidInput
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -41,6 +42,12 @@ CREATE TABLE IF NOT EXISTS positions (
   member   TEXT
 );
 CREATE INDEX IF NOT EXISTS positions_vote ON positions(vote);
+-- every party id with each abbreviation it was recorded under
+CREATE TABLE IF NOT EXISTS parties (
+  party_id TEXT NOT NULL,
+  party    TEXT NOT NULL,
+  PRIMARY KEY (party_id, party)
+);
 CREATE VIRTUAL TABLE IF NOT EXISTS votes_fts USING fts5(
   subject, tokenize = 'unicode61 remove_diacritics 2'
 );
@@ -65,7 +72,6 @@ VOTE_COLUMNS = (
     "url",
     "changed",
 )
-SIDES = ("for", "against")
 
 
 class VotesIndex:
@@ -91,9 +97,16 @@ class VotesIndex:
             row = db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
         return row[0] if row else None
 
-    def set_meta(self, **values: str) -> None:
+    def set_meta(self, **values: str | None) -> None:
+        """Store these values; None deletes the key."""
         with closing(self.connect()) as db, db:
-            db.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", values.items())
+            for key, value in values.items():
+                if value is None:
+                    db.execute("DELETE FROM meta WHERE key = ?", (key,))
+                else:
+                    db.execute(
+                        "INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value)
+                    )
 
     def put(self, votes: list[tuple[dict, list[dict]]], gone: list[str] = ()) -> None:
         """Replace these votes with their positions and delete the gone ones, in one
@@ -125,6 +138,10 @@ class VotesIndex:
                         for p in positions
                     ],
                 )
+                db.executemany(
+                    "INSERT OR IGNORE INTO parties VALUES (?, ?)",
+                    {(p["party_id"], p["party"]) for p in positions},
+                )
 
     def count(self) -> tuple[int, int]:
         with closing(self.connect()) as db:
@@ -142,55 +159,14 @@ class VotesIndex:
                 ).fetchall()
             )
 
-    def party_ids(self, party: str) -> set[str]:
+    def party_ids(self, db: sqlite3.Connection, party: str) -> set[str]:
         """The party ids recorded with this abbreviation or id, case ignored."""
-        with closing(self.connect()) as db:
-            rows = db.execute(
-                "SELECT DISTINCT party_id FROM positions"
-                " WHERE party_id = :p OR lower(party) = lower(:p)",
-                {"p": party},
-            )
-            return {r[0] for r in rows}
-
-    def select(
-        self,
-        date_from: str,
-        date_to: str,
-        match: str | None = None,
-        areas: list[str] | None = None,
-        vote_type: str | None = None,
-    ) -> tuple[list[dict], dict[int, list[dict]]]:
-        """The votes in the selection, newest first, and their positions per vote."""
-        where = ["day BETWEEN ? AND ?"]
-        params: list[Any] = [date_from, date_to]
-        if vote_type:
-            where.append("type = ?")
-            params.append(vote_type)
-        if areas:
-            where.append(f"area IN ({', '.join('?' * len(areas))})")
-            params += areas
-        if match:
-            where.append("id IN (SELECT rowid FROM votes_fts WHERE votes_fts MATCH ?)")
-            params.append(match)
-        clause = " AND ".join(where)
-        with closing(self.connect()) as db:
-            votes = [
-                dict(r)
-                for r in db.execute(
-                    f"SELECT * FROM votes WHERE {clause} ORDER BY day DESC, id DESC",
-                    params,
-                )
-            ]
-            positions: dict[int, list[dict]] = defaultdict(list)
-            for r in db.execute(
-                "SELECT vote, party_id, party, position FROM positions"
-                f" WHERE vote IN (SELECT id FROM votes WHERE {clause})",
-                params,
-            ):
-                positions[r[0]].append(
-                    {"party_id": r[1], "party": r[2], "position": r[3]}
-                )
-        return votes, positions
+        rows = db.execute(
+            "SELECT DISTINCT party_id FROM parties"
+            " WHERE party_id = :p OR lower(party) = lower(:p)",
+            {"p": party},
+        )
+        return {r[0] for r in rows}
 
 
 # Party lines: a group that renames or merges continues the line of the groups it follows.
@@ -242,50 +218,179 @@ def pct(part: int, whole: int) -> int | None:
     return (200 * part + whole) // (2 * whole) if whole else None
 
 
-def sides(
-    votes: list[dict], positions: dict[int, list[dict]], lines: dict[str, str]
-) -> tuple[dict[int, dict[str, str]], dict[str, str]]:
-    """Per vote, the position of every party line, and the name of each line as recorded in
-    its newest counted vote. Members who did not take part leave the side of the others; a line
-    with both for and against in a vote (a roll call in which its members differ, or groups
-    merged later that voted apart) is split there."""
-    found: dict[int, dict[str, str]] = {}
-    names: dict[str, str] = {}
-    for vote in votes:  # newest first
-        held: dict[str, set[str]] = defaultdict(set)
-        for p in positions.get(vote["id"], []):
-            line = lines.get(p["party_id"], p["party_id"])
-            held[line].add(p["position"])
-            names.setdefault(line, p["party"])
-        found[vote["id"]] = {
-            line: "split"
-            if set(SIDES) <= held_
-            else next(iter(held_ - {"not_participating"} or held_))
-            for line, held_ in held.items()
+# The side of each party line per selected vote: split when it has both for and against
+# (a roll call in which its members differ, or groups merged later that voted apart); members
+# who did not take part leave the side of the others.
+SIDE = """
+CREATE TEMP TABLE side AS
+SELECT p.vote, coalesce(l.line, p.party_id) AS line, max(p.party) AS party,
+  CASE
+    WHEN max(p.position = 'for') AND max(p.position = 'against') THEN 'split'
+    WHEN max(p.position = 'for') THEN 'for'
+    WHEN max(p.position = 'against') THEN 'against'
+    ELSE 'not_participating'
+  END AS side
+FROM positions p LEFT JOIN line l ON l.party_id = p.party_id
+WHERE p.vote IN sel
+GROUP BY p.vote, coalesce(l.line, p.party_id)
+"""
+
+
+def tally(
+    index: VotesIndex,
+    lines: list[dict],
+    view: str,
+    date_from: date,
+    date_to: date,
+    match: str | None = None,
+    areas: list[str] | None = None,
+    vote_type: str | None = None,
+    party: str | None = None,
+    listed: int = 500,
+) -> dict[str, Any]:
+    """Count one selection of votes for one view. The counting runs in SQL, so a count over
+    every vote since 2008 reads tens of rows into Python; it blocks, so call it in a thread.
+    Returns counted, by_member, the newest `listed` votes, the party ids present and the view's
+    rows; an unknown party raises InvalidInput."""
+    where = ["day BETWEEN ? AND ?"]
+    params: list[Any] = [date_from.isoformat(), date_to.isoformat()]
+    if vote_type:
+        where.append("type = ?")
+        params.append(vote_type)
+    if areas:
+        where.append(f"area IN ({', '.join('?' * len(areas))})")
+        params += areas
+    if match:
+        where.append("id IN (SELECT rowid FROM votes_fts WHERE votes_fts MATCH ?)")
+        params.append(match)
+    found: dict[str, Any] = {
+        k: [] for k in ("parties", "agreement", "periods", "areas")
+    }
+    with closing(index.connect()) as db:
+        db.execute("CREATE TEMP TABLE sel (id INTEGER PRIMARY KEY)")
+        db.execute(
+            f"INSERT INTO sel SELECT id FROM votes WHERE {' AND '.join(where)}", params
+        )
+        found["counted"], by_member = db.execute(
+            "SELECT count(*), sum(method = 'by_member') FROM votes WHERE id IN sel"
+        ).fetchone()
+        found["by_member"] = by_member or 0
+        found["votes"] = [
+            dict(r)
+            for r in db.execute(
+                "SELECT * FROM votes WHERE id IN sel ORDER BY day DESC, id DESC LIMIT ?",
+                (listed,),
+            )
+        ]
+        present = {
+            r[0]
+            for r in db.execute(
+                "SELECT DISTINCT party_id FROM positions WHERE vote IN sel"
+            )
         }
-    return found, names
+        found["present"] = present
+        line = line_of(lines, present)
+        target = None
+        if party:
+            ids = index.party_ids(db, party)
+            if not ids:
+                raise InvalidInput(
+                    f"The party {party!r} is unknown; use an abbreviation from "
+                    "list_parties."
+                )
+            # every group with that name counts as one line, such as 50PLUS before and
+            # after its years outside the chamber
+            targets = {line.get(i, i) for i in ids}
+            target = min(targets)
+            line |= {i: target for i in ids | targets} | {
+                i: target for i, held in line.items() if held in targets
+            }
+        if view == "areas":
+            found["areas"] = sorted(
+                (
+                    {"area": a, "name": n, "counted": c, "adopted": y, "rejected": r}
+                    for a, n, c, y, r in db.execute(
+                        "SELECT area, max(area_name), count(*), sum(outcome = 'adopted'),"
+                        " sum(outcome = 'rejected') FROM votes WHERE id IN sel GROUP BY area"
+                    )
+                ),
+                key=lambda r: (-r["counted"], r["area"] is None, r["area"] or ""),
+            )
+            return found
+        if view == "over_time" and not party:
+            found["periods"] = count_periods(
+                db.execute("SELECT day, outcome, NULL FROM votes WHERE id IN sel"),
+                date_from,
+                date_to,
+                False,
+            )
+            return found
+        db.execute("CREATE TEMP TABLE line (party_id TEXT PRIMARY KEY, line TEXT)")
+        db.executemany("INSERT INTO line VALUES (?, ?)", line.items())
+        db.execute(SIDE)
+        if target:
+            db.execute("CREATE TEMP TABLE own (vote INTEGER PRIMARY KEY, side TEXT)")
+            db.execute(
+                "INSERT INTO own SELECT vote, side FROM side WHERE line = ?", (target,)
+            )
+        if view == "over_time":
+            found["periods"] = count_periods(
+                db.execute(
+                    "SELECT v.day, v.outcome, o.side FROM votes v JOIN own o"
+                    " ON o.vote = v.id"
+                ),
+                date_from,
+                date_to,
+                True,
+            )
+            return found
+        # each line is named as recorded in its newest counted vote
+        names = {
+            r[0]: r[1]
+            for r in db.execute(
+                "SELECT s.line, s.party, max(v.day || printf('%012d', v.id))"
+                " FROM side s JOIN votes v ON v.id = s.vote GROUP BY s.line"
+            )
+        }
+        if view == "parties":
+            found["parties"] = count_parties(
+                db.execute(
+                    "SELECT line, sum(side = 'for'), sum(side = 'against'),"
+                    " sum(side = 'split'), sum(side = 'not_participating')"
+                    " FROM side GROUP BY line"
+                ),
+                names,
+            )
+        elif view == "agreement":
+            found["agreement"] = count_agreement(
+                db.execute(
+                    "SELECT s.line, sum(s.side = o.side), count(*) FROM side s"
+                    " JOIN own o ON o.vote = s.vote WHERE s.line != ?"
+                    " AND s.side IN ('for', 'against') AND o.side IN ('for', 'against')"
+                    " GROUP BY s.line",
+                    (target,),
+                ),
+                names,
+            )
+    return found
 
 
-def count_parties(
-    by_vote: dict[int, dict[str, str]], names: dict[str, str]
-) -> list[dict]:
-    counts: dict[str, dict[str, int]] = defaultdict(
-        lambda: dict.fromkeys(("for", "against", "split", "not_participating"), 0)
-    )
-    for positions in by_vote.values():
-        for line, position in positions.items():
-            counts[line][position] += 1
+def count_parties(counts, names: dict[str, str]) -> list[dict]:
+    """Rows from (line, for, against, split, not_participating), most often for first."""
     rows = []
-    for line, c in counts.items():
-        took_part = c["for"] + c["against"] + c["split"]
+    for line, for_, against, split, absent in counts:
+        took_part = for_ + against + split
         rows.append(
             {
                 "party": names[line],
                 "party_id": line,
                 "took_part": took_part,
-                **c,
-                "for_pct": pct(c["for"], took_part),
-                "against_pct": pct(c["against"], took_part),
+                "for": for_,
+                "against": against,
+                "split": split,
+                "not_participating": absent,
+                "for_pct": pct(for_, took_part),
+                "against_pct": pct(against, took_part),
             }
         )
     rows.sort(
@@ -294,31 +399,14 @@ def count_parties(
     return rows
 
 
-def count_agreement(
-    by_vote: dict[int, dict[str, str]], names: dict[str, str], party: str
-) -> list[dict]:
-    """Per other line, of the votes in which both it and party took a side, how often it took
-    the same one."""
-    same: dict[str, int] = defaultdict(int)
-    both: dict[str, int] = defaultdict(int)
-    for positions in by_vote.values():
-        own = positions.get(party)
-        if own not in SIDES:
-            continue
-        for line, position in positions.items():
-            if line != party and position in SIDES:
-                both[line] += 1
-                same[line] += position == own
+def count_agreement(counts, names: dict[str, str]) -> list[dict]:
+    """Rows from (line, same, both): of the votes in which both the line and the party asked
+    for took a side, how often it took the same one."""
     rows = [
-        {
-            "party": names[line],
-            "party_id": line,
-            "same": same[line],
-            "both": n,
-            "pct": pct(same[line], n),
-        }
-        for line, n in both.items()
-    ]
+        {"party": names[line], "party_id": line, "same": same, "both": both,
+         "pct": pct(same, both)}
+        for line, same, both in counts
+    ]  # fmt: skip
     rows.sort(key=lambda r: (-r["pct"], r["party"].lower()))
     return rows
 
@@ -348,60 +436,35 @@ def periods_between(date_from: date, date_to: date, unit: str) -> list[str]:
 
 
 def count_periods(
-    votes: list[dict],
-    by_vote: dict[int, dict[str, str]],
-    date_from: date,
-    date_to: date,
-    party: str | None,
+    votes, date_from: date, date_to: date, with_party: bool
 ) -> list[dict]:
-    """Per period: the votes counted, those adopted and the share adopted; with party, only the
-    votes it took part in, with those it voted for and their share. Each share has its own
-    field, so a share for is never read as a share adopted."""
+    """Per period, from (day, outcome, side) rows: the votes counted, those adopted and the
+    share adopted; with a party, only the votes it took part in, with those it voted for and
+    their share. Each share has its own field, so a share for is never read as a share
+    adopted."""
     unit = period_unit(date_from, date_to)
     rows = {
         p: {"period": p, "counted": 0, "adopted": 0, "for": 0}
         for p in periods_between(date_from, date_to, unit)
     }
-    for vote in votes:
-        position = by_vote[vote["id"]].get(party) if party else None
-        if party and position in (None, "not_participating"):
+    for day, outcome, side in votes:
+        if with_party and side == "not_participating":
             continue
-        row = rows[period_of(vote["day"], unit)]
+        row = rows[period_of(day, unit)]
         row["counted"] += 1
-        row["adopted"] += vote["outcome"] == "adopted"
-        row["for"] += position == "for"
+        row["adopted"] += outcome == "adopted"
+        row["for"] += side == "for"
     return [
         {
             "period": r["period"],
             "counted": r["counted"],
             "adopted": r["adopted"],
             "adopted_pct": pct(r["adopted"], r["counted"]),
-            "for": r["for"] if party else None,
-            "for_pct": pct(r["for"], r["counted"]) if party else None,
+            "for": r["for"] if with_party else None,
+            "for_pct": pct(r["for"], r["counted"]) if with_party else None,
         }
         for r in rows.values()
     ]
-
-
-def count_areas(votes: list[dict]) -> list[dict]:
-    rows: dict[str | None, dict] = {}
-    for vote in votes:
-        row = rows.setdefault(
-            vote["area"],
-            {
-                "area": vote["area"],
-                "name": vote["area_name"],
-                "counted": 0,
-                "adopted": 0,
-                "rejected": 0,
-            },
-        )
-        row["counted"] += 1
-        row["adopted"] += vote["outcome"] == "adopted"
-        row["rejected"] += vote["outcome"] == "rejected"
-    return sorted(
-        rows.values(), key=lambda r: (-r["counted"], r["area"] is None, r["area"] or "")
-    )
 
 
 # Reading votes from the source

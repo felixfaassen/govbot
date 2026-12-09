@@ -104,22 +104,36 @@ def _failed(tool: str) -> str:
     )
 
 
-async def _call(client: Client, tool: str, args: dict, numbering: Numbering) -> str:
-    """The text the model sees for one tool call; a failed call is the instruction only."""
+# Fields the model does not see. count_votes lists up to 500 votes for the website; their
+# Dutch titles fill the model's view and pull English answers into Dutch.
+HIDDEN = {"count_votes": {"votes"}}
+
+
+async def _call(
+    client: Client, tool: str, args: dict, numbering: Numbering
+) -> tuple[str, str]:
+    """The text the model sees for one tool call, and the whole numbered result for the
+    trace; a failed call is the instruction only, in both."""
     # an empty argument means "no value": the model writes query "" for a search by party
     args = {k: v for k, v in args.items() if v not in ("", None)}
     try:
         result = await client.call_tool(tool, args)
     except Exception as e:  # noqa: BLE001 - any failure is a failed call, never a fact
         log("warning", "agent_tool_failed", tool=tool, exception=type(e).__name__)
-        return _failed(tool)
+        return _failed(tool), _failed(tool)
     if result.is_error:
         text = result.content[0].text if result.content else ""
-        return text if text.startswith("Error in ") else _failed(tool)
+        text = text if text.startswith("Error in ") else _failed(tool)
+        return text, text
     data = result.structured_content
     if not isinstance(data, dict) or not data.get("sources"):
-        return _failed(tool)
-    return json.dumps(numbering.number(data), ensure_ascii=False)
+        return _failed(tool), _failed(tool)
+    numbered = numbering.number(data)
+    seen = {k: v for k, v in numbered.items() if k not in HIDDEN.get(tool, set())}
+    return (
+        json.dumps(seen, ensure_ascii=False),
+        json.dumps(numbered, ensure_ascii=False),
+    )
 
 
 def user_text(messages: list[dict]) -> str:
@@ -305,9 +319,11 @@ async def answer(
                                 ),
                             }
                         )
-                        content = await _call(clients[name], name, args, numbering)
+                        content, whole = await _call(
+                            clients[name], name, args, numbering
+                        )
                         trace["tool_calls"].append(
-                            {"tool": name, "args": args, "result": content}
+                            {"tool": name, "args": args, "result": whole}
                         )
                     # the trace keeps the whole result for scoring; the model gets it cut
                     conversation.append(

@@ -1010,7 +1010,7 @@ Input:
   "additionalProperties": false,
   "properties": {
     "query":     { "$ref": "#/$defs/query", "description": "Words in the subject of the motion, amendment or bill (Dutch); every word must match" },
-    "area":      { "type": "string", "minLength": 2, "maxLength": 100, "description": "Policy area: committee abbreviation or part of its name, such as K&GG or Klimaat" },
+    "area":      { "type": "string", "minLength": 2, "maxLength": 100, "description": "Policy area: committee abbreviation or part of its name, such as KGG or Klimaat" },
     "type":      { "enum": ["motion", "amendment", "bill"] },
     "party":     { "type": "string", "minLength": 1, "description": "Abbreviation from list_parties; needed for view agreement" },
     "view":      { "enum": ["parties", "agreement", "over_time", "areas"], "default": "parties" },
@@ -1550,8 +1550,10 @@ CREATE TABLE positions (                 -- one row per party, and per member fo
   vote INTEGER NOT NULL REFERENCES votes(id) ON DELETE CASCADE,
   party_id TEXT NOT NULL, party TEXT NOT NULL, position TEXT NOT NULL,
   seats INTEGER NOT NULL, member TEXT);
+CREATE TABLE parties (party_id TEXT NOT NULL, party TEXT NOT NULL,  -- each id with its abbreviations
+  PRIMARY KEY (party_id, party));
 CREATE VIRTUAL TABLE votes_fts USING fts5(subject, tokenize = 'unicode61 remove_diacritics 2');
-CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- watermark, refreshed_at, build_after
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- watermark, refreshed_at, build_after, build_started
 ```
 
 **Query words** match the case subject with the word rules of the laws index (stopwords out,
@@ -1571,13 +1573,21 @@ date and a source.
 `govbot-parliament-index --country nl build` pages through every `Besluit` with a voting method,
 ordered by `Id`, with its positions, case, debates and dossier expanded, 250 per page and fewer
 when a page passes the request timeout. Each page is stored in one transaction with the last `Id`
-as `build_after`, so an interrupted build continues there. A build takes about half an hour.
+as `build_after`, so an interrupted build continues there. The first run stores its start as
+`build_started`, and the run that completes the build sets the watermark from it, so the first
+refresh fetches what changed while earlier runs were stored. A build takes about an hour.
 
 `govbot-parliament-index --country nl refresh` runs hourly: it re-indexes the decisions with
 `GewijzigdOp` at or after the `watermark`, and the votes of the `Stemming` rows changed since then,
 and deletes the ones that lost their positions. The new watermark is the start of the run less two
 hours. A change to a case subject or a debate's committee alone reaches the index at the next
-build. `data_until`, the date of the last refresh, says how fresh a count is.
+build. `data_until`, the date of the last refresh, says how fresh a count is. Until the first
+build completes and sets `refreshed_at`, `count_votes` answers `source_unavailable`: a build
+in progress holds a random part of the votes.
+
+**Counting** runs in SQL in a thread, off the server's event loop: per vote, the side of each
+party line, then the counts per line. A count over every vote since 2008 reads only its result
+rows into Python.
 
 ## Flows
 

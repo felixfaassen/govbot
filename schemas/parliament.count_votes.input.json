@@ -11,7 +11,7 @@
       "type": "string",
       "minLength": 2,
       "maxLength": 100,
-      "description": "Policy area: committee abbreviation or part of its name, such as K&GG or Klimaat"
+      "description": "Policy area: committee abbreviation or part of its name, such as KGG or Klimaat"
     },
     "type": {
       "enum": [

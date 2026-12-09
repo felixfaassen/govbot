@@ -1862,7 +1862,13 @@ class Adapter:
         started = datetime.now(UTC)
         committees = await self._committees()
         watermark = self.index.meta("watermark")
-        if full or watermark is None:
+        building = full or watermark is None
+        if building:
+            # an interrupted build keeps the start of its first run, so the first refresh
+            # also fetches what changed during the earlier runs
+            if self.index.meta("build_started") is None:
+                self.index.set_meta(build_started=started.isoformat())
+            started_build = datetime.fromisoformat(self.index.meta("build_started"))
             where = "Verwijderd eq false and StemmingsSoort ne null"
             if days:
                 where += " and " + " and ".join(
@@ -1900,10 +1906,13 @@ class Adapter:
         # shortcut: a changed case subject or debate committee does not touch its votes'
         # GewijzigdOp and waits for the next build; refresh those too when that matters.
         # Two hours back covers records the source dates before it publishes them.
-        mark = (started - timedelta(hours=2)).astimezone(self.config.tz)
+        mark = (
+            (started_build if building else started) - timedelta(hours=2)
+        ).astimezone(self.config.tz)
         self.index.set_meta(
             watermark=mark.isoformat(timespec="seconds"),
             refreshed_at=started.isoformat(),
+            build_started=None,
         )
         votes, positions = self.index.count()
         return {"changed": changed, "votes": votes, "positions": positions}
@@ -1942,9 +1951,14 @@ class Adapter:
             "date_from": date_from.isoformat(),
             "date_to": date_to.isoformat(),
         } | {k: args[k] for k in ("query", "area", "type", "party") if args.get(k)}
+        refreshed = self.index.meta("refreshed_at")
+        if refreshed is None:
+            # a build in progress holds a random part of the votes
+            raise SourceUnavailable("the vote index is still being built")
+        refreshed_at = datetime.fromisoformat(refreshed)
         areas = None
         if args.get("area"):
-            known = self.index.areas()
+            known = await asyncio.to_thread(self.index.areas)
             wanted = args["area"].casefold()
             areas = [
                 a
@@ -1961,30 +1975,18 @@ class Adapter:
             match = match_expression(args["query"], "AND")
             if match is None:
                 raise InvalidInput("The query has no words to search for.")
-        votes, positions = self.index.select(
-            selection["date_from"], selection["date_to"], match, areas, args.get("type")
-        )
-        present = {p["party_id"] for rows in positions.values() for p in rows}
-        lines = counting.line_of(self.lines, present)
-        party = None
-        if args.get("party"):
-            ids = self.index.party_ids(args["party"])
-            if not ids:
-                raise InvalidInput(
-                    f"The party {args['party']!r} is unknown; use an abbreviation from "
-                    "list_parties."
-                )
-            # every group with that name counts as one line, such as 50PLUS before and after
-            # its years outside the chamber
-            targets = {lines.get(i, i) for i in ids}
-            party = min(targets)
-            lines |= {i: party for i in ids | targets} | {
-                i: party for i, line in lines.items() if line in targets
-            }
-        by_vote, names = counting.sides(votes, positions, lines)
-        refreshed = self.index.meta("refreshed_at")
-        refreshed_at = (
-            datetime.fromisoformat(refreshed) if refreshed else datetime.now(UTC)
+        found = await asyncio.to_thread(
+            counting.tally,
+            self.index,
+            self.lines,
+            view,
+            date_from,
+            date_to,
+            match,
+            areas,
+            args.get("type"),
+            args.get("party"),
+            self.VOTE_LIST,
         )
         data_until = refreshed_at.astimezone(self.config.tz).date().isoformat()
         sources = Sources()
@@ -2003,24 +2005,18 @@ class Adapter:
                     )
                 ),
             }
-            for entry in counting.changes(self.lines, present)
+            for entry in counting.changes(self.lines, found["present"])
         ]
         return {
             "view": view,
             "selection": selection,
-            "counted": len(votes),
-            "by_member": sum(v["method"] == "by_member" for v in votes),
+            "counted": found["counted"],
+            "by_member": found["by_member"],
             "data_until": data_until,
-            "parties": counting.count_parties(by_vote, names)
-            if view == "parties"
-            else [],
-            "agreement": counting.count_agreement(by_vote, names, party)
-            if view == "agreement"
-            else [],
-            "periods": counting.count_periods(votes, by_vote, date_from, date_to, party)
-            if view == "over_time"
-            else [],
-            "areas": counting.count_areas(votes) if view == "areas" else [],
+            "parties": found["parties"],
+            "agreement": found["agreement"],
+            "periods": found["periods"],
+            "areas": found["areas"],
             "changes": changes,
             "source": 0,
             # last: the agent cuts long results, and the figures above come first
@@ -2038,7 +2034,7 @@ class Adapter:
                     "url": v["url"],
                     "source": 0,
                 }
-                for v in votes[: self.VOTE_LIST]
+                for v in found["votes"]
             ],
             "sources": sources,
         }

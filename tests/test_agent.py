@@ -701,3 +701,47 @@ def test_rescore_gives_back_what_the_visitor_saw(
     sent = [m for m in model.seen[-1]["messages"] if m["role"] == "tool"]
     assert all(len(m["content"]) <= 20_000 for m in sent)
     assert max(len(c["result"]) for c in row["calls"]) > 20_000 or kind == "offer"
+
+
+def test_count_votes_keeps_its_vote_list_from_the_model():
+    vote = {
+        "vote_id": "v1", "date": "2026-11-12", "case_number": "2026Z1",
+        "title": "Motie over klimaatbeleid", "type": "motion", "outcome": "adopted",
+        "for": 99, "against": 51, "area": None, "url": "https://k/v1", "source": 0,
+    }  # fmt: skip
+
+    async def count_votes(args):
+        return {
+            "view": "parties",
+            "selection": {"view": "parties", "date_from": "2026-01-01", "date_to": "2026-12-09"},
+            "counted": 1, "by_member": 0, "data_until": "2026-12-09",
+            "parties": [], "agreement": [], "periods": [], "areas": [], "changes": [],
+            "source": 0, "votes": [vote], "sources": [source(1)],
+        }  # fmt: skip
+
+    parliament = ToolServer("parliament", {"count_votes": ("Count", count_votes)})
+    model = fake(tool_call("count_votes", {}), {"content": "Er was 1 stemming [1]."})
+
+    async def go():
+        trace = {}
+        events = [
+            e
+            async for e in answer(
+                [{"role": "user", "content": "How did parties vote on climate?"}],
+                "en",
+                servers={"parliament": parliament.server},
+                model=model,
+                trace=trace,
+            )
+        ]
+        return events, trace
+
+    events, trace = asyncio.run(go())
+    seen = json.loads(model.seen[1]["messages"][-1]["content"])
+    assert "votes" not in seen and seen["counted"] == 1
+    # the trace and the citation check keep the whole result, for scoring and the website
+    whole = json.loads(trace["tool_calls"][0]["result"])
+    assert whole["votes"][0]["title"] == "Motie over klimaatbeleid"
+    assert whole["votes"][0]["source"] == 1
+    assert "Motie over klimaatbeleid" in trace["texts"][1]
+    assert text(events) == "Er was 1 stemming [1]."
