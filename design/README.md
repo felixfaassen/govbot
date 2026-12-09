@@ -75,7 +75,8 @@ Friendly to use, with the taste of a modern-art museum.
   (the three Dutch sources), and supported by, with an open slot and a "become a sponsor"
   button. Every page closes with a compact Rebrave line on the grey band: "Sponsored and hosted
   by" and the official Rebrave wordmark SVG, unchanged, in Rebrave Dark Blue `#303841`, linking
-  to the sponsors page.
+  to the sponsors page. On the sponsors page that band is the sponsor section itself, so the
+  page has no closing line.
 
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |
@@ -120,4 +121,5 @@ colour.
 npx pa11y-ci --config design/.pa11yci.json
 ```
 
-Runs WCAG2AA over all eight screens from the repository root.
+Run it from the repository root: the config lists the screens as paths relative to it. It
+checks all eight screens against WCAG2AA.
