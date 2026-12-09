@@ -57,6 +57,14 @@
             ],
             "minimum": 0
           },
+          "abstain": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Seats or members abstaining; only where the chamber records abstentions"
+          },
           "case": {
             "$ref": "#/$defs/case"
           },

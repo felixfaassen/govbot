@@ -73,7 +73,7 @@ class Tools:
     """The MCP servers as one `call`: a result with sources, or None for any failure."""
 
     def __init__(self, servers: dict[str, Any] | None = None):
-        self.targets = servers or default_servers()
+        self.targets = servers or default_servers(unions=False)
         self.stack = AsyncExitStack()
         self.clients: dict[str, Client] = {}
 

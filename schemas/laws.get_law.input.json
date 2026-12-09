@@ -13,6 +13,11 @@
     "date": {
       "$ref": "#/$defs/date",
       "description": "Version in force on this date; default today"
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2}$",
+      "description": "Language of the text, one of the pack's languages; default its first"
     }
   },
   "$defs": {

@@ -38,14 +38,14 @@ def check_totals(data: dict, label: str) -> None:
         )
         assert data.get("seats_note"), f"{label}: totals are null without a seats_note"
         return
+    # a position without its total (abstain where totals has no abstain) shows as a difference
+    counted = dict.fromkeys(data["totals"], 0)
     if data["method"] == "by_member":
-        counted = {p: 0 for p in data["totals"]}
         for m in data["members"]:
-            counted[m["position"]] += 1
+            counted[m["position"]] = counted.get(m["position"], 0) + 1
     else:
-        counted = {p: 0 for p in data["totals"]}
         for p in data["parties"]:
-            counted[p["position"]] += p["seats"]
+            counted[p["position"]] = counted.get(p["position"], 0) + p["seats"]
     assert data["totals"] == counted, (
         f"{label}: totals {data['totals']} differ from {counted} counted from the positions"
     )

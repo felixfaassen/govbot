@@ -4,6 +4,7 @@
 """
 
 import asyncio
+import functools
 import json
 import os
 import re
@@ -21,6 +22,7 @@ from mcp.client import Client
 
 from govbot.agent import llm
 from govbot.agent.citations import Numbering, check, strip_markers
+from govbot.core import config as country_config
 from govbot.core.log import log
 
 MAX_TOOL_CALLS = 8
@@ -69,18 +71,29 @@ MESSAGES = {
 STATUS = {
     "laws": {"nl": "Wetten doorzoeken", "en": "Searching laws"},
     "parliament": {"nl": "Parlement doorzoeken", "en": "Searching parliament"},
+    "eu-laws": {"nl": "EU-wetgeving doorzoeken", "en": "Searching EU law"},
+    "eu-parliament": {
+        "nl": "Europees Parlement doorzoeken",
+        "en": "Searching the European Parliament",
+    },
 }
 
 Model = Callable[[list[dict], list[dict] | None], Awaitable[tuple[dict, dict]]]
 
 
-def prompt() -> str:
+def prompt(packs: list[str] | tuple[str, ...] = ()) -> str:
+    """prompts/agent.md, followed by prompts/agent-<pack>.md of each added pack that has one."""
     # shortcut: prompts/ sits next to src/ and is not in the wheel; GOVBOT_PROMPTS overrides
     folder = Path(
         os.environ.get("GOVBOT_PROMPTS")
         or Path(__file__).resolve().parents[3] / "prompts"
     )
-    return (folder / "agent.md").read_text(encoding="utf-8")
+    paths = [folder / "agent.md"] + [folder / f"agent-{p}.md" for p in packs]
+    return "\n\n".join(
+        p.read_text(encoding="utf-8")
+        for p in paths
+        if p.name == "agent.md" or p.is_file()
+    )
 
 
 # The website serves the Dutch servers; "today" is Dutch today, as in the country pack's config.
@@ -91,13 +104,36 @@ def today(now: datetime | None = None) -> date:
     return (now or datetime.now(UTC)).astimezone(TIMEZONE).date()
 
 
-def default_servers() -> dict[str, str]:
-    return {
+def default_servers(unions: bool = True) -> dict[str, str]:
+    """The servers of the country GOVBOT_COUNTRY (default nl) and, with `unions`, those of each
+    pack in its member_of, named "<pack>-laws" and "<pack>-parliament"."""
+    servers = {
         "laws": os.environ.get("GOVBOT_LAWS_URL", "http://localhost:8001/mcp"),
         "parliament": os.environ.get(
             "GOVBOT_PARLIAMENT_URL", "http://localhost:8002/mcp"
         ),
     }
+    if not unions:
+        return servers
+    country = country_config.load(os.environ.get("GOVBOT_COUNTRY", "nl"))
+    for i, union in enumerate(country.member_of):
+        for j, kind in enumerate(("laws", "parliament")):
+            servers[f"{union}-{kind}"] = os.environ.get(
+                f"GOVBOT_{union.upper()}_{kind.upper()}_URL",
+                f"http://localhost:{8003 + 2 * i + j}/mcp",
+            )
+    return servers
+
+
+@functools.cache
+def pack_name(code: str) -> str:
+    """The name of a pack, as its country.yaml gives it; fixed while the process runs."""
+    return country_config.load(code).data["name"]
+
+
+def pack_of(server: str) -> str:
+    """The added pack a server name belongs to ("eu" for "eu-laws"); "" for the country's own."""
+    return server.rpartition("-")[0]
 
 
 def _failed(tool: str) -> str:
@@ -113,14 +149,15 @@ HIDDEN = {"count_votes": {"votes"}}
 
 
 async def _call(
-    client: Client, tool: str, args: dict, numbering: Numbering
+    client: Client, tool: str, args: dict, numbering: Numbering, remote: str = ""
 ) -> tuple[str, str]:
     """The text the model sees for one tool call, and the whole numbered result for the
-    trace; a failed call is the instruction only, in both."""
+    trace; a failed call is the instruction only, in both. `remote` is the tool's name on its
+    server when the model knows it by a prefixed name."""
     # an empty argument means "no value": the model writes query "" for a search by party
     args = {k: v for k, v in args.items() if v not in ("", None)}
     try:
-        result = await client.call_tool(tool, args)
+        result = await client.call_tool(remote or tool, args)
     except Exception as e:  # noqa: BLE001 - any failure is a failed call, never a fact
         log("warning", "agent_tool_failed", tool=tool, exception=type(e).__name__)
         return _failed(tool), _failed(tool)
@@ -131,7 +168,7 @@ async def _call(
     data = result.structured_content
     if not isinstance(data, dict) or not data.get("sources"):
         return _failed(tool), _failed(tool)
-    hidden = HIDDEN.get(tool, set())
+    hidden = HIDDEN.get(remote or tool, set())
     numbered = numbering.number(data, hidden)
     seen = {k: v for k, v in numbered.items() if k not in hidden}
     return (
@@ -364,8 +401,9 @@ async def answer(
 
     try:
         model = model or partial(llm.chat, llm.settings("AGENT"))
-        system = prompt()
-    except (llm.ModelError, OSError):
+        servers = servers or default_servers()
+        system = prompt(sorted({pack_of(name) for name in servers} - {""}))
+    except (llm.ModelError, OSError, country_config.ConfigError):
         yield error("internal")
         return
 
@@ -380,21 +418,33 @@ async def answer(
 
     async def run() -> tuple[str, tuple, list[dict]] | None:
         async with AsyncExitStack() as stack:
+            # Tools of an added pack reach the model as "<pack>_<tool>", so its search_laws
+            # stays apart from the country's own; remote holds the name on the server.
             clients: dict[str, Client] = {}
             server_of: dict[str, str] = {}
+            remote: dict[str, str] = {}
+            fills_language: set[str] = set()
             tools: list[dict] = []
             try:
-                for name, target in (servers or default_servers()).items():
+                for name, target in servers.items():
                     client = await stack.enter_async_context(Client(target))
+                    pack = pack_of(name)
+                    label = f"{pack_name(pack)}: " if pack else ""
                     for tool in (await client.list_tools()).tools:
-                        clients[tool.name] = client
-                        server_of[tool.name] = name
+                        named = f"{pack}_{tool.name}" if pack else tool.name
+                        clients[named] = client
+                        server_of[named] = name
+                        remote[named] = tool.name
+                        if pack and "language" in tool.input_schema.get(
+                            "properties", {}
+                        ):
+                            fills_language.add(named)
                         tools.append(
                             {
                                 "type": "function",
                                 "function": {
-                                    "name": tool.name,
-                                    "description": tool.description or "",
+                                    "name": named,
+                                    "description": label + (tool.description or ""),
                                     "parameters": tool.input_schema,
                                 },
                             }
@@ -464,6 +514,10 @@ async def answer(
                     elif calls > MAX_TOOL_CALLS:
                         content = "No more tool calls: answer with what you have."
                     else:
+                        if (
+                            name in fills_language
+                        ):  # an added pack's text in the page language
+                            args.setdefault("language", language)
                         events.put_nowait(
                             {
                                 "type": "status",
@@ -473,7 +527,7 @@ async def answer(
                             }
                         )
                         content, whole = await _call(
-                            clients[name], name, args, numbering
+                            clients[name], name, args, numbering, remote[name]
                         )
                         trace["tool_calls"].append(
                             {"tool": name, "args": args, "result": whole}

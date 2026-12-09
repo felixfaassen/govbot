@@ -11,6 +11,7 @@ from conftest import MADE_UP_ID, Unavailable, examples
 from mcp.client import Client
 
 from govbot.core import config as country_config
+from govbot.servers.laws import DESCRIPTIONS, EXTRA_DESCRIPTIONS
 
 DOC = "docs/architecture.md"
 SCHEMAS = Path(__file__).resolve().parents[2] / "schemas"
@@ -34,6 +35,11 @@ def dig(data, dotted: str):
     for key in dotted.split("."):
         data = data[int(key)] if isinstance(data, list) else data[key]
     return data
+
+
+def pack_tools(pack: Path) -> set[str]:
+    """The tools of this document and the pack's extra_tools."""
+    return set(DESCRIPTIONS) | set(country_config.load(pack.name).extra_tools("laws"))
 
 
 def check_sources(result: dict, label: str) -> None:
@@ -89,10 +95,15 @@ def test_rule1_tools(pack, laws_server):
             return (await client.list_tools()).tools
 
     tools = {t.name: t for t in asyncio.run(listing())}
-    expected = {p.name.split(".")[1] for p in SCHEMAS.glob("laws.*.input.json")}
+    schemas = {p.name.split(".")[1] for p in SCHEMAS.glob("laws.*.input.json")}
+    assert schemas == set(DESCRIPTIONS) | set(EXTRA_DESCRIPTIONS), (
+        f"Rule 1 ({DOC}, Contract tests): schemas/ has laws tools {sorted(schemas)}, "
+        "the server describes another set"
+    )
+    expected = pack_tools(pack)
     assert set(tools) == expected, (
         f"Rule 1 ({DOC}, Contract tests), server laws: tools {sorted(tools)}, "
-        f"expected {sorted(expected)} from schemas/"
+        f"expected {sorted(expected)}: the tools of this document and the pack's extra_tools"
     )
     for name, tool in tools.items():
         for direction, advertised in (
@@ -160,8 +171,8 @@ def test_rule5_not_found(pack, laws_server):
 
 def test_rule5_invalid_input(pack, laws_server):
     server, _ = laws_server(pack)
-    for path in SCHEMAS.glob("laws.*.input.json"):
-        tool, args = path.name.split(".")[1], {"govbot_unknown_argument": 1}
+    for tool in sorted(pack_tools(pack)):
+        args = {"govbot_unknown_argument": 1}
         check_error(
             call(server, tool, args),
             tool,
@@ -185,8 +196,11 @@ def test_rule5_source_unavailable(pack, laws_server, tmp_path):
 
 def test_rule6_empty_search(pack, laws_server):
     server, _ = laws_server(pack)
-    for path in SCHEMAS.glob("laws.search_*.input.json"):
-        tool, args = path.name.split(".")[1], {"query": NO_HITS}
+    for tool in sorted(pack_tools(pack)):
+        schema = json.loads((SCHEMAS / f"laws.{tool}.input.json").read_text())
+        if "query" not in schema["properties"]:
+            continue
+        args = {"query": NO_HITS}
         label = where(6, "Contract tests", tool, args)
         result = call(server, tool, args)
         assert not result.is_error, f"{label}: {result.content[0].text}"
@@ -198,7 +212,7 @@ def test_rule6_empty_search(pack, laws_server):
 
 def test_examples_cover_every_tool(pack):
     found = examples(pack, "laws")
-    tools = {p.name.split(".")[1] for p in SCHEMAS.glob("laws.*.input.json")}
+    tools = pack_tools(pack)
     assert len(found) >= 10 and tools <= {e["tool"] for e in found}, (
         f"Rule 2 ({DOC}, Contract tests): countries/{pack.name}/examples.yaml needs ten or more "
         f"laws examples with at least one per tool {sorted(tools)}"
