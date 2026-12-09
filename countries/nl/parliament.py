@@ -373,6 +373,11 @@ class Adapter:
         self.file_hosts = set((section.get("files") or {}).get("hosts") or [])
         # turns of a report by (Verslag Id, GewijzigdOp): a report changes rarely once final
         self._turns: LRUCache = LRUCache(maxsize=400)
+        # text read from files by (Document Id, GewijzigdOp), so later pages need no
+        # second download; at most 20 million characters
+        self._files: LRUCache = LRUCache(
+            maxsize=20_000_000, getsizeof=lambda found: len(found[0]["text"] or "") + 1
+        )
 
     # requests
 
@@ -868,8 +873,12 @@ class Adapter:
         file_url = f"{ODATA}/Document({key})/resource"
         from_file = not pages and bool(r.get("ContentLength"))
         if from_file:
-            read, file_response = await self._file(file_url, r)
+            known = (key, r.get("GewijzigdOp"))
+            if known not in self._files:
+                self._files[known] = await self._file(file_url, r)
+            read, file_response = self._files[known]
             response = file_response or response
+            read = dict(read)
             text = read.pop("text")
             pages = text_pages(text) if text else []
         page = args.get("page", 1)
@@ -937,10 +946,14 @@ class Adapter:
                 "pages_with_text": None,
                 "pages_total": None,
             }, None
+        # shortcut: the client follows redirects, so a file from another host is refused
+        # after its body is loaded, and the timeout ends the reply while pypdf may run on
+        # in its thread; fine for a trusted source that serves files directly, upgrade to
+        # checking each Location and a streamed byte cap if a source starts redirecting
         try:
             async with asyncio.timeout(FILE_SECONDS):
                 # not cached: the cache holds whole bodies
-                response = await self.http.get(url, cache=False)
+                response = await self.http.get(url, cache=False, file=True)
                 if response.status != 200:
                     raise SourceError(
                         f"HTTP {response.status}", url=url, status=response.status

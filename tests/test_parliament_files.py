@@ -3,6 +3,7 @@ fetched from the OData API, and get_document's host allowlist and time budget.""
 
 import asyncio
 import io
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -13,12 +14,31 @@ from countries.nl import parliament, parliament_files
 from countries.nl.parliament import ODATA
 from countries.nl.parliament_files import file_format, file_text
 from govbot.core.errors import NotFound, SourceError, SourceUnavailable
+from govbot.core.http import SourceClient
 from govbot.servers.parliament import make_adapter
 
 FILES = Path(__file__).parent / "files"
 DOCX = (FILES / "5ad94fee-antwoord.docx").read_bytes()
 MOTION = (FILES / "7fd809e0-motie.pdf").read_bytes()
 SCAN = (FILES / "0d81d901-beslisnota-scan.pdf").read_bytes()
+NS = (
+    'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+    'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+)
+
+
+def make_docx(body: str) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr(
+            "word/document.xml",
+            f"<w:document {NS}><w:body>{body}</w:body></w:document>",
+        )
+    return out.getvalue()
+
+
+def paragraph(text: str) -> str:
+    return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
 
 
 def test_docx_text():
@@ -134,3 +154,56 @@ def test_get_document_unknown_document_number_is_not_found():
     adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
     with pytest.raises(NotFound):
         asyncio.run(adapter.get_document({"document_id": "2026D00000"}))
+
+
+def test_a_slow_file_download_does_not_hold_up_api_calls():
+    async def run():
+        release = asyncio.Event()
+
+        async def handler(request):
+            if request.url.path == "/file":
+                await release.wait()
+            return httpx.Response(200, content=b"ok")
+
+        client = SourceClient({}, transport=httpx.MockTransport(handler))
+        slow = asyncio.create_task(client.get("https://a.test/file", file=True))
+        await asyncio.sleep(0.01)
+        api = await asyncio.wait_for(client.get("https://a.test/api"), 1)
+        release.set()
+        await slow
+        return api.status
+
+    assert asyncio.run(run()) == 200
+
+
+def test_text_box_text_appears_once():
+    box = f"<w:txbxContent>{paragraph('Kader met tekst')}</w:txbxContent>"
+    body = (
+        "<w:p><w:r><w:t>Voor het kader </w:t></w:r><w:r><mc:AlternateContent>"
+        f"<mc:Choice>{box}</mc:Choice><mc:Fallback>{box}</mc:Fallback>"
+        "</mc:AlternateContent></w:r><w:r><w:t>en erna.</w:t></w:r></w:p>"
+        + paragraph("Volgende alinea")
+    )
+    text = file_text(make_docx(body))["text"]
+    assert text.count("Kader met tekst") == 1
+    assert text.split("\n") == [
+        "Voor het kader en erna.",
+        "Kader met tekst",
+        "Volgende alinea",
+    ]
+
+
+def test_later_pages_of_a_file_need_no_second_download():
+    downloads = []
+    long = make_docx("".join(paragraph("woord " * 100) for _ in range(60)))
+
+    def file_answer(request):
+        downloads.append(request.url)
+        return httpx.Response(200, content=long)
+
+    adapter = _adapter(file_answer)
+    first = asyncio.run(adapter.get_document({"document_id": KEY}))
+    second = asyncio.run(adapter.get_document({"document_id": KEY, "page": 2}))
+    assert first["pages"] == second["pages"] == 2
+    assert second["text"] != first["text"]
+    assert len(downloads) == 1

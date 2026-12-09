@@ -12,6 +12,7 @@ MAX_BYTES = 40_000_000
 MAX_PAGES = 500
 MIN_PAGE_CHARS = 20  # a page with less is counted as a page without text
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 
 
 def file_format(content: bytes) -> str | None:
@@ -33,20 +34,44 @@ def _clean(text: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def _paragraphs(el: ET.Element, out: list[str]) -> None:
+    """Each w:p below el as one line; a text box's paragraphs follow the paragraph that
+    holds them. mc:Fallback repeats the mc:Choice content (an older drawing), so it is
+    skipped."""
+    for child in el:
+        if child.tag == FALLBACK:
+            continue
+        if child.tag == f"{W}p":
+            parts: list[str] = []
+            inner: list[str] = []
+            _runs(child, parts, inner)
+            out.append("".join(parts))
+            out.extend(inner)
+        else:
+            _paragraphs(child, out)
+
+
+def _runs(el: ET.Element, parts: list[str], inner: list[str]) -> None:
+    for child in el:
+        if child.tag == FALLBACK:
+            continue
+        if child.tag == f"{W}txbxContent":
+            _paragraphs(child, inner)
+        elif child.tag == f"{W}t":
+            parts.append(child.text or "")
+        elif child.tag == f"{W}tab":
+            parts.append(" ")
+        elif child.tag in (f"{W}br", f"{W}cr"):
+            parts.append("\n")
+        else:
+            _runs(child, parts, inner)
+
+
 def _docx(content: bytes) -> list[str]:
     with zipfile.ZipFile(io.BytesIO(content)) as z:
         root = ET.fromstring(z.read("word/document.xml"))
-    paragraphs = []
-    for p in root.iter(f"{W}p"):
-        parts = []
-        for el in p.iter():
-            if el.tag == f"{W}t":
-                parts.append(el.text or "")
-            elif el.tag == f"{W}tab":
-                parts.append(" ")
-            elif el.tag in (f"{W}br", f"{W}cr"):
-                parts.append("\n")
-        paragraphs.append("".join(parts))
+    paragraphs: list[str] = []
+    _paragraphs(root, paragraphs)
     return [_clean("\n".join(paragraphs))]
 
 

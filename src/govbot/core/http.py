@@ -1,4 +1,4 @@
-"""Outbound requests: one at a time per host, 10 s timeout, one retry, a TTL cache per host.
+"""Outbound requests: one at a time per host (plus one file download), 10 s timeout, one retry, a TTL cache per host.
 
 See "Server conventions" in docs/architecture.md.
 """
@@ -51,11 +51,17 @@ class SourceClient:
         )
 
     async def get(
-        self, url: str, params: dict[str, str] | None = None, *, cache: bool = True
+        self,
+        url: str,
+        params: dict[str, str] | None = None,
+        *,
+        cache: bool = True,
+        file: bool = False,
     ) -> Response:
         """GET a URL. 2xx and 4xx come back as a Response; the adapter decides what a 404
         means. A connection error, timeout, 429 or 5xx after the retry raises
-        SourceUnavailable."""
+        SourceUnavailable. A file download (file=True) waits only for other files on the
+        host, so a slow file holds up no API call: at most one of each per host."""
         # params=None would drop a query already in url, such as a next-page link
         full = httpx.URL(url, params=params) if params else httpx.URL(url)
         host = full.host
@@ -63,7 +69,7 @@ class SourceClient:
         key = str(full)
         if store is not None and key in store:
             return store[key]
-        async with self._locks[host]:
+        async with self._locks[f"{host} files" if file else host]:
             if store is not None and key in store:
                 return store[key]
             response = await self._fetch(full)

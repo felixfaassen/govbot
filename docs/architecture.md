@@ -89,7 +89,8 @@ Both servers follow these rules for every tool.
 - **Paging.** Search tools take `limit` (1 to 50, default 10) and `offset` (default 0), and return
   `total` (the number of hits, or `null` when the source does not say) and `next_offset` (`null` on
   the last page).
-- **Outbound requests.** Per source host: one request at a time, a 10 s timeout per request, one
+- **Outbound requests.** Per source host: one request at a time, plus one file download (a
+  file waits only for other files, so a slow download holds up no API call), a 10 s timeout per request, one
   retry after 1 s on a connection error, a timeout, 429 or a 5xx, and an in-process cache with the
   TTL from `country.yaml` and at most 500 entries per process (a `cachetools.TTLCache` with
   `maxsize=500`, least recently used out first). The index builder bypasses the cache. A tool call
@@ -537,8 +538,12 @@ is damaged. When some PDF pages have text and others do not, `text` holds what w
 `pages_with_text` of `pages_total` says how much. The source of a text read from a file is the
 file itself, so the reader can open it, also when it could not be read.
 
-The file is fetched without the cache, only from the hosts in `parliament.files.hosts` in
-`country.yaml` (after redirects), and within 20 s for download and extraction together.
+The file is fetched without the HTTP cache, in a lane of its own per host (one file and one
+API call at a time), and its extracted text is kept per document version, so later pages need
+no second download. A file is read only when it comes from a host in `parliament.files.hosts`
+in `country.yaml`; redirects are followed first, so a file from another host is refused after
+it was downloaded. After 20 s for download and extraction together the reply stops; an
+extraction that is still running finishes in the background.
 
 Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`;
 `source_error` for a file served from a host outside `parliament.files.hosts`;
