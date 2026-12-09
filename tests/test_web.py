@@ -386,8 +386,16 @@ def test_chat_holds_the_avatar_that_blinks_while_busy(client):
 @pytest.mark.parametrize(
     ("lang", "heading", "made"),
     [
-        ("nl", "Wie maakt Govbot", "bedacht en gebouwd door Felix Faassen"),
-        ("en", "Who makes Govbot", "conceived and built by Felix Faassen"),
+        (
+            "nl",
+            "Wie maakt Govbot",
+            "Govbot is bedacht door Felix Faassen. Felix werkt bij",
+        ),
+        (
+            "en",
+            "Who makes Govbot",
+            "Govbot was conceived by Felix Faassen. Felix works at",
+        ),
     ],
 )
 def test_about_says_who_makes_govbot(client, lang, heading, made):
