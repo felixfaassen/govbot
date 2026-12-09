@@ -8,6 +8,8 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+from govbot.agent import cited_counts
+
 ANSWERS = {
     "nl": (
         "Iedereen heeft recht op respect voor zijn persoonlijke levenssfeer. "
@@ -117,12 +119,6 @@ VOTES = [
 COUNTS = json.loads(
     (Path(__file__).parent / "fake_counts.json").read_text(encoding="utf-8")
 )
-ROWS = {
-    "parties": "parties",
-    "agreement": "agreement",
-    "over_time": "periods",
-    "areas": "areas",
-}
 # a question naming one of these words gets that view of the recorded counts
 COUNT_WORDS = [
     ("agreement", r"hetzelfde|the same"),
@@ -155,18 +151,14 @@ COUNT_ANSWERS = {
 
 
 def count_event(view: str) -> dict:
-    """The sources event of an answer citing the recorded count, as the agent sends it."""
+    """The sources event of an answer citing the recorded count, built by the agent's own
+    cited_counts, so the checks see what the real agent sends."""
     result = COUNTS[view]
-    source = result["sources"][result["source"]] | {"n": 1}
-    count = {
-        k: result[k]
-        for k in ("view", "selection", "counted", "by_member", "data_until")
-    }
-    count |= {"source": 1, "rows": result[ROWS[view]], "votes": result["votes"]}
-    count["changes"] = [
-        {k: c[k] for k in ("date", "party", "previous")} for c in result["changes"]
-    ]
-    return {"type": "sources", "sources": [source], "counts": [count]}
+    record = result["sources"][result["source"]]
+    cited = [record | {"n": 1}]
+    calls = [{"tool": "count_votes", "result": json.dumps(result)}]
+    counts = cited_counts(calls, {result["source"]: record}, cited)
+    return {"type": "sources", "sources": cited, "counts": counts}
 
 
 STATUS = {"nl": "Zoeken in de wetten", "en": "Searching the laws"}

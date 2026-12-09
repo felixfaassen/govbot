@@ -1744,8 +1744,9 @@ request.
   and rejected per committee (`areas`). The bars are hidden from screen readers; the caption, a
   text alternative built in code, the party-line notes and a table carry the figures. Under it,
   the counted votes (the newest 500) with a link to each case page. The hidden history keeps a
-  chart's figures without its vote list, so a reload redraws earlier charts within the history
-  cap and the vote list comes with the newest answer only.
+  chart's figures without its vote list, so a reload redraws earlier charts and the vote list
+  comes with the newest answer only. Past the history's 200 KB cap the oldest answers lose their
+  charts first, then the oldest turns go, so the conversation itself always fits.
 - Conversations live in the visitor's browser and in the request; the server stores none. Logs
   hold a request id, tool names, durations and error codes, not the question.
 - A per-visitor limit (hashed IP, in memory) caps questions per hour, with the visitor's IP taken

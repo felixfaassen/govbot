@@ -9,12 +9,15 @@ from starlette.testclient import TestClient
 from govbot.agent import cited_counts, cited_votes
 from govbot.web import fake_agent
 from govbot.web.app import (
+    MAX_HISTORY_BYTES,
     MAX_HISTORY_MESSAGES,
     Limit,
     client_ip,
+    extended,
     footnoted,
     load_agent,
     make_app,
+    new_turn,
     parse_history,
     plain,
 )
@@ -766,3 +769,53 @@ def test_fake_agent_draws_each_count_view(client, question, title):
     page = client.post("/nl/chat", data={"q": question}).text
     assert page.count('<figure class="chart count"') == 1 and title in page
     assert '<figure class="chart"' not in page  # no single-vote chart beside it
+
+
+def big_turn(n: int, text: str = "a") -> dict:
+    """A turn with three counts of 40 rows each, about 20 KB in the history."""
+    row = {
+        "party": "Groep Markuszower " * 3,
+        "took_part": 999,
+        "for": 500,
+        "against": 499,
+        "split": 0,
+        "not_participating": 0,
+        "for_pct": 50,
+        "against_pct": 50,
+    }
+    count = {"view": "parties", "counted": 999, "selection": {"query": "klimaat"},
+             "rows": [row] * 40}  # fmt: skip
+    return new_turn(f"q{n}") | {"text": text, "counts": clean_counts([count] * 3)}
+
+
+def test_history_with_many_charts_keeps_within_the_cap():
+    history: list[dict] = []
+    for n in range(20):
+        history = extended(history, big_turn(n))
+        assert len(json.dumps(history)) <= MAX_HISTORY_BYTES
+    # all twenty turns stay: the oldest answers lost their charts, never their text
+    assert len(history) == 40 and history[0]["content"] == "q0"
+    assert history[1]["content"] == "a" and history[1]["counts"] == []
+    assert len(history[-1]["counts"]) == 3
+    assert parse_history(json.dumps(history)) != []
+
+
+def test_history_of_long_answers_drops_the_oldest_turns_within_the_cap():
+    history: list[dict] = []
+    for n in range(20):
+        history = extended(history, big_turn(n, "x" * 15_000))
+    assert len(json.dumps(history)) <= MAX_HISTORY_BYTES
+    assert history[-2]["content"] == "q19" and history[0]["content"] != "q0"
+    assert parse_history(json.dumps(history)) != []
+
+
+def test_a_forged_change_date_is_dropped_and_the_page_renders(client):
+    forged = {"view": "over_time", "counted": 1, "rows": [{"period": "2024-Q1"}],
+              "changes": [{"date": "x"}, {"date": "2024-02-30x"}]}  # fmt: skip
+    assert clean_counts([forged])[0]["changes"] == []
+    history = [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "a", "sources": [], "counts": [forged]},
+    ]
+    page = client.post("/nl/chat", data={"q": "", "history": json.dumps(history)})
+    assert page.status_code == 200 and '<figure class="chart count"' in page.text

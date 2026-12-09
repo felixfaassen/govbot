@@ -421,10 +421,11 @@ def apply(turn: dict, event: dict) -> None:
 
 def extended(history: list[dict], turn: dict) -> list[dict]:
     """The conversation with this turn added, its oldest turns dropped past the cap; a failed
-    turn stays out of it."""
+    turn stays out of it. Past the size cap, which parse_history enforces by dropping the whole
+    history, the oldest answers lose their charts first and then the oldest turns go."""
     if turn["error"]:
         return history
-    return (
+    result = (
         history
         + [
             {"role": "user", "content": turn["question"]},
@@ -438,6 +439,13 @@ def extended(history: list[dict], turn: dict) -> list[dict]:
             },
         ]
     )[-MAX_HISTORY_MESSAGES:]
+    for i in range(1, len(result) - 2, 2):
+        if len(json.dumps(result)) <= MAX_HISTORY_BYTES:
+            break
+        result[i] = result[i] | {"votes": [], "counts": []}
+    while len(json.dumps(result)) > MAX_HISTORY_BYTES and len(result) > 2:
+        result = result[2:]
+    return result
 
 
 def sse(kind: str, data: dict) -> str:

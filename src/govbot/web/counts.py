@@ -5,6 +5,8 @@ A chart's vote list comes with the newest answer only; the hidden history keeps 
 so a reload redraws earlier charts within the history's size cap.
 """
 
+import re
+
 from govbot.facts import MONTHS
 
 VIEWS = ("parties", "agreement", "over_time", "areas")
@@ -98,7 +100,9 @@ def clean_counts(counts: object, votes: bool = True) -> list[dict]:
                 for ch in (
                     c.get("changes") if isinstance(c.get("changes"), list) else []
                 )[:10]
+                # a change without a real date would break the period it marks
                 if isinstance(ch, dict)
+                and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(ch.get("date")))
             ],
             "votes": [],
         }
@@ -322,7 +326,6 @@ def figure(c: dict, lang: str) -> dict:
         "bars": bars,
         "columns": columns,
         "notes": notes,
-        "field": "for_pct" if party else "adopted_pct",
     }
 
 
