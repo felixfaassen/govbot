@@ -62,6 +62,10 @@ EMPTY_TITLES |= {
     "Commissies": "Officiële bekendmakingen: Handelingen van de Eerste Kamer. Van "
     "commissievergaderingen van de Eerste Kamer bestaat geen woordelijk verslag.",
 }
+DEBATE_UNKNOWN = (
+    "The debate could not be looked up just now (the repository did not answer); this does "
+    "not mean the vote had no plenary debate."
+)
 SEATS_UNKNOWN = (
     "Seats unknown: a group in this vote split off after the election, so the Kiesraad's "
     "seats per list do not give the seats per group. The groups for and against are listed."
@@ -815,7 +819,12 @@ class Senate:
         if not votes:
             raise NotFound(f"There is no vote {args['vote_id']}.")
         vote = self._vote(meta, votes[0])
-        vote["debate"] = await self.debate_of(meta["date"], vote["case"])
+        try:
+            vote["debate"] = await self.debate_of(meta["date"], vote["case"])
+        except (
+            SourceError
+        ):  # the vote was read: keep it, and say why its debate is missing
+            vote["debate"], vote["debate_note"] = None, DEBATE_UNKNOWN
         sources = Sources()
         main = sources.add(self._source(meta, response))
         election = vote.pop("election")

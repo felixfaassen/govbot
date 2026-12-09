@@ -347,7 +347,7 @@ def test_a_speech_search_stops_at_its_budget_and_says_which_days_it_searched(
 
     now = [0.0]
     monkeypatch.setattr(module.clock, "monotonic", lambda: now[0])
-    # the republished copy is skipped; one item fetch passes the 20 s budget
+    # one item fetch passes the 20 s budget, so the scan stops before the next item
     items = ["h-ek-20262027-6-6", "h-ek-20262027-6-6-n1", "h-ek-20262027-6-9"]
     slow = FakeHttp(items, now, seconds=25.0)
     found = asyncio.run(
@@ -357,3 +357,37 @@ def test_a_speech_search_stops_at_its_budget_and_says_which_days_it_searched(
     # the items of 27 October may go on: only the days after it were searched in full
     assert found["searched"]["date_from"] == "2026-10-28"
     assert len(found["results"]) == 1
+
+
+def test_a_republished_item_is_read_once():
+    import asyncio
+
+    http = FakeHttp(["h-ek-20262027-6-6", "h-ek-20262027-6-6-n1"], [0.0])
+    found = asyncio.run(
+        _senate(http).search_speeches({"chamber": "eerste-kamer", "party": "PVV"})
+    )
+    assert http.fetched == ["h-ek-20262027-6-6.xml"] and len(found["results"]) == 1
+
+
+class BusyDebates(FakeHttp):
+    """Answers the debate lookup with HTTP 429, as the repository does under a burst."""
+
+    async def get(self, url, params=None, **kw):
+        if params and "Plenair debat" in params["query"]:
+            from datetime import UTC, datetime
+
+            from govbot.core.http import Response
+
+            return Response(url, 429, b"", datetime.now(UTC))
+        return await super().get(url, params, **kw)
+
+
+def test_a_failed_debate_lookup_keeps_the_vote():
+    import asyncio
+
+    from countries.nl.senate import DEBATE_UNKNOWN
+
+    senate = _senate(BusyDebates(["h-ek-20262027-6-6"], [0.0]))
+    vote = asyncio.run(senate.get_vote({"vote_id": "h-ek-20262027-6-6:36917-H"}))
+    assert vote["outcome"] == "adopted" and vote["debate"] is None
+    assert vote["debate_note"] == DEBATE_UNKNOWN

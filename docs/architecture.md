@@ -916,6 +916,7 @@ Output:
       }
     },
     "seats_note": { "type": ["string", "null"], "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election" },
+    "debate_note": { "type": ["string", "null"], "description": "Why debate is null although the vote may have had one: the lookup failed just now" },
     "parties": {
       "type": "array",
       "items": {
@@ -1319,7 +1320,7 @@ older than the House open data, such as `kst-31015-1` of 2007).
 | `search_debates` | Handelingen items with `w.subrubriek=="Plenair debat"`, newest first, each query word as `dt.title=<word>` (the subject), `dt.date`; `kind` `plenary`, `committee` null, `debate_id` and `report_id` the item; `kind: committee` gives an empty result, as the Senate's committees keep no verbatim report; `total` from the SRU | the Handelingen item, `zoek.officielebekendmakingen.nl/h-ek-….html` | `h-ek-…` id |
 | `get_report` | the item's XML, turns read as for `h-tk-…` items; `status` `final` | the Handelingen item | `h-ek-…` id |
 | `search_speeches` | Handelingen items of any rubric (a vote's explanations included) in `dt.date` (default the last 365 days), the query, party and speaker words as full-text terms, newest first; turns matched as for the House; `debate_id` the item when it is a plenary debate; with an `h-ek-…` `report_id`, that item's turns; `kind: committee` gives an empty result. A call stops after 20 s; `searched.date_from` is then the oldest day searched in full | the Handelingen item | `h-ek-…` id |
-| `get_vote` `debate` | the last item with `w.subrubriek=="Plenair debat"` on the vote's dossier (a motion's without its letter, `w.behandeldDossier="36917"`) on or before the vote; null when the bill had no plenary debate. `search_votes` leaves `debate` null | | |
+| `get_vote` `debate` | the last item with `w.subrubriek=="Plenair debat"` on the vote's dossier (a motion's without its letter, `w.behandeldDossier="36917"`) on or before the vote; null when the bill had no plenary debate; when the lookup fails, `debate` is null and `debate_note` says so, and the vote is still returned. `search_votes` leaves `debate` null | | |
 
 The Handelingen reach the SRU 36 to 42 days after a meeting, so a Senate vote, debate or speech
 of the last six weeks is not found yet; the uncorrected report that eerstekamer.nl publishes on
