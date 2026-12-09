@@ -99,6 +99,7 @@
       "enum": [
         "for",
         "against",
+        "abstain",
         "not_participating"
       ]
     }

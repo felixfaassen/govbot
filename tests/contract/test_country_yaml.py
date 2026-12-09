@@ -45,3 +45,14 @@ def test_country_yaml_has_required_fields(pack):
         f"countries/{pack.name}/country.yaml has code {config['code']!r}, "
         f"which must equal the folder name {pack.name!r}; see {SECTION}"
     )
+
+
+def test_country_yaml_member_of_names_packs(pack):
+    config = yaml.safe_load((pack / "country.yaml").read_text(encoding="utf-8")) or {}
+    for union in config.get("member_of") or []:
+        assert (
+            union != pack.name and (pack.parent / union / "country.yaml").is_file()
+        ), (
+            f"countries/{pack.name}/country.yaml has member_of {union!r}, which names no "
+            f"other pack in countries/; see {SECTION}"
+        )

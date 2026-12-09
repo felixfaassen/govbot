@@ -36,6 +36,9 @@
               "act",
               "decree",
               "ministerial_regulation",
+              "regulation",
+              "directive",
+              "decision",
               "treaty",
               "other"
             ]

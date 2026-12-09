@@ -287,3 +287,35 @@ def test_search_puts_the_named_article_of_the_named_law_first(tmp_path):
     assert [(r["law_id"], r["label"]) for r in named][:1] == [("BWBR0000001", "1.1")]
     assert {r["law_id"] for r in named} == {"BWBR0000001"}
     assert index.named("minister begrippen", match_expression("minister"), None) == []
+
+
+def test_server_serves_extra_tools_and_checks_language():
+    from mcp.client import Client
+
+    from govbot.servers.laws import make_server
+
+    class Stub:
+        def __init__(self, extra):
+            nl = config.load("nl")
+            data = nl.data | {"laws": nl.data["laws"] | {"extra_tools": extra}}
+            self.config = config.CountryConfig("nl", data, nl.root)
+
+        async def get_law(self, args):
+            raise AssertionError("not reached with an unknown language")
+
+        search_laws = get_article = search_transpositions = get_law
+
+    async def call(server, tool, args):
+        async with Client(server.server) as client:
+            names = {t.name for t in (await client.list_tools()).tools}
+            return names, await client.call_tool(tool, args)
+
+    server = make_server(Stub(["search_transpositions"]))
+    names, result = asyncio.run(
+        call(server, "get_law", {"law_id": "X", "language": "fr"})
+    )
+    assert "search_transpositions" in names
+    assert result.structured_content["error"]["code"] == "invalid_input"
+    assert "'fr'" in result.content[0].text
+    with pytest.raises(config.ConfigError, match="unknown tool 'search_everything'"):
+        make_server(Stub(["search_everything"]))

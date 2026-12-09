@@ -146,7 +146,8 @@ In the shared definitions below, `#/$defs/source` is the schema above and:
     "offset": { "type": "integer", "minimum": 0, "default": 0 },
     "total": { "type": ["integer", "null"], "minimum": 0 },
     "next_offset": { "type": ["integer", "null"], "minimum": 0 },
-    "query": { "type": "string", "minLength": 2, "maxLength": 200 }
+    "query": { "type": "string", "minLength": 2, "maxLength": 200 },
+    "language": { "type": "string", "pattern": "^[a-z]{2}$", "description": "Language of the text, one of the pack's languages; default its first" }
   }
 }
 ```
@@ -210,6 +211,13 @@ fact into an answer.
 The laws server answers from the versions in force today through the full-text index, and from
 any earlier or later version when a `date` is given, fetched from the publisher.
 
+`get_law` and `get_article` take an optional `language`, for a pack whose sources are authentic
+in more than one language: one of the pack's `languages`, default the first. Another code gives
+`invalid_input`. A pack whose sources have one language ignores it.
+
+`law_id` is the publisher's id of the law, `type` its kind: the national kinds `act`, `decree`,
+`ministerial_regulation` and `treaty`, and the EU kinds `regulation`, `directive` and `decision`.
+
 ### `search_laws`
 
 Full-text search over the laws in force today. A hit is an article, or the law itself when the
@@ -224,7 +232,7 @@ Input:
   "required": ["query"],
   "properties": {
     "query":  { "$ref": "#/$defs/query", "description": "Words to find. Words are combined with AND; a phrase goes in double quotes." },
-    "type":   { "enum": ["act", "decree", "ministerial_regulation", "treaty", "other"], "description": "Only laws of this type" },
+    "type":   { "enum": ["act", "decree", "ministerial_regulation", "regulation", "directive", "decision", "treaty", "other"], "description": "Only laws of this type" },
     "limit":  { "$ref": "#/$defs/limit" },
     "offset": { "$ref": "#/$defs/offset" }
   }
@@ -248,7 +256,7 @@ Output:
         "properties": {
           "law_id":       { "type": "string" },
           "law_title":    { "type": "string" },
-          "type":         { "enum": ["act", "decree", "ministerial_regulation", "treaty", "other"] },
+          "type":         { "enum": ["act", "decree", "ministerial_regulation", "regulation", "directive", "decision", "treaty", "other"] },
           "article":      { "type": ["string", "null"], "description": "Article label such as \"7:2\"; null for a hit on the law title" },
           "heading":      { "type": ["string", "null"] },
           "snippet":      { "type": "string", "maxLength": 300, "description": "Text around the match" },
@@ -279,8 +287,9 @@ Input:
   "additionalProperties": false,
   "required": ["law_id"],
   "properties": {
-    "law_id": { "type": "string", "minLength": 1 },
-    "date":   { "$ref": "#/$defs/date", "description": "Version in force on this date; default today" }
+    "law_id":   { "type": "string", "minLength": 1 },
+    "date":     { "$ref": "#/$defs/date", "description": "Version in force on this date; default today" },
+    "language": { "$ref": "#/$defs/language" }
   }
 }
 ```
@@ -296,7 +305,7 @@ Output:
     "law_id":       { "type": "string" },
     "title":        { "type": "string" },
     "short_title":  { "type": ["string", "null"] },
-    "type":         { "enum": ["act", "decree", "ministerial_regulation", "treaty", "other"] },
+    "type":         { "enum": ["act", "decree", "ministerial_regulation", "regulation", "directive", "decision", "treaty", "other"] },
     "version_date": { "$ref": "#/$defs/date" },
     "valid_until":  { "type": ["string", "null"], "format": "date", "description": "null while no end date is known" },
     "contents": {
@@ -334,9 +343,10 @@ Input:
   "additionalProperties": false,
   "required": ["law_id", "article"],
   "properties": {
-    "law_id":  { "type": "string", "minLength": 1 },
-    "article": { "type": "string", "minLength": 1, "description": "Article label as get_law or search_laws gives it, such as \"7:2\" or \"1\"" },
-    "date":    { "$ref": "#/$defs/date", "description": "Version in force on this date; default today" }
+    "law_id":   { "type": "string", "minLength": 1 },
+    "article":  { "type": "string", "minLength": 1, "description": "Article label as get_law or search_laws gives it, such as \"7:2\" or \"1\"" },
+    "date":     { "$ref": "#/$defs/date", "description": "Version in force on this date; default today" },
+    "language": { "$ref": "#/$defs/language" }
   }
 }
 ```
@@ -364,6 +374,65 @@ Output:
 
 Errors: `not_found` for an unknown law, an unknown article label, or no version in force on `date`.
 
+### `search_transpositions`
+
+Served only by a pack that lists it under `laws.extra_tools`, such as `eu`. The national measures
+that implement an EU act in a member state, or the EU acts a member state's law implements.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["country"],
+  "anyOf": [{ "required": ["act"] }, { "required": ["law_id"] }],
+  "properties": {
+    "country": { "type": "string", "pattern": "^[a-z]{2}$", "description": "Member state pack code, such as nl" },
+    "act":     { "type": "string", "minLength": 1, "description": "Id of the EU act as get_law gives it, such as 32019L1937" },
+    "law_id":  { "type": "string", "minLength": 1, "description": "Law id as the member state's laws server gives it, such as BWBR0037852" },
+    "limit":   { "$ref": "#/$defs/limit" },
+    "offset":  { "$ref": "#/$defs/offset" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results", "total", "next_offset", "sources"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["act", "measure_id", "title", "publication", "date", "law_id", "law_title", "source", "publication_source"],
+        "properties": {
+          "act":                { "type": "object", "required": ["law_id", "title"], "description": "The EU act the measure implements" },
+          "measure_id":         { "type": "string", "description": "Id of the notified national measure" },
+          "title":              { "type": "string", "description": "Title of the measure as notified" },
+          "publication":        { "type": ["string", "null"], "description": "Id of the national publication, such as stb-2023-29" },
+          "date":               { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "law_id":             { "type": ["string", "null"], "description": "Law in force that the measure made or amended; null when unresolved" },
+          "law_title":          { "type": ["string", "null"] },
+          "source":             { "$ref": "#/$defs/source_ref" },
+          "publication_source": { "oneOf": [{ "$ref": "#/$defs/source_ref" }, { "type": "null" }], "description": "The national publication" }
+        }
+      }
+    },
+    "total":       { "$ref": "#/$defs/total" },
+    "next_offset": { "$ref": "#/$defs/next_offset" },
+    "sources":     { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+Errors: `not_found` for an unknown act.
+
 ## Tool contract: `parliament`
 
 Every parliament tool that searches takes an optional `chamber`: one of the chamber codes in
@@ -377,7 +446,7 @@ Shared definitions for this server:
     "chamber": { "type": "string", "minLength": 1, "description": "Chamber code from the country pack" },
     "document_type": { "enum": ["bill", "amendment", "motion", "letter", "written_questions", "answers", "report", "other"] },
     "outcome": { "enum": ["adopted", "rejected", "withdrawn", "postponed", "other"] },
-    "position": { "enum": ["for", "against", "not_participating"] },
+    "position": { "enum": ["for", "against", "abstain", "not_participating"], "description": "abstain only where the chamber records abstentions" },
     "case": {
       "type": "object",
       "additionalProperties": false,
@@ -857,6 +926,7 @@ Output:
           "method":  { "enum": ["by_party", "by_member"], "description": "Show of hands per party, or roll call per member" },
           "for":     { "type": ["integer", "null"], "minimum": 0, "description": "Seats or members for; null when the seats are unknown, see seats_note" },
           "against": { "type": ["integer", "null"], "minimum": 0 },
+          "abstain": { "type": ["integer", "null"], "minimum": 0, "description": "Seats or members abstaining; only where the chamber records abstentions" },
           "seats_note": { "type": ["string", "null"], "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election" },
           "case":    { "$ref": "#/$defs/case" },
           "debate":  { "$ref": "#/$defs/debate" },
@@ -912,6 +982,7 @@ Output:
       "properties": {
         "for":               { "type": ["integer", "null"], "minimum": 0 },
         "against":           { "type": ["integer", "null"], "minimum": 0 },
+        "abstain":           { "type": ["integer", "null"], "minimum": 0, "description": "Only where the chamber records abstentions" },
         "not_participating": { "type": ["integer", "null"], "minimum": 0 }
       }
     },
@@ -1117,6 +1188,7 @@ code: nl                      # ISO 3166-1 alpha-2, lower case; also the --count
 name: Nederland
 languages: [nl, en]           # first one is the language of the sources
 timezone: Europe/Amsterdam    # defines "today"
+member_of: [eu]               # optional: packs of unions the country belongs to
 
 laws:
   adapter: countries.nl.laws:Adapter
@@ -1128,6 +1200,7 @@ laws:
   cache_ttl:                  # seconds, per source host
     zoekservice.overheid.nl: 3600
     repository.officiele-overheidspublicaties.nl: 2592000
+  extra_tools: []             # optional: tools beyond this document's, such as search_transpositions
 
 parliament:
   adapter: countries.nl.parliament:Adapter
@@ -1159,6 +1232,11 @@ links:
 
 The core validates `country.yaml` at start-up and refuses to start on an unknown key or a missing
 value. Source URLs live in the adapter code, next to the queries that use them.
+
+`member_of` names the packs of unions the country belongs to, such as `eu`; each must be another
+pack in `countries/`. The agent then connects to that pack's servers too (see "Flows: Agent").
+A pack without the key gets its own two servers only. `laws.extra_tools` lists the tools of
+"Tool contract: `laws`" that only some packs serve, such as `search_transpositions`.
 
 ### Adapter interface
 
@@ -1339,8 +1417,8 @@ they pass in both modes.
 
 Each pack must pass:
 
-1. **Tools.** Each server lists exactly the tools of this document, and each advertised input and
-   output schema equals the file in `schemas/`.
+1. **Tools.** Each server lists exactly the tools of this document, plus the pack's
+   `laws.extra_tools`, and each advertised input and output schema equals the file in `schemas/`.
 2. **Examples.** Every call in `examples.yaml` succeeds and its result matches the output schema.
    An example names the expected id that must appear in the result, such as:
 
@@ -1665,7 +1743,12 @@ sequenceDiagram
 1. The system prompt (`prompts/agent.md`) tells the model to answer only from tool results, cite
    every fact, describe without opinion or voting advice, answer in the visitor's language, say
    when nothing was found, and on a failed tool call tell the visitor and not guess.
-2. The agent lists the tools of both servers at start-up and offers them to the model.
+2. The agent lists the tools of its servers at start-up and offers them to the model. Tools of
+   a pack in the country's `member_of` reach the model with the pack code as prefix
+   (`eu_search_laws`) and the pack's name before their description ("Europese Unie: "); the
+   agent strips the prefix on the call, so the country's own tools keep their names and each
+   pack's tools stay apart. When such a tool takes `language` and the model leaves it out, the
+   agent fills in the page language.
 3. For each tool result, the agent gives every entry in `sources` a number for the whole answer
    (the same URL and identifier keep their number, so decisions that share a case page
    stay apart) and passes the result to the model with those numbers, so the
@@ -1707,7 +1790,11 @@ message is the new question) and the page language (`nl` or `en`), and yields ev
 with a request id; or one `error` with a code (`model_unavailable`, `tools_unavailable`,
 `internal`), a plain message in the page language and the request id. The server URLs come from
 `GOVBOT_LAWS_URL` and `GOVBOT_PARLIAMENT_URL` (defaults `http://localhost:8001/mcp` and
-`http://localhost:8002/mcp`). Markers in earlier answers of the conversation are removed before it
+`http://localhost:8002/mcp`), the servers of the country `GOVBOT_COUNTRY` (default `nl`). For
+each pack in that country's `member_of` the agent adds `<pack>-laws` and `<pack>-parliament`
+from `GOVBOT_<PACK>_LAWS_URL` and `GOVBOT_<PACK>_PARLIAMENT_URL` (defaults ports 8003 and 8004
+for the first), and appends `prompts/agent-<pack>.md` to the system prompt when that file
+exists. Markers in earlier answers of the conversation are removed before it
 goes to the model, because their numbers belong to an earlier call.
 The model also gets today's date in Europe/Amsterdam, so it can fill date filters for a
 question such as "this week's votes". The MCP sessions live in a task of their own, so when the
@@ -1758,8 +1845,8 @@ request.
 `govbot-facts --country nl --every 3600` runs every hour; without `--every` it runs once. A run
 that fails, such as one that starts before the servers listen, is tried again after 60 seconds,
 then after twice as long each time, up to the hour; the log names the error inside it. Like
-the agent, it is a client of both MCP servers over streamable HTTP (`GOVBOT_LAWS_URL`,
-`GOVBOT_PARLIAMENT_URL`), so every figure and source comes from the same contract as a chat
+the agent, it is a client of the country's own two MCP servers over streamable HTTP
+(`GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL`; never those of its `member_of` packs), so every figure and source comes from the same contract as a chat
 answer.
 
 `facts.sqlite` (`GOVBOT_FACTS_DB`, default `data/facts.sqlite`) keeps the agent's state next to

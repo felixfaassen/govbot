@@ -3,10 +3,12 @@
 import argparse
 import asyncio
 import json
+from typing import Any
 
 import httpx
 
 from govbot.core import config as country_config
+from govbot.core.errors import InvalidInput
 from govbot.core.http import SourceClient
 from govbot.core.server import ToolServer
 
@@ -18,6 +20,14 @@ DESCRIPTIONS = {
     ),
     "get_law": "A law's metadata and table of contents, for the version in force on a date.",
     "get_article": "The text of one article of a law, for the version in force on a date.",
+}
+# Tools a pack serves only when its country.yaml lists them under laws.extra_tools.
+EXTRA_DESCRIPTIONS = {
+    "search_transpositions": (
+        "The national measures that implement an EU act in a member state, or the EU acts a "
+        "member state's law implements: give the act, or the law_id as that country's laws "
+        "server gives it."
+    ),
 }
 
 
@@ -34,9 +44,33 @@ def make_adapter(
 
 
 def make_server(adapter) -> ToolServer:
+    config = adapter.config
+    languages = config.data["languages"]
+    descriptions = dict(DESCRIPTIONS)
+    for tool in config.extra_tools("laws"):
+        if tool not in EXTRA_DESCRIPTIONS:
+            raise country_config.ConfigError(
+                f"laws.extra_tools names unknown tool {tool!r}; "
+                f"use one of {', '.join(EXTRA_DESCRIPTIONS)}"
+            )
+        descriptions[tool] = EXTRA_DESCRIPTIONS[tool]
+
+    def checked(handler):
+        async def call(args: dict[str, Any]) -> dict[str, Any]:
+            if "language" in args and args["language"] not in languages:
+                raise InvalidInput(
+                    f"Unknown language {args['language']!r}; use one of {', '.join(languages)}."
+                )
+            return await handler(args)
+
+        return call
+
     return ToolServer(
         "laws",
-        {tool: (text, getattr(adapter, tool)) for tool, text in DESCRIPTIONS.items()},
+        {
+            tool: (text, checked(getattr(adapter, tool)))
+            for tool, text in descriptions.items()
+        },
     )
 
 
