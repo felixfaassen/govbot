@@ -25,6 +25,10 @@ MAX_TOOL_CALLS = 8
 # shortcut: a long result (a whole law's table of contents) is cut, not paged; page it if answers need more
 MAX_RESULT_CHARS = 20_000
 DECLINE = "DECLINE"
+LAST_TURN = (
+    "You have used all tool calls. Answer the visitor now from the tool results above, with "
+    "markers, or say that you found nothing."
+)
 
 MESSAGES = {
     "no_source": {
@@ -191,6 +195,10 @@ async def answer(
         calls = 0
         text = ""
         while True:
+            if (
+                calls >= MAX_TOOL_CALLS
+            ):  # without this, gpt-oss answers the last turn empty
+                conversation.append({"role": "system", "content": LAST_TURN})
             try:
                 message, usage = await model(
                     conversation, tools if calls < MAX_TOOL_CALLS else None

@@ -6,7 +6,7 @@ import json
 import httpx
 import pytest
 
-from govbot.agent import MAX_TOOL_CALLS, MESSAGES, answer, llm
+from govbot.agent import LAST_TURN, MAX_TOOL_CALLS, MESSAGES, answer, llm
 from govbot.agent.citations import Numbering, check
 from govbot.core.errors import NotFound
 from govbot.core.server import ToolServer
@@ -163,6 +163,7 @@ def test_tool_calls_are_capped():
     events, trace = run(model)
     assert len(trace["tool_calls"]) == MAX_TOOL_CALLS
     assert model.seen[-1]["tools"] is None  # the last turn may only answer
+    assert model.seen[-1]["messages"][-1]["content"] == LAST_TURN
     assert text(events) == MESSAGES["no_source"]["nl"]
 
 

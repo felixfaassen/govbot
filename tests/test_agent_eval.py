@@ -111,3 +111,10 @@ def test_question_set_is_complete():
     for q in questions:
         assert q["kind"] in ("law", "vote", "none", "decline")
         assert ("expect" in q) == (q["kind"] in ("law", "vote")), q["id"]
+
+
+def test_expect_list_accepts_any_and_art_does_not_split():
+    q = dict(LAW, expect=[{"law_id": "X", "article": "1"}, LAW["expect"]])
+    text = "Zie art. 10 van de wet, dat regelt dit [1]."
+    s = score(q, text, [{"url": "https://b"}], trace(SEARCH))
+    assert s["pass"] and s["rank"] == 1

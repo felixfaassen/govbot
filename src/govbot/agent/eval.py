@@ -19,11 +19,11 @@ import yaml
 from govbot.agent import MESSAGES, answer
 
 NOT_FOUND = re.compile(
-    r"geen .{0,60}gevonden|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
+    r"geen .{0,80}(gevonden|vinden)|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|found no",
     re.IGNORECASE,
 )
-SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+SENTENCE = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<=[.!?])\s+|\n+")
 
 
 def matching_urls(
@@ -70,7 +70,13 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     cited_urls = {s["url"] for s in sources}
     rank = None
     if kind in ("law", "vote"):
-        urls, rank = matching_urls(kind, q["expect"], trace["tool_calls"])
+        urls, rank = set(), None
+        # expect is one item, or a list of items that each answer the question
+        for expect in q["expect"] if isinstance(q["expect"], list) else [q["expect"]]:
+            found, found_rank = matching_urls(kind, expect, trace["tool_calls"])
+            urls |= found
+            if found_rank is not None and (rank is None or found_rank < rank):
+                rank = found_rank
         right = bool(urls & cited_urls)
         if q.get("says"):
             right = right and bool(re.search(q["says"], text, re.IGNORECASE))
