@@ -1279,10 +1279,12 @@ request.
    `index_reports` in the laws index (read-only, path from `country.yaml`) with a `refreshed_at`
    after the stored one.
 2. Pick candidates by rule: a law that came into force, a vote on a bill, and a vote decided by
-   ten seats or fewer. A law that came into force is a law in a report's `laws_added` or
-   `laws_updated` whose `version_date` is on or after the day of the previous report (for the
-   first report, its own day), so a metadata change on an old version stays out. For each candidate, call the MCP tools (`get_vote`, `get_law`) like any
-   client, so the figures and sources come from the same contract as a chat answer.
+   ten seats or fewer. A law that came into force is a law in a report's `laws_added` whose
+   `version_date` is on or after the day of the previous report (for the first report, its own
+   day), so a metadata change on an old version stays out, and amendments to laws already in
+   force (`laws_updated`) leave room for votes. For each candidate, call the MCP tools
+   (`get_vote`, `get_law`) like any client, so the figures and sources come from the same
+   contract as a chat answer.
 3. Store each candidate in `facts.sqlite`, unpublished, with the day it belongs to (country time
    zone), and move both stored values forward. A candidate whose tool call fails is skipped and
    picked up again next run.
