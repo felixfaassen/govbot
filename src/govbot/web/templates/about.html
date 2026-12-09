@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ t.about }} – Govbot{% endblock %}
+{% block main %}
+  <main id="content">
+    <section>
+      <div class="wrap">
+        {% if lang == "nl" %}
+        <h1>Over Govbot</h1>
+        <p class="lead">Iedereen moet kunnen nagaan wat de wet zegt, wat de politiek besluit en hoe partijen stemmen. In gewone taal, met de bron erbij.</p>
+        {% else %}
+        <h1>About Govbot</h1>
+        <p class="lead">Everyone should be able to check what the law says, what politics decides and how parties vote. In plain language, with the source attached.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="band" aria-labelledby="values">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="values">Waar we voor staan</h2>
+        <ul>
+          <li><strong>Open.</strong> Alle code is open source onder de EUPL-1.2. Iedereen kan meekijken, meebouwen of een land toevoegen.</li>
+          <li><strong>Eerlijk.</strong> Govbot beschrijft en citeert. Hij geeft geen stemadvies en geen mening.</li>
+          <li><strong>Controleerbaar.</strong> Elk feit heeft een bron die je zelf opent. De instructies voor het taalmodel staan openbaar in de code.</li>
+        </ul>
+        {% else %}
+        <h2 id="values">What we stand for</h2>
+        <ul>
+          <li><strong>Open.</strong> All code is open source under the EUPL-1.2. Anyone can look, build along or add a country.</li>
+          <li><strong>Fair.</strong> Govbot describes and cites. It gives no voting advice and no opinion.</li>
+          <li><strong>Verifiable.</strong> Every fact has a source you open yourself. The instructions for the language model are public in the code.</li>
+        </ul>
+        {% endif %}
+      </div>
+    </section>
+    <section aria-labelledby="privacy" id="privacy-section">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="privacy">Privacy</h2>
+        <p>Je hebt geen account nodig. Je gesprek blijft in je eigen browser: de server bewaart het niet en schrijft je vragen niet in een logboek. Om misbruik te beperken telt de server per uur hoeveel vragen er van een adres komen; dat adres houdt hij alleen als hash bij, in het geheugen.</p>
+        <p>Om je vraag te beantwoorden gaat die naar een taalmodel. Govbot gebruikt daarvoor een Europese aanbieder.</p>
+        {% else %}
+        <h2 id="privacy">Privacy</h2>
+        <p>You need no account. Your conversation stays in your own browser: the server keeps none of it and writes no questions to a log. To limit abuse, the server counts per hour how many questions come from an address; it keeps that address only hashed, in memory.</p>
+        <p>To answer your question, it goes to a language model. Govbot uses a European provider for that.</p>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+{% endblock %}

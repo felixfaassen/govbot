@@ -10,6 +10,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
 COPY schemas ./schemas
 COPY countries ./countries
+COPY design ./design
 RUN uv sync --locked --no-dev
 
 # The laws index lives on a volume at /data; country.yaml paths such as data/nl/laws.sqlite

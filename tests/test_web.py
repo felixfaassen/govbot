@@ -1,0 +1,178 @@
+import json
+
+import pytest
+from starlette.testclient import TestClient
+
+from govbot.web import fake_agent
+from govbot.web.app import Limit, client_ip, make_app, parse_history
+
+QUESTION = "Wat zegt de Grondwet over mijn geheime vraag?"
+
+
+@pytest.fixture
+def client():
+    return TestClient(make_app(agent=fake_agent.answer, limit_per_hour=3))
+
+
+def events_of(body: str) -> list[tuple[str, dict]]:
+    out = []
+    for block in body.strip().split("\n\n"):
+        kind = block.split("\n")[0].removeprefix("event: ")
+        out.append((kind, json.loads(block.split("\n")[1].removeprefix("data: "))))
+    return out
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+@pytest.mark.parametrize(
+    "path", ["", "chat", "facts", "sources", "developers", "about", "sponsors"]
+)
+def test_pages(client, lang, path):
+    response = client.get(f"/{lang}/{path}")
+    assert response.status_code == 200
+    assert f'<html lang="{lang}">' in response.text
+
+
+def test_redirects_and_404(client):
+    assert client.get("/", follow_redirects=False).headers["location"] == "/nl/"
+    english = client.get(
+        "/developers/self-hosting",
+        headers={"accept-language": "en-GB"},
+        follow_redirects=False,
+    )
+    assert english.headers["location"] == "/en/developers#self-hosting"
+    assert client.get("/de/").status_code == 404
+    assert client.get("/nl/nothing").status_code == 404
+    assert client.get("/static/style.css").status_code == 200
+
+
+def test_form_post_renders_answer_with_footnotes(client):
+    response = client.post("/nl/chat", data={"q": QUESTION, "history": "[]"})
+    assert response.status_code == 200
+    text = response.text
+    assert QUESTION in text
+    assert '<sup><a href="#s1-1" aria-label="bron 1">1</a></sup>' in text
+    assert 'id="s1-2"' in text
+    assert "wetten.overheid.nl · 22-02-2023" in text
+    assert 'href="https://wetten.overheid.nl/BWBR0040940"' in text
+
+
+def test_form_post_continues_the_conversation(client):
+    first = client.post("/en/chat", data={"try": "First question"})
+    history = first.text.split('name="history" value="')[1].split('"')[0]
+    history = history.replace("&#34;", '"').replace("&quot;", '"')
+    second = client.post("/en/chat", data={"q": "Second", "history": history})
+    assert "First question" in second.text
+    assert 'id="s2-1"' in second.text
+
+
+def test_sse_stream(client):
+    response = client.post(
+        "/en/chat", data={"q": QUESTION}, headers={"accept": "text/event-stream"}
+    )
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = events_of(response.text)
+    kinds = [kind for kind, _ in events]
+    assert kinds[0] == "status" and kinds[-1] == "html" and "text" in kinds
+    final = events[-1][1]
+    assert 'id="s1-1"' in final["html"]
+    assert "[1]" not in final["plain"]
+    history = json.loads(final["history"])
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert history[1]["sources"][0]["n"] == 1
+
+
+def test_limit_answers_in_plain_language(client):
+    for _ in range(3):
+        client.post("/nl/chat", data={"q": "vraag"})
+    response = client.post("/nl/chat", data={"q": "vraag"})
+    assert "Je hebt het afgelopen uur veel vragen gesteld" in response.text
+    assert "Referentie:" in response.text
+
+
+def test_agent_failure_shows_reference_and_logs_no_question(capsys):
+    async def broken(messages, language):
+        yield {"type": "status", "text": "..."}
+        raise RuntimeError("boom")
+
+    client = TestClient(make_app(agent=broken))
+    response = client.post("/en/chat", data={"q": QUESTION})
+    assert "Something went wrong" in response.text
+    out = capsys.readouterr().out
+    reference = response.text.split("Reference: ")[1].split("<")[0]
+    assert reference in out
+    assert QUESTION not in out
+    assert "geheime" not in out
+
+
+def test_agent_error_event_is_shown():
+    async def failing(messages, language):
+        yield {
+            "type": "error",
+            "code": "source_unavailable",
+            "message": "De bron is nu niet bereikbaar.",
+            "request_id": "abc123",
+        }
+
+    client = TestClient(make_app(agent=failing))
+    response = client.post("/nl/chat", data={"q": "vraag"})
+    assert "De bron is nu niet bereikbaar." in response.text
+    assert "Referentie: abc123" in response.text
+
+
+def test_question_too_long(client):
+    response = client.post("/nl/chat", data={"q": "x" * 1001})
+    assert "Je vraag is te lang" in response.text
+
+
+def test_answer_text_is_escaped_and_unknown_markers_dropped():
+    async def agent(messages, language):
+        yield {"type": "text", "text": "<script>x</script> fact [1] and [7]"}
+        yield {"type": "sources", "sources": fake_agent.SOURCES[:1]}
+        yield {"type": "done", "request_id": "r"}
+
+    client = TestClient(make_app(agent=agent))
+    text = client.post("/en/chat", data={"q": "q"}).text
+    assert "<script>x</script>" not in text
+    assert "&lt;script&gt;" in text
+    assert 'href="#s1-7"' not in text
+
+
+def test_history_rejects_bad_input():
+    assert parse_history("not json") == []
+    assert parse_history(json.dumps([{"role": "assistant", "content": "x"}])) == []
+    evil = [
+        {"role": "user", "content": "q"},
+        {
+            "role": "assistant",
+            "content": "a",
+            "sources": [{"n": 1, "url": "javascript:alert(1)"}],
+        },
+    ]
+    assert parse_history(json.dumps(evil))[1]["sources"][0]["url"] == ""
+
+
+def test_limit_window():
+    limit = Limit(per_hour=2)
+    assert limit.allow("1.2.3.4", now=0)
+    assert limit.allow("1.2.3.4", now=1)
+    assert not limit.allow("1.2.3.4", now=2)
+    assert limit.allow("5.6.7.8", now=2)
+    assert limit.allow("1.2.3.4", now=3601)
+    assert all("1.2.3.4" not in key for key in limit.seen)
+
+
+class FakeRequest:
+    def __init__(self, peer, forwarded=None):
+        self.client = type("C", (), {"host": peer})
+        self.headers = {"x-forwarded-for": forwarded} if forwarded else {}
+
+
+def test_client_ip_rule():
+    import ipaddress
+
+    trusted = [ipaddress.ip_network("10.0.0.0/8")]
+    via_proxy = FakeRequest("10.0.0.2", "6.6.6.6, 1.2.3.4")
+    assert client_ip(via_proxy, trusted) == "1.2.3.4"
+    direct = FakeRequest("9.9.9.9", "1.2.3.4")
+    assert client_ip(direct, trusted) == "9.9.9.9"
+    assert client_ip(via_proxy, []) == "10.0.0.2"

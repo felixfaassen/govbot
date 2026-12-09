@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Chat – Govbot{% endblock %}
+{% block head %}<script src="/assets/chat.js" defer></script>{% endblock %}
+{% block main %}
+  <main id="content" class="chat">
+    <h1 class="visually-hidden">{{ t.chat_title }}</h1>
+    <div class="msg from-govbot">
+      <span class="avatar govbot" aria-hidden="true"></span>
+      <div class="answer">
+        <p class="who">Govbot</p>
+        <p>{{ t.greeting }}</p>
+      </div>
+    </div>
+    {% for turn in turns %}
+    {% with number = loop.index %}{% include "_turn.html" %}{% endwith %}
+    {% endfor %}
+  </main>
+
+  <div class="composer">
+    <form class="ask" action="/{{ lang }}/chat" method="post" data-chat data-you="{{ t.you }}" data-question="{{ t.question }}" data-busy="{{ t.busy }}" data-error="{{ t.err_network }}">
+      <input type="hidden" name="history" value="{{ history_json }}">
+      <label class="visually-hidden" for="question">{{ t.your_question }}</label>
+      <input id="question" name="q" type="text" maxlength="1000" autocomplete="off" placeholder="{{ t.ask_more }}">
+      <button class="button" type="submit">{{ t.ask }}</button>
+    </form>
+    <p>{{ t.disclaimer }}</p>
+    <p class="visually-hidden" role="status" id="announce"></p>
+  </div>
+{% endblock %}
+{% block footer %}{% endblock %}

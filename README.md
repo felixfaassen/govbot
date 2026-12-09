@@ -143,6 +143,39 @@ async def main():
 asyncio.run(main())
 ```
 
+## Run the website
+
+The website serves the chat and the other pages in Dutch and English at
+`http://localhost:8000`. It answers with the agent in `govbot.agent`, which needs a language model
+(`GOVBOT_LLM_BASE_URL`, `GOVBOT_LLM_MODEL`, `GOVBOT_LLM_API_KEY`) and the two servers
+(`GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL`, defaults `http://localhost:8001/mcp` and
+`http://localhost:8002/mcp`). To work on the website without a model, use the fake agent, which
+gives one fixed answer with two footnotes.
+
+### With uv
+
+```sh
+GOVBOT_AGENT=govbot.web.fake_agent:answer uv run govbot-web   # http://localhost:8000
+```
+
+### With Docker Compose
+
+```sh
+docker compose up web laws parliament            # http://localhost:8000
+```
+
+Compose starts the website with the fake agent. For real answers, put the `GOVBOT_LLM_*` settings
+in a file outside the repository and start with
+`GOVBOT_ENV_FILE=/path/to/llm.env GOVBOT_AGENT=govbot.agent:answer docker compose up web laws parliament`.
+
+Other settings: `GOVBOT_WEB_LIMIT_HOUR` (questions per visitor per hour, default 20) and
+`GOVBOT_TRUSTED_PROXIES` (comma-separated addresses or networks of the reverse proxy whose
+`X-Forwarded-For` counts). Check the pages for accessibility with the website running:
+
+```sh
+npx pa11y-ci --config tests/a11y/pa11yci.json
+```
+
 ## Contributing
 
 Contributions are welcome, from code to a country pack for your own country. Code, documentation

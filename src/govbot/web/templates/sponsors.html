@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% set s = {
+  "nl": {"lead": "Govbot is open source en van iedereen. Deze organisaties maken het mogelijk.",
+         "about": "Rebrave steekt mensen, tijd en hosting in Govbot. Zo blijft Govbot open en gratis voor iedereen.",
+         "open_data": "Draait op open data",
+         "partners": [["tweedekamer.nl", "Gegevensmagazijn van de Tweede Kamer", "Stemmingen, debatten en Kamerstukken."],
+                      ["wetten.overheid.nl", "Basiswettenbestand", "De wetten en regelingen die nu gelden."],
+                      ["officielebekendmakingen.nl", "Officiële bekendmakingen", "Stukken en verslagen van beide Kamers."]],
+         "support": "Gesteund door", "slot": "Hier komt jouw naam.",
+         "slot_text": "Steun Govbot met geld, tijd of hosting. Je naam staat hier, met een link.",
+         "become": "Word sponsor"},
+  "en": {"lead": "Govbot is open source and belongs to everyone. These organisations make it possible.",
+         "about": "Rebrave puts people, time and hosting into Govbot. That keeps Govbot open and free for everyone.",
+         "open_data": "Powered by open data",
+         "partners": [["tweedekamer.nl", "House of Representatives data warehouse", "Votes, debates and parliamentary papers."],
+                      ["wetten.overheid.nl", "Basiswettenbestand", "The laws and regulations in force today."],
+                      ["officielebekendmakingen.nl", "Official publications", "Papers and transcripts of both chambers."]],
+         "support": "Supported by", "slot": "Your name goes here.",
+         "slot_text": "Support Govbot with money, time or hosting. Your name appears here, with a link.",
+         "become": "Become a sponsor"}
+}[lang] %}
+{% block title %}{{ t.sponsors }} – Govbot{% endblock %}
+{% block main %}
+  <main id="content">
+    <section>
+      <div class="wrap">
+        <h1>{{ t.sponsors }}</h1>
+        <p class="lead">{{ s.lead }}</p>
+      </div>
+    </section>
+
+    <section class="rebrave-band" aria-labelledby="sponsor">
+      <div class="wrap">
+        <div>
+          <h2 id="sponsor" class="rebrave-kicker">{{ t.sponsored_by }}</h2>
+          <img class="rebrave-wordmark" src="/static/img/rebrave-wordmark.svg" alt="Rebrave" width="336" height="83">
+        </div>
+        <div class="rebrave-about">
+          <p class="lead"{% if lang != "nl" %} lang="nl"{% endif %}>Mensgerichte bedrijfsvoering voor het AI-tijdperk.</p>
+          <p>{{ s.about }}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="open-data">
+      <div class="wrap">
+        <h2 id="open-data" class="section-head">{{ s.open_data }}</h2>
+        <ul class="cards partners">
+          {% for kicker, title, text in s.partners %}
+          <li class="card"><span class="kicker">{{ kicker }}</span><h3>{{ title }}</h3><p>{{ text }}</p></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="support">
+      <div class="wrap">
+        <h2 id="support" class="section-head">{{ s.support }}</h2>
+        <div class="sponsor-slot">
+          <p class="lead">{{ s.slot }}</p>
+          <p class="muted">{{ s.slot_text }}</p>
+          <a class="button" href="https://github.com/felixfaassen/govbot/issues">{{ s.become }}</a>
+        </div>
+      </div>
+    </section>
+  </main>
+{% endblock %}
+{% block rebrave %}{% endblock %}
