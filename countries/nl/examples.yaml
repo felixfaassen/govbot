@@ -66,7 +66,7 @@
 - server: parliament
   tool: get_vote
   args: { vote_id: 615100cc-3ca3-46fe-a102-fe420fe1ced5 }
-  expect: { outcome: rejected, method: by_party, case.number: 2026Z26127, totals.for: 54, totals.against: 96, debate.debate_id: 5bf93ecf-9399-4c30-8620-1ffd603af32a }
+  expect: { outcome: rejected, method: by_party, case.number: 2026Z26127, case.appreciation: Ontraden, totals.for: 54, totals.against: 96, debate.debate_id: 5bf93ecf-9399-4c30-8620-1ffd603af32a }
 
 - server: parliament
   tool: get_vote

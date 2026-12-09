@@ -11,6 +11,7 @@ from countries.nl.parliament import (
     ODATA,
     PARTIES_PAGE,
     activity_page,
+    appreciation,
     case_page,
     document_page,
     document_type,
@@ -61,6 +62,22 @@ def test_document_type(soort, expected):
 )
 def test_outcome(soort, expected):
     assert outcome(soort) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("Ontraden", "Ontraden"),
+        ("Oordeel Kamer", "Oordeel Kamer"),
+        ("Nog niet bekend", None),
+        ("Niet beschikbaar bij gewijzigde moties en/of amendementen", None),
+        ("Geen (expliciete) appreciatie", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_appreciation(value, expected):
+    assert appreciation({"Kabinetsappreciatie": value}) == expected
 
 
 def test_vote_totals_by_party_and_by_member():
