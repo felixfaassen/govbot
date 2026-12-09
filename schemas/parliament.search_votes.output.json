@@ -201,6 +201,10 @@
         },
         "type": {
           "$ref": "#/$defs/document_type"
+        },
+        "appreciation": {
+          "type": "string",
+          "description": "The cabinet's appreciation of a motion or amendment as the source gives it, such as Ontraden or Oordeel Kamer; absent when none is known"
         }
       }
     },
