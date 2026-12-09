@@ -311,6 +311,11 @@ def records(root: ET.Element) -> list[dict]:
     return found
 
 
+def base_id(identifier: str) -> str:
+    """An item's id without the -n1 of a republication, which holds the same text."""
+    return re.sub(r"-n\d+$", "", identifier)
+
+
 def case_number(value: str) -> str:
     """36917-H from "36917 H", "36917, letter H" or "36917;H"; 36800-XVII stays."""
     text = re.sub(r"[\s,;]+(?:letter\s+)?", "-", value.strip(), flags=re.IGNORECASE)
@@ -887,12 +892,14 @@ class Senate:
             limit,
         )
         total = int(root.findtext(".//{*}numberOfRecords") or 0)
-        results = [
-            self._debate(m, sources, response)
-            for m in records(root)
-            if m.get("identifier", "").startswith("h-ek-")
-            and m.get("url", "").endswith(".xml")
-        ]
+        results, seen = [], set()
+        for m in records(root):
+            key = base_id(m.get("identifier", ""))
+            # shortcut: a republished copy on another page is not caught
+            xml = m.get("url", "").endswith(".xml")
+            if key.startswith("h-ek-") and xml and key not in seen:
+                seen.add(key)
+                results.append(self._debate(m, sources, response))
         if not results:
             sources.add(self._searched("Plenair debat", response))
         return {
@@ -1029,8 +1036,10 @@ class Senate:
             *self._terms(" ".join(w for w in words if w)),
         ]
         query = " AND ".join(cql) + " sortBy dt.date/sort.descending"
-        start, covered = 1, until + timedelta(days=1)
+        start, covered, seen = 1, until + timedelta(days=1), set()
         while True:
+            if clock.monotonic() > deadline:
+                return covered
             root, response = await self._sru(query, start)
             metas = records(root)
             for meta in metas:
@@ -1038,11 +1047,15 @@ class Senate:
                     return since
                 if clock.monotonic() > deadline:
                     return covered
-                if not (
-                    meta.get("identifier", "").startswith("h-ek-")
-                    and meta.get("url", "").endswith(".xml")
+                key = base_id(meta.get("identifier", ""))
+                if (
+                    not (
+                        key.startswith("h-ek-") and meta.get("url", "").endswith(".xml")
+                    )
+                    or key in seen
                 ):
                     continue
+                seen.add(key)
                 root_item = await self._item(meta)
                 found += self._speeches(meta, root_item, args, sources, response)
                 # items of this day may follow; the days after it are done

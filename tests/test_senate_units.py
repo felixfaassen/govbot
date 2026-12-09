@@ -336,3 +336,24 @@ def test_senate_speeches_come_from_one_item_or_none_for_committees():
     none = asyncio.run(senate.search_speeches({"query": "omroep", "kind": "committee"}))
     assert none["results"] == [] and not http.queries
     assert "commissievergaderingen" in none["sources"][0]["title"]
+
+
+def test_a_speech_search_stops_at_its_budget_and_says_which_days_it_searched(
+    monkeypatch,
+):
+    import asyncio
+
+    from countries.nl import senate as module
+
+    now = [0.0]
+    monkeypatch.setattr(module.clock, "monotonic", lambda: now[0])
+    # the republished copy is skipped; one item fetch passes the 20 s budget
+    items = ["h-ek-20262027-6-6", "h-ek-20262027-6-6-n1", "h-ek-20262027-6-9"]
+    slow = FakeHttp(items, now, seconds=25.0)
+    found = asyncio.run(
+        _senate(slow).search_speeches({"chamber": "eerste-kamer", "party": "PVV"})
+    )
+    assert slow.fetched == ["h-ek-20262027-6-6.xml"]
+    # the items of 27 October may go on: only the days after it were searched in full
+    assert found["searched"]["date_from"] == "2026-10-28"
+    assert len(found["results"]) == 1
