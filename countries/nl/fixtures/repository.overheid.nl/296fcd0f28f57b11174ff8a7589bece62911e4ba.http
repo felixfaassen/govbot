@@ -1,0 +1,108 @@
+200
+application/xml;charset=UTF-8
+
+﻿<?xml version="1.0" encoding="utf-8"?>
+<officiele-publicatie xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://repository.officiele-overheidspublicaties.nl/Schema/OP/2020-10-12/xsd/OP.xsd">
+  <metadata>
+    <meta name="OVERHEIDop.externMetadataRecord" scheme="" content="https://zoek.officielebekendmakingen.nl/h-ek-20262027-6-9/metadata.xml" />
+  </metadata>
+  <handelingen>
+    <agendapunt>
+      <nr>9</nr>
+      <item-titel>Stemming Fiscale verzamelwet 2027</item-titel>
+      <onderwerp>
+        <al-groep>
+          <al>Stemming Fiscale verzamelwet 2027</al>
+        </al-groep>
+        <al-groep>
+          <al>Aan de orde is <nadruk type="vet">de stemming</nadruk> in verband met het wetsvoorstel <nadruk type="vet">Wijziging van enkele belastingwetten en enige andere wetten (Fiscale verzamelwet 2027) (</nadruk><extref soort="document" status="actief" doc="dossier/36938"><nadruk type="vet">36938</nadruk></extref><nadruk type="vet">)</nadruk>.</al>
+        </al-groep>
+      </onderwerp>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Mei Li</voornaam>
+            <achternaam>Vos</achternaam>
+          </naam>
+          <politiek>PRO</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dan stemmen we ten slotte over het wetsvoorstel 36938, Wijziging van enkele belastingwetten en enige andere wetten, de Fiscale verzamelwet 2027. Wenst een van de leden een stemverklaring over het wetsvoorstel af te leggen? Mevrouw Visseren-Hamakers van de Fractie-Visseren-Hamakers.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Visseren-Hamakers</achternaam>
+          </naam>
+          <politiek>Fractie-Visseren-Hamakers</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Visseren-Hamakers</nadruk> (Fractie-Visseren-Hamakers):</al>
+            <al>Dank, voorzitter. De Fiscale verzamelwet 2027 verruimt de vrijstelling voor de motorrijtuigenbelasting voor oldtimers, bevat geen dispensatierechten voor groenewaterstofproducenten en bewerkstelligt een nultarief voor de btw op de levering, verbouwing, reparatie, onderhoud, bevrachting en verhuur van oorlogsschepen. Daarom zal mijn fractie, die de Partij voor de Dieren vertegenwoordigt in de Eerste Kamer, tegen deze wet stemmen.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Mei Li</voornaam>
+            <achternaam>Vos</achternaam>
+          </naam>
+          <politiek>PRO</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank u wel.</al>
+          </al-groep>
+          <al-groep>
+            <al>Wij stemmen bij zitten en opstaan.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <tekst status="goed">
+        <al-groep>
+          <al>In stemming komt het wetsvoorstel.</al>
+        </al-groep>
+      </tekst>
+      <tekst status="goed">
+        <al-groep>
+          <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+          <al>Ik constateer dat de leden van de fracties van PRO, Volt, de ChristenUnie, het CDA, de SGP, D66, FVD, de SP, de PvdD, de VVD, JA21, BBB, 50PLUS, OPNL, Fractie-Walenkamp, Fractie-Beukering en Fractie-Van Gasteren voor dit wetsvoorstel hebben gestemd en de leden van de fracties van de PVV en Fractie-Visseren-Hamakers ertegen, zodat het is aanvaard.</al>
+        </al-groep>
+      </tekst>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Mei Li</voornaam>
+            <achternaam>Vos</achternaam>
+          </naam>
+          <politiek>PRO</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Ik merk hierbij op dat de Fractie-Van de Sanden afwezig is.</al>
+          </al-groep>
+          <al-groep>
+            <al>Hiermee zijn we gekomen aan het einde van de stemmingen. Ik schors de vergadering voor enkele ogenblikken, waarna wij verdergaan met het debat over de staat van de rechtsstaat.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <tekst status="goed">
+        <al-groep>
+          <al>De vergadering wordt enkele ogenblikken geschorst.</al>
+        </al-groep>
+      </tekst>
+    </agendapunt>
+  </handelingen>
+</officiele-publicatie>

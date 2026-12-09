@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 
 from cachetools import LRUCache
 
+from countries.nl import senate
 from countries.nl.parliament_files import MAX_BYTES, file_text
 from countries.nl.parliament_xml import (
     VLOS,
@@ -383,6 +384,8 @@ class Adapter:
         section = config.section("parliament")
         self.publisher = section["publisher"]
         self.licence = section["licence"]
+        names = {c["code"]: c["name"] for c in section["chambers"]}
+        self.senate = senate.Senate(config, http, names.get(senate.CODE, ""))
         self.file_hosts = set((section.get("files") or {}).get("hosts") or [])
         # downloading files slows answers down, so it is off unless the server turns it on
         self.read_files = os.environ.get("GOVBOT_READ_FILES", "").lower() in {
@@ -783,6 +786,8 @@ class Adapter:
     # tools
 
     async def search_documents(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args.get("chamber") == senate.CODE:
+            return await self.senate.search_documents(args)
         filters = [
             f"(contains(Titel,{quote(w)}) or contains(Onderwerp,{quote(w)}))"
             for w in words(args.get("query"))
@@ -848,6 +853,10 @@ class Adapter:
         return self._page(results, more, args, sources, "Document", response)
 
     async def get_document(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args["document_id"].startswith(
+            "kst-"
+        ):  # a published paper, of either chamber
+            return await self.senate.get_document(args)
         key = args["document_id"].lower()
         if DOCUMENT_NUMBER.match(args["document_id"]):
             found, _ = await self._odata(
@@ -1009,6 +1018,8 @@ class Adapter:
             ) from e
 
     async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args.get("chamber") == senate.CODE:
+            return self.senate.no_debates(args)
         kinds = {
             "plenary": any_of(PLENARY),
             "committee": "("
@@ -1238,6 +1249,8 @@ class Adapter:
     async def search_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
         if not args.get("query") and not args.get("report_id"):
             raise InvalidInput("Give a query, a report_id or both.")
+        if args.get("chamber") == senate.CODE:
+            return self.senate.no_debates(args, searched=True)
         if args.get("report_id"):
             return await self._speeches_in_report(args)
         today = self.config.today()
@@ -1505,6 +1518,8 @@ class Adapter:
         return activity_page(plenary, activity)
 
     async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args.get("chamber") == senate.CODE:
+            return await self.senate.search_decisions(args)
         filters = self._decision_filters(args)
         if args.get("query"):
             match, response = await self._query_filter(args)
@@ -1555,6 +1570,8 @@ class Adapter:
         return self._page(results, more, args, sources, "Besluit", response)
 
     async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args.get("chamber") == senate.CODE:
+            return await self.senate.search_votes(args)
         filters = self._decision_filters(args) + [
             "StemmingsSoort ne null",
             "Stemming/any(s:s/Verwijderd eq false)",
@@ -1627,6 +1644,8 @@ class Adapter:
         )
 
     async def get_vote(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args["vote_id"].startswith("h-ek-"):
+            return await self.senate.get_vote(args)
         key = args["vote_id"].lower()
         if not GUID.match(key):
             raise NotFound(f"There is no vote {args['vote_id']}.")
@@ -1665,6 +1684,8 @@ class Adapter:
         }
 
     async def list_parties(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args.get("chamber") == senate.CODE:
+            return await self.senate.list_parties(args)
         day = args.get("date") or self.config.today().isoformat()
         start = self._start(day)
         seats = await self._all(

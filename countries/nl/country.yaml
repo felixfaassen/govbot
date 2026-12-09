@@ -19,6 +19,8 @@ parliament:
   chambers:
     - code: tweede-kamer
       name: Tweede Kamer der Staten-Generaal
+    - code: eerste-kamer
+      name: Eerste Kamer der Staten-Generaal
   publisher: Tweede Kamer der Staten-Generaal
   licence: CC0 1.0
   cache_ttl:

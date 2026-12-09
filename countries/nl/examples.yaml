@@ -190,3 +190,46 @@
   tool: list_parties
   args: { date: "2020-01-01" }
   expect: { parties.0.abbreviation: VVD, parties.0.seats: 32 }
+
+# The Senate (eerste-kamer): papers and Handelingen from the officiële bekendmakingen SRU, seats
+# from the Kiesraad's 2023 election result; ids taken on 2026-12-09.
+
+- server: parliament
+  tool: search_votes
+  args: { case_number: "36938", chamber: eerste-kamer }
+  expect_in_results: { vote_id: "h-ek-20262027-6-9:36938", outcome: adopted }
+
+- server: parliament
+  tool: search_votes
+  args: { query: Mediawet, party: JA21, position: against, chamber: eerste-kamer, date_from: "2026-10-27", date_to: "2026-10-27" }
+  expect_in_results: { case.number: 36917-L }
+
+- server: parliament
+  tool: get_vote
+  args: { vote_id: "h-ek-20262027-6-6:36917-H" }
+  expect: { outcome: adopted, method: by_party, case.number: 36917-H, totals.for: 68, totals.against: 7, parties.0.party: PRO, parties.0.seats: 14 }
+
+- server: parliament
+  tool: get_vote
+  args: { vote_id: "h-ek-20252026-34-14:36178" }
+  expect: { outcome: adopted, method: by_member, totals.for: 57, totals.against: 15 }
+
+- server: parliament
+  tool: search_decisions
+  args: { case_number: "36920", chamber: eerste-kamer }
+  expect_in_results: { decision_id: "h-ek-20262027-3-5:36920", vote_id: null }
+
+- server: parliament
+  tool: search_documents
+  args: { dossier: "36947", type: motion, chamber: eerste-kamer }
+  expect_in_results: { document_id: kst-36947-K }
+
+- server: parliament
+  tool: get_document
+  args: { document_id: kst-36947-K }
+  expect: { type: motion, dossier: "36947", number: K, case.number: 36947-K, text_status: ok }
+
+- server: parliament
+  tool: list_parties
+  args: { chamber: eerste-kamer, date: "2026-12-01" }
+  expect: { parties.0.abbreviation: BBB, parties.0.seats: 16, parties.1.abbreviation: PRO }

@@ -1,0 +1,65 @@
+# Seats per list won at each Senate election, from the Kiesraad's official results (EML files,
+# CC0), counted as the candidates the result file marks elected. Each group is keyed by the
+# abbreviation the Senate uses; `lists` are the Kiesraad's registered list names it won with,
+# `names` other names the chair uses for the group in the Handelingen. A group formed after an
+# election (a split or a merger) is not in it: its seats stay with the lists the members were
+# elected on. See docs/sources-nl.md, "Senate seats: Kiesraad".
+
+- election: "2015-05-26"
+  seated_from: "2015-06-09"
+  url: https://data.overheid.nl/dataset/verkiezingsuitslagen-van-de-eerste-kamer
+  retrieved: "2026-12-09"
+  groups:
+    VVD: { seats: 13, lists: [VVD] }
+    CDA: { seats: 12, lists: [CDA] }
+    D66: { seats: 10, lists: [Democraten 66 (D66)] }
+    PVV: { seats: 9, lists: [PVV (Partij voor de Vrijheid)] }
+    SP: { seats: 9, lists: [SP (Socialistische Partij)] }
+    PvdA: { seats: 8, lists: [Partij van de Arbeid (P.v.d.A.)], names: [Partij van de Arbeid] }
+    GroenLinks: { seats: 4, lists: [GROENLINKS] }
+    ChristenUnie: { seats: 3, lists: [ChristenUnie] }
+    SGP: { seats: 2, lists: [Staatkundig Gereformeerde Partij (SGP)] }
+    50PLUS: { seats: 2, lists: [50PLUS] }
+    PvdD: { seats: 2, lists: [Partij voor de Dieren] }
+    OSF: { seats: 1, lists: [Onafhankelijke Senaatsfractie] }
+
+- election: "2019-05-27"
+  seated_from: "2019-06-11"
+  url: https://data.overheid.nl/dataset/verkiezingsuitslag-eerste-kamer-2019
+  retrieved: "2026-12-09"
+  groups:
+    VVD: { seats: 12, lists: [VVD] }
+    FVD: { seats: 12, lists: [Forum voor Democratie] }
+    CDA: { seats: 9, lists: [CDA] }
+    GroenLinks: { seats: 8, lists: [GROENLINKS] }
+    D66: { seats: 7, lists: [Democraten 66 (D66)] }
+    PvdA: { seats: 6, lists: [Partij van de Arbeid (P.v.d.A.)], names: [Partij van de Arbeid] }
+    PVV: { seats: 5, lists: [PVV (Partij voor de Vrijheid)] }
+    SP: { seats: 4, lists: [SP (Socialistische Partij)] }
+    ChristenUnie: { seats: 4, lists: [ChristenUnie] }
+    PvdD: { seats: 3, lists: [Partij voor de Dieren] }
+    SGP: { seats: 2, lists: [Staatkundig Gereformeerde Partij (SGP)] }
+    50PLUS: { seats: 2, lists: [50PLUS] }
+    OSF: { seats: 1, lists: [Onafhankelijke Senaatsfractie] }
+
+- election: "2023-05-30"
+  seated_from: "2023-06-13"
+  url: https://data.overheid.nl/dataset/verkiezingsuitslag-eerste-kamer-20233
+  retrieved: "2026-12-09"
+  groups:
+    BBB: { seats: 16, lists: [BBB] }
+    # GroenLinks and PvdA ran two lists and sit as one group, GroenLinks-PvdA, later named PRO
+    PRO: { seats: 14, lists: [GROENLINKS, Partij van de Arbeid (P.v.d.A.)], names: [GroenLinks-PvdA] }
+    VVD: { seats: 10, lists: [VVD] }
+    CDA: { seats: 6, lists: [CDA] }
+    D66: { seats: 5, lists: [Democraten 66 (D66)] }
+    PVV: { seats: 4, lists: [PVV (Partij voor de Vrijheid)] }
+    SP: { seats: 3, lists: [SP (Socialistische Partij)] }
+    ChristenUnie: { seats: 3, lists: [ChristenUnie] }
+    PvdD: { seats: 3, lists: [Partij voor de Dieren] }
+    JA21: { seats: 3, lists: [JA21] }
+    FVD: { seats: 2, lists: [Forum voor Democratie] }
+    SGP: { seats: 2, lists: [Staatkundig Gereformeerde Partij (SGP)] }
+    Volt: { seats: 2, lists: [Volt] }
+    50PLUS: { seats: 1, lists: [50PLUS] }
+    OPNL: { seats: 1, lists: [Onafhankelijke Politiek Nederland (OPNL)] }

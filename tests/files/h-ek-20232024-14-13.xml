@@ -1,0 +1,55 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<officiele-publicatie xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://repository.officiele-overheidspublicaties.nl/Schema/OP/2020-10-12/xsd/OP.xsd">
+  <metadata>
+    <meta name="OVERHEIDop.externMetadataRecord" scheme="" content="https://zoek.officielebekendmakingen.nl/h-ek-20232024-14-13/metadata.xml" />
+  </metadata>
+  <handelingen>
+    <agendapunt>
+      <nr>13</nr>
+      <item-titel>Stemming Wet aanpassing fonds voor gemene rekening en vrijgestelde beleggingsinstelling</item-titel>
+      <onderwerp>
+        <al-groep>
+          <al>Stemming Wet aanpassing fonds voor gemene rekening en vrijgestelde beleggingsinstelling</al>
+        </al-groep>
+        <al-groep>
+          <al>Aan de orde is <nadruk type="vet">de stemming</nadruk> in verband met het wetsvoorstel <nadruk type="vet">Wijziging van de Wet op de vennootschapsbelasting 1969 en enige andere wetten tot aanpassing van de regelingen voor het fonds voor gemene rekening en de vrijgestelde beleggingsinstelling (Wet aanpassing fonds voor gemene rekening en vrijgestelde beleggingsinstelling) (</nadruk><extref soort="document" status="actief" doc="dossier/36423"><nadruk type="vet">36423</nadruk></extref><nadruk type="vet">)</nadruk>.</al>
+        </al-groep>
+      </onderwerp>
+      <tekst status="goed">
+        <al-groep>
+          <al>(Zie vergadering van 12 december 2023.)</al>
+        </al-groep>
+      </tekst>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Jan Anthonie</voornaam>
+            <achternaam>Bruijn</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dan stemmen wij over het wetsvoorstel 36423, Wijziging van de Wet op de vennootschapsbelasting 1969 en enige andere wetten tot aanpassing van de regelingen voor het fonds voor gemene rekening en de vrijgestelde beleggingsinstelling (Wet aanpassing fonds voor gemene rekening en vrijgestelde beleggingsinstelling). Wenst een van de leden een stemverklaring over het wetsvoorstel af te leggen? Dat is niet het geval.</al>
+          </al-groep>
+          <al-groep>
+            <al>We stemmen bij zitten en opstaan.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <tekst status="goed">
+        <al-groep>
+          <al>In stemming komt het wetsvoorstel.</al>
+        </al-groep>
+      </tekst>
+      <tekst status="goed">
+        <al-groep>
+          <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+          <al>Ik constateer dat dit wetsvoorstel met algemene stemmen is aanvaard.</al>
+        </al-groep>
+      </tekst>
+    </agendapunt>
+  </handelingen>
+</officiele-publicatie>
