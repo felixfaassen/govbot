@@ -36,29 +36,45 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 - Type: Maax and Waax (both commercial).
 - Form: colour per theme, strong black type, cards with a label.
 
+**decidim.org** (`vendor/tailwind.css`, added after the first review round asked for this style):
+
+- Colours: white, light grey bands (`#f4f4f4`, gray-300), black type, one signal red
+  `#e52d2e`.
+- Type: Barlow (SIL OFL), bold headings and light large subheadings.
+- Form: abstract geometric artwork beside the heading (hatched circles, dot grids, line
+  grids, flat colour shapes), heavy 8 px side rules, outlined buttons with an arrow.
+
 ## What Govbot does with it
 
-Govbot keeps the shared spirit: a calm light background, near-black type, pill labels, one
-strong accent and a colour per kind of fact. The palette is its own: a deep teal accent in the
-space between Waag's teal and PublicSpaces' green, an amber marker, and a warm paper background.
-Both reference sites lead with red; Govbot uses no red at all.
+The first review round asked for a modern, clean design with museum and modern-art vibes in the
+style of Decidim, keeping the structure and features. Govbot now works like a gallery: white
+walls, black type and hairlines, one signal colour, and an abstract artwork with a wall label.
+
+- **Signal colour.** Ultramarine `#1f36d6`, a nod to modern-art blue. All three reference sites
+  lead with red; Govbot leaves red out, so it reads as related and never as a copy.
+- **Wall labels.** Fact cards are museum labels: a black top rule, a mono caption with a shape
+  per kind (■ law, ● vote, ▲ debate), the headline and a link. The shape carries the meaning,
+  so colour alone never does.
+- **Rooms.** Home sections carry room numbers (01, 02) in mono, as in an exhibition.
+- **Artwork.** The hero holds an SVG composition in Decidim's spirit (hatched circle, dot grid,
+  line triangle, blue disc, a black document) with a caption like a museum label.
+- **Rules.** Thick 8 px rules mark the answer (blue) and the steps (black), after Decidim.
 
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |
-| `--gov-paper` | `#f5f3ee` | page background | PublicSpaces WildSand `#f4f4f4`, warmer |
-| `--gov-ink` | `#15151b` | text | Waag dark `#121216` |
-| `--gov-accent` | `#0b6e69` | buttons, links, "law" label, "for" in charts | Waag code `#2fb6bc`, PublicSpaces GreenHaze `#009261` |
-| `--gov-highlight` | `#ffc94a` | logo marker, step numbers, call to action | Waag learn `#f6a500`, PublicSpaces `#fcb900` |
-| `--gov-vote` | `#5b3a9e` | "vote" label | Waag life `#522e90` |
-| `--gov-debate` | `#a8460a` | "debate" label, "against" in charts | own |
+| `--gov-paper` | `#ffffff` | page | Decidim and Waag white |
+| `--gov-band` | `#f2f1ee` | hero, steps and composer bands | Decidim hero grey, PublicSpaces WildSand `#f4f4f4` |
+| `--gov-ink` | `#0d0d0d` | text, rules, "against" bars | Waag black, Decidim black |
+| `--gov-ink-soft` | `#545454` | secondary text | |
+| `--gov-accent` | `#1f36d6` | buttons, links, focus, "for" bars, art | own |
+| `--gov-accent-ink` | `#1a2db3` | link text | own |
 
-**Type.** Uncut Sans for text and Martian Mono for labels, dates and footnote numbers: the two
-open-licence (SIL OFL) faces in the PublicSpaces stack. Geomanist, Maax and Waax are commercial and
-are left out. The screens fall back to the system sans until milestone 5 self-hosts the two fonts.
+**Type.** Barlow for text and Barlow Condensed 600 in capitals for display headings, both SIL
+OFL and self-hosted in `fonts/` with their licence. Geomanist, Maax and Waax are commercial and
+are left out. Mono text uses the system monospace.
 
-**Contrast.** Every text colour pair passes WCAG 2.2 AA (4.5:1); white on each label colour and
-on the accent passes as well. The "against" bars carry a stripe pattern so the chart does not
-rely on colour alone.
+**Contrast.** Every text colour pair passes WCAG 2.2 AA (4.5:1); the lowest is 6.7:1. The
+"against" bars carry a stripe pattern so the chart does not rely on colour alone.
 
 ## Chart example
 
