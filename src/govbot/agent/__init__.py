@@ -260,10 +260,12 @@ async def votes_with_groups(
     missing = [vote_id for vote_id, v in votes.items() if not v["parties"]]
     if not missing or client is None:
         return list(votes.values())
+    # its own numbering: the trace finish() and --rescore check stays as the model saw it
+    scratch = Numbering()
     try:
         fetched = await asyncio.wait_for(
             asyncio.gather(
-                *(_call(client, "get_vote", {"vote_id": i}, numbering) for i in missing)
+                *(_call(client, "get_vote", {"vote_id": i}, scratch) for i in missing)
             ),
             VOTE_FETCH_SECONDS,
         )
@@ -271,7 +273,8 @@ async def votes_with_groups(
         log("warning", "agent_vote_fetch_timeout", votes=len(missing))
         return list(votes.values())
     extra = [{"tool": "get_vote", "result": whole} for _, whole in fetched]
-    return cited_votes(calls + extra, numbering.sources, cited)
+    fresh = _cited_votes(extra, scratch.sources, cited)
+    return sorted((votes | fresh).values(), key=lambda v: v["source"])
 
 
 async def answer(
@@ -446,8 +449,17 @@ async def answer(
                 user_text(messages),
                 language,
             )
-            votes = await votes_with_groups(
-                clients.get("get_vote"), trace["tool_calls"], numbering, finished[1]
+            # a question about one party's vote gets no charts: they show all parties
+            by_party = any(
+                c["tool"] == "search_votes" and c["args"].get("party")
+                for c in trace["tool_calls"]
+            )
+            votes = (
+                []
+                if by_party
+                else await votes_with_groups(
+                    clients.get("get_vote"), trace["tool_calls"], numbering, finished[1]
+                )
             )
             return text, finished, votes
 
