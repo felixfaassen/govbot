@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Vergadering(Id,Verwijderd,Soort,Titel,Datum,Vergaderjaar,VergaderingNummer,Verslag(Id,Soort,GewijzigdOp))/$entity","Id":"1c5bbd67-0ecf-4049-bcdb-0c8dac3320e6","Soort":"Commissie","Titel":"Meerjarenprogramma Infrastructuur, Ruimte en Transport (MIRT)","Vergaderjaar":"2026-2027","VergaderingNummer":34,"Datum":"2026-12-07T00:00:00+01:00","Verwijderd":false,"Verslag":[{"Id":"10152911-7a6b-461f-b82b-5c2acf9d6173","Soort":"Tussenpublicatie","GewijzigdOp":"2026-12-07T19:09:54.291392+01:00"}]}
