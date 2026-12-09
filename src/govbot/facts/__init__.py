@@ -524,6 +524,17 @@ FINITE = re.compile(
 )
 
 
+# a case reference in brackets: "(32852, nr. 372)", "(37020-XXIII, nr. 34)", "(Trb. 2024, 68)"
+REFERENCE = re.compile(r"\s*\((?:[^()]*\bnr\.|\d{5}|Trb\.|Stb\.)[^()]*\)")
+
+
+def shortened(subject: str, size: int = 60) -> str:
+    """The subject cut at a word boundary to about `size` characters."""
+    if len(subject) <= size:
+        return subject
+    return subject[:size].rsplit(" ", 1)[0].rstrip(",;:") + " …"
+
+
 def title_parts(case: dict) -> dict:
     """Who submitted the motion or amendment and what it is about, as its title gives them;
     for a bill, its short title."""
@@ -534,11 +545,10 @@ def title_parts(case: dict) -> dict:
             "changed": bool(match["changed"]),
             # the source doubles a word now and then: "Van der Plas Plas"
             "names": re.sub(r"\b(\w+) \1\b", r"\1", match["names"]),
-            "subject": match["subject"],
+            "subject": REFERENCE.sub("", match["subject"]),
         }
     short = SHORT_TITLE.search(title)
-    # a treaty's "(Trb. 2024, 68)" is a reference, not part of what the bill is about
-    plain = re.sub(r"\s*\((?:Trb|Stb)\.[^()]*\)\s*$", "", title)
+    plain = REFERENCE.sub("", title)
     return {
         "short": short[1] if short else None,
         "subject": plain[:1].lower() + plain[1:],
@@ -662,6 +672,9 @@ def vote_fact(vote: dict, subject: dict[str, str | None]) -> dict:
             headline = f"House {'adopted' if adopted else 'rejected'} {head}"
         if about and len(headline) + len(about) < 110:
             headline += over + about
+        elif title_subject:  # the title's own subject, shortened
+            cut = shortened(parts["subject"])
+            headline += over + (cut if nl else f"“{cut}”")
         if nl and adopted:
             headline += " aan"
         checked = {"headline": headline, "text": text, "sources": sources}

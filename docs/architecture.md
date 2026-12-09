@@ -1582,8 +1582,9 @@ index it handled.
      writes only the subject, a short noun phrase in each language (`prompts/subject.md`),
      which is checked: two to twelve words, no finite verb, no figure, source number, causal
      link or advice the title does not hold, and in Dutch only words of the title. A subject
-     that fails is replaced by the title's own part after "over" (quoted in English), and
-     the headline leaves it out. For a motion or amendment whose `case.appreciation` the
+     that fails is replaced by the title's own part after "over" (quoted in English),
+     without case references in brackets such as "(32852, nr. 372)", and cut to about 60
+     characters in the headline. For a motion or amendment whose `case.appreciation` the
      source gives, a fixed sentence follows, cited to the vote: "Het kabinet had de motie
      ontraden." / "The cabinet had advised against the motion." (and so on for Oordeel
      Kamer, Ontijdig, Overbodig and Verzocht motie aan te houden; another value is quoted as

@@ -308,7 +308,9 @@ def test_an_unreadable_subject_falls_back_to_the_title(db):
         "De Tweede Kamer heeft op 8 december 2026 de motie van Jansen over "
         "fietsparkeerplekken bij stations aangenomen, met 76 stemmen voor en 74 tegen [1]."
     )
-    assert fact["nl"]["headline"] == "Kamer nam motie-Jansen aan"
+    assert fact["nl"]["headline"] == (
+        "Kamer nam motie-Jansen over fietsparkeerplekken bij stations aan"
+    )
     assert fact["en"]["text"] == (
         "On 8 December 2026 the House of Representatives adopted the motion by Jansen on "
         "“fietsparkeerplekken bij stations”, by 76 votes to 74 [1]."
@@ -348,28 +350,58 @@ def test_a_vote_subject_that_slips_is_left_for_the_titles_own(db, slip):
             "motion",
             "adopted",
             "de gewijzigde motie van Kostić c.s. over geen steun voor BECCS aangenomen",
-            "Kamer nam motie-Kostić c.s. aan",
+            "Kamer nam motie-Kostić c.s. over geen steun voor BECCS aan",
         ),
         (
             "Amendement van de leden Inge van Dijk en Van Eijk over een forfaitair deel",
             "amendment",
             "rejected",
             "het amendement van Inge van Dijk en Van Eijk over een forfaitair deel verworpen",
-            "Kamer verwierp amendement-Inge van Dijk c.s.",
+            "Kamer verwierp amendement-Inge van Dijk c.s. over een forfaitair deel",
         ),
         (
             "Motie van de leden Nanninga en Van der Plas Plas over de Ster",
             "motion",
             "rejected",
             "de motie van Nanninga en Van der Plas over de Ster verworpen",
-            "Kamer verwierp motie-Nanninga c.s.",
+            "Kamer verwierp motie-Nanninga c.s. over de Ster",
         ),
         (
             "Goedkeuring van het Verdrag inzake luchtdiensten (Trb. 2024, 68)",
             "bill",
             "adopted",
             "het wetsvoorstel over goedkeuring van het Verdrag inzake luchtdiensten aangenomen",
-            "Kamer nam wetsvoorstel aan",
+            "Kamer nam wetsvoorstel over goedkeuring van het Verdrag inzake luchtdiensten aan",
+        ),
+        (
+            (
+                "Motie van het lid Kostić c.s. over de uitvoering van de motie-Stoffer c.s. "
+                "(32852, nr. 372) concretiseren (37020-XXIII, nr. 34)"
+            ),
+            "motion",
+            "adopted",
+            (
+                "de motie van Kostić c.s. over de uitvoering van de motie-Stoffer c.s. "
+                "concretiseren aangenomen"
+            ),
+            (
+                "Kamer nam motie-Kostić c.s. over de uitvoering van de motie-Stoffer c.s. "
+                "concretiseren aan"
+            ),
+        ),
+        (
+            (
+                "Goedkeuring van het op 23 mei 2024 te Abidjan tot stand gekomen Verdrag inzake "
+                "luchtdiensten tussen het Koninkrijk der Nederlanden en de Republiek Ivoorkust, "
+                "met Bijlage (Trb. 2024, 68)"
+            ),
+            "bill",
+            "adopted",
+            "Ivoorkust, met Bijlage aangenomen",
+            (
+                "Kamer nam wetsvoorstel over goedkeuring van het op 23 mei 2024 te Abidjan tot "
+                "stand … aan"
+            ),
         ),
         (
             "Wijziging van enkele belastingwetten en enige andere wetten (Belastingplan 2027)",
@@ -556,7 +588,9 @@ def test_a_vote_subject_that_fails_in_one_language_is_left_out_in_both(db):
     answer = json.dumps({"nl": "verwerpte motie", "en": "bicycle parking"})
     go(db, Tools([vote("v1")]), write=model(lambda m: answer))
     fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])
-    assert fact["en"]["headline"] == "House adopted motion by Jansen"
+    assert fact["en"]["headline"] == (
+        "House adopted motion by Jansen on “fietsparkeerplekken bij stations”"
+    )
 
 
 def test_a_vote_fact_uses_the_models_subject_in_text_and_headline(db):
