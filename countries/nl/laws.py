@@ -143,6 +143,13 @@ class Adapter:
             log("warning", "index_stale", refreshed_at=refreshed_at.isoformat())
         limit, offset = args.get("limit", 10), args.get("offset", 0)
         rows, total = self.index.search(match, args.get("type"), limit, offset)
+        if offset == 0:
+            # shortcut: the named law's hits lead the first page only; a later page can
+            # repeat one of them
+            named = self.index.named(args["query"], match, args.get("type"))
+            ids = {r["id"] for r in named}
+            total += sum(r["id"] not in {x["id"] for x in rows} for r in named)
+            rows = (named + [r for r in rows if r["id"] not in ids])[:limit]
         sources = Sources()
         results = []
         for row in rows:

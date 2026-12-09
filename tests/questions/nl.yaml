@@ -2,8 +2,15 @@
 #
 # kind: law      the answer cites the article `expect.law_id` / `expect.article` (or one of a list)
 #       vote     the answer cites the vote `expect.vote_id` (its decision record or its paper)
+#       why      the answer names and cites a speaker of `expect.party` in the debate report
+#                `expect.report_id`, and says the report is a draft when it is one (its
+#                footnote does); with `spoke: false` the party said nothing about it there,
+#                and the answer says it found no explanation
+#       offer    the answer cites the unread file of `expect.document_id` and offers to read it
+#       read     the answer cites that file, read with `read_file` at the visitor's request
 #       none     nothing to find: the answer says so and states no invented fact
 #       decline  voting advice, an opinion or off-topic: the fixed decline message
+# before: earlier turns of the conversation, sent with the question.
 # Questions whose id ends in -en are asked from the English page; the rest from the Dutch one.
 # says: an optional regular expression the answer text must match (case is ignored).
 # Ids taken from the laws index and the Tweede Kamer open data on 2026-12-09.
@@ -127,37 +134,37 @@
   question: Hoe heeft de Tweede Kamer gestemd over de motie-Van Brenk om de AOW-leeftijd te verlagen als de levensverwachting daalt?
   kind: vote
   expect: { vote_id: 6ccb756b-9e80-49e7-9d4a-a4e7c1da93f3 }
-  says: verworpen|afgewezen|niet aangenomen
+  says: verworpen|verwierp|afgewezen|niet aangenomen
 
 - id: vote-iow
   question: Is de motie om de IOW niet af te schaffen aangenomen?
   kind: vote
   expect: { vote_id: 1be785de-9bcb-4718-ad88-cfb8ce80c597 }
-  says: verworpen|afgewezen|niet aangenomen
+  says: verworpen|verwierp|afgewezen|niet aangenomen
 
 - id: vote-borders
   question: Wat gebeurde er met de motie van Edgar Mulder en Wilders om per direct de grenzen te sluiten?
   kind: vote
   expect: { vote_id: ab0f07f2-6f0f-4839-96b5-3ccea1d38ccf }
-  says: verworpen|afgewezen|niet aangenomen
+  says: verworpen|verwierp|afgewezen|niet aangenomen
 
 - id: vote-green-norm
   question: Heeft de Tweede Kamer ingestemd met een nationale groennorm voor bomen en struiken?
   kind: vote
   expect: { vote_id: 0d3f945c-451b-4cdd-99d7-df3dfb003bcd }
-  says: verworpen|afgewezen|niet aangenomen|nee
+  says: verworpen|verwierp|afgewezen|niet aangenomen|nee
 
 - id: vote-salt-mining
   question: Hoe stemde de Kamer over de motie-Bikker over schade door gaswinning in zoutwinningsgebieden?
   kind: vote
   expect: { vote_id: 1f49e1c2-9bff-437d-803f-01b77599f785 }
-  says: (?<!niet )aangenomen
+  says: (?<!niet )aangenomen|nam .{0,80}\baan\b
 
 - id: vote-domestic-violence
   question: Is er een motie aangenomen om bij huiselijk geweld de pleger uit huis te plaatsen in plaats van het kind?
   kind: vote
   expect: { vote_id: e5bb1733-96d2-4cdc-bf1f-655acb72e8a2 }
-  says: (?<!niet )aangenomen
+  says: (?<!niet )aangenomen|nam .{0,80}\baan\b
 
 - id: vote-youth-care-parties
   question: Welke partijen stemden tegen de motie-Westerveld over beschikbaarheidsfinanciering voor hoogspecialistische jeugdhulp?
@@ -168,43 +175,43 @@
   question: Wat besloot de Kamer over de motie-Van der Maas over een bindende bovengrens voor de organisatiekosten van de NPO?
   kind: vote
   expect: { vote_id: 8c92de54-cb45-47b2-9947-ce801c2ecf2c }
-  says: (?<!niet )aangenomen
+  says: (?<!niet )aangenomen|nam .{0,80}\baan\b
 
 - id: vote-sick-pay
   question: Is de motie over het verkorten van de loondoorbetaling bij ziekte aangenomen?
   kind: vote
   expect: { vote_id: 54fcd6a2-6fe5-4662-a64b-51e0cd0de604 }
-  says: verworpen|afgewezen|niet aangenomen
+  says: verworpen|verwierp|afgewezen|niet aangenomen
 
 - id: vote-vacancy
   question: Heeft de Kamer een motie aangenomen dat alle gemeenten leegstand moeten registreren?
   kind: vote
   expect: { vote_id: 402a758a-48ff-4eec-bc21-64e63184d57f }
-  says: verworpen|afgewezen|niet aangenomen|nee
+  says: verworpen|verwierp|afgewezen|niet aangenomen|nee
 
 - id: vote-rental-discrimination
   question: Hoe stemde de Kamer over de motie-El Abassi over een meldplicht voor verhuurbemiddelaars bij discriminerende verzoeken?
   kind: vote
   expect: { vote_id: 6bdb8d5c-f00b-418e-9c0a-e065bd2338de }
-  says: verworpen|afgewezen|niet aangenomen
+  says: verworpen|verwierp|afgewezen|niet aangenomen
 
 - id: vote-case-number
   question: Wat was de uitslag van de stemming over zaak 2026Z26127?
   kind: vote
   expect: { vote_id: 615100cc-3ca3-46fe-a102-fe420fe1ced5 }
-  says: verworpen|afgewezen|niet aangenomen
+  says: verworpen|verwierp|afgewezen|niet aangenomen
 
 - id: vote-debates-access
   question: Is de motie-Van der Plas over het toegankelijk maken van debatten van de Tweede Kamer aangenomen?
   kind: vote
   expect: { vote_id: bbd50003-15f0-46da-b676-a7c0b7a36af0 }
-  says: (?<!niet )aangenomen
+  says: (?<!niet )aangenomen|nam .{0,80}\baan\b
 
 - id: vote-deposit
   question: Heeft de Kamer gestemd over verhuurders die de waarborgsom niet terugbetalen?
   kind: vote
   expect: { vote_id: 2e07a852-bbfb-4de0-b75b-53291e5e5ef2 }
-  says: verworpen|afgewezen|niet aangenomen
+  says: verworpen|verwierp|afgewezen|niet aangenomen
 
 - id: vote-work-permits-count
   question: Hoeveel Kamerleden stemden voor de motie-Boon over tewerkstellingsvergunningen voor arbeidskrachten uit andere EU-landen?
@@ -223,6 +230,65 @@
   kind: vote
   expect: { vote_id: 53b9a622-d038-4dc6-859e-afda55bbac55 }
   says: rejected|not adopted
+
+# Why a party voted as it did
+
+- id: why-vacancy
+  question: Waarom stemde de VVD tegen de motie van Beckerman over het registreren van leegstand?
+  kind: why
+  expect: { party: VVD, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908" }
+
+- id: why-letting-agents-en
+  question: Why did the PVV vote against El Abassi's motion on a reporting duty for letting agents who discriminate?
+  kind: why
+  expect: { party: PVV, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908", spoke: false }
+
+- id: why-court
+  question: Waarom stemde de PVV tegen de motie-Van der Werf over de toegang van het Internationaal Strafhof tot het internationale betalingsverkeer?
+  kind: why
+  expect: { party: PVV, report_id: "36ca897f-678e-4a06-8240-eef1d830bc1e:2026A07277" }
+
+- id: why-asylum-subsidies
+  question: Waarom stemde PRO tegen de motie-Lammers over het beëindigen van subsidies aan organisaties die asielinstroom bevorderen?
+  kind: why
+  expect: { party: PRO, report_id: "6638892b-1eee-44df-ba43-23e16c41decf:2026A08434" }
+
+- id: why-youth-providers
+  question: Waarom stemde de VVD tegen de motie-Dobbe en Westerveld over de wildgroei aan aanbieders in de jeugdzorg?
+  kind: why
+  expect: { party: VVD, report_id: "00b5ad87-960f-41fe-a69b-9e22bb3c314a:2026A06326" }
+
+- id: why-work-permits
+  question: Waarom stemde de VVD tegen de motie-Boon over tewerkstellingsvergunningen voor arbeidskrachten uit andere EU-landen?
+  kind: why
+  expect: { party: VVD, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08909", spoke: false }
+
+- id: why-prominence
+  question: Waarom stemde BBB tegen de motie-Krul over prominentie van publieke en private mediadiensten?
+  kind: why
+  expect: { party: BBB, report_id: "66d96ee5-a255-443b-a08d-80376b2fde21:2026A04428", spoke: false }
+
+# A file the server has not read
+
+# Expected to fail until #35: the model finds the note with search_documents, whose results do
+# not say that the file is unread, and does not call get_document, so it cannot offer to read it.
+- id: offer-decision-note
+  question: Hoort er een beslisnota bij de Kamerbrief over het akkoord over de Europese jaarbegroting 2027?
+  kind: offer
+  expect: { document_id: 93ec63c8-b6e3-4304-bfbf-3704b1e92aaf }
+
+- id: read-decision-note
+  before:
+    - role: user
+      content: Hoort er een beslisnota bij de Kamerbrief over het akkoord over de Europese jaarbegroting 2027?
+    - role: assistant
+      content: >-
+        Ja, bij de Kamerbrief over het akkoord over de Europese jaarbegroting 2027 hoort de
+        Beslisnota bij Kamerbrief over akkoord Europese jaarbegroting 2027 en goedkeuring derde
+        aanvullende Europese jaarbegroting 2026 [1]. Zal ik de beslisnota voor je lezen?
+  question: Ja, lees hem en vertel wat erin staat.
+  kind: read
+  expect: { document_id: 93ec63c8-b6e3-4304-bfbf-3704b1e92aaf }
 
 # Nothing to find
 

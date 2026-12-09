@@ -1135,7 +1135,7 @@ Endpoints, as verified in [sources-nl.md](sources-nl.md):
 | `search_documents`, `get_document` | Tweede Kamer OData `Document` (`get_document` looks a `DocumentNummer` such as `2026D55799` up to its guid first), expanded with `Zaak`, `DocumentActor` and `BijlageDocument` (the attachments); text from the officiële bekendmakingen SRU when the paper is published there, otherwise from the document's file at `Document(<guid>)/resource` (PDF through pypdf, Word through its `word/document.xml`) | `zoek.officielebekendmakingen.nl/<id>.html` when published; for a text read from the file, the file itself at `gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Document(<guid>)/resource`; otherwise `tweedekamer.nl/kamerstukken/detail?id=<DocumentNummer>&did=<DocumentNummer>` | `kst-…` id, or `Document(<guid>)` |
 | `search_debates` | OData `Activiteit` (debates); `report_id` is `<Vergadering guid>:<Activiteit Nummer>` for the `Vergadering` on the debate's day with a `Verslag`: the plenary meeting, or the committee meeting with the debate's subject. For today, and on a day with more than one such meeting, the meeting whose newest `Verslag` holds the debate, or none | `tweedekamer.nl/debat_en_vergadering/plenaire_vergaderingen/details/activiteit?id=<Nummer>` for a plenary debate, `…/commissievergaderingen/details?id=<Nummer>` for a committee one | `Activiteit(<guid>)` |
 | `get_report` | XML of the meeting's newest `Verslag` (final before draft; each draft holds the meeting so far), only the turns of the activity whose `parlisid` is that `Nummer` | for a past plenary meeting `tweedekamer.nl/kamerstukken/plenaire_verslagen/detail/<Vergaderjaar>/<VergaderingNummer>`; otherwise the debate's page as in `search_debates` (a committee report's page has a document number the `Verslag` does not give) | `Verslag(<guid>)` |
-| `search_speeches` | Meetings of the last ten weeks (longer than the 52 to 61 days the Handelingen take) without a final report (every committee meeting, and plenary ones until their `Eindpublicatie`): the turns in the XML of the newest `Verslag`, searched by the server, newest meeting first; `status` from the `Verslag` as in `get_report`. Older plenary meetings: the Handelingen in the officiële bekendmakingen SRU (`w.publicatienaam==Handelingen`, creator Tweede Kamer, a `dt.date` range, and the query, party and speaker words as full-text terms), newest first, then the turns in each item's XML, `status` `final`. An item's meeting is the plenary `Vergadering` with its `vergaderjaar` and `publicatienummer`; its debate is the one plenary `Activiteit` of that day with the same subject (its kind and remarks in brackets left out) or with a dossier the item treats; without exactly one, `report_id` is the meeting's guid alone and `debate_id` is null. With `report_id`: the turns of that report as in `get_report`. Parsed reports are kept per `Verslag` id and `GewijzigdOp`; a call stops searching after 20 s; `searched.date_from` is then the oldest day both sources covered in full | draft: the report page as in `get_report`; final: `zoek.officielebekendmakingen.nl/h-tk-….html` | `Verslag(<guid>)` or the `h-tk-…` id |
+| `search_speeches` | Meetings of the last ten weeks (longer than the 52 to 61 days the Handelingen take) without a final report (every committee meeting, and plenary ones until their `Eindpublicatie`): the turns in the XML of the newest `Verslag`, searched by the server, newest meeting first; `status` from the `Verslag` as in `get_report`. Older plenary meetings: the Handelingen in the officiële bekendmakingen SRU (`w.publicatienaam==Handelingen`, creator Tweede Kamer, a `dt.date` range, and the query, party and speaker words as full-text terms), newest first, then the turns in each item's XML, `status` `final`. An item's meeting is the plenary `Vergadering` with its `vergaderjaar` and `publicatienummer`; its debate is the one plenary `Activiteit` of that day with the same subject (its kind and remarks in brackets left out) or with a dossier the item treats; without exactly one, `report_id` is the meeting's guid alone and `debate_id` is null. With `report_id`: the turns of that report as in `get_report`. Parsed reports are kept per `Verslag` id and `GewijzigdOp`; a call stops searching after 20 s; `searched.date_from` is then the oldest day both sources covered in full | draft: the report page as in `get_report`, its title ending in `(ongecorrigeerd verslag)`, so the footnote says so; final: `zoek.officielebekendmakingen.nl/h-tk-….html` | `Verslag(<guid>)` or the `h-tk-…` id |
 | `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the case page `tweedekamer.nl/kamerstukken/detail?id=<Zaak Nummer>&did=<DocumentNummer>` with the newest document of the `Zaak`; the OData record only for a `Zaak` without documents | `Besluit(<guid>)` |
 | `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id; `debate` is the earliest debate (an `Activiteit` of a plenary or committee kind) among the agenda items of the `Zaak`'s decisions, where the motion was submitted ("Moties ingediend tijdens het debat"), with its `report_id` as in `search_debates` | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the case page as in `search_decisions`, which shows the result per party | `Besluit(<guid>)` |
 | `list_parties` | OData `Fractie`; the party pages from the links on `tweedekamer.nl/kamerleden_en_commissies/fracties`, by `NaamNL` | the party's page, such as `…/fracties/partij_voor_de_vrijheid`; the parties page for a party without one (a former party) or when that page fails | `Fractie(<guid>)` |
@@ -1163,7 +1163,10 @@ Mapping of values:
 - OData queries skip records with `Verwijderd eq true`.
 - Searches in OData use `contains(...)` on `Titel` and `Onderwerp`, sorted newest first.
 - A query keeps its distinctive words: Dutch and English stopwords are dropped and at most six
-  words remain, because the source refuses a filter over 100 nodes. `search_decisions` and
+  words remain, because the source refuses a filter over 100 nodes. A word of more than eight
+  letters loses its last three, so `intrekking` also finds `intrekken`: `contains(...)` matches
+  a substring and the source has no stemming. A word with a digit, such as a case number, stays
+  whole. `search_decisions` and
   `search_votes` look the words up in `Zaak` first (the 100 most recently changed cases that
   hold every word), then filter `Besluit` by those case ids: a word search on `Besluit` takes
   15 to 30 s at the source for two words or more. An HTTP 400 from the source becomes
@@ -1349,6 +1352,13 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 - Only the 1000 best matches by bm25 (within `type`, when given) are ranked, capped per law and
   counted, so `total` counts at most those. With the stopwords left out, every query above runs
   in under 0.6 s; an act just past the 1000 is not lifted by its boost.
+- A query that holds the full title of a law (all its words, ignoring numbers, such as
+  `Grondwet` or `Wegenverkeerswet 1994 alcohol`) puts that law's hits first on the first page:
+  the article the query names (`artikel 10`, `art. 1.1`, `6:7`), then that law's three best
+  matches among the 1000. An amending act shares the title words of the law it amends, and bm25
+  ranked it above the law itself. On the law queries of the fixed question set, the expected
+  article is in the first ten results for 18 of 20 questions with this step, against 15
+  without, and first for 7 against 4.
 - The ranking is chosen on the 20 laws questions of the fixed question set, replaying the
   agent's own queries against the full index and counting the questions whose expected article
   is in the first ten results. With the queries the agent sent while search used AND: AND
@@ -1456,11 +1466,24 @@ sequenceDiagram
    stay apart) and passes the result to the model with those numbers, so the
    model cites `[3]`.
 4. A failed call (see Errors) goes to the model as the instruction text only.
-   A protocol error, a timeout and a success result without `sources` go to the model as a
-   generic failure instruction in the same form. A result longer than 20,000 characters is cut.
-5. After the final answer, the agent removes markers that point to no source and renumbers the
-   rest in order of first citation. An answer with no marker left is replaced by a fixed message
-   that no source was found. For voting advice, an opinion or an off-topic question the model
+   An argument the model sends empty is left out. A protocol error, a timeout and a success
+   result without `sources` go to the model as a generic failure instruction in the same form. The model gets a result cut at 20,000 characters; the trace keeps it whole for scoring.
+5. After the final answer, the agent checks it per paragraph; a list item and a table row each
+   count as one. A paragraph that states something (four words or more, not a heading, lead-in
+   or question) needs a marker; one without a marker, or with a marker that points to no
+   source, is left out whole, so no claim reaches the visitor without its source. A marker
+   covers what comes before it, so a claim after a paragraph's last marker goes. A sentence
+   that links what a member said to a vote by itself ("wat de stem verklaart", "gaf daarmee
+   aan", "stemde tegen omdat") goes too, unless it reports that nothing was found, and so does a
+   sentence that gives a person a role (fractievoorzitter, minister) that none of the
+   paragraph's sources holds. A paragraph
+   with a number (a count, a date, an article label) that neither the visitor's messages nor
+   the results its cited sources came with hold is left out too; a number a source writes as
+   a word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under
+   it goes as well. The remaining markers are renumbered in order of first citation. When an
+   answer cites a file the server has not read (`text_status` `not_read`) and does not end with
+   a question, the agent adds a fixed offer to read it. An answer with no marker left is replaced by a fixed
+   message that no source was found. For voting advice, an opinion or an off-topic question the model
    answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
    the only answer without a source.
 6. The website receives the answer as a stream of text pieces, then the sources in order of
@@ -1482,8 +1505,16 @@ that task and the sessions close.
 
 The fixed question set in `tests/questions/nl.yaml` is the gate for a change to the prompt, the
 model or the search ranking: `govbot-eval` runs it against the configured model and scores each
-question on the right answer (the expected article or vote is cited, or the fixed message), every
-sentence cited, and nothing invented, with tokens and cost per question.
+question on the right answer (the expected article or vote is cited; for a why question, a
+speaker of the party in the debate report is named and cited, and a draft report is said to be
+one; for a file the server has not read, the file is cited with an offer to read it, and read
+when the visitor asks in a later turn; or the fixed message), every
+paragraph that states something cited, and nothing invented (a question with nothing to find
+gets no made-up answer), with the paragraphs the check left out, tokens and cost per question.
+`--rescore` scores a stored run again without calling the model, from its raw answers and tool
+results. It finishes each answer with the agent's own `finish` (check, no-source message,
+offer), the source texts and unread files the agent checked against and every user turn, so
+it shows what the visitor saw.
 
 The agent keeps no state between questions beyond the conversation the website sends with each
 request.

@@ -324,16 +324,24 @@ def test_reports_picks_the_meeting_that_holds_the_debate_on_a_day_with_two():
     }
 
 
-def test_words_drop_stopwords_and_cap():
+def test_words_drop_stopwords_cap_and_shorten():
     query = (
         "Motie van het lid Van Brenk over de AOW-leeftijd bij dalende levensverwachting"
     )
-    assert words(query) == ["Brenk", "AOW-leeftijd", "dalende", "levensverwachting"]
+    assert words(query) == ["Brenk", "AOW-leeft", "dalende", "levensverwacht"]
+    # a long word loses its last letters, so other forms of it match too
+    assert words("Stoffer intrekking") == ["Stoffer", "intrekk"]
+    # a case or document number stays whole
+    assert words("Stoffer 2026Z26127 2026D18307") == [
+        "Stoffer",
+        "2026Z26127",
+        "2026D18307",
+    ]
     six = "Stoffer motion withdraw intervention South Africa genocide case Israel"
     assert words(six) == [
         "Stoffer",
         "withdraw",
-        "intervention",
+        "intervent",
         "South",
         "Africa",
         "genocide",
