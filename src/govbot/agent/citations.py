@@ -43,6 +43,29 @@ WORDS = {
 WORD = re.compile(r"\b(" + "|".join(WORDS) + r")(?:de|ste)?\b", re.IGNORECASE)
 
 
+# a sentence that links what was said to a vote: the model's own conclusion, never in a source
+INFERENCE = re.compile(
+    r"\b(daarmee|hiermee|daardoor) (gaf|geeft|liet|laat|maakte|maakt)\b|"
+    r"\b(gaf|geeft|liet|maakte) (\w+ ){0,2}(daarmee|hiermee|daardoor)\b|"
+    r"\b(wat|dit|dat|die|deze \w+) (\w+ ){0,3}(verklaart|verklaren)\b|"
+    r"\bten grondslag\b|\bde reden (voor|van|die|waarom)\b|\bvormde?n? de reden\b|"
+    r"\bstemde\w* (\w+ ){0,3}(tegen|voor)\b[^.]{0,40}\bomdat\b|"
+    r"\b(which|this) (\w+ ){0,3}explains?\b|\bthe reason (for|why)\b|"
+    r"\bvoted (against|for)\b[^.]{0,40}\bbecause\b",
+    re.IGNORECASE,
+)
+# "found no statement giving the reason" reports a search, not a conclusion
+NEGATED = re.compile(r"\b(geen|niet|niets|no|not|nothing)\b", re.IGNORECASE)
+
+
+def inferred(sentence: str) -> bool:
+    """A sentence that links what a member said to a vote by itself."""
+    return bool(INFERENCE.search(sentence)) and not NEGATED.search(sentence)
+
+
+SENTENCE = re.compile(r"(?<=[.!?\]】])\s+(?=[A-Z\u00c0-\u00de\"“])")
+
+
 def figures(text: str, words: bool = False) -> set[int]:
     """The numbers in a text, markers left out: counts, dates, article and paper numbers.
 
@@ -133,6 +156,12 @@ def check(
     header = [_header(found, i) for i in range(len(found))]
     keep, removed, dropped = [], [], 0
     for i, (block, p) in enumerate(found):
+        # the model's own link between words and a vote goes, sentence by sentence
+        sentences = SENTENCE.split(p)
+        if any(inferred(x) for x in sentences):
+            removed += [x.strip() for x in sentences if inferred(x)]
+            p = " ".join(x for x in sentences if not inferred(x))
+            found[i] = (block, p)
         # a marker covers what comes before it: a claim after the last one has no source
         last = None
         for last in MARKER.finditer(p):

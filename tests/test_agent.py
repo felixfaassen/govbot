@@ -546,3 +546,21 @@ def test_an_unread_file_cited_comes_with_an_offer_to_read_it(answer_text, shown)
         return events
 
     assert text(asyncio.run(go())) == shown
+
+
+@pytest.mark.parametrize(
+    "raw, shown",
+    [
+        (
+            "De VVD stemde tegen [1]. Nobel zei dat het te duur is [1]. Dat verklaart de stem [1].",
+            "De VVD stemde tegen [1]. Nobel zei dat het te duur is [1].",
+        ),
+        ("De PVV stemde tegen omdat de fractie uit het Strafhof wil [1].", ""),
+        (
+            "Er is geen uitspraak gevonden die de reden voor de stem geeft [1].",
+            "Er is geen uitspraak gevonden die de reden voor de stem geeft [1].",
+        ),
+    ],
+)
+def test_check_leaves_out_the_answers_own_link_to_a_vote(raw, shown):
+    assert check(raw, {1: source(1)})[0] == shown

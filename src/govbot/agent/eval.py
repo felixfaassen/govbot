@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 from govbot.agent import DECLINE, MESSAGES, answer
-from govbot.agent.citations import check, unsourced
+from govbot.agent.citations import check, inferred, unsourced
 
 FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
 DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
@@ -30,7 +30,8 @@ NO_REASON = re.compile(
 )
 # a reason for the vote, given by the answer itself
 REASON = re.compile(
-    r"reden|omdat|daarom|verklaar|grondslag|because|reason|explain", re.IGNORECASE
+    r"reden|omdat|daarom|daarmee|verklaar|grondslag|because|reason|explain|thereby",
+    re.IGNORECASE,
 )
 # "there is no ...": true after an empty search, when only the searched collection is cited
 DENIED = re.compile(r"\b(geen|no|none)\b", re.IGNORECASE)
@@ -186,7 +187,8 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         # one, in the answer or in the footnote the server titles so
         turns = speeches(q["expect"], trace["tool_calls"], trace.get("sources", {}))
         said = text + " ".join(s.get("title") or "" for s in sources)
-        right = any(
+        # the member's words are reported; linking them to the vote is the answer's own claim
+        right = not any(map(inferred, re.split(r"(?<=[.!?])\s+", text))) and any(
             t["key"] in cited
             and t["speaker"].split()[-1].lower() in text.lower()
             and (t["status"] != "draft" or bool(DRAFT.search(said)))

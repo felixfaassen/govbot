@@ -1471,7 +1471,9 @@ sequenceDiagram
    count as one. A paragraph that states something (four words or more, not a heading, lead-in
    or question) needs a marker; one without a marker, or with a marker that points to no
    source, is left out whole, so no claim reaches the visitor without its source. A marker
-   covers what comes before it, so a claim after a paragraph's last marker goes. A paragraph
+   covers what comes before it, so a claim after a paragraph's last marker goes. A sentence
+   that links what a member said to a vote by itself ("wat de stem verklaart", "gaf daarmee
+   aan", "stemde tegen omdat") goes too, unless it reports that nothing was found. A paragraph
    with a number (a count, a date, an article label) that neither the visitor's messages nor
    the results its cited sources came with hold is left out too; a number a source writes as
    a word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under

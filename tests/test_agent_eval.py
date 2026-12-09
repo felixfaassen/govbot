@@ -238,6 +238,10 @@ def test_a_why_answer_names_and_cites_a_speaker_of_the_party():
     assert not score(q, plain, [speech], t)["right"]
     footnote = speech | {"title": "Debat (ongecorrigeerd verslag)"}
     assert score(q, plain, [footnote], t | {"sources": {1: footnote}})["right"]
+    linked = (
+        "Nobel zei dat regels duur zijn [1] en gaf daarmee aan dat de VVD tegen is [1]."
+    )
+    assert not score(q, linked, [footnote], t | {"sources": {1: footnote}})["right"]
     assert not score(
         q,
         "De VVD wil geen absurde regeltjes, volgens het conceptverslag [1].",
