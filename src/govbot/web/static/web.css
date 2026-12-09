@@ -38,3 +38,7 @@
 .fact-sources { margin: 0; padding: var(--space-2) 0 0 1.5rem; border-top: 1px solid var(--gov-line); display: grid; gap: var(--space-2); font-size: var(--text-sm); }
 .fact-sources li::marker { font-family: var(--font-mono); font-weight: 700; color: var(--gov-accent-ink); }
 .fact-sources a { color: var(--gov-ink); display: block; }
+/* The majority line on the totals bar, at half of the votes cast */
+.chart .bar { position: relative; }
+.chart .bar .majority { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--gov-ink); }
+.chart .legend .majority::before { width: 0; border-left: 2px dashed var(--gov-ink); border-radius: 0; background: none; }

@@ -37,24 +37,26 @@
       </table>
     </div>
 {% endmacro %}
-<figure class="chart{% if compact %} compact{% endif %}" aria-labelledby="{{ id }}">
-  <figcaption id="{{ id }}">{{ t.vote_title }}: <span{{ dutch }}>{{ vote.title }}</span></figcaption>
+{# a fact names the motion in its headline, so its chart has no caption #}
+<figure class="chart{% if compact %} compact{% endif %}" {% if compact %}aria-label="{{ t.vote_title }}"{% else %}aria-labelledby="{{ id }}"{% endif %}>
+  {% if not compact %}<figcaption id="{{ id }}">{{ t.vote_title }}: <span{{ dutch }}>{{ vote.title }}</span></figcaption>{% endif %}
   <p class="muted"><strong>{{ t.outcomes[vote.outcome] or t.outcomes.other }}</strong>{% if vote.date %} ({{ vote.date | nice_date }}){% endif %}{% if vote.seats %}: {{ vote.for }} {{ t.vote_for }}, {{ vote.against }} {{ t.vote_against }}{% if vote.not_participating %}, {{ vote.not_participating }} {{ t.vote_absent }}{% endif %}{% endif %}.
   {% if vote.parties %}
   {{ t.vote_for | capitalize }}: {{ names(c.for) }}. {{ t.vote_against | capitalize }}: {{ names(c.against) }}.
   {% endif %}
+  {% if vote.seats %}<span class="visually-hidden">{{ t.vote_majority | capitalize }}: {{ t.vote_more_than }} {{ c.majority }} {{ t.vote_votes }}.</span>{% endif %}
   {% if not vote.seats %}{{ t.vote_no_seats }}{% endif %}
   </p>
   {% if vote.seats %}
-  <div class="legend" aria-hidden="true"><span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span></div>
+  <div class="legend" aria-hidden="true"><span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span><span class="majority">{{ t.vote_majority }}</span></div>
   <div class="bars" aria-hidden="true">
-    <div class="bar-row"><span>{{ t.vote_total }}</span><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
+    <div class="bar-row"><span>{{ t.vote_total }}</span><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span><span class="majority" style="left:{{ c.majority_at }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
   </div>
   {% endif %}
   {% if vote.parties %}
   {% if compact %}
   <details>
-    <summary>{{ t.vote_by_party }}</summary>
+    <summary id="{{ id }}">{{ t.vote_by_party }}</summary>
     {% if vote.seats %}{{ group_bars() }}{% endif %}
     {{ table() }}
   </details>

@@ -824,3 +824,53 @@ def test_a_vote_cited_through_its_motion_paper_keeps_its_groups():
     assert [s["identifier"] for s in sources["sources"]] == [paper["identifier"]]
     [shown] = sources["votes"]
     assert shown["source"] == 1 and len(shown["parties"]) == len(vote["parties"])
+
+
+def search_only(vote: dict, totals: dict) -> dict:
+    """The sources event of an answer that cites a vote the model found with search_votes
+    only; the agent fetches the vote with get_vote itself."""
+    found = {
+        k: vote[k] for k in ("vote_id", "date", "outcome", "method", "case", "debate")
+    }
+    asked = []
+
+    async def search_votes(args):
+        return {
+            "results": [found | totals | {"source": 0}],
+            "total": 1,
+            "next_offset": None,
+            "sources": [vote["sources"][-1]],
+        }
+
+    async def get_vote(args):
+        asked.append(args["vote_id"])
+        return vote
+
+    parliament = ToolServer(
+        "parliament",
+        {"search_votes": ("Votes", search_votes), "get_vote": ("Vote", get_vote)},
+    )
+    model = fake(
+        tool_call("search_votes", {"query": "motie"}, 0),
+        {"content": "De motie is aangenomen [1]."},
+    )
+    events, trace = run(model, servers=servers() | {"parliament": parliament.server})
+    assert asked == [vote["vote_id"]]
+    assert len(model.seen) == 2  # the model never sees the agent's own call
+    assert [c["tool"] for c in trace["tool_calls"]] == ["search_votes"]
+    return next(e for e in events if e["type"] == "sources")
+
+
+def test_a_vote_found_by_search_only_gets_its_groups():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    [shown] = search_only(vote, {"for": 54, "against": 96})["votes"]
+    assert shown["seats"] and (shown["for"], shown["against"]) == (54, 96)
+    assert len(shown["parties"]) == len(vote["parties"])
+
+
+def test_a_senate_vote_found_by_search_only_gets_groups_without_seats():
+    path = Path(__file__).parent / "files/vote-senate-no-seats.json"
+    vote = json.loads(path.read_text())
+    [shown] = search_only(vote, {"for": None, "against": None})["votes"]
+    assert not shown["seats"] and shown["for"] is None
+    assert {"party": "PRO", "position": "for"} in shown["parties"]

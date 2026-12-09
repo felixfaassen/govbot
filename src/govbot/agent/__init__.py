@@ -207,6 +207,12 @@ def chart_vote(vote: dict) -> dict:
 def cited_votes(
     calls: list[dict], numbered: dict[int, dict], cited: list[dict]
 ) -> list[dict]:
+    return list(_cited_votes(calls, numbered, cited).values())
+
+
+def _cited_votes(
+    calls: list[dict], numbered: dict[int, dict], cited: list[dict]
+) -> dict[str, dict]:
     """The votes behind the cited sources, in order of citation, at most MAX_CHARTS; a vote
     get_vote returned wins over the same vote in search_votes, which has no groups.
 
@@ -239,7 +245,24 @@ def cited_votes(
                 and (call["tool"] == "get_vote" or vote["vote_id"] not in found)
             ):
                 found[vote["vote_id"]] = chart_vote(vote) | {"source": n}
-    return sorted(found.values(), key=lambda v: v["source"])[:MAX_CHARTS]
+    ordered = sorted(found.items(), key=lambda item: item[1]["source"])
+    return dict(ordered[:MAX_CHARTS])
+
+
+async def votes_with_groups(
+    client: Client | None, calls: list[dict], numbering: Numbering, cited: list[dict]
+) -> list[dict]:
+    """The cited votes to chart, each found only by search_votes (totals, no groups) fetched
+    again with get_vote, outside the model's view; a failed call leaves its vote as it was."""
+    votes = _cited_votes(calls, numbering.sources, cited)
+    missing = [vote_id for vote_id, v in votes.items() if not v["parties"]]
+    if not missing or client is None:
+        return list(votes.values())
+    fetched = await asyncio.gather(
+        *(_call(client, "get_vote", {"vote_id": i}, numbering) for i in missing)
+    )
+    extra = [{"tool": "get_vote", "result": whole} for _, whole in fetched]
+    return cited_votes(calls + extra, numbering.sources, cited)
 
 
 async def answer(
@@ -298,7 +321,7 @@ async def answer(
     # what finish() checks against, so --rescore needs no cut tool results
     trace["texts"], trace["unread"] = numbering.texts, numbering.unread
 
-    async def run() -> str | None:
+    async def run() -> tuple[str, tuple, list[dict]] | None:
         async with AsyncExitStack() as stack:
             clients: dict[str, Client] = {}
             server_of: dict[str, str] = {}
@@ -406,7 +429,18 @@ async def answer(
                             "content": content[:MAX_RESULT_CHARS],
                         }
                     )
-        return text
+            finished = finish(
+                text,
+                numbering.sources,
+                numbering.texts,
+                numbering.unread,
+                user_text(messages),
+                language,
+            )
+            votes = await votes_with_groups(
+                clients.get("get_vote"), trace["tool_calls"], numbering, finished[1]
+            )
+            return text, finished, votes
 
     task = asyncio.create_task(run())
     task.add_done_callback(lambda _: events.put_nowait(None))
@@ -419,28 +453,20 @@ async def answer(
             [task]
         )  # unlike await task, does not raise the task's error here
     try:
-        text = task.result()
+        done = task.result()
     except Exception as e:  # noqa: BLE001 - an odd model reply or a session that fails to close
         log("error", "agent_internal", exception=type(e).__name__, detail=str(e))
         yield error("internal")
         return
-    if text is None:
+    if done is None:
         return
 
-    trace["raw"] = text
-    checked, cited, trace["dropped"], trace["removed"] = finish(
-        text,
-        numbering.sources,
-        numbering.texts,
-        numbering.unread,
-        user_text(messages),
-        language,
-    )
+    trace["raw"], (checked, cited, trace["dropped"], trace["removed"]), votes = done
     for piece in re.findall(r"\S+\s*", checked):
         yield {"type": "text", "text": piece}
     yield {
         "type": "sources",
         "sources": cited,
-        "votes": cited_votes(trace["tool_calls"], numbering.sources, cited),
+        "votes": votes,
     }
     yield {"type": "done", "request_id": request_id}
