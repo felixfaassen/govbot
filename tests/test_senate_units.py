@@ -289,5 +289,8 @@ def test_parties_after_the_terms_first_split_have_no_seats():
     assert now["parties"][0]["abbreviation"] == "BBB"
     assert "BBB 16" in now["sources"][0]["title"]
     assert "niet de huidige fractiegroottes" in now["sources"][0]["title"]
+    # the citations key sources by url and identifier: the two titles need two keys
+    assert now["sources"][0]["identifier"] == "EK2023-lijsten"
     then = asyncio.run(senate.list_parties({"date": "2024-12-01"}))
     assert then["seats_note"] is None and then["parties"][0]["seats"] == 16
+    assert then["sources"][0]["identifier"] == "EK2023"

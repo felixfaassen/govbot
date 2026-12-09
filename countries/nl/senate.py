@@ -133,7 +133,8 @@ def kiesraad_source(election: dict, lists: bool = False) -> dict[str, Any]:
         title=title,
         publisher="Kiesraad",
         url=election["url"],
-        identifier=f"EK{year}",
+        identifier=f"EK{year}"
+        + ("-lijsten" if lists else ""),  # titles differ: keys too
         date=election["election"],
         retrieved_at=datetime.fromisoformat(election["retrieved"]).replace(tzinfo=UTC),
         licence=LICENCE,
