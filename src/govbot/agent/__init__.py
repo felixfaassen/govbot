@@ -3,17 +3,19 @@
 `answer()` is the interface the website uses; the flow is "Flows: Agent" in docs/architecture.md.
 """
 
+import asyncio
 import json
 import os
 import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import AsyncExitStack
-from datetime import date
+from contextlib import AsyncExitStack, suppress
+from datetime import UTC, date, datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from mcp.client import Client
 
@@ -72,6 +74,14 @@ def prompt() -> str:
         or Path(__file__).resolve().parents[3] / "prompts"
     )
     return (folder / "agent.md").read_text(encoding="utf-8")
+
+
+# The website serves the Dutch servers; "today" is Dutch today, as in the country pack's config.
+TIMEZONE = ZoneInfo("Europe/Amsterdam")
+
+
+def today(now: datetime | None = None) -> date:
+    return (now or datetime.now(UTC)).astimezone(TIMEZONE).date()
 
 
 def default_servers() -> dict[str, str]:
@@ -154,102 +164,126 @@ async def answer(
         yield error("internal")
         return
 
-    async with AsyncExitStack() as stack:
-        clients: dict[str, Client] = {}
-        server_of: dict[str, str] = {}
-        tools: list[dict] = []
-        try:
-            for name, target in (servers or default_servers()).items():
-                client = await stack.enter_async_context(Client(target))
-                for tool in (await client.list_tools()).tools:
-                    clients[tool.name] = client
-                    server_of[tool.name] = name
-                    tools.append(
-                        {
-                            "type": "function",
-                            "function": {
-                                "name": tool.name,
-                                "description": tool.description or "",
-                                "parameters": tool.input_schema,
-                            },
-                        }
-                    )
-        except Exception as e:  # noqa: BLE001 - a server that cannot be reached
-            log("error", "agent_servers", exception=type(e).__name__, detail=str(e))
-            yield error("tools_unavailable")
-            return
+    # The sessions live in their own task, which enters and leaves them: when the website stops
+    # reading (a visitor closes the tab), the stream cancels that task instead of closing the
+    # sessions from a GeneratorExit or from another task, which anyio refuses.
+    events: asyncio.Queue[dict | None] = asyncio.Queue()
+    numbering = Numbering()
 
-        conversation = [
-            {"role": "system", "content": system},
-            {
-                "role": "system",
-                "content": f"Today is {date.today().isoformat()}. The website page is in "
-                f"{'Dutch' if language == 'nl' else 'English'}.",
-            },
-        ] + [
-            {"role": m["role"], "content": strip_markers(m["content"])}
-            for m in messages
-            if m.get("role") in ("user", "assistant")
-        ]
-        numbering = Numbering()
-        calls = 0
-        text = ""
-        while True:
-            if (
-                calls >= MAX_TOOL_CALLS
-            ):  # without this, gpt-oss answers the last turn empty
-                conversation.append({"role": "system", "content": LAST_TURN})
+    async def run() -> str | None:
+        async with AsyncExitStack() as stack:
+            clients: dict[str, Client] = {}
+            server_of: dict[str, str] = {}
+            tools: list[dict] = []
             try:
-                message, usage = await model(
-                    conversation, tools if calls < MAX_TOOL_CALLS else None
-                )
-            except llm.ModelError as e:
-                log("error", "agent_model", detail=str(e))
-                yield error("model_unavailable")
-                return
-            for key in usage:
-                trace["usage"][key] += usage[key]
-            tool_calls = message.get("tool_calls") or []
-            if not tool_calls or calls >= MAX_TOOL_CALLS:
-                text = message.get("content") or ""
-                break
-            conversation.append(
+                for name, target in (servers or default_servers()).items():
+                    client = await stack.enter_async_context(Client(target))
+                    for tool in (await client.list_tools()).tools:
+                        clients[tool.name] = client
+                        server_of[tool.name] = name
+                        tools.append(
+                            {
+                                "type": "function",
+                                "function": {
+                                    "name": tool.name,
+                                    "description": tool.description or "",
+                                    "parameters": tool.input_schema,
+                                },
+                            }
+                        )
+            except Exception as e:  # noqa: BLE001 - a server that cannot be reached
+                log("error", "agent_servers", exception=type(e).__name__, detail=str(e))
+                events.put_nowait(error("tools_unavailable"))
+                return None
+
+            conversation = [
+                {"role": "system", "content": system},
                 {
-                    "role": "assistant",
-                    "content": message.get("content") or "",
-                    "tool_calls": tool_calls,
-                }
-            )
-            for call in tool_calls:
-                name = call["function"]["name"]
-                calls += 1
+                    "role": "system",
+                    "content": f"Today is {today().isoformat()}. The website page is in "
+                    f"{'Dutch' if language == 'nl' else 'English'}.",
+                },
+            ] + [
+                {"role": m["role"], "content": strip_markers(m["content"])}
+                for m in messages
+                if m.get("role") in ("user", "assistant")
+            ]
+            calls = 0
+            text = ""
+            while True:
+                if (
+                    calls >= MAX_TOOL_CALLS
+                ):  # without this, gpt-oss answers the last turn empty
+                    conversation.append({"role": "system", "content": LAST_TURN})
                 try:
-                    args = json.loads(call["function"].get("arguments") or "{}")
-                except ValueError:
-                    args = None
-                if isinstance(
-                    args, dict
-                ):  # gpt-oss sends null for arguments it leaves out
-                    args = {k: v for k, v in args.items() if v is not None}
-                if name not in clients or not isinstance(args, dict):
-                    content = (
-                        f"Error in {name}: unknown tool or arguments that are not a "
-                        "JSON object. Correct the call."
+                    message, usage = await model(
+                        conversation, tools if calls < MAX_TOOL_CALLS else None
                     )
-                elif calls > MAX_TOOL_CALLS:
-                    content = "No more tool calls: answer with what you have."
-                else:
-                    yield {
-                        "type": "status",
-                        "text": STATUS.get(server_of[name], {}).get(language, name),
-                    }
-                    content = await _call(clients[name], name, args, numbering)
-                    trace["tool_calls"].append(
-                        {"tool": name, "args": args, "result": content}
-                    )
+                except llm.ModelError as e:
+                    log("error", "agent_model", detail=str(e))
+                    events.put_nowait(error("model_unavailable"))
+                    return None
+                for key in usage:
+                    trace["usage"][key] += usage[key]
+                tool_calls = message.get("tool_calls") or []
+                if not tool_calls or calls >= MAX_TOOL_CALLS:
+                    text = message.get("content") or ""
+                    break
                 conversation.append(
-                    {"role": "tool", "tool_call_id": call["id"], "content": content}
+                    {
+                        "role": "assistant",
+                        "content": message.get("content") or "",
+                        "tool_calls": tool_calls,
+                    }
                 )
+                for call in tool_calls:
+                    name = call["function"]["name"]
+                    calls += 1
+                    try:
+                        args = json.loads(call["function"].get("arguments") or "{}")
+                    except ValueError:
+                        args = None
+                    if isinstance(
+                        args, dict
+                    ):  # gpt-oss sends null for arguments it leaves out
+                        args = {k: v for k, v in args.items() if v is not None}
+                    if name not in clients or not isinstance(args, dict):
+                        content = (
+                            f"Error in {name}: unknown tool or arguments that are not a "
+                            "JSON object. Correct the call."
+                        )
+                    elif calls > MAX_TOOL_CALLS:
+                        content = "No more tool calls: answer with what you have."
+                    else:
+                        events.put_nowait(
+                            {
+                                "type": "status",
+                                "text": STATUS.get(server_of[name], {}).get(
+                                    language, name
+                                ),
+                            }
+                        )
+                        content = await _call(clients[name], name, args, numbering)
+                        trace["tool_calls"].append(
+                            {"tool": name, "args": args, "result": content}
+                        )
+                    conversation.append(
+                        {"role": "tool", "tool_call_id": call["id"], "content": content}
+                    )
+        return text
+
+    task = asyncio.create_task(run())
+    task.add_done_callback(lambda _: events.put_nowait(None))
+    try:
+        while (event := await events.get()) is not None:
+            yield event
+        text = task.result()
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+    if text is None:
+        return
 
     trace["raw"] = text
     if text.strip() == DECLINE:

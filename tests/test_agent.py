@@ -1,10 +1,13 @@
 """The agent with a fake language model and in-process servers built on the real schemas."""
 
 import asyncio
+import gc
 import json
+import warnings
 
 import httpx
 import pytest
+from mcp.client import Client
 
 from govbot.agent import LAST_TURN, MAX_TOOL_CALLS, MESSAGES, answer, llm
 from govbot.agent.citations import Numbering, check
@@ -271,3 +274,68 @@ def test_chat_sends_tools_and_reads_usage():
     bad = httpx.MockTransport(lambda r: httpx.Response(503))
     with pytest.raises(llm.ModelError):
         asyncio.run(llm.chat(config, [], None, transport=bad))
+
+
+def test_today_is_dutch_today():
+    from datetime import UTC, date, datetime
+
+    from govbot.agent import today
+
+    assert today(datetime(2026, 12, 8, 23, 30, tzinfo=UTC)) == date(2026, 12, 9)
+    assert today(datetime(2026, 7, 1, 21, 59, tzinfo=UTC)) == date(2026, 7, 1)
+    assert today(datetime(2026, 7, 1, 22, 0, tzinfo=UTC)) == date(2026, 7, 2)
+
+
+class TrackedClient(Client):
+    """mcp's Client, counting the sessions that are open."""
+
+    open = 0
+
+    async def __aenter__(self):
+        TrackedClient.open += 1
+        return await super().__aenter__()
+
+    async def __aexit__(self, *exc):
+        TrackedClient.open -= 1
+        return await super().__aexit__(*exc)
+
+
+async def slow_search(args):
+    await asyncio.sleep(30)
+    return await search_laws(args)
+
+
+@pytest.mark.parametrize("stop", ["aclose", "cancel"])
+def test_stopping_midway_closes_the_sessions(monkeypatch, stop):
+    """A visitor closes the tab during a tool call: the website stops reading the stream."""
+    monkeypatch.setattr("govbot.agent.Client", TrackedClient)
+    laws = ToolServer("laws", {"search_laws": ("Search", slow_search)})
+    model = fake(tool_call("search_laws", {"query": "huurprijs"}), {"content": "x"})
+
+    async def go():
+        stream = answer(
+            [{"role": "user", "content": "q"}],
+            "nl",
+            servers={"laws": laws.server},
+            model=model,
+        )
+        assert (await anext(stream))["type"] == "status"
+        if stop == "aclose":
+            await stream.aclose()
+        else:
+            reader = asyncio.create_task(anext(stream))  # now inside the slow tool call
+            await asyncio.sleep(0.2)
+            reader.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await reader
+            await stream.aclose()
+        await asyncio.sleep(0)
+        return [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        left = asyncio.run(go())
+        gc.collect()
+    assert TrackedClient.open == 0
+    assert left == []
+    assert not caught, [str(w.message) for w in caught]

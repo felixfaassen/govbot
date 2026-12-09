@@ -133,7 +133,9 @@ class Adapter:
     async def search_laws(self, args: dict[str, Any]) -> dict[str, Any]:
         match = match_expression(args["query"])
         if match is None:
-            raise InvalidInput("The query has no words to search for.")
+            raise InvalidInput(
+                "The query has only common words such as de or op; search with words the law uses."
+            )
         if not self.index.exists():
             raise RuntimeError(f"the laws index {self.index.path} is missing")
         refreshed_at = self._refreshed_at()

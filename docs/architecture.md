@@ -1185,10 +1185,19 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 - Ranking is `bm25(articles_fts, 10.0, 5.0, 1.0)`: a match in the law title weighs most, then
   the heading, then the text. The score of a row of an act (`type` = `act`) counts double, so a
   provision of the Grondwet or a code comes before a ministerial regulation with the same words.
-- The ranking is chosen on the laws questions of the fixed question set: with AND and no boost
-  for acts, the expected article was in the first ten results for 10 of the 20 questions; with OR
-  and the boost, for 13. A test of other weights (2/2/1, 5/3/1) and a boost of 3 moved that by at
-  most two questions either way.
+- Words in a short Dutch stopword list (`de`, `op`, `wat`, ...) are left out unless they stand
+  in a quoted phrase; a query of stopwords only is `invalid_input`. With OR, such a word matches
+  nearly every article: `recht op bijstand` took 2.1 s on the full index and `wat zegt de wet
+  over op` 4.2 s.
+- Only the 1000 best matches by bm25 (within `type`, when given) are ranked, capped per law and
+  counted, so `total` counts at most those. With the stopwords left out, every query above runs
+  in under 0.6 s; an act just past the 1000 is not lifted by its boost.
+- The ranking is chosen on the 20 laws questions of the fixed question set, replaying the
+  agent's own queries against the full index and counting the questions whose expected article
+  is in the first ten results. With the queries the agent sent while search used AND: AND
+  without the boost 10 of 20, OR with the boost 13. With the queries of a later run: AND without
+  the boost 6 of 20, OR with the boost 15, and 15 with the stopwords and the 1000 cap as well.
+  Other weights (2/2/1, 5/3/1) and a boost of 3 moved this by at most two questions either way.
 - At most three hits per law appear in the whole result, so one long law does not fill it. The
   cap applies before paging, and `total` counts the hits after the cap:
 
@@ -1196,9 +1205,15 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   SELECT * FROM (
     SELECT a.*, f.rank * CASE l.type WHEN 'act' THEN 2.0 ELSE 1.0 END AS rank,
            ROW_NUMBER() OVER (PARTITION BY a.law_id ORDER BY f.rank) AS n
-    FROM articles_fts AS f JOIN articles AS a ON a.id = f.rowid
+    FROM (
+      SELECT rowid, rank FROM articles_fts
+      WHERE articles_fts MATCH :query
+        AND (:type IS NULL OR rowid IN (SELECT a.id FROM articles AS a
+          JOIN laws AS l ON l.law_id = a.law_id WHERE l.type = :type))
+      ORDER BY rank LIMIT 1000
+    ) AS f
+    JOIN articles AS a ON a.id = f.rowid
     JOIN laws AS l ON l.law_id = a.law_id
-    WHERE articles_fts MATCH :query
   ) WHERE n <= 3
   ORDER BY rank
   LIMIT :limit OFFSET :offset;
@@ -1302,6 +1317,10 @@ with a request id; or one `error` with a code (`model_unavailable`, `tools_unava
 `GOVBOT_LAWS_URL` and `GOVBOT_PARLIAMENT_URL` (defaults `http://localhost:8001/mcp` and
 `http://localhost:8002/mcp`). Markers in earlier answers of the conversation are removed before it
 goes to the model, because their numbers belong to an earlier call.
+The model also gets today's date in Europe/Amsterdam, so it can fill date filters for a
+question such as "this week's votes". The MCP sessions live in a task of their own, so when the
+website stops reading the stream (a visitor closes the tab during a tool call), the agent cancels
+that task and the sessions close.
 
 The fixed question set in `tests/questions/nl.yaml` is the gate for a change to the prompt, the
 model or the search ranking: `govbot-eval` runs it against the configured model and scores each

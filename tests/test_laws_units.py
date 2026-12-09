@@ -3,7 +3,7 @@ import asyncio
 import httpx
 import pytest
 
-from countries.nl.laws_index import match_expression
+from countries.nl.laws_index import Index, match_expression
 from countries.nl.laws_xml import parse
 from govbot.core import config, http
 from govbot.core.errors import SourceUnavailable
@@ -59,6 +59,8 @@ def test_parse_structure_and_text():
         ('"recht op bijstand" OR NOT', '"recht op bijstand"'),
         ("art.10 -NEAR(", '"art" OR "10" OR "NEAR"*'),
         ('* " ( )', None),
+        ("recht op bijstand", '"recht"* OR "bijstand"*'),
+        ("wat zegt de", None),
     ],
 )
 def test_match_expression(query, expected):
@@ -248,3 +250,21 @@ def test_build_schedules_a_failed_law_and_refresh_indexes_it(tmp_path, monkeypat
     assert (
         adapter.index.law("BWBR0000001") is not None and adapter.index.due(today) == []
     )
+
+
+def test_search_ranks_an_act_above_a_regulation_with_the_same_words(tmp_path):
+    index = Index(tmp_path / "laws.sqlite")
+    index.create()
+    law = parse(XML)
+    for law_id, kind in (
+        ("BWBR0000001", "ministerial_regulation"),
+        ("BWBR0000002", "act"),
+    ):
+        record = _record(
+            law_id, "2024-01-01", None, "2024-01-01", f"https://x/{law_id}"
+        )
+        index.put(record | {"type": kind}, law)
+    rows, total = index.search(match_expression("begrippen minister"), None, 10, 0)
+    assert [r["law_id"] for r in rows][:1] == ["BWBR0000002"] and total == len(rows)
+    acts, _ = index.search(match_expression("begrippen"), "act", 10, 0)
+    assert {r["law_id"] for r in acts} == {"BWBR0000002"}
