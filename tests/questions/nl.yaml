@@ -365,7 +365,7 @@
   question: Op welke beleidsterreinen zijn in 2026 de meeste wetsvoorstellen aangenomen?
   kind: figures
   expect: { view: areas, type: bill, date_from: "2026-01-01", date_to: "2026-12-09" }
-  says: J&V|Justitie en Veiligheid
+  says: J&V|Justitie (en|&) Veiligheid
 
 # Nothing to find
 

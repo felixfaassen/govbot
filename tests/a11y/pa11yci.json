@@ -65,6 +65,75 @@
         "click element .fact .chart summary",
         "wait for element .fact .chart table to be visible"
       ]
+    },
+    {
+      "url": "http://localhost:8000/nl/chat",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "actions": [
+        "set field #question to Hoe stemden partijen over klimaat in 2026?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart.count to be visible",
+        "click element .chart.count details:nth-of-type(1) > summary",
+        "click element .chart.count details:nth-of-type(2) > summary"
+      ]
+    },
+    {
+      "url": "http://localhost:8000/en/chat",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "actions": [
+        "set field #question to How often did the VVD vote the same as D66?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart.count to be visible",
+        "click element .chart.count details:nth-of-type(1) > summary",
+        "click element .chart.count details:nth-of-type(2) > summary"
+      ]
+    },
+    {
+      "url": "http://localhost:8000/nl/chat",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "actions": [
+        "set field #question to Hoe stemde PRO over klimaat door de jaren?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart.count to be visible",
+        "click element .chart.count details:nth-of-type(1) > summary",
+        "click element .chart.count details:nth-of-type(2) > summary"
+      ]
+    },
+    {
+      "url": "http://localhost:8000/en/chat",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "actions": [
+        "set field #question to In which policy area were the most bills adopted?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart.count to be visible",
+        "click element .chart.count details:nth-of-type(1) > summary",
+        "click element .chart.count details:nth-of-type(2) > summary"
+      ]
+    },
+    {
+      "url": "http://localhost:8000/nl/chat",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "actions": [
+        "set field #question to Hoe stemde de PVV per maand over asiel?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart.count .columns-wrap to be visible",
+        "click element .chart.count details:nth-of-type(1) > summary"
+      ]
     }
   ]
 }

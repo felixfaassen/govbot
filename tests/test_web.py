@@ -6,19 +6,23 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from govbot.agent import cited_votes
+from govbot.agent import cited_counts, cited_votes
 from govbot.web import fake_agent
 from govbot.web.app import (
+    MAX_HISTORY_BYTES,
     MAX_HISTORY_MESSAGES,
     Limit,
     chart,
     client_ip,
+    extended,
     footnoted,
     load_agent,
     make_app,
+    new_turn,
     parse_history,
     plain,
 )
+from govbot.web.counts import clean_counts, figure
 from govbot.web.text import TEXT
 
 QUESTION = "Wat zegt de Grondwet over mijn geheime vraag?"
@@ -628,3 +632,251 @@ def test_the_fake_agent_shows_both_kinds_of_vote_chart(client):
     page = client.post("/en/chat", data={"q": "How did they vote on the motion?"}).text
     assert page.count('<figure class="chart"') == 2
     assert TEXT["en"]["vote_no_seats"] in page
+
+
+# count_votes charts
+
+
+def count_page(name: str, lang: str = "nl") -> tuple[dict, str, TestClient]:
+    """A recorded count_votes result as the agent hands it on, and the chat page with its
+    chart."""
+    result = fake_agent.COUNTS[name.replace("-", "_")]
+    record = result["sources"][result["source"]]
+    calls = [{"tool": "count_votes", "args": {}, "result": json.dumps(result)}]
+    counts = cited_counts(calls, {result["source"]: record}, [{"n": 1, **record}])
+
+    async def agent(messages, language):
+        yield {"type": "text", "text": "Geteld.[1]"}
+        yield {"type": "sources", "sources": [{"n": 1, **record}], "counts": counts}
+        yield {"type": "done", "request_id": "r"}
+
+    client = TestClient(make_app(agent=agent))
+    return result, client.post(f"/{lang}/chat", data={"q": "?"}).text, client
+
+
+def number_rows(html: str) -> dict[str, list[str]]:
+    """Each table row's header and its number cells, of the first chart table."""
+    table = html[html.index("<table>", html.index('class="chart count"')) :]
+    table = table[: table.index("</table>")]
+    return {
+        re.sub(r"<[^>]+>", "", head).strip(): re.findall(
+            r'<td class="num">([^<]*)</td>', cells
+        )
+        for head, cells in re.findall(
+            r'<tr><th scope="row">(.*?)</th>(.*?)</tr>', table
+        )
+    }
+
+
+def test_parties_chart_shows_each_party_share_and_its_table():
+    result, html, _ = count_page("parties")
+    rows = number_rows(html)
+    for p in result["parties"]:
+        assert rows[p["party"]] == [str(p[k]) for k in (
+            "for", "against", "split", "not_participating", "took_part", "for_pct",
+            "against_pct")]  # fmt: skip
+        assert re.search(
+            rf'<span>{re.escape(p["party"])}</span><div class="bar"><span class="for" '
+            rf'style="width:{p["for_pct"]}%"></span>',
+            html,
+        )
+    first, last = result["parties"][0], result["parties"][-1]
+    assert (
+        f"{first['party']} stemde het vaakst voor ({first['for_pct']}%), "
+        f"{last['party']} het minst vaak ({last['for_pct']}%)." in html
+    )
+    assert "PRO volgt GroenLinks-PvdA op sinds 10 juni 2026" in html
+    # the counted votes, each with its case page
+    assert f"De 8 nieuwste van {result['counted']} stemmingen" in html
+    for v in result["votes"]:
+        url = v["url"].replace("&", "&amp;")
+        assert f'<a href="{url}">{v["case_number"]}</a>' in html
+
+
+def test_agreement_chart_names_the_party_and_skips_it():
+    result, html, _ = count_page("agreement")
+    assert "Hoe vaak partijen hetzelfde stemden als VVD" in html
+    rows = number_rows(html)
+    assert "VVD" not in rows
+    assert rows["D66"] == ["1341", "1594", "84"]
+    assert len(rows) == len(result["agreement"])
+
+
+def test_over_time_marks_the_periods_with_a_change_of_group():
+    result, html, _ = count_page("over-time")
+    assert "Hoe vaak PRO voor stemde, per jaar" in html
+    marked = re.findall(
+        r'<div class="column change">.*?<span class="period">◆ (\d+)', html, re.DOTALL
+    )
+    assert marked == ["2023", "2026"]
+    rows = number_rows(html)
+    assert list(rows) == [
+        "2022",
+        "2023GroenLinks-PvdA volgt GL en PvdA op",
+        "2024",
+        "2025",
+        "2026PRO volgt GroenLinks-PvdA op",
+    ]
+    for p, cells in zip(result["periods"], rows.values(), strict=True):
+        assert cells == [
+            str(p[k]) for k in ("counted", "adopted", "adopted_pct", "for", "for_pct")
+        ]
+
+
+def test_areas_chart_gives_the_committee_names_in_dutch_on_an_english_page():
+    result, html, _ = count_page("areas", "en")
+    assert "Adopted and rejected by policy area" in html
+    first = result["areas"][0]
+    assert (
+        f'{first["area"]}<span class="visually-hidden">:</span> '
+        f'<span class="muted" lang="nl">{first["name"]}</span>'
+        in html.replace("&amp;", "&")
+    )
+    assert "68 votes, bills only, 1 January 2026 to 9 December 2026." in html
+
+
+def test_history_keeps_a_count_without_its_votes_and_redraws_it():
+    _, html, client = count_page("parties")
+    history = json.loads(
+        html_unescape(re.search(r'name="history" value="([^"]*)"', html)[1])
+    )
+    [count] = history[1]["counts"]
+    assert count["votes"] == [] and count["rows"][0]["party"] == "PRO"
+    again = client.post(
+        "/nl/chat", data={"q": "?", "history": json.dumps(history)}
+    ).text
+    assert again.count('<figure class="chart count"') == 2
+    assert (
+        again.count("<summary>De 8 nieuwste van 40 stemmingen") == 1
+    )  # the vote list of the newest only
+
+
+def test_history_counts_are_cleaned():
+    bad_vote = {
+        "url": "javascript:alert(1)",
+        "title": "x",
+        "outcome": "<b>",
+        "for": 999,
+    }
+    forged = [
+        {"view": "parties", "counted": 3, "selection": {"query": "<b>", "x": "y"},
+         "rows": [{"party": "A", "for_pct": 150, "against_pct": -1, "for": "9"}] * 60,
+         "votes": [bad_vote]},
+        {"view": "pie", "counted": 3, "rows": [{"party": "A"}]},
+        {"view": "areas", "counted": 0, "rows": [{"area": "X"}]},
+    ]  # fmt: skip
+    [count] = clean_counts(forged)
+    assert len(count["rows"]) == 40 and set(count["selection"]) == {"query"}
+    assert count["rows"][0]["for_pct"] is None and count["rows"][0]["for"] == 0
+    assert count["votes"][0]["url"] == "" and count["votes"][0]["outcome"] == ""
+    assert count["votes"][0]["for"] == 0
+    assert clean_counts(forged, votes=False)[0]["votes"] == []
+
+
+@pytest.mark.parametrize(
+    ("question", "title"),
+    [
+        ("Hoe stemden partijen over klimaat in 2026?", "Hoe de partijen stemden"),
+        ("Hoe vaak stemde de VVD hetzelfde als D66?", "hetzelfde stemden als VVD"),
+        (
+            "Hoe stemde PRO over klimaat door de jaren?",
+            "Hoe vaak PRO voor stemde, per jaar",
+        ),
+        (
+            "Op welk beleidsterrein zijn de meeste wetten aangenomen?",
+            "per beleidsterrein",
+        ),
+    ],
+)
+def test_fake_agent_draws_each_count_view(client, question, title):
+    page = client.post("/nl/chat", data={"q": question}).text
+    assert page.count('<figure class="chart count"') == 1 and title in page
+    assert '<figure class="chart"' not in page  # no single-vote chart beside it
+
+
+def big_turn(n: int, text: str = "a") -> dict:
+    """A turn with three counts of 40 rows each, about 20 KB in the history."""
+    row = {
+        "party": "Groep Markuszower " * 3,
+        "took_part": 999,
+        "for": 500,
+        "against": 499,
+        "split": 0,
+        "not_participating": 0,
+        "for_pct": 50,
+        "against_pct": 50,
+    }
+    count = {"view": "parties", "counted": 999, "selection": {"query": "klimaat"},
+             "rows": [row] * 40}  # fmt: skip
+    return new_turn(f"q{n}") | {"text": text, "counts": clean_counts([count] * 3)}
+
+
+def test_history_with_many_charts_keeps_within_the_cap():
+    history: list[dict] = []
+    for n in range(20):
+        history = extended(history, big_turn(n))
+        assert len(json.dumps(history)) <= MAX_HISTORY_BYTES
+    # all twenty turns stay: the oldest answers lost their charts, never their text
+    assert len(history) == 40 and history[0]["content"] == "q0"
+    assert history[1]["content"] == "a" and history[1]["counts"] == []
+    assert len(history[-1]["counts"]) == 3
+    assert parse_history(json.dumps(history)) != []
+
+
+def test_history_of_long_answers_drops_the_oldest_turns_within_the_cap():
+    history: list[dict] = []
+    for n in range(20):
+        history = extended(history, big_turn(n, "x" * 15_000))
+    assert len(json.dumps(history)) <= MAX_HISTORY_BYTES
+    assert history[-2]["content"] == "q19" and history[0]["content"] != "q0"
+    assert parse_history(json.dumps(history)) != []
+
+
+def test_a_forged_change_date_is_dropped_and_the_page_renders(client):
+    forged = {"view": "over_time", "counted": 1, "rows": [{"period": "2024-Q1"}],
+              "changes": [{"date": "x"}, {"date": "2024-02-30x"}]}  # fmt: skip
+    assert clean_counts([forged])[0]["changes"] == []
+    history = [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "a", "sources": [], "counts": [forged]},
+    ]
+    page = client.post("/nl/chat", data={"q": "", "history": json.dumps(history)})
+    assert page.status_code == 200 and '<figure class="chart count"' in page.text
+
+
+def test_monthly_over_time_scrolls_in_a_focusable_region(client):
+    page = client.post(
+        "/nl/chat", data={"q": "Hoe stemde de PVV per maand over asiel?"}
+    ).text
+    assert "Hoe vaak PVV voor stemde, per maand" in page
+    assert len(re.findall(r'<div class="column( change)?">', page)) == 11
+    # every columns row is a labelled region a keyboard can reach and scroll
+    assert (
+        '<div class="columns-wrap" role="region" tabindex="0" '
+        'aria-label="Hoe vaak PVV voor stemde, per maand">' in page
+    )
+
+
+def test_a_chart_of_one_party_notes_only_its_own_line_changes(client):
+    page = client.post(
+        "/nl/chat", data={"q": "Hoe stemde de PVV per maand over asiel?"}
+    ).text
+    assert "Hoe vaak PVV voor stemde, per maand" in page
+    assert (
+        "volgt GroenLinks-PvdA" not in page
+        and '<div class="column change">' not in page
+    )
+    # the same count of PRO notes and marks PRO's change in June
+    [count] = clean_counts(fake_agent.count_event("over_time_months")["counts"])
+    count["selection"]["party"] = "PRO"
+    shown = figure(count, "nl")
+    assert len(shown["notes"]) == 1 and "PRO volgt GroenLinks-PvdA" in shown["notes"][0]
+    assert [c["label"] for c in shown["columns"] if c["change"]] == ["2026-06"]
+    # the server takes any case and counts an older name under its newest line
+    for asked in ("pro", "GroenLinks-PvdA"):
+        count["selection"]["party"] = asked
+        assert figure(count, "nl")["notes"] == shown["notes"], asked
+    # from GL, the yearly line walks forward to GroenLinks-PvdA and PRO and back to PvdA
+    [years] = clean_counts(fake_agent.count_event("over_time")["counts"])
+    years["selection"]["party"] = "gl"
+    assert len(figure(years, "nl")["notes"]) == 2

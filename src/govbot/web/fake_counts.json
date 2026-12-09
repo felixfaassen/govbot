@@ -1,0 +1,1299 @@
+{
+ "parties": {
+  "view": "parties",
+  "selection": {
+   "view": "parties",
+   "date_from": "2026-01-01",
+   "date_to": "2026-12-09",
+   "query": "klimaat"
+  },
+  "counted": 40,
+  "by_member": 0,
+  "data_until": "2026-12-09",
+  "parties": [
+   {
+    "party": "PRO",
+    "party_id": "d60f373a-5bb2-477f-9979-a8f3a0514e6b",
+    "took_part": 40,
+    "for": 25,
+    "against": 15,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 63,
+    "against_pct": 38
+   },
+   {
+    "party": "DENK",
+    "party_id": "deb74bb5-63a9-4ffc-98ed-af577167452e",
+    "took_part": 40,
+    "for": 24,
+    "against": 16,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 60,
+    "against_pct": 40
+   },
+   {
+    "party": "BBB",
+    "party_id": "626555ac-e836-44e3-9978-a6a7f0abc3ce",
+    "took_part": 40,
+    "for": 22,
+    "against": 18,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 55,
+    "against_pct": 45
+   },
+   {
+    "party": "SGP",
+    "party_id": "77f9b6f1-b1a9-4d1b-a05e-9936e79d8fa5",
+    "took_part": 40,
+    "for": 21,
+    "against": 19,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 53,
+    "against_pct": 48
+   },
+   {
+    "party": "50PLUS",
+    "party_id": "a34bf6c8-834e-4dba-b4d2-f2f1b3957bd2",
+    "took_part": 40,
+    "for": 20,
+    "against": 20,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 50,
+    "against_pct": 50
+   },
+   {
+    "party": "SP",
+    "party_id": "a3689bb6-3914-4d5c-a6a8-42e24582e299",
+    "took_part": 40,
+    "for": 20,
+    "against": 20,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 50,
+    "against_pct": 50
+   },
+   {
+    "party": "Groep Markuszower",
+    "party_id": "848c3fca-8931-4236-8fe9-33b6a598fa4d",
+    "took_part": 40,
+    "for": 19,
+    "against": 21,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 48,
+    "against_pct": 53
+   },
+   {
+    "party": "D66",
+    "party_id": "4e9f6f5b-2544-4667-8134-6b85c4ebb4e0",
+    "took_part": 40,
+    "for": 18,
+    "against": 22,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 45,
+    "against_pct": 55
+   },
+   {
+    "party": "PvdD",
+    "party_id": "d3b4d880-ef37-4ce6-99ec-4940266ac466",
+    "took_part": 40,
+    "for": 18,
+    "against": 22,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 45,
+    "against_pct": 55
+   },
+   {
+    "party": "Volt",
+    "party_id": "ae48391e-ce4d-47e0-86e3-ee310282f66f",
+    "took_part": 40,
+    "for": 18,
+    "against": 22,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 45,
+    "against_pct": 55
+   },
+   {
+    "party": "ChristenUnie",
+    "party_id": "d720f5af-0516-408a-b830-0b6ffb8a581c",
+    "took_part": 40,
+    "for": 17,
+    "against": 23,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 43,
+    "against_pct": 58
+   },
+   {
+    "party": "Lid Keijzer",
+    "party_id": "65b21c25-91e8-4844-a67c-bc5866e457b5",
+    "took_part": 36,
+    "for": 15,
+    "against": 21,
+    "split": 0,
+    "not_participating": 2,
+    "for_pct": 42,
+    "against_pct": 58
+   },
+   {
+    "party": "FVD",
+    "party_id": "e0b7b638-de3c-47cc-85bd-341dd65ea33d",
+    "took_part": 40,
+    "for": 16,
+    "against": 24,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 40,
+    "against_pct": 60
+   },
+   {
+    "party": "PVV",
+    "party_id": "65129918-f256-4975-9da4-488da34d6695",
+    "took_part": 40,
+    "for": 16,
+    "against": 24,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 40,
+    "against_pct": 60
+   },
+   {
+    "party": "VVD",
+    "party_id": "7476e97a-3243-4122-9df6-ba7d82a5279b",
+    "took_part": 40,
+    "for": 15,
+    "against": 25,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 38,
+    "against_pct": 63
+   },
+   {
+    "party": "CDA",
+    "party_id": "62c1a13c-85ff-40ed-90f7-a9546d61f869",
+    "took_part": 40,
+    "for": 14,
+    "against": 26,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 35,
+    "against_pct": 65
+   },
+   {
+    "party": "JA21",
+    "party_id": "fab6e7e1-9d63-446a-a6e1-e1c74e3f679e",
+    "took_part": 40,
+    "for": 14,
+    "against": 26,
+    "split": 0,
+    "not_participating": 0,
+    "for_pct": 35,
+    "against_pct": 65
+   }
+  ],
+  "agreement": [],
+  "periods": [],
+  "areas": [],
+  "changes": [
+   {
+    "date": "2026-06-10",
+    "party": "PRO",
+    "previous": [
+     "GroenLinks-PvdA"
+    ],
+    "source": 1
+   }
+  ],
+  "source": 0,
+  "votes": [
+   {
+    "vote_id": "615100cc-3ca3-46fe-a102-fe420fe1ced5",
+    "date": "2026-12-08",
+    "case_number": "2026Z26127",
+    "title": "Motie van het lid Goudzwaard over bij de Europese Commissie pleiten voor een herbeoordeling van natuurdoelen die door klimaatverandering niet langer haalbaar zijn ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 54,
+    "against": 96,
+    "area": "I&W",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26127&did=2026D60592",
+    "source": 0
+   },
+   {
+    "vote_id": "4ef031d3-90d4-4e04-844e-c0acbbf5ca42",
+    "date": "2026-11-17",
+    "case_number": "2026Z25018",
+    "title": "Motie van het lid Kops over de adviezen naar de prullenbak verwijzen en nooit meer een klimaatberaad organiseren ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 49,
+    "against": 101,
+    "area": "I&W",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25018&did=2026D57780",
+    "source": 0
+   },
+   {
+    "vote_id": "5c32adc4-a6b6-4b11-8eb1-cc7701f0d96c",
+    "date": "2026-11-10",
+    "case_number": "2026Z24223",
+    "title": "Motie van het lid Van Oosterhout over bij de Voorjaarsnota maatregelen presenteren om het klimaatdoel van 2040 te halen ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 74,
+    "against": 76,
+    "area": "KGG",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z24223&did=2026D55968",
+    "source": 0
+   },
+   {
+    "vote_id": "3b18be8a-fb92-43c4-be84-608e0216c08a",
+    "date": "2026-11-10",
+    "case_number": "2026Z24248",
+    "title": "Motie van het lid Kostić c.s. over concrete klimaatdoelen en tussendoelen tot 2050 voor de landbouw",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 52,
+    "against": 98,
+    "area": "KGG",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z24248&did=2026D55993",
+    "source": 0
+   },
+   {
+    "vote_id": "adb3f8fd-b834-4d00-9e49-2f3596fc27e0",
+    "date": "2026-11-10",
+    "case_number": "2026Z24597",
+    "title": "Gewijzigde motie van het lid Jumelet c.s. over een impactanalyse naar onder andere uitvoerbaarheid en betaalbaarheid bij nieuwe klimaatmaatregelen (t.v.v. 37020-XXIII-27)",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 118,
+    "against": 32,
+    "area": "KGG",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z24597&did=2026D56782",
+    "source": 0
+   },
+   {
+    "vote_id": "d342c41c-9e71-4625-ab4c-e1815b70d2ca",
+    "date": "2026-10-06",
+    "case_number": "2026Z20849",
+    "title": "Motie van het lid Kröger over de Internationale Klimaatstrategie actualiseren met een groeipad voor de Nederlandse publieke klimaatfinanciering naar het nieuwe internationale doel ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 32,
+    "against": 118,
+    "area": "BHO",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z20849&did=2026D48020",
+    "source": 0
+   },
+   {
+    "vote_id": "831303b4-c69e-4e45-bfbc-c9589fe8bd11",
+    "date": "2026-10-06",
+    "case_number": "2026Z20828",
+    "title": "Motie van het lid Kröger over zich inzetten voor kwantitatieve klimaatdoelen ",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 104,
+    "against": 46,
+    "area": "BHO",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z20828&did=2026D47998",
+    "source": 0
+   },
+   {
+    "vote_id": "f217b965-b085-4111-ab56-598b7770bdf0",
+    "date": "2026-10-06",
+    "case_number": "2026Z20763",
+    "title": "Motie van het lid Al Biyati over de btw-tarieven verlagen en dit dekken door bezuinigingen op het ambtenarenapparaat, de klimaatplannen, ontwikkelingshulp en buitenlandse oorlogen ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 18,
+    "against": 132,
+    "area": "FIN",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z20763&did=2026D47867",
+    "source": 0
+   }
+  ],
+  "sources": [
+   {
+    "title": "Stemmingsuitslagen Tweede Kamer 2026-01-01 t/m 2026-12-09",
+    "publisher": "Tweede Kamer der Staten-Generaal",
+    "url": "https://www.tweedekamer.nl/kamerstukken/stemmingsuitslagen?fromdate=2026-01-01&todate=2026-12-09",
+    "identifier": "count_votes?date_from=2026-01-01&date_to=2026-12-09&query=klimaat&view=parties",
+    "date": "2026-12-09",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "CC0 1.0"
+   },
+   {
+    "title": "Fractie GroenLinks-PvdA heet voortaan PRO",
+    "publisher": "Parlement.com",
+    "url": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "identifier": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "date": "2026-06-10",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "Alle rechten voorbehouden"
+   }
+  ]
+ },
+ "agreement": {
+  "view": "agreement",
+  "selection": {
+   "view": "agreement",
+   "date_from": "2026-09-01",
+   "date_to": "2026-11-30",
+   "party": "VVD"
+  },
+  "counted": 1594,
+  "by_member": 15,
+  "data_until": "2026-12-09",
+  "parties": [],
+  "agreement": [
+   {
+    "party": "CDA",
+    "party_id": "62c1a13c-85ff-40ed-90f7-a9546d61f869",
+    "same": 1450,
+    "both": 1594,
+    "pct": 91
+   },
+   {
+    "party": "D66",
+    "party_id": "4e9f6f5b-2544-4667-8134-6b85c4ebb4e0",
+    "same": 1341,
+    "both": 1594,
+    "pct": 84
+   },
+   {
+    "party": "50PLUS",
+    "party_id": "a34bf6c8-834e-4dba-b4d2-f2f1b3957bd2",
+    "same": 1234,
+    "both": 1587,
+    "pct": 78
+   },
+   {
+    "party": "ChristenUnie",
+    "party_id": "d720f5af-0516-408a-b830-0b6ffb8a581c",
+    "same": 1220,
+    "both": 1594,
+    "pct": 77
+   },
+   {
+    "party": "SGP",
+    "party_id": "77f9b6f1-b1a9-4d1b-a05e-9936e79d8fa5",
+    "same": 1201,
+    "both": 1594,
+    "pct": 75
+   },
+   {
+    "party": "JA21",
+    "party_id": "fab6e7e1-9d63-446a-a6e1-e1c74e3f679e",
+    "same": 1156,
+    "both": 1590,
+    "pct": 73
+   },
+   {
+    "party": "Volt",
+    "party_id": "ae48391e-ce4d-47e0-86e3-ee310282f66f",
+    "same": 1077,
+    "both": 1594,
+    "pct": 68
+   },
+   {
+    "party": "BBB",
+    "party_id": "626555ac-e836-44e3-9978-a6a7f0abc3ce",
+    "same": 1068,
+    "both": 1594,
+    "pct": 67
+   },
+   {
+    "party": "Lid Keijzer",
+    "party_id": "65b21c25-91e8-4844-a67c-bc5866e457b5",
+    "same": 1013,
+    "both": 1550,
+    "pct": 65
+   },
+   {
+    "party": "PRO",
+    "party_id": "d60f373a-5bb2-477f-9979-a8f3a0514e6b",
+    "same": 996,
+    "both": 1594,
+    "pct": 62
+   },
+   {
+    "party": "DENK",
+    "party_id": "deb74bb5-63a9-4ffc-98ed-af577167452e",
+    "same": 978,
+    "both": 1594,
+    "pct": 61
+   },
+   {
+    "party": "Groep Markuszower",
+    "party_id": "848c3fca-8931-4236-8fe9-33b6a598fa4d",
+    "same": 954,
+    "both": 1594,
+    "pct": 60
+   },
+   {
+    "party": "SP",
+    "party_id": "a3689bb6-3914-4d5c-a6a8-42e24582e299",
+    "same": 899,
+    "both": 1594,
+    "pct": 56
+   },
+   {
+    "party": "PvdD",
+    "party_id": "d3b4d880-ef37-4ce6-99ec-4940266ac466",
+    "same": 856,
+    "both": 1594,
+    "pct": 54
+   },
+   {
+    "party": "FVD",
+    "party_id": "e0b7b638-de3c-47cc-85bd-341dd65ea33d",
+    "same": 812,
+    "both": 1594,
+    "pct": 51
+   },
+   {
+    "party": "PVV",
+    "party_id": "65129918-f256-4975-9da4-488da34d6695",
+    "same": 786,
+    "both": 1594,
+    "pct": 49
+   }
+  ],
+  "periods": [],
+  "areas": [],
+  "changes": [],
+  "source": 0,
+  "votes": [
+   {
+    "vote_id": "a284c469-c21a-4b11-ab7e-feaf6a5867b5",
+    "date": "2026-11-26",
+    "case_number": "2026Z26359",
+    "title": "Gewijzigde motie van het lid El Boujdaini c.s. over onderzoeken hoe stalkerware zoals mSpy van de Europese markt kan worden geweerd (t.v.v. 21501-33-1262)",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 149,
+    "against": 0,
+    "area": null,
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26359&did=2026D61061",
+    "source": 0
+   },
+   {
+    "vote_id": "3901483c-d1cf-4d81-8ec1-fc4312691715",
+    "date": "2026-11-26",
+    "case_number": "2026Z26193",
+    "title": "Motie van het lid Van den Berg over bij onderhandelingen over de CADA en de DNA bepleiten dat nieuwe verplichtingen aantoonbaar aanvullend zijn ",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 146,
+    "against": 3,
+    "area": "DiZa",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26193&did=2026D60705",
+    "source": 0
+   },
+   {
+    "vote_id": "417f320a-1f8b-4292-baa3-fb5e55dab2fe",
+    "date": "2026-11-26",
+    "case_number": "2026Z26165",
+    "title": "Motie van de leden Bushoff en Beckerman over het IMG af laten zien van het principe van voorwaardelijke kwijting ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 64,
+    "against": 85,
+    "area": "BIZA",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26165&did=2026D60662",
+    "source": 0
+   },
+   {
+    "vote_id": "0763a2f6-7991-4ac1-affe-fb3684947b32",
+    "date": "2026-11-26",
+    "case_number": "2026Z26345",
+    "title": "Gewijzigde motie van de leden Bushoff en Beckerman over onnodig vertragende factoren en overbodige bureaucratie rondom isolatiemaatregel 29 wegnemen (t.v.v. 33529-1389)",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 137,
+    "against": 12,
+    "area": null,
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26345&did=2026D61028",
+    "source": 0
+   },
+   {
+    "vote_id": "943b5527-d481-45dc-b349-f129c49c53e1",
+    "date": "2026-11-26",
+    "case_number": "2026Z26172",
+    "title": "Motie van de leden Beckerman en Bushoff over borgen dat alle rechthebbenden zo snel mogelijk de beloofde €2.500 compensatie ontvangen ",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 149,
+    "against": 0,
+    "area": "BIZA",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26172&did=2026D60670",
+    "source": 0
+   },
+   {
+    "vote_id": "34e51418-8159-423b-a7d5-e03601ab3723",
+    "date": "2026-11-26",
+    "case_number": "2026Z26168",
+    "title": "Motie van het lid Vermeer over aantoonbare meerkosten van isolatie die voortvloeien uit het behoud van karakteristieke onderdelen subsidiabel maken ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 71,
+    "against": 78,
+    "area": "BIZA",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26168&did=2026D60666",
+    "source": 0
+   },
+   {
+    "vote_id": "aa901caf-51d0-4d3c-b612-ad47c4d900fb",
+    "date": "2026-11-26",
+    "case_number": "2026Z26192",
+    "title": "Motie van het lid Van den Berg over borgen dat Nederland zelf beslist of en waar het datacenterversnellingszones aanwijst",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 146,
+    "against": 3,
+    "area": "DiZa",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26192&did=2026D60704",
+    "source": 0
+   },
+   {
+    "vote_id": "de791734-896b-4c9d-b7cc-9cd85b380b28",
+    "date": "2026-11-26",
+    "case_number": "2026Z26197",
+    "title": "Motie van het lid Zwinkels over het toezicht op zeer grote onlineplatforms versterken ",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 101,
+    "against": 48,
+    "area": "DiZa",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26197&did=2026D60710",
+    "source": 0
+   }
+  ],
+  "sources": [
+   {
+    "title": "Stemmingsuitslagen Tweede Kamer 2026-09-01 t/m 2026-11-30",
+    "publisher": "Tweede Kamer der Staten-Generaal",
+    "url": "https://www.tweedekamer.nl/kamerstukken/stemmingsuitslagen?fromdate=2026-09-01&todate=2026-11-30",
+    "identifier": "count_votes?date_from=2026-09-01&date_to=2026-11-30&party=VVD&view=agreement",
+    "date": "2026-12-09",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "CC0 1.0"
+   }
+  ]
+ },
+ "over_time": {
+  "view": "over_time",
+  "selection": {
+   "view": "over_time",
+   "date_from": "2022-01-01",
+   "date_to": "2026-12-09",
+   "query": "klimaat",
+   "party": "PRO"
+  },
+  "counted": 287,
+  "by_member": 0,
+  "data_until": "2026-12-09",
+  "parties": [],
+  "agreement": [],
+  "periods": [
+   {
+    "period": "2022",
+    "counted": 81,
+    "adopted": 30,
+    "adopted_pct": 37,
+    "for": 57,
+    "for_pct": 70
+   },
+   {
+    "period": "2023",
+    "counted": 73,
+    "adopted": 34,
+    "adopted_pct": 47,
+    "for": 63,
+    "for_pct": 86
+   },
+   {
+    "period": "2024",
+    "counted": 43,
+    "adopted": 17,
+    "adopted_pct": 40,
+    "for": 32,
+    "for_pct": 74
+   },
+   {
+    "period": "2025",
+    "counted": 50,
+    "adopted": 23,
+    "adopted_pct": 46,
+    "for": 34,
+    "for_pct": 68
+   },
+   {
+    "period": "2026",
+    "counted": 40,
+    "adopted": 14,
+    "adopted_pct": 35,
+    "for": 25,
+    "for_pct": 63
+   }
+  ],
+  "areas": [],
+  "changes": [
+   {
+    "date": "2023-10-27",
+    "party": "GroenLinks-PvdA",
+    "previous": [
+     "GL",
+     "PvdA"
+    ],
+    "source": 1
+   },
+   {
+    "date": "2026-06-10",
+    "party": "PRO",
+    "previous": [
+     "GroenLinks-PvdA"
+    ],
+    "source": 2
+   }
+  ],
+  "source": 0,
+  "votes": [
+   {
+    "vote_id": "615100cc-3ca3-46fe-a102-fe420fe1ced5",
+    "date": "2026-12-08",
+    "case_number": "2026Z26127",
+    "title": "Motie van het lid Goudzwaard over bij de Europese Commissie pleiten voor een herbeoordeling van natuurdoelen die door klimaatverandering niet langer haalbaar zijn ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 54,
+    "against": 96,
+    "area": "I&W",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26127&did=2026D60592",
+    "source": 0
+   },
+   {
+    "vote_id": "4ef031d3-90d4-4e04-844e-c0acbbf5ca42",
+    "date": "2026-11-17",
+    "case_number": "2026Z25018",
+    "title": "Motie van het lid Kops over de adviezen naar de prullenbak verwijzen en nooit meer een klimaatberaad organiseren ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 49,
+    "against": 101,
+    "area": "I&W",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25018&did=2026D57780",
+    "source": 0
+   },
+   {
+    "vote_id": "5c32adc4-a6b6-4b11-8eb1-cc7701f0d96c",
+    "date": "2026-11-10",
+    "case_number": "2026Z24223",
+    "title": "Motie van het lid Van Oosterhout over bij de Voorjaarsnota maatregelen presenteren om het klimaatdoel van 2040 te halen ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 74,
+    "against": 76,
+    "area": "KGG",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z24223&did=2026D55968",
+    "source": 0
+   },
+   {
+    "vote_id": "3b18be8a-fb92-43c4-be84-608e0216c08a",
+    "date": "2026-11-10",
+    "case_number": "2026Z24248",
+    "title": "Motie van het lid Kostić c.s. over concrete klimaatdoelen en tussendoelen tot 2050 voor de landbouw",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 52,
+    "against": 98,
+    "area": "KGG",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z24248&did=2026D55993",
+    "source": 0
+   },
+   {
+    "vote_id": "adb3f8fd-b834-4d00-9e49-2f3596fc27e0",
+    "date": "2026-11-10",
+    "case_number": "2026Z24597",
+    "title": "Gewijzigde motie van het lid Jumelet c.s. over een impactanalyse naar onder andere uitvoerbaarheid en betaalbaarheid bij nieuwe klimaatmaatregelen (t.v.v. 37020-XXIII-27)",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 118,
+    "against": 32,
+    "area": "KGG",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z24597&did=2026D56782",
+    "source": 0
+   },
+   {
+    "vote_id": "d342c41c-9e71-4625-ab4c-e1815b70d2ca",
+    "date": "2026-10-06",
+    "case_number": "2026Z20849",
+    "title": "Motie van het lid Kröger over de Internationale Klimaatstrategie actualiseren met een groeipad voor de Nederlandse publieke klimaatfinanciering naar het nieuwe internationale doel ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 32,
+    "against": 118,
+    "area": "BHO",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z20849&did=2026D48020",
+    "source": 0
+   },
+   {
+    "vote_id": "831303b4-c69e-4e45-bfbc-c9589fe8bd11",
+    "date": "2026-10-06",
+    "case_number": "2026Z20828",
+    "title": "Motie van het lid Kröger over zich inzetten voor kwantitatieve klimaatdoelen ",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 104,
+    "against": 46,
+    "area": "BHO",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z20828&did=2026D47998",
+    "source": 0
+   },
+   {
+    "vote_id": "f217b965-b085-4111-ab56-598b7770bdf0",
+    "date": "2026-10-06",
+    "case_number": "2026Z20763",
+    "title": "Motie van het lid Al Biyati over de btw-tarieven verlagen en dit dekken door bezuinigingen op het ambtenarenapparaat, de klimaatplannen, ontwikkelingshulp en buitenlandse oorlogen ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 18,
+    "against": 132,
+    "area": "FIN",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z20763&did=2026D47867",
+    "source": 0
+   }
+  ],
+  "sources": [
+   {
+    "title": "Stemmingsuitslagen Tweede Kamer 2022-01-01 t/m 2026-12-09",
+    "publisher": "Tweede Kamer der Staten-Generaal",
+    "url": "https://www.tweedekamer.nl/kamerstukken/stemmingsuitslagen?fromdate=2022-01-01&todate=2026-12-09",
+    "identifier": "count_votes?date_from=2022-01-01&date_to=2026-12-09&party=PRO&query=klimaat&view=over_time",
+    "date": "2026-12-09",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "CC0 1.0"
+   },
+   {
+    "title": "GroenLinks en PvdA vormen officieel één fractie in de Tweede Kamer",
+    "publisher": "Parlement.com",
+    "url": "https://parlement.com/nieuws/202310/groenlinks-en-pvda-vormen-officieel-een-fractie-de-tweede-kamer",
+    "identifier": "https://parlement.com/nieuws/202310/groenlinks-en-pvda-vormen-officieel-een-fractie-de-tweede-kamer",
+    "date": "2023-10-27",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "Alle rechten voorbehouden"
+   },
+   {
+    "title": "Fractie GroenLinks-PvdA heet voortaan PRO",
+    "publisher": "Parlement.com",
+    "url": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "identifier": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "date": "2026-06-10",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "Alle rechten voorbehouden"
+   }
+  ]
+ },
+ "areas": {
+  "view": "areas",
+  "selection": {
+   "view": "areas",
+   "date_from": "2026-01-01",
+   "date_to": "2026-12-09",
+   "type": "bill"
+  },
+  "counted": 68,
+  "by_member": 3,
+  "data_until": "2026-12-09",
+  "parties": [],
+  "agreement": [],
+  "periods": [],
+  "areas": [
+   {
+    "area": "J&V",
+    "name": "Vaste commissie voor Justitie en Veiligheid",
+    "counted": 12,
+    "adopted": 12,
+    "rejected": 0
+   },
+   {
+    "area": "FIN",
+    "name": "Vaste commissie voor Financiën",
+    "counted": 10,
+    "adopted": 10,
+    "rejected": 0
+   },
+   {
+    "area": "OCW",
+    "name": "Vaste commissie voor Onderwijs, Cultuur en Wetenschap",
+    "counted": 9,
+    "adopted": 8,
+    "rejected": 1
+   },
+   {
+    "area": "SZW",
+    "name": "Vaste commissie voor Sociale Zaken en Werkgelegenheid",
+    "counted": 7,
+    "adopted": 7,
+    "rejected": 0
+   },
+   {
+    "area": "I&W",
+    "name": "Vaste commissie voor Infrastructuur en Waterstaat",
+    "counted": 6,
+    "adopted": 6,
+    "rejected": 0
+   },
+   {
+    "area": "BIZA",
+    "name": "Vaste commissie voor Binnenlandse Zaken",
+    "counted": 5,
+    "adopted": 5,
+    "rejected": 0
+   },
+   {
+    "area": "VWS",
+    "name": "Vaste commissie voor Volksgezondheid, Welzijn en Sport",
+    "counted": 5,
+    "adopted": 5,
+    "rejected": 0
+   },
+   {
+    "area": "KGG",
+    "name": "Vaste commissie voor Klimaat en Groene Groei",
+    "counted": 4,
+    "adopted": 4,
+    "rejected": 0
+   },
+   {
+    "area": "AM",
+    "name": "Vaste commissie voor Asiel en Migratie",
+    "counted": 3,
+    "adopted": 3,
+    "rejected": 0
+   },
+   {
+    "area": "KR",
+    "name": "Vaste commissie voor Koninkrijksrelaties",
+    "counted": 2,
+    "adopted": 2,
+    "rejected": 0
+   },
+   {
+    "area": "VRO",
+    "name": "Vaste commissie voor Volkshuisvesting en Ruimtelijke Ordening",
+    "counted": 2,
+    "adopted": 2,
+    "rejected": 0
+   },
+   {
+    "area": "DiZa",
+    "name": "Vaste commissie voor Digitale Zaken",
+    "counted": 1,
+    "adopted": 1,
+    "rejected": 0
+   },
+   {
+    "area": "EZ",
+    "name": "Vaste commissie voor Economische Zaken",
+    "counted": 1,
+    "adopted": 1,
+    "rejected": 0
+   },
+   {
+    "area": "LVVN",
+    "name": "Vaste commissie voor Landbouw, Visserij, Voedselzekerheid en Natuur",
+    "counted": 1,
+    "adopted": 1,
+    "rejected": 0
+   }
+  ],
+  "changes": [
+   {
+    "date": "2026-06-10",
+    "party": "PRO",
+    "previous": [
+     "GroenLinks-PvdA"
+    ],
+    "source": 1
+   }
+  ],
+  "source": 0,
+  "votes": [
+   {
+    "vote_id": "a776de2f-0172-45c5-a97f-446765b72554",
+    "date": "2026-12-08",
+    "case_number": "2026Z16129",
+    "title": "Wijziging van de Mediawet 2008 houdende aanpassing van de rijksmediabijdrage",
+    "type": "bill",
+    "outcome": "adopted",
+    "for": 118,
+    "against": 32,
+    "area": "OCW",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z16129&did=2026D54225",
+    "source": 0
+   },
+   {
+    "vote_id": "5c7d56ef-6c55-4265-9ae3-40b6288d05dc",
+    "date": "2026-12-08",
+    "case_number": "2026Z15564",
+    "title": "Intrekking van de Rijkswet van 10 februari 2017, houdende wijziging van de Rijkswet op het Nederlanderschap in verband met het intrekken van het Nederlanderschap in het belang van de nationale veiligheid (Stb. 2017, 52) en tot wijziging van de Wet op de inlichtingen- en veiligheidsdiensten 2017",
+    "type": "bill",
+    "outcome": "adopted",
+    "for": 113,
+    "against": 32,
+    "area": "J&V",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z15564&did=2026D64973",
+    "source": 0
+   },
+   {
+    "vote_id": "71f1d4c7-123c-4844-a3da-8037d25c2f31",
+    "date": "2026-11-12",
+    "case_number": "2026Z23912",
+    "title": "Wijziging van de Wet werkelijk rendement box 3 en de Wet inkomstenbelasting 2001 (Novelle uitbreiding vermogenswinstbelasting box 3)",
+    "type": "bill",
+    "outcome": "adopted",
+    "for": 91,
+    "against": 59,
+    "area": "FIN",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z23912&did=2026D59012",
+    "source": 0
+   },
+   {
+    "vote_id": "5638750a-ae8b-45ef-8234-3e1953ce1c57",
+    "date": "2026-11-12",
+    "case_number": "2026Z18830",
+    "title": "Wijziging van de Wet inkomstenbelasting 2001, de Wet op de loonbelasting 1964 en enige andere wetten inzake de belastingheffing met betrekking tot aandelenoptierechten van werknemers en de daaruit verkregen aandelen van start-ups en scale-ups en inzake de afschaffing van de stakingsaftrek en de meewerkaftrek (Wet fiscale stimulering start-ups en scale-ups)",
+    "type": "bill",
+    "outcome": "adopted",
+    "for": 102,
+    "against": 48,
+    "area": "FIN",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z18830&did=2026D59015",
+    "source": 0
+   },
+   {
+    "vote_id": "e984c6b5-4263-41bb-bd08-37934762ac53",
+    "date": "2026-11-12",
+    "case_number": "2026Z18819",
+    "title": "Wijziging van enkele belastingwetten en enige andere wetten (Belastingplan 2027)",
+    "type": "bill",
+    "outcome": "adopted",
+    "for": 76,
+    "against": 74,
+    "area": "FIN",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z18819&did=2026D59011",
+    "source": 0
+   },
+   {
+    "vote_id": "dd0990c9-87c7-4f1a-9273-04f07b30d8f0",
+    "date": "2026-11-12",
+    "case_number": "2026Z18843",
+    "title": "Wijziging van de Wet minimumbelasting 2024 in verband met de internationaal overeengekomen veiligehavenregels in het Side-by-Side-pakket en een aantal overige technische wijzigingen (Wet veiligehavenregels Wet minimumbelasting 2024)",
+    "type": "bill",
+    "outcome": "adopted",
+    "for": 97,
+    "against": 53,
+    "area": "FIN",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z18843&did=2026D59014",
+    "source": 0
+   },
+   {
+    "vote_id": "104c3cce-d589-4ba6-b34f-0223e1624083",
+    "date": "2026-11-12",
+    "case_number": "2026Z18820",
+    "title": "Wijziging van enkele belastingwetten en enige andere wetten (Overige fiscale maatregelen 2027)",
+    "type": "bill",
+    "outcome": "adopted",
+    "for": 120,
+    "against": 30,
+    "area": "FIN",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z18820&did=2026D59016",
+    "source": 0
+   },
+   {
+    "vote_id": "d9fdb362-6265-4379-9035-b92730d34036",
+    "date": "2026-11-10",
+    "case_number": "2024Z21175",
+    "title": "Goedkeuring van de op 17 oktober 2022 te Bali tot stand gekomen Uitgebreide Luchtvervoersovereenkomst tussen de lidstaten van de Associatie van Zuidoost-Aziatische Staten, enerzijds, en de Europese Unie en haar lidstaten, anderzijds (Trb. 2022, 132)",
+    "type": "bill",
+    "outcome": "adopted",
+    "for": 124,
+    "against": 26,
+    "area": "I&W",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2024Z21175&did=2026D57012",
+    "source": 0
+   }
+  ],
+  "sources": [
+   {
+    "title": "Stemmingsuitslagen Tweede Kamer 2026-01-01 t/m 2026-12-09",
+    "publisher": "Tweede Kamer der Staten-Generaal",
+    "url": "https://www.tweedekamer.nl/kamerstukken/stemmingsuitslagen?fromdate=2026-01-01&todate=2026-12-09",
+    "identifier": "count_votes?date_from=2026-01-01&date_to=2026-12-09&type=bill&view=areas",
+    "date": "2026-12-09",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "CC0 1.0"
+   },
+   {
+    "title": "Fractie GroenLinks-PvdA heet voortaan PRO",
+    "publisher": "Parlement.com",
+    "url": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "identifier": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "date": "2026-06-10",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "Alle rechten voorbehouden"
+   }
+  ]
+ },
+ "over_time_months": {
+  "view": "over_time",
+  "selection": {
+   "view": "over_time",
+   "date_from": "2026-01-01",
+   "date_to": "2026-11-30",
+   "query": "asiel",
+   "party": "PVV"
+  },
+  "counted": 89,
+  "by_member": 4,
+  "data_until": "2026-12-09",
+  "parties": [],
+  "agreement": [],
+  "periods": [
+   {
+    "period": "2026-01",
+    "counted": 0,
+    "adopted": 0,
+    "adopted_pct": null,
+    "for": 0,
+    "for_pct": null
+   },
+   {
+    "period": "2026-02",
+    "counted": 12,
+    "adopted": 3,
+    "adopted_pct": 25,
+    "for": 11,
+    "for_pct": 92
+   },
+   {
+    "period": "2026-03",
+    "counted": 16,
+    "adopted": 4,
+    "adopted_pct": 25,
+    "for": 13,
+    "for_pct": 81
+   },
+   {
+    "period": "2026-04",
+    "counted": 6,
+    "adopted": 3,
+    "adopted_pct": 50,
+    "for": 6,
+    "for_pct": 100
+   },
+   {
+    "period": "2026-05",
+    "counted": 3,
+    "adopted": 2,
+    "adopted_pct": 67,
+    "for": 3,
+    "for_pct": 100
+   },
+   {
+    "period": "2026-06",
+    "counted": 23,
+    "adopted": 8,
+    "adopted_pct": 35,
+    "for": 18,
+    "for_pct": 78
+   },
+   {
+    "period": "2026-07",
+    "counted": 0,
+    "adopted": 0,
+    "adopted_pct": null,
+    "for": 0,
+    "for_pct": null
+   },
+   {
+    "period": "2026-08",
+    "counted": 0,
+    "adopted": 0,
+    "adopted_pct": null,
+    "for": 0,
+    "for_pct": null
+   },
+   {
+    "period": "2026-09",
+    "counted": 8,
+    "adopted": 3,
+    "adopted_pct": 38,
+    "for": 7,
+    "for_pct": 88
+   },
+   {
+    "period": "2026-10",
+    "counted": 12,
+    "adopted": 5,
+    "adopted_pct": 42,
+    "for": 11,
+    "for_pct": 92
+   },
+   {
+    "period": "2026-11",
+    "counted": 9,
+    "adopted": 2,
+    "adopted_pct": 22,
+    "for": 9,
+    "for_pct": 100
+   }
+  ],
+  "areas": [],
+  "changes": [
+   {
+    "date": "2026-06-10",
+    "party": "PRO",
+    "previous": [
+     "GroenLinks-PvdA"
+    ],
+    "source": 1
+   }
+  ],
+  "source": 0,
+  "votes": [
+   {
+    "vote_id": "d9366460-4023-405b-8f34-d6946221328a",
+    "date": "2026-11-24",
+    "case_number": "2026Z25738",
+    "title": "Motie van de leden Ceulemans en Boomsma over aanvullende maatregelen om de asielinstroom in te perken ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 51,
+    "against": 99,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25738&did=2026D59530",
+    "source": 0
+   },
+   {
+    "vote_id": "b730a31c-f221-4e4c-9b7d-8c6f904ae324",
+    "date": "2026-11-24",
+    "case_number": "2026Z25750",
+    "title": "Motie van het lid Lammers over het per direct beëindigen van alle subsidies aan organisaties die asielinstroom en verblijf bevorderen ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 46,
+    "against": 104,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25750&did=2026D59542",
+    "source": 0
+   },
+   {
+    "vote_id": "b6ae4c5a-ec10-431d-9be0-7f727611dfff",
+    "date": "2026-11-24",
+    "case_number": "2026Z25753",
+    "title": "Motie van het lid Lammers over herbeoordeling en mogelijke intrekking van het Nederlandse paspoort van alle asielmigranten sinds 2015 ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 33,
+    "against": 117,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25753&did=2026D59545",
+    "source": 0
+   },
+   {
+    "vote_id": "512e9415-fa3a-403c-a80c-73f09183fe03",
+    "date": "2026-11-24",
+    "case_number": "2026Z25751",
+    "title": "Motie van het lid Lammers over voor 100% uitvoering geven aan overdrachten van asielzoekers aan verantwoordelijke EU-lidstaten ",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 91,
+    "against": 59,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25751&did=2026D59543",
+    "source": 0
+   },
+   {
+    "vote_id": "58b4bd78-c409-47e8-a21a-67c8e1392af5",
+    "date": "2026-11-24",
+    "case_number": "2026Z25736",
+    "title": "Motie van het lid Vondeling over het Ondersteuningsteam Asiel per direct stoppen ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 49,
+    "against": 101,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25736&did=2026D59528",
+    "source": 0
+   },
+   {
+    "vote_id": "70e42f52-d902-4d5c-85ae-4ac3485dc799",
+    "date": "2026-11-24",
+    "case_number": "2026Z25735",
+    "title": "Motie van het lid Vondeling over alle financiële bijdragen aan organisaties die asiel tot hun verdienmodel hebben gemaakt stopzetten ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 37,
+    "against": 113,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25735&did=2026D59527",
+    "source": 0
+   },
+   {
+    "vote_id": "370bb530-3166-439e-9b29-0f1ced88d8c4",
+    "date": "2026-11-24",
+    "case_number": "2026Z25741",
+    "title": "Motie van het lid Boomsma c.s. over inventariseren welke EU-regelgeving bijdraagt aan de juridisering en complexiteit van het asielbeleid en concrete voorstellen doen voor herziening",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 94,
+    "against": 56,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25741&did=2026D59533",
+    "source": 0
+   },
+   {
+    "vote_id": "dbe42c00-ec04-4387-88b3-0336af492bce",
+    "date": "2026-11-24",
+    "case_number": "2026Z25733",
+    "title": "Motie van de leden Vondeling en Wilders over de eigen grenzen bewaken en een volledige asielstop afkondigen",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 43,
+    "against": 107,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25733&did=2026D59525",
+    "source": 0
+   }
+  ],
+  "sources": [
+   {
+    "title": "Stemmingsuitslagen Tweede Kamer 2026-01-01 t/m 2026-11-30",
+    "publisher": "Tweede Kamer der Staten-Generaal",
+    "url": "https://www.tweedekamer.nl/kamerstukken/stemmingsuitslagen?fromdate=2026-01-01&todate=2026-11-30",
+    "identifier": "count_votes?date_from=2026-01-01&date_to=2026-11-30&party=PVV&query=asiel&view=over_time",
+    "date": "2026-12-09",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "CC0 1.0"
+   },
+   {
+    "title": "Fractie GroenLinks-PvdA heet voortaan PRO",
+    "publisher": "Parlement.com",
+    "url": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "identifier": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "date": "2026-06-10",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "Alle rechten voorbehouden"
+   }
+  ]
+ }
+}
