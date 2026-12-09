@@ -23,6 +23,9 @@ class Adapter:
     async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]:
         raise NotImplementedError("TODO")
 
+    async def search_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
+        raise NotImplementedError("TODO")
+
     async def get_report(self, args: dict[str, Any]) -> dict[str, Any]:
         raise NotImplementedError("TODO")
 

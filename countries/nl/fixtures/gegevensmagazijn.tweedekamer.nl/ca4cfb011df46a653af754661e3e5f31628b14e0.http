@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Vergadering(Id,Datum,Vergaderjaar,VergaderingNummer)","value":[{"Id":"d83a639a-df2a-4195-ad79-3be55899ece9","Vergaderjaar":"2026-2027","VergaderingNummer":10,"Datum":"2026-10-06T00:00:00+02:00"},{"Id":"163bfb8e-c548-49f5-aba7-bbf173200c08","Vergaderjaar":"2026-2027","VergaderingNummer":11,"Datum":"2026-10-07T00:00:00+02:00"}]}
