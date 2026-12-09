@@ -93,7 +93,13 @@
           <h2 id="found">{{ s.found }}</h2>
           <a href="/{{ lang }}/facts">{{ s.all }}</a>
         </div>
+        {% if facts %}
+        <ul class="cards">
+          {% for fact in facts %}{% with key = "f" ~ loop.index %}{% include "_fact.html" %}{% endwith %}{% endfor %}
+        </ul>
+        {% else %}
         <p class="empty muted">{{ s.empty }}</p>
+        {% endif %}
       </div>
     </section>
 

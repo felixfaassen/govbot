@@ -40,6 +40,11 @@ TEXT = {
         "not_found_title": "Pagina niet gevonden",
         "not_found": "Deze pagina bestaat niet.",
         "home": "Naar de voorpagina",
+        "kind_law": "nieuwe wet",
+        "kind_vote": "stemming",
+        "kind_speech": "debat",
+        "ask_on": "Vraag door",
+        "earlier": "Eerdere dagen",
     },
     "en": {
         "skip": "Skip to content",
@@ -80,5 +85,10 @@ TEXT = {
         "not_found_title": "Page not found",
         "not_found": "This page does not exist.",
         "home": "Go to the home page",
+        "kind_law": "new law",
+        "kind_vote": "vote",
+        "kind_speech": "debate",
+        "ask_on": "Ask more",
+        "earlier": "Earlier days",
     },
 }
