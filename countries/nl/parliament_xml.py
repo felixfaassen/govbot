@@ -74,7 +74,8 @@ def _child_text(el: ET.Element | None, name: str) -> str | None:
     return text or None
 
 
-def _turn(el: ET.Element) -> dict | None:
+def _turn(el: ET.Element, motions: bool = False) -> dict | None:
+    """A turn; with motions, the text of the motions submitted in it follows the words."""
     speaker = el.find(VLOS + "spreker")
     tekst = el.find(VLOS + "tekst")
     if speaker is None or tekst is None:
@@ -92,6 +93,12 @@ def _turn(el: ET.Element) -> dict | None:
     items = [_lines("".join(a.itertext())) for a in tekst.iter(VLOS + "alineaitem")]
     if items and items[0].endswith(":") and len(items[0]) < 120:
         items = items[1:]  # the label "De voorzitter:" or "Minister Karremans:"
+    if motions:
+        items += [
+            _lines("".join(a.itertext()))
+            for f in el.findall(VLOS + "draadboekfragment")
+            for a in f.iter(VLOS + "alineaitem")
+        ]
     text = "\n".join(filter(None, items))
     if not name or not text:
         return None
@@ -133,3 +140,109 @@ def report(root: ET.Element, activity: str | None) -> dict | None:
         "date": (_child_text(meeting, "datum") or "")[:10],
         "turns": turns,
     }
+
+
+def activity_turns(root: ET.Element) -> list[dict]:
+    """Every turn of a VLOS report, with the Nummer (parlisid) and title of its activity."""
+    meeting = root.find(VLOS + "vergadering")
+    turns = []
+    for a in meeting.iter(VLOS + "activiteit") if meeting is not None else ():
+        title = _child_text(a, "onderwerp") or _child_text(a, "titel") or ""
+        for el in a.iter():
+            if el.tag in (VLOS + "woordvoerder", VLOS + "interrumpant") and (
+                turn := _turn(el, motions=True)
+            ):
+                turns.append({**turn, "activity": _child_text(a, "parlisid"), "title": title})
+    return turns
+
+
+def _surname(achternaam: str) -> str:
+    """'Asten van' as the Handelingen write it, to 'Van Asten' as the report says it."""
+    parts = achternaam.split()
+    prefix = []
+    while len(parts) > 1 and parts[-1].islower():
+        prefix.insert(0, parts.pop())
+    return " ".join(([" ".join(prefix).capitalize()] if prefix else []) + parts)
+
+
+def handelingen_turns(root: ET.Element) -> list[dict]:
+    """Every turn of a Handelingen item (officiële bekendmakingen h-tk-…), motions included."""
+    turns: list[dict] = []
+    chair = None
+    for sb in root.iter("spreekbeurt"):
+        speaker, tekst = sb.find("spreker"), sb.find("tekst")
+        if speaker is None or tekst is None:
+            continue
+        name = " ".join(
+            filter(
+                None,
+                (
+                    (speaker.findtext("naam/voornaam") or "").strip(),
+                    _surname((speaker.findtext("naam/achternaam") or "").strip()),
+                ),
+            )
+        )
+        party = (speaker.findtext("politiek") or "").strip() or None
+        for motion in tekst.iter("motie"):  # drop the chair's note on who submitted it
+            for info in motion.findall("motie-info"):
+                motion.remove(info)
+        items = [_lines("".join(al.itertext())) for al in tekst.iter("al")]
+        label = items[0] if items and items[0].endswith(":") and len(items[0]) < 120 else ""
+        if label:
+            items = items[1:]
+        if label.lower().startswith("de voorzitter"):
+            chair = name
+        # The chair's turns after the first carry no label; the chair keeps their own party.
+        if name == chair and (label.lower().startswith("de voorzitter") or not label):
+            role = "chair"
+        elif not party and label:
+            role = label.split()[0]
+        else:
+            role = None
+        text = "\n".join(filter(None, items))
+        if name and text:
+            turns.append({"speaker": name, "party": party, "role": role, "text": text})
+    return turns
+
+
+def terms(query: str | None) -> list[str]:
+    """Words and "quoted phrases" of a query, lower case."""
+    return [
+        (phrase or word).lower()
+        for phrase, word in re.findall(r'"([^"]+)"|(\S+)', query or "")
+        if (phrase or word).strip()
+    ]
+
+
+def passage(text: str, term: str, size: int = 400) -> str:
+    """About size characters of text around the first place where term occurs."""
+    at = text.lower().find(term) if term else 0
+    start = max(0, at - size // 3)
+    end = min(len(text), start + size)
+    start = max(0, end - size)
+    cut = re.sub(r"\s+", " ", text[start:end]).strip()
+    return ("…" if start else "") + cut + ("…" if end < len(text) else "")
+
+
+def matching(
+    turns: list[dict],
+    query: str | None,
+    party: str | None = None,
+    speaker: str | None = None,
+) -> list[dict]:
+    """The turns that hold every term of the query, by a party and a speaker, with a passage.
+    The chair's turns only match a speaker filter, since the chair speaks for the house."""
+    wanted = terms(query)
+    found = []
+    for turn in turns:
+        text = turn["text"].lower()
+        if party and (
+            turn["role"] == "chair" or (turn["party"] or "").lower() != party.lower()
+        ):
+            continue
+        if speaker and speaker.lower() not in turn["speaker"].lower():
+            continue
+        if not all(t in text for t in wanted):
+            continue
+        found.append({**turn, "passage": passage(turn["text"], wanted[0] if wanted else "")})
+    return found

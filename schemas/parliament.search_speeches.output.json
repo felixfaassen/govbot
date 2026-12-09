@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "results",
+    "total",
+    "next_offset",
+    "searched",
+    "sources"
+  ],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "report_id",
+          "debate_id",
+          "title",
+          "kind",
+          "date",
+          "speaker",
+          "party",
+          "role",
+          "passage",
+          "status",
+          "source"
+        ],
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "description": "Pass to get_report"
+          },
+          "debate_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The debate in search_debates; null when the report does not name it"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "plenary",
+              "committee"
+            ]
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "speaker": {
+            "type": "string"
+          },
+          "party": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as chair or minister"
+          },
+          "passage": {
+            "type": "string",
+            "description": "The words around the first match"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "final"
+            ],
+            "description": "draft: the uncorrected report"
+          },
+          "source": {
+            "$ref": "#/$defs/source_ref"
+          }
+        }
+      }
+    },
+    "total": {
+      "$ref": "#/$defs/total"
+    },
+    "next_offset": {
+      "$ref": "#/$defs/next_offset"
+    },
+    "searched": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date_from",
+        "date_to"
+      ],
+      "description": "The days the search covered; narrower than asked when the time ran out",
+      "properties": {
+        "date_from": {
+          "$ref": "#/$defs/date"
+        },
+        "date_to": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "identifier",
+        "date",
+        "retrieved_at",
+        "licence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title a reader recognises, in the source language"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organisation that publishes the source"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Page a person can open in a browser"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the document or the version"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server fetched the data, UTC"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Licence of the data, such as CC0 1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "source_ref": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index into sources"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "total": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "next_offset": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    }
+  }
+}
