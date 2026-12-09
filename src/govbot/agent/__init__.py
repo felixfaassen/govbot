@@ -189,7 +189,6 @@ def finish(
 async def in_language(
     model: Model,
     text: str,
-    finished: tuple[str, list[dict], int, list[str]],
     check_again: Callable[[str], tuple[str, list[dict], int, list[str]]],
     language: str,
     trace: dict,
@@ -197,9 +196,11 @@ async def in_language(
     """The finished answer in the page's language: when it came out in the other one, the
     model rewrites it once, and the rewrite goes through the citation check again. When that
     fails too, the first answer stays, with a note."""
+    finished = check_again(text)
     checked, cited = finished[0], finished[1]
     titles = [c.get("title") or "" for c in cited]
-    if not cited or language_of(checked, titles) in (None, language):
+    # the model's own text: the offer to read a file, added in the page language, would hide it
+    if not cited or language_of(text, titles) in (None, language):
         return finished
     trace["retold"] = True
     name = "Dutch" if language == "nl" else "English"
@@ -213,12 +214,13 @@ async def in_language(
         )
         for key in usage:
             trace["usage"][key] += usage[key]
-        again = check_again(message.get("content") or "")
+        retold = message.get("content") or ""
+        again = check_again(retold)
     except llm.ModelError as e:
         log("error", "agent_retell", detail=str(e))
         again = None
-    if again and again[1] and language_of(again[0], titles) in (None, language):
-        trace["raw"] = message.get("content") or ""
+    if again and again[1] and language_of(retold, titles) in (None, language):
+        trace["raw"] = retold
         return again
     log("warning", "agent_language", language=language)
     return (f"{checked}\n\n{MESSAGES['foreign'][language]}", *finished[1:])
@@ -503,9 +505,7 @@ async def answer(
                     language,
                 )
 
-            finished = await in_language(
-                model, text, checked_answer(text), checked_answer, language, trace
-            )
+            finished = await in_language(model, text, checked_answer, language, trace)
             # a question about one party's vote gets no charts: they show all parties
             by_party = any(
                 c["tool"] == "search_votes" and c["args"].get("party")

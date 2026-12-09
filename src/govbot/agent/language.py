@@ -6,8 +6,8 @@ are in the language of the source, not in that of the answer.
 
 import re
 
-# words frequent in one language and rare in the other; "in", "is", "of" (Dutch "or") and
-# "door" (English "door") are in neither list
+# words frequent in one language and rare in the other; "in", "is", "of" (Dutch "or"), "was",
+# "over" and "door" (English "door") are common in both and in neither list
 DUTCH = {
     "de",
     "het",
@@ -33,7 +33,6 @@ DUTCH = {
     "er",
     "naar",
     "om",
-    "over",
     "dit",
     "deze",
     "maar",
@@ -66,7 +65,6 @@ ENGLISH = {
     "for",
     "with",
     "are",
-    "was",
     "were",
     "has",
     "have",

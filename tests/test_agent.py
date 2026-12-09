@@ -1018,3 +1018,17 @@ def test_the_chart_fetch_leaves_the_checked_trace_as_the_model_saw_it():
         trace["raw"], trace["sources"], trace["texts"], trace["unread"], "", "nl"
     )
     assert rescored == live
+
+
+def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language():
+    parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
+    model = fake(
+        tool_call("get_document", {"document_id": "d1"}),
+        {"content": "De nota adviseert in te stemmen met het voorstel [1]."},
+        {"content": "The memo advises to agree with the proposal [1]."},
+    )
+    events, _ = run(model, language="en", servers={"parliament": parliament.server})
+    offer = MESSAGES["offer"]["en"].format(n=1)
+    assert (
+        text(events) == f"The memo advises to agree with the proposal [1].\n\n{offer}"
+    )
