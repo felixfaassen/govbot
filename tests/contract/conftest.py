@@ -196,17 +196,47 @@ def laws_server(sample_index, frozen_today):
     return make
 
 
+# the days of the votes index the count_votes examples count over
+VOTE_DAYS = ("2026-11-12", "2026-11-12")
+
+
+@pytest.fixture(scope="session")
+def sample_votes(tmp_path_factory, frozen_today):
+    """Per pack, a votes index over VOTE_DAYS; None for a pack without one."""
+    from govbot.servers.parliament import make_adapter
+
+    built = {}
+
+    def build(pack: Path) -> Path | None:
+        if pack.name not in built:
+            path = tmp_path_factory.mktemp(f"{pack.name}-votes") / "votes.sqlite"
+            transport = FixtureTransport(pack, frozen_today)
+            adapter = make_adapter(pack.name, transport, path)
+            if getattr(adapter, "index", None) is None:
+                path = None
+            else:
+                asyncio.run(adapter.refresh_index(full=True, days=VOTE_DAYS))
+                assert not transport.misses, (
+                    f"no fixtures for {transport.misses}; run with --record"
+                )
+            built[pack.name] = path
+        return built[pack.name]
+
+    return build
+
+
 @pytest.fixture
-def parliament_server(frozen_today, monkeypatch):
+def parliament_server(frozen_today, sample_votes, monkeypatch):
     """make(pack, transport=None) -> (ToolServer, FixtureTransport); the server reads files,
-    so examples with read_file read them."""
+    so examples with read_file read them, and counts over the sample votes index."""
     from govbot.servers.parliament import make_adapter, make_server
 
     monkeypatch.setenv("GOVBOT_READ_FILES", "1")
 
     def make(pack: Path, transport=None):
         fixtures = FixtureTransport(pack, frozen_today)
-        return make_server(make_adapter(pack.name, transport or fixtures)), fixtures
+        adapter = make_adapter(pack.name, transport or fixtures, sample_votes(pack))
+        return make_server(adapter), fixtures
 
     return make
 

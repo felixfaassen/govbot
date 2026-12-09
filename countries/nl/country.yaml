@@ -30,6 +30,9 @@ parliament:
     # Hosts get_document may read a document's file from, after redirects; a file
     # served from any other host is refused.
     hosts: [gegevensmagazijn.tweedekamer.nl, repository.overheid.nl]
+  index:
+    # every vote since 2008, which count_votes counts over; refreshed hourly
+    path: data/nl/votes.sqlite
 
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these

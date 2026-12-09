@@ -115,12 +115,21 @@ def test_question_set_is_complete():
     kinds = [q["kind"] for q in questions]
     assert len({q["id"] for q in questions}) == len(questions)
     assert kinds.count("law") >= 15 and kinds.count("vote") >= 15
-    assert {"why", "offer", "read", "none", "decline"} <= set(kinds)
+    assert {"why", "offer", "read", "figures", "none", "decline"} <= set(kinds)
     assert any(q["id"].endswith("-en") for q in questions)
     for q in questions:
-        assert q["kind"] in ("law", "vote", "why", "offer", "read", "none", "decline")
+        assert q["kind"] in (
+            "law",
+            "vote",
+            "why",
+            "offer",
+            "read",
+            "figures",
+            "none",
+            "decline",
+        )
         assert ("expect" in q) == (
-            q["kind"] in ("law", "vote", "why", "offer", "read")
+            q["kind"] in ("law", "vote", "why", "offer", "read", "figures")
         ), q["id"]
 
 
@@ -136,9 +145,8 @@ def test_no_break_spaces_vond_geen_and_cs():
     text = "De motie van Jansen c.s. zegt vier maal per week [1]."
     assert score(q, text, [B], trace(SEARCH))["pass"]
     none = {"id": "n", "kind": "none"}
-    assert score(none, "Ik vond geen motie over Mars [1].", [{"url": "u"}], trace())[
-        "pass"
-    ]
+    for answer in ("Ik vond geen motie over Mars [1].", "Ik vind niets over Mars [1]."):
+        assert score(none, answer, [{"url": "u"}], trace())["pass"]
 
 
 def test_decisions_on_one_case_page_are_told_apart_by_identifier():
@@ -346,3 +354,44 @@ def test_a_role_no_cited_source_gives_is_invented():
     assert not score(q, "VVD-Kamerlid Nobel zei dat het te duur is [1].", [speech], t)[
         "invented"
     ]
+
+
+COUNT = {
+    "tool": "count_votes",
+    "args": {},
+    "result": json.dumps(
+        {
+            "view": "parties",
+            "selection": {
+                "view": "parties",
+                "query": "klimaat",
+                "date_from": "2026-01-01",
+                "date_to": "2026-12-31",
+            },
+            "counted": 40,
+            "source": 1,
+            "sources": [{"n": 1, "url": "https://a"}],
+        }
+    ),
+}
+FIGURES = {
+    "id": "f",
+    "kind": "figures",
+    "expect": {"view": "parties", "query": "Klimaat", "date_from": "2026-01-01",
+               "date_to": "2026-12-09"},
+    "says": r"\b40\b",
+}  # fmt: skip
+
+
+def test_figures_right_when_matching_count_is_cited():
+    s = score(
+        FIGURES, "In 2026 waren er 40 stemmingen over klimaat [1].", [A], trace(COUNT)
+    )
+    assert s["pass"]
+
+
+def test_figures_wrong_for_another_selection_or_figure():
+    other = dict(FIGURES, expect=dict(FIGURES["expect"], view="agreement"))
+    assert not score(other, "Er waren 40 stemmingen [1].", [A], trace(COUNT))["right"]
+    assert not score(FIGURES, "Er waren 41 stemmingen [1].", [A], trace(COUNT))["right"]
+    assert not score(FIGURES, "Er waren 40 stemmingen.", [], trace(COUNT))["right"]

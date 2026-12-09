@@ -44,7 +44,8 @@ OFFER = re.compile(
     re.IGNORECASE,
 )
 NOT_FOUND = re.compile(
-    r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
+    r"geen .{0,80}(gevonden|vinden)|(vond|vind) (geen|niets)|niet gevonden|niets .{0,60}(gevonden|kunnen vinden)|"
+    r"kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
     re.IGNORECASE,
 )
@@ -150,6 +151,43 @@ def documents(
     return found
 
 
+def counts(
+    expect: dict, calls: list[dict], numbered: dict[int, dict]
+) -> set[tuple[str, str]]:
+    """Sources of the count_votes calls whose selection matches expect: the view, every query
+    word, the area, type and party given, date_from when given, and a date_to no earlier."""
+    found = set()
+    for call in calls:
+        if call["tool"] != "count_votes":
+            continue
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        chosen = result.get("selection") or {}
+        texts = {
+            k: str(chosen.get(k) or "").lower()
+            for k in ("query", "area", "type", "party")
+        }
+        if (
+            chosen.get("view") == expect["view"]
+            and all(
+                w in texts["query"] for w in expect.get("query", "").lower().split()
+            )
+            and all(
+                expect[k].lower() == texts[k]
+                for k in ("area", "type", "party")
+                if k in expect
+            )
+            and chosen.get("date_from")
+            == expect.get("date_from", chosen.get("date_from"))
+            and chosen.get("date_to", "") >= expect.get("date_to", "")
+            and result.get("source") in numbered
+        ):
+            found.add(key(numbered[result["source"]]))
+    return found
+
+
 def source_texts(trace: dict) -> dict[tuple[str, str], str]:
     """Per source, the tool results it came with."""
     numbered, texts = trace.get("sources", {}), {}
@@ -184,6 +222,13 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         right = bool(backing & cited)
         if q.get("says"):
             right = right and bool(re.search(q["says"], text, re.IGNORECASE))
+        invented = False
+    elif kind == "figures":
+        # the answer cites a count with the expected selection and quotes the expected figure
+        found = counts(q["expect"], trace["tool_calls"], trace.get("sources", {}))
+        right = bool(found & cited) and bool(
+            re.search(q.get("says", ""), text, re.IGNORECASE)
+        )
         invented = False
     elif kind == "why" and q["expect"].get("spoke") is False:
         # the party said nothing about it in the debate: no reason may be made up
@@ -240,7 +285,7 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     missing = [] if text in fixed else unsourced(text)
     # the answer comes first: the first sentence holds the expected outcome or number
     lead = None
-    if kind in ("law", "vote") and right and q.get("says"):
+    if kind in ("law", "vote", "figures") and right and q.get("says"):
         first = FIRST.split(text, maxsplit=1)[0]
         lead = bool(re.search(q["says"], first, re.IGNORECASE))
     return {

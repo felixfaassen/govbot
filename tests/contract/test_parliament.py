@@ -51,6 +51,27 @@ def check_totals(data: dict, label: str) -> None:
     )
 
 
+def check_figures(data: dict, label: str) -> None:
+    for row in data["parties"]:
+        took_part = row["for"] + row["against"] + row["split"]
+        assert row["took_part"] == took_part, (
+            f"{label}: {row} took_part is not for+against+split"
+        )
+        assert took_part + row["not_participating"] <= data["counted"], (
+            f"{label}: {row} holds more votes than the {data['counted']} counted"
+        )
+        share = (200 * row["for"] + took_part) // (2 * took_part) if took_part else None
+        assert row["for_pct"] == share, f"{label}: {row} for_pct is not {share}"
+        share = (
+            (200 * row["against"] + took_part) // (2 * took_part) if took_part else None
+        )
+        assert row["against_pct"] == share, f"{label}: {row} against_pct is not {share}"
+    if data["counted"] < 500:
+        assert data["counted"] == len(data["votes"]), (
+            f"{label}: counted {data['counted']} but {len(data['votes'])} votes listed"
+        )
+
+
 def test_rule1_tools(pack, parliament_server):
     server, _ = parliament_server(pack)
 
@@ -98,6 +119,8 @@ def test_rule2_3_4_7_examples(
     check_sources(data, where(3, "Sources", tool, args))
     if tool == "get_vote":
         check_totals(data, where(7, "Contract tests", tool, args))
+    if tool == "count_votes":
+        check_figures(data, where(8, "Contract tests", tool, args))
     if tool == "list_parties":
         seats = {p["seats"] is None for p in data["parties"]}
         label = where(7, "Contract tests", tool, args)
@@ -107,6 +130,15 @@ def test_rule2_3_4_7_examples(
         )
     if frozen_today == "offline":
         return
+    if tool == "count_votes":  # the index and the live tool agree
+        for counted in data["votes"][:3]:
+            live_server, _ = parliament_server(pack)  # one per event loop
+            live = call(live_server, "get_vote", {"vote_id": counted["vote_id"]})
+            totals = live.structured_content["totals"]
+            assert (counted["for"], counted["against"]) == (
+                totals["for"],
+                totals["against"],
+            ), f"{label}: {counted['vote_id']} differs from get_vote {totals}"
     patterns = country_config.load(pack.name).pattern_only
     for source in data["sources"]:
         url, host = source["url"], urlsplit(source["url"]).hostname

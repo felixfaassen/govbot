@@ -15,12 +15,15 @@ import xml.etree.ElementTree as ET
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from cachetools import LRUCache
 
 from countries.nl import senate
+from countries.nl import votes_index as counting
+from countries.nl.laws_index import match_expression
 from countries.nl.parliament_files import MAX_BYTES, file_text
 from countries.nl.parliament_xml import (
     VLOS,
@@ -36,7 +39,13 @@ from countries.nl.parliament_xml import (
 )
 from govbot.core.adapters import Change
 from govbot.core.config import CountryConfig
-from govbot.core.errors import InvalidInput, NotFound, SourceError, SourceUnavailable
+from govbot.core.errors import (
+    GovbotError,
+    InvalidInput,
+    NotFound,
+    SourceError,
+    SourceUnavailable,
+)
 from govbot.core.http import Response, SourceClient
 from govbot.core.log import log
 from govbot.core.sources import Sources, make_source
@@ -409,6 +418,10 @@ class Adapter:
             "yes",
             "on",
         }
+        index = section.get("index") or {}
+        self.index = counting.VotesIndex(Path(index["path"])) if index else None
+        self._index_open = False
+        self.lines = counting.load_lines(config.root / config.code / "party_lines.yaml")
         # turns of a report by (Verslag Id, GewijzigdOp): a report changes rarely once final
         self._turns: LRUCache = LRUCache(maxsize=400)
         # text read from files by (Document Id, GewijzigdOp), so later pages need no
@@ -1790,6 +1803,326 @@ class Adapter:
             sources.add(self._collection("Fractie", response))
         parties.sort(key=lambda p: (-p["seats"], p["abbreviation"]))
         return {"parties": parties, "sources": sources}
+
+    # votes index and count_votes
+
+    # one page of votes with what the index keeps of each, and what its area is found from
+    _INDEX_EXPAND = (
+        "Agendapunt($select=Id;$expand=Activiteit($select=Datum)),"
+        "Stemming($filter=Verwijderd eq false;"
+        "$select=Soort,FractieGrootte,ActorNaam,ActorFractie,Fractie_Id;"
+        "$expand=Fractie($select=Afkorting)),"
+        "Zaak($select=Id,Nummer,Soort,Titel,Onderwerp;$expand="
+        "Document($filter=Verwijderd eq false;$select=DocumentNummer,Datum,Volgnummer),"
+        "ZaakActor($filter=Relatie eq 'Voortouwcommissie';$select=Relatie,Commissie_Id),"
+        "Besluit($filter=Verwijderd eq false;$select=Id;$expand=Agendapunt($select=Id;"
+        "$expand=Activiteit($select=Id,Soort,Datum,Voortouwcommissie_Id;"
+        "$expand=ActiviteitActor($filter=Relatie eq 'Voortouwcommissie' or "
+        "Relatie eq 'Volgcommissie';$select=Relatie,Commissie_Id)))),"
+        "Kamerstukdossier($select=Id;$expand=Zaak($filter=Verwijderd eq false and "
+        "(Soort eq 'Wetgeving' or Soort eq 'Begroting');$select=Id;"
+        "$expand=ZaakActor($filter=Relatie eq 'Voortouwcommissie';"
+        "$select=Relatie,Commissie_Id))))"
+    )
+    INDEX_PAGE = 250
+    IDS_PER_REQUEST = 100  # 250 ids in one filter exceed the URL length (HTTP 414)
+
+    async def _index_rows(self, params: dict[str, str]) -> list[dict]:
+        """Besluit rows for the index; not cached, a build reads every page once."""
+        response = await self.http.get(f"{ODATA}/Besluit", params, cache=False)
+        if response.status != 200:
+            raise SourceError(
+                f"HTTP {response.status}", url=response.url, status=response.status
+            )
+        try:
+            return json.loads(response.content)["value"]
+        except (ValueError, KeyError) as e:
+            raise SourceError(f"unreadable JSON: {e}", url=response.url) from e
+
+    async def _committees(self) -> dict[str, tuple[str, str]]:
+        rows = await self._all(
+            "Commissie",
+            {"$filter": "Verwijderd eq false", "$select": "Id,Afkorting,NaamNL"},
+        )
+        return {
+            r["Id"]: (r.get("Afkorting"), (r.get("NaamNL") or "").strip()) for r in rows
+        }
+
+    def _index_vote(self, besluit: dict, committees) -> tuple[dict, list[dict]] | None:
+        """A vote and its positions as the index keeps them; None for a decision without
+        positions."""
+        rows = [s for s in besluit.get("Stemming") or [] if s.get("Soort") in POSITIONS]
+        if besluit.get("Verwijderd") or not besluit.get("StemmingsSoort") or not rows:
+            return None
+        zaken = besluit.get("Zaak") or []
+        method, parties, members = self._positions(besluit)
+        totals = vote_totals(method, parties, members)
+        case = self._case(zaken)
+        area = counting.area_of(zaken, self._submitted_in(zaken), committees)
+        day = self._decision_date(besluit)
+        vote = {
+            "vote_id": besluit["Id"],
+            "day": day,
+            "case_number": case["number"],
+            "subject": case["title"],
+            "type": case["type"],
+            "outcome": outcome(besluit.get("BesluitSoort")),
+            "method": method,
+            "seats_for": totals["for"],
+            "seats_against": totals["against"],
+            "area": area[0] if area else None,
+            "area_name": area[1] if area else None,
+            "url": case_page(zaken)
+            or f"{ODATA}/Besluit({besluit['Id']})?$expand=Stemming",
+            "changed": besluit.get("GewijzigdOp") or day,
+        }
+        positions = [
+            {
+                "party_id": s.get("Fractie_Id")
+                or _party(s)
+                or s.get("ActorNaam")
+                or "",
+                "party": _party(s) or s.get("ActorNaam") or "",
+                "position": POSITIONS[s["Soort"]],
+                "seats": 1 if method == "by_member" else s.get("FractieGrootte") or 0,
+                "member": s.get("ActorNaam") if method == "by_member" else None,
+            }
+            for s in rows
+        ]
+        return vote, positions
+
+    async def _index_pages(self, where: str, committees, after: str = "") -> int:
+        """Index every Besluit matching where, in pages ordered by Id; the last Id of each page
+        is kept, so an interrupted build continues after it. Returns the number indexed."""
+        done, size = 0, self.INDEX_PAGE
+        while True:
+            try:
+                rows = await self._index_rows(
+                    {
+                        "$filter": where + (f" and Id gt {after}" if after else ""),
+                        "$orderby": "Id",
+                        "$top": str(size),
+                        "$select": "Id,BesluitSoort,StemmingsSoort,GewijzigdOp,Verwijderd",
+                        "$expand": self._INDEX_EXPAND,
+                    }
+                )
+            except SourceUnavailable:
+                # votes in large dossiers make a page slow: past the timeout, ask for fewer
+                if size <= 10:
+                    raise
+                size //= 2
+                continue
+            size = min(size + 50, self.INDEX_PAGE)
+            if not rows:
+                return done
+            found = [(r["Id"], self._index_vote(r, committees)) for r in rows]
+            self.index.put(
+                [v for _, v in found if v], gone=[i for i, v in found if v is None]
+            )
+            after = rows[-1]["Id"]
+            self.index.set_meta(build_after=after)
+            done += len(rows)
+            log("info", "votes_index_progress", rows=done, after=after)
+
+    async def refresh_index(
+        self, full: bool = False, days: tuple[str, str] | None = None
+    ) -> dict[str, Any]:
+        """Build the votes index, or bring it up to date with the votes changed since the
+        last run. days limits a build to votes on those days, for the contract tests."""
+        if self.index is None:
+            raise GovbotError("this country pack has no votes index")
+        self.index.create()
+        started = datetime.now(UTC)
+        committees = await self._committees()
+        watermark = self.index.meta("watermark")
+        building = full or watermark is None
+        if building:
+            # an interrupted build keeps the start of its first run, so the first refresh
+            # also fetches what changed during the earlier runs
+            if self.index.meta("build_started") is None:
+                self.index.set_meta(build_started=started.isoformat())
+            started_build = datetime.fromisoformat(self.index.meta("build_started"))
+            where = "Verwijderd eq false and StemmingsSoort ne null"
+            if days:
+                where += " and " + " and ".join(
+                    self._dates(
+                        "Agendapunt/Activiteit/Datum",
+                        {"date_from": days[0], "date_to": days[1]},
+                    )
+                )
+            # an interrupted build continues after the last page it stored
+            after = "" if watermark else self.index.meta("build_after") or ""
+            changed = await self._index_pages(where, committees, after)
+        else:
+            since = f"GewijzigdOp ge {watermark}"
+            changed = await self._index_pages(since, committees)
+            # a changed position changes its vote, whose own GewijzigdOp may stay the same
+            stemmingen = await self._all(
+                "Stemming", {"$filter": since, "$select": "Besluit_Id"}
+            )
+            ids = sorted({s["Besluit_Id"] for s in stemmingen if s.get("Besluit_Id")})
+            for i in range(0, len(ids), self.IDS_PER_REQUEST):
+                chunk = ids[i : i + self.IDS_PER_REQUEST]
+                rows = await self._index_rows(
+                    {
+                        "$filter": f"Id in ({','.join(chunk)})",
+                        "$select": "Id,BesluitSoort,StemmingsSoort,GewijzigdOp,Verwijderd",
+                        "$expand": self._INDEX_EXPAND,
+                    }
+                )
+                found = {r["Id"]: self._index_vote(r, committees) for r in rows}
+                self.index.put(
+                    [v for v in found.values() if v],
+                    gone=[i for i in chunk if not found.get(i)],
+                )
+                changed += len(chunk)
+        # shortcut: a changed case subject or debate committee does not touch its votes'
+        # GewijzigdOp and waits for the next build; refresh those too when that matters.
+        # Two hours back covers records the source dates before it publishes them.
+        mark = (
+            (started_build if building else started) - timedelta(hours=2)
+        ).astimezone(self.config.tz)
+        self.index.set_meta(
+            watermark=mark.isoformat(timespec="seconds"),
+            refreshed_at=started.isoformat(),
+            build_started=None,
+        )
+        votes, positions = self.index.count()
+        return {"changed": changed, "votes": votes, "positions": positions}
+
+    def _count_source(self, selection: dict, data_until: str, refreshed_at: datetime):
+        first, last = selection["date_from"], selection["date_to"]
+        return self._source(
+            title=f"Stemmingsuitslagen Tweede Kamer {first} t/m {last}",
+            url=f"{TK}/kamerstukken/stemmingsuitslagen?"
+            + urlencode({"fromdate": first, "todate": last}),
+            identifier="count_votes?" + urlencode(sorted(selection.items())),
+            day=data_until,
+            retrieved_at=refreshed_at,
+        )
+
+    async def count_votes(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args.get("chamber") == senate.CODE:
+            raise InvalidInput(
+                "count_votes counts Tweede Kamer votes only; for Senate votes use "
+                "search_votes with chamber eerste-kamer."
+            )
+        if self.index is None or not self.index.exists():
+            raise GovbotError("the votes index is missing")
+        if (
+            not self._index_open
+        ):  # brings an index built by an earlier version up to date
+            await asyncio.to_thread(self.index.create)
+            self._index_open = True
+        view = args.get("view", "parties")
+        date_to = date.fromisoformat(
+            args.get("date_to") or self.config.today().isoformat()
+        )
+        if args.get("date_from"):
+            date_from = date.fromisoformat(args["date_from"])
+        else:
+            try:
+                date_from = date_to.replace(year=date_to.year - 1)
+            except ValueError:  # 29 February
+                date_from = date_to.replace(year=date_to.year - 1, day=28)
+        if date_from > date_to:
+            raise InvalidInput("date_from lies after date_to.")
+        if view == "agreement" and not args.get("party"):
+            raise InvalidInput("The view agreement needs a party.")
+        selection = {
+            "view": view,
+            "date_from": date_from.isoformat(),
+            "date_to": date_to.isoformat(),
+        } | {k: args[k] for k in ("query", "area", "type", "party") if args.get(k)}
+        refreshed = self.index.meta("refreshed_at")
+        if refreshed is None:
+            # a build in progress holds a random part of the votes
+            raise SourceUnavailable("the vote index is still being built")
+        refreshed_at = datetime.fromisoformat(refreshed)
+        areas = None
+        if args.get("area"):
+            known = await asyncio.to_thread(self.index.areas)
+            wanted = args["area"].casefold()
+            areas = [
+                a
+                for a, name in known.items()
+                if a.casefold() == wanted or wanted in name.casefold()
+            ]
+            if not areas:
+                listed = "; ".join(f"{a} ({name})" for a, name in known.items())
+                raise InvalidInput(
+                    f"The area {args['area']!r} is unknown; use one of: {listed}."
+                )
+        match = None
+        if args.get("query"):
+            match = match_expression(args["query"], "AND")
+            if match is None:
+                raise InvalidInput("The query has no words to search for.")
+        found = await asyncio.to_thread(
+            counting.tally,
+            self.index,
+            self.lines,
+            view,
+            date_from,
+            date_to,
+            match,
+            areas,
+            args.get("type"),
+            args.get("party"),
+            self.VOTE_LIST,
+        )
+        data_until = refreshed_at.astimezone(self.config.tz).date().isoformat()
+        sources = Sources()
+        sources.add(self._count_source(selection, data_until, refreshed_at))
+        changes = [
+            {
+                "date": str(entry["date"]),
+                "party": entry["party"],
+                "previous": [e["party"] for e in entry["follows"]],
+                "source": sources.add(
+                    make_source(
+                        **entry["source"],
+                        identifier=entry["source"]["url"],
+                        date=str(entry["date"]),
+                        retrieved_at=refreshed_at,
+                    )
+                ),
+            }
+            for entry in counting.changes(self.lines, found["present"])
+        ]
+        return {
+            "view": view,
+            "selection": selection,
+            "counted": found["counted"],
+            "by_member": found["by_member"],
+            "data_until": data_until,
+            "parties": found["parties"],
+            "agreement": found["agreement"],
+            "periods": found["periods"],
+            "areas": found["areas"],
+            "changes": changes,
+            "source": 0,
+            # last: the agent cuts long results, and the figures above come first
+            "votes": [
+                {
+                    "vote_id": v["vote_id"],
+                    "date": v["day"],
+                    "case_number": v["case_number"],
+                    "title": v["subject"],
+                    "type": v["type"],
+                    "outcome": v["outcome"],
+                    "for": v["seats_for"],
+                    "against": v["seats_against"],
+                    "area": v["area"],
+                    "url": v["url"],
+                    "source": 0,
+                }
+                for v in found["votes"]
+            ],
+            "sources": sources,
+        }
+
+    VOTE_LIST = 500
 
     # change feed
 
