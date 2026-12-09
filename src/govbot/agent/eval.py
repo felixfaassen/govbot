@@ -17,8 +17,8 @@ from pathlib import Path
 
 import yaml
 
-from govbot.agent import DECLINE, MESSAGES, answer
-from govbot.agent.citations import check, inferred, unsourced, unsupported_roles
+from govbot.agent import MESSAGES, answer, finish, user_text
+from govbot.agent.citations import inferred, unsourced, unsupported_roles
 
 FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
 DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
@@ -304,12 +304,15 @@ async def run_one(q: dict) -> dict:
 
 
 def rescore(q: dict, row: dict) -> dict:
-    """Score a stored answer again from its raw text and tool results, as the agent would check
-    it now. Rows from before `numbered` was stored match sources by URL only."""
+    """Score a stored answer again from its raw text and tool results, finished as the agent
+    finishes it now. Stored results are cut at MAX_RESULT_CHARS, as the model saw them, so a
+    number past that point backs no claim here although it did live. Rows from before
+    `numbered` was stored match sources by URL only."""
     if row.get("error"):
         return row
     numbered = {int(n): s for n, s in (row.get("numbered") or {}).items()}
     texts: dict[int, str] = {}
+    unread: set[tuple[str, str]] = set()
     for call in row["calls"]:
         try:
             result = json.loads(call["result"])
@@ -318,15 +321,15 @@ def rescore(q: dict, row: dict) -> dict:
         for s in result.get("sources", []):
             numbered.setdefault(s["n"], s)
             texts[s["n"]] = texts.get(s["n"], "") + call["result"]
-    language = q["language"]
-    if row["raw"].strip() == DECLINE:
-        text, cited, dropped, removed = MESSAGES["decline"][language], [], 0, []
-    else:
-        text, cited, dropped, removed = check(
-            row["raw"], numbered, texts, q["question"]
-        )
-        if not cited:
-            text = MESSAGES["no_source"][language]
+        main = numbered.get(result.get("source"))
+        if main is not None and result.get("text_status") == "not_read":
+            unread.add(key(main))
+        elif main is not None and result.get("text_status") == "ok":
+            unread.discard(key(main))
+    messages = q.get("before", []) + [{"role": "user", "content": q["question"]}]
+    text, cited, dropped, removed = finish(
+        row["raw"], numbered, texts, unread, user_text(messages), q["language"]
+    )
     trace = {"tool_calls": row["calls"], "dropped": dropped, "sources": numbered}
     return (
         row

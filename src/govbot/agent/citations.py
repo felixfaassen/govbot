@@ -130,13 +130,15 @@ class Numbering:
             return value
 
         main = result.get("source")
-        if (
-            result.get("text_status") == "not_read"
-            and isinstance(main, int)
-            and 0 <= main < len(result["sources"])
-        ):
+        if isinstance(main, int) and 0 <= main < len(result["sources"]):
             s = result["sources"][main]
-            self.unread.add((s["url"], s.get("identifier", "")))
+            file = (s["url"], s.get("identifier", ""))
+            if result.get("text_status") == "not_read":
+                self.unread.add(file)
+            elif result.get("text_status") == "ok":
+                self.unread.discard(
+                    file
+                )  # read in this turn: no offer to read it again
         text = json.dumps(result, ensure_ascii=False, default=str)
         for n in set(numbers):
             self.texts[n] = self.texts.get(n, "") + text
@@ -201,14 +203,19 @@ def check(
         numbers = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
         unknown = sum(n not in sources for n in numbers)
         dropped += unknown
-        ok = not unknown and bool(numbers or header[i] or not states_something(p))
+        # a paragraph the sentence rules emptied is no content
+        ok = (
+            bool(p.strip())
+            and not unknown
+            and bool(numbers or header[i] or not states_something(p))
+        )
         if ok and texts is not None and numbers:
             held = figures(question).union(
                 *(figures(texts.get(n, ""), words=True) for n in numbers)
             )
             ok = figures(p) <= held
         keep.append(ok)
-        if not ok:
+        if not ok and p.strip():
             removed.append(p.strip())
     content, after = (
         False,
@@ -279,10 +286,6 @@ def _paragraphs(text: str) -> list[tuple[int, str]]:
         if current:
             found.append((block, "\n".join(current)))
     return [(b, p) for b, p in found if p.strip()]
-
-
-def paragraphs(text: str) -> list[str]:
-    return [p for _, p in _paragraphs(text)]
 
 
 def _header(found: list[tuple[int, str]], i: int) -> bool:

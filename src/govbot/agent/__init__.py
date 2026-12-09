@@ -123,6 +123,39 @@ async def _call(client: Client, tool: str, args: dict, numbering: Numbering) -> 
     return text[:MAX_RESULT_CHARS]
 
 
+def user_text(messages: list[dict]) -> str:
+    """Everything the visitor wrote in the conversation: its numbers back an answer too."""
+    return " ".join(
+        str(m.get("content", "")) for m in messages if m.get("role") == "user"
+    )
+
+
+def finish(
+    text: str,
+    sources: dict[int, dict],
+    texts: dict[int, str],
+    unread: set[tuple[str, str]],
+    asked: str,
+    language: str,
+) -> tuple[str, list[dict], int, list[str]]:
+    """What the visitor sees of the model's final text: the decline message, or the checked
+    answer (the no-source message when nothing cited is left) with an offer to read a cited
+    file the server has not read. Returns the text, the cited sources, how many markers
+    pointed to no source, and the parts left out. The question set's --rescore calls this
+    too, with `texts` from stored results, which are cut at MAX_RESULT_CHARS."""
+    if text.strip() == DECLINE:
+        return MESSAGES["decline"][language], [], 0, []
+    checked, cited, dropped, removed = check(text, sources, texts, asked)
+    if not cited:
+        checked = MESSAGES["no_source"][language]
+    files = [c for c in cited if (c["url"], c.get("identifier", "")) in unread]
+    if files and not checked.rstrip().endswith("?"):
+        # the prompt asks for this offer; the model often leaves it out
+        offer = MESSAGES["offer"][language].format(n=files[0]["n"])
+        checked = f"{checked}\n\n{offer}"
+    return checked, cited, dropped, removed
+
+
 async def answer(
     messages: list[dict],
     language: str,
@@ -300,26 +333,14 @@ async def answer(
         return
 
     trace["raw"] = text
-    if text.strip() == DECLINE:
-        checked, cited = MESSAGES["decline"][language], []
-    else:
-        checked, cited, trace["dropped"], trace["removed"] = check(
-            text,
-            numbering.sources,
-            numbering.texts,
-            " ".join(
-                str(m.get("content", "")) for m in messages if m.get("role") == "user"
-            ),
-        )
-        if not cited:
-            checked = MESSAGES["no_source"][language]
-        unread = [
-            c for c in cited if (c["url"], c.get("identifier", "")) in numbering.unread
-        ]
-        if unread and not checked.rstrip().endswith("?"):
-            # the prompt asks for this offer; the model often leaves it out
-            offer = MESSAGES["offer"][language].format(n=unread[0]["n"])
-            checked = f"{checked}\n\n{offer}"
+    checked, cited, trace["dropped"], trace["removed"] = finish(
+        text,
+        numbering.sources,
+        numbering.texts,
+        numbering.unread,
+        user_text(messages),
+        language,
+    )
     for piece in re.findall(r"\S+\s*", checked):
         yield {"type": "text", "text": piece}
     yield {"type": "sources", "sources": cited}

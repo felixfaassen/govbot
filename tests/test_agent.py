@@ -1,6 +1,7 @@
 """The agent with a fake language model and in-process servers built on the real schemas."""
 
 import asyncio
+import functools
 import gc
 import json
 import warnings
@@ -491,6 +492,7 @@ def test_check_leaves_out_a_number_no_cited_source_holds():
 
 
 async def get_document(args):
+    read = bool(args.get("read_file"))
     return {
         "document_id": "d1",
         "title": "Beslisnota",
@@ -500,13 +502,13 @@ async def get_document(args):
         "number": None,
         "submitters": [],
         "case": None,
-        "text": None,
+        "text": "De nota adviseert in te stemmen." if read else None,
         "page": 1,
-        "pages": 0,
+        "pages": 1 if read else 0,
         "format": "pdf",
-        "text_status": "not_read",
-        "pages_with_text": None,
-        "pages_total": None,
+        "text_status": "ok" if read else "not_read",
+        "pages_with_text": 1 if read else None,
+        "pages_total": 1 if read else None,
         "size": 1000,
         "attachments": [],
         "source": 0,
@@ -515,19 +517,27 @@ async def get_document(args):
 
 
 @pytest.mark.parametrize(
-    "answer_text, shown",
+    "answer_text, shown, reads",
     [
         (
             "Er is een beslisnota [1].",
             "Er is een beslisnota [1].\n\nZal ik dit document [1] voor je lezen?",
+            [False],
         ),
         (
             "Er is een beslisnota [1]. Wil je dat ik hem lees?",
             "Er is een beslisnota [1]. Wil je dat ik hem lees?",
+            [False],
+        ),
+        # not read, then read in the same turn: no offer to read it again
+        (
+            "De nota adviseert in te stemmen [1].",
+            "De nota adviseert in te stemmen [1].",
+            [False, True],
         ),
     ],
 )
-def test_an_unread_file_cited_comes_with_an_offer_to_read_it(answer_text, shown):
+def test_an_unread_file_cited_comes_with_an_offer_to_read_it(answer_text, shown, reads):
     parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
 
     async def go():
@@ -538,7 +548,14 @@ def test_an_unread_file_cited_comes_with_an_offer_to_read_it(answer_text, shown)
                 "nl",
                 servers={"parliament": parliament.server},
                 model=fake(
-                    tool_call("get_document", {"document_id": "d1"}),
+                    *[
+                        tool_call(
+                            "get_document",
+                            {"document_id": "d1"} | ({"read_file": True} if r else {}),
+                            i,
+                        )
+                        for i, r in enumerate(reads)
+                    ],
                     {"content": answer_text},
                 ),
             )
@@ -556,6 +573,11 @@ def test_an_unread_file_cited_comes_with_an_offer_to_read_it(answer_text, shown)
             "De VVD stemde tegen [1]. Nobel zei dat het te duur is [1].",
         ),
         ("De PVV stemde tegen omdat de fractie uit het Strafhof wil [1].", ""),
+        # a lead-in above a paragraph that held only such a sentence goes too
+        (
+            "De VVD stemde tegen [1].\n\nToelichting:\n\nDat verklaart de stem [1].",
+            "De VVD stemde tegen [1].",
+        ),
         (
             "Er is geen uitspraak gevonden die de reden voor de stem geeft [1].",
             "Er is geen uitspraak gevonden die de reden voor de stem geeft [1].",
@@ -592,3 +614,36 @@ def test_check_leaves_out_a_role_no_cited_source_gives(raw):
 def test_check_reads_a_role_as_a_whole_word():
     raw = "Hij vroeg om ministeriële maatregelen [1]."
     assert check(raw, {1: source(1)}, {1: "{}"})[0] == raw
+
+
+def test_rescore_gives_back_what_the_visitor_saw(monkeypatch):
+    from govbot.agent import eval as question_set
+
+    parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
+    monkeypatch.setattr(
+        question_set,
+        "answer",
+        functools.partial(
+            answer,
+            servers={"parliament": parliament.server},
+            model=fake(
+                tool_call("get_document", {"document_id": "d1"}),
+                # 2025 comes from the earlier turn only; the offer from the unread file
+                {"content": "De beslisnota uit 2025 is er [1]."},
+            ),
+        ),
+    )
+    q = {
+        "id": "q",
+        "kind": "offer",
+        "language": "nl",
+        "before": [
+            {"role": "user", "content": "Ik zoek de beslisnota uit 2025."},
+            {"role": "assistant", "content": "Welke?"},
+        ],
+        "question": "Is er een beslisnota?",
+        "expect": {"document_id": "d1"},
+    }
+    row = asyncio.run(question_set.run_one(q))
+    assert row["text"].endswith("Zal ik dit document [1] voor je lezen?")
+    assert question_set.rescore(q, row)["text"] == row["text"]

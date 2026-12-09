@@ -1165,7 +1165,8 @@ Mapping of values:
 - A query keeps its distinctive words: Dutch and English stopwords are dropped and at most six
   words remain, because the source refuses a filter over 100 nodes. A word of more than eight
   letters loses its last three, so `intrekking` also finds `intrekken`: `contains(...)` matches
-  a substring and the source has no stemming. `search_decisions` and
+  a substring and the source has no stemming. A word with a digit, such as a case number, stays
+  whole. `search_decisions` and
   `search_votes` look the words up in `Zaak` first (the 100 most recently changed cases that
   hold every word), then filter `Besluit` by those case ids: a word search on `Besluit` takes
   15 to 30 s at the source for two words or more. An HTTP 400 from the source becomes
@@ -1511,7 +1512,9 @@ when the visitor asks in a later turn; or the fixed message), every
 paragraph that states something cited, and nothing invented (a question with nothing to find
 gets no made-up answer), with the paragraphs the check left out, tokens and cost per question.
 `--rescore` scores a stored run again without calling the model, from its raw answers and tool
-results.
+results. It finishes each answer with the agent's own `finish` (check, no-source message,
+offer) and every user turn, so it shows what the visitor saw; stored results are cut at 20,000
+characters, as the model saw them.
 
 The agent keeps no state between questions beyond the conversation the website sends with each
 request.

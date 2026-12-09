@@ -331,6 +331,12 @@ def test_words_drop_stopwords_cap_and_shorten():
     assert words(query) == ["Brenk", "AOW-leeft", "dalende", "levensverwacht"]
     # a long word loses its last letters, so other forms of it match too
     assert words("Stoffer intrekking") == ["Stoffer", "intrekk"]
+    # a case or document number stays whole
+    assert words("Stoffer 2026Z26127 2026D18307") == [
+        "Stoffer",
+        "2026Z26127",
+        "2026D18307",
+    ]
     six = "Stoffer motion withdraw intervention South Africa genocide case Israel"
     assert words(six) == [
         "Stoffer",
