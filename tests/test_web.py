@@ -532,25 +532,6 @@ def test_cited_votes_takes_only_cited_ones_and_get_vote_over_search_votes():
     assert cited_votes(calls[:1], numbered, [{"n": 1, **record(9)}]) == []
 
 
-def test_a_vote_without_seat_counts_gets_no_chart():
-    record = {
-        "url": "https://zoek.officielebekendmakingen.nl/h-ek-1.html",
-        "identifier": "h-ek-1",
-    }
-    unknown = {
-        "vote_id": "h-ek-1:36917-H", "source": 1, "method": "by_party", "outcome": "adopted",
-        "totals": {"for": None, "against": None, "not_participating": None},
-        "parties": [{"party": "PVV", "seats": None, "position": "against"}],
-        "seats_note": "Seats unknown",
-    }  # fmt: skip
-    listed = {"vote_id": "h-ek-1:36917-H", "source": 1, "for": None, "against": None}
-    calls = [
-        {"tool": "search_votes", "result": json.dumps({"results": [listed]})},
-        {"tool": "get_vote", "result": json.dumps(unknown)},
-    ]
-    assert cited_votes(calls, {1: record}, [{"n": 1, **record}]) == []
-
-
 def test_chat_about_a_vote_shows_its_chart_and_keeps_it_in_the_history(client):
     page = client.post("/nl/chat", data={"q": "Hoe is er gestemd over de motie?"}).text
     assert '<figure class="chart"' in page and "Verworpen" in page

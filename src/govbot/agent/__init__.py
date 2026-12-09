@@ -208,8 +208,6 @@ def cited_votes(
         except ValueError:  # a failed call is a plain message
             continue
         for vote in result.get("results", [result]):
-            if (vote.get("totals") or vote).get("for") is None:
-                continue  # seats unknown (a Senate group split): no chart, see seats_note
             olds = [vote.get("source")]
             if call["tool"] == "get_vote":
                 olds += [s.get("n") for s in result.get("sources", [])]
