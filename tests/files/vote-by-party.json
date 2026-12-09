@@ -1,0 +1,133 @@
+{
+ "vote_id": "615100cc-3ca3-46fe-a102-fe420fe1ced5",
+ "date": "2026-12-08",
+ "outcome": "rejected",
+ "outcome_text": "Verworpen.",
+ "method": "by_party",
+ "case": {
+  "case_id": "bc87954c-6a43-4fe6-bcc6-8f5f3a78f0be",
+  "number": "2026Z26127",
+  "title": "Motie van het lid Goudzwaard over bij de Europese Commissie pleiten voor een herbeoordeling van natuurdoelen die door klimaatverandering niet langer haalbaar zijn ",
+  "type": "motion"
+ },
+ "debate": {
+  "debate_id": "5bf93ecf-9399-4c30-8620-1ffd603af32a",
+  "report_id": "3f392512-a399-42cb-800e-0e26d82a2018:2026A08674",
+  "title": "Water (vervolg wetgevingsoverleg 23 november; voortzetting eerste termijn regering + tweede termijn)",
+  "date": "2026-11-24"
+ },
+ "totals": {
+  "for": 54,
+  "against": 96,
+  "not_participating": 0
+ },
+ "parties": [
+  {
+   "party": "D66",
+   "seats": 26,
+   "position": "against"
+  },
+  {
+   "party": "ChristenUnie",
+   "seats": 3,
+   "position": "for"
+  },
+  {
+   "party": "CDA",
+   "seats": 18,
+   "position": "against"
+  },
+  {
+   "party": "JA21",
+   "seats": 9,
+   "position": "for"
+  },
+  {
+   "party": "DENK",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "FVD",
+   "seats": 7,
+   "position": "for"
+  },
+  {
+   "party": "PRO",
+   "seats": 20,
+   "position": "against"
+  },
+  {
+   "party": "SP",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "Volt",
+   "seats": 1,
+   "position": "against"
+  },
+  {
+   "party": "PVV",
+   "seats": 19,
+   "position": "for"
+  },
+  {
+   "party": "BBB",
+   "seats": 3,
+   "position": "for"
+  },
+  {
+   "party": "VVD",
+   "seats": 22,
+   "position": "against"
+  },
+  {
+   "party": "50PLUS",
+   "seats": 2,
+   "position": "for"
+  },
+  {
+   "party": "PvdD",
+   "seats": 3,
+   "position": "against"
+  },
+  {
+   "party": "Groep Markuszower",
+   "seats": 7,
+   "position": "for"
+  },
+  {
+   "party": "SGP",
+   "seats": 3,
+   "position": "for"
+  },
+  {
+   "party": "Lid Keijzer",
+   "seats": 1,
+   "position": "for"
+  }
+ ],
+ "members": [],
+ "source": 0,
+ "sources": [
+  {
+   "title": "Stemming 2026Z26127: Motie van het lid Goudzwaard over bij de Europese Commissie pleiten voor een herbeoordeling van natuurdoelen die door klimaatverandering niet langer haalbaar zijn ",
+   "publisher": "Tweede Kamer der Staten-Generaal",
+   "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z26127&did=2026D60592",
+   "identifier": "Besluit(615100cc-3ca3-46fe-a102-fe420fe1ced5)",
+   "date": "2026-12-08",
+   "retrieved_at": "2026-12-09T20:30:55Z",
+   "licence": "CC0 1.0"
+  },
+  {
+   "title": "Vaststelling van de begrotingsstaat van het Deltafonds voor het jaar 2027; Motie; Motie van het lid Goudzwaard over bij de Europese Commissie pleiten voor een herbeoordeling van natuurdoelen die door klimaatverandering niet langer haalbaar zijn",
+   "publisher": "Tweede Kamer der Staten-Generaal",
+   "url": "https://zoek.officielebekendmakingen.nl/kst-37020-J-11.html",
+   "identifier": "kst-37020-J-11",
+   "date": "2026-11-24",
+   "retrieved_at": "2026-12-09T20:30:55Z",
+   "licence": "CC0 1.0"
+  }
+ ]
+}

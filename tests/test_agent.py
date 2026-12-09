@@ -148,7 +148,7 @@ def test_answer_cites_numbered_sources():
 def test_answer_without_source_is_replaced():
     events, _ = run(fake({"content": "De Grondwet is uit 1815."}))
     assert text(events) == MESSAGES["no_source"]["nl"]
-    assert events[-2] == {"type": "sources", "sources": []}
+    assert events[-2] == {"type": "sources", "sources": [], "votes": []}
 
 
 def test_decline_gives_fixed_message():
