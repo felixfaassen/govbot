@@ -244,6 +244,7 @@ def test_numbering_tells_records_on_one_page_apart():
         ("A [1, 3]. B [2].", "A [1][2]. B [3].", 0),
         ("A [3][3].", "A [1][1].", 0),
         ("A 【2】. B 【3†L1-L4】.", "A [1]. B [2].", 0),
+        ("A ［2］. B ［3, 2］.", "A [1]. B [2][1].", 0),
         # a marker without a source takes its paragraph with it
         ("Het is zo [1].\n\nDat staat er ook [9].", "Het is zo [1].", 1),
         ("Het is zo [1] en ook zo [9].", "", 1),

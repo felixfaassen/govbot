@@ -274,6 +274,31 @@
   expect: { case.number: 36917-H, chamber: eerste-kamer }
 
 - server: parliament
+  tool: search_debates
+  args: { chamber: eerste-kamer, query: rechtsstaat, date_from: "2026-10-01" }
+  expect_in_results: { debate_id: h-ek-20262027-6-3, kind: plenary, report_id: h-ek-20262027-6-3 }
+
+- server: parliament
+  tool: get_report
+  args: { report_id: h-ek-20262027-6-3 }
+  expect: { title: Staat van de rechtsstaat, date: "2026-10-27", status: final, turns.1.speaker: Gala Veldhoen, turns.1.party: PRO }
+
+- server: parliament
+  tool: search_speeches
+  args: { report_id: h-ek-20262027-5-2, party: PVV }
+  expect_in_results: { speaker: Ton Van Kesteren, debate_id: h-ek-20262027-5-2, status: final }
+
+- server: parliament
+  tool: search_speeches
+  args: { chamber: eerste-kamer, query: schaalvergroting, party: PVV, date_from: "2026-10-01" }
+  expect_in_results: { report_id: h-ek-20262027-5-2, speaker: Ton Van Kesteren }
+
+- server: parliament
+  tool: get_vote
+  args: { vote_id: "h-ek-20262027-6-7:36917" }
+  expect: { debate.debate_id: h-ek-20262027-5-2, debate.date: "2026-10-26" }
+
+- server: parliament
   tool: list_parties
   args: { chamber: eerste-kamer, date: "2024-12-01" }
   expect: { parties.0.abbreviation: BBB, parties.0.seats: 16, parties.1.abbreviation: PRO, seats_note: null }

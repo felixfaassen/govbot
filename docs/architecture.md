@@ -916,6 +916,7 @@ Output:
       }
     },
     "seats_note": { "type": ["string", "null"], "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election" },
+    "debate_note": { "type": ["string", "null"], "description": "Why debate is null although the vote may have had one: the lookup failed just now" },
     "parties": {
       "type": "array",
       "items": {
@@ -1296,7 +1297,8 @@ Kiesraad's election results for seats. Search tools take the Senate path on `cha
 `36917-H`) when no `chamber` is given, as the Tweede Kamer never uses that form; an explicit
 `chamber: tweede-kamer` stays with the House. Every vote and decision result has `chamber`.
 `count_votes` counts House votes only and answers `invalid_input` for `chamber: eerste-kamer`.
-`get_vote` takes the Senate path on an id that starts with `h-ek-` in any case (the paper part
+`get_report`, and `search_speeches` with a `report_id`, take it on an id that starts with
+`h-ek-`. `get_vote` takes the Senate path on an id that starts with `h-ek-` in any case (the paper part
 too: `36917-h` or `36917 H`). `get_document` reads the SRU record of an id that starts with `kst-`:
 a Senate paper (creator `Eerste Kamer der Staten-Generaal`) is served from its XML, a House paper
 is the House `Document` with the same dossier, suffix and `Volgnummer` (`not_found` for a paper
@@ -1315,10 +1317,14 @@ older than the House open data, such as `kst-31015-1` of 2007).
 | `search_votes`, `get_vote` | Handelingen items with `w.subrubriek==Stemmingen`, newest first, `w.behandeldDossier` for `case_number` (`36917;H` for a motion; a bare dossier also matches its motions' values, as `w.behandeldDossier=36917` matches words, so `36917` gives the bill's vote and those on its motions), `dt.date` and the query as full-text terms; each item's XML parsed into votes: each "In stemming komt …" with the chair's result sentence ("Ik constateer dat de leden van de fracties van … voor … hebben gestemd en … ertegen, zodat … is aanvaard"), the groups noted absent as `not_participating`, "met algemene stemmen" as every group for, a roll call ("Vóór stemmen de leden: …") as `by_member` with the members by name and `party` empty. `seats` per group from `countries/nl/senate_seats.yaml`, the Kiesraad's result of the election whose members sat on the vote's date; every total and party's `seats` is null and `seats_note` says why when a group the vote names is not on that election's lists (a group split off since) or the vote falls on or after the term's `first_split`, when no election is loaded for the date (before June 2015), or when the result sentence names no groups for or against in a form the parser reads. `party` filters on the abbreviation, after parsing. `debate` is null. A call stops after 20 s, checked before each item, and once it has the results asked for | the Handelingen item, `zoek.officielebekendmakingen.nl/h-ek-….html`, and the Kiesraad dataset on `data.overheid.nl` for the seats | `h-ek-…` id, `EK<year>` |
 | `search_decisions` | as `search_votes`, plus items with `w.subrubriek==Hamerstukken`: each bill listed before "… zonder beraadslaging en zonder stemming aanvaard" is `adopted` with `vote_id` null | the Handelingen item | `h-ek-…` id |
 | `list_parties` | the groups of the election whose members sat on `date`, with their seats, or with `seats` null and `seats_note` from the term's `first_split` on (the election's seats per list are then only in the Kiesraad source title); `seated_from` the day those members took their seats, `seated_until` the next such day | the Kiesraad dataset on `data.overheid.nl` | `EK<year>`, `EK<year>-lijsten` for the title with the seats per list |
-| `search_debates`, `search_speeches`, `get_report` | not yet served: an empty result citing `zoek.officielebekendmakingen.nl`; `get_report` gives `not_found` for an `h-ek-…` id | | |
+| `search_debates` | Handelingen items with `w.subrubriek=="Plenair debat"`, newest first, each query word as `dt.title=<word>` (the subject), `dt.date`; `kind` `plenary`, `committee` null, `debate_id` and `report_id` the item; `kind: committee` gives an empty result, as the Senate's committees keep no verbatim report; `total` from the SRU | the Handelingen item, `zoek.officielebekendmakingen.nl/h-ek-….html` | `h-ek-…` id |
+| `get_report` | the item's XML, turns read as for `h-tk-…` items; `status` `final` | the Handelingen item | `h-ek-…` id |
+| `search_speeches` | Handelingen items of any rubric (a vote's explanations included) in `dt.date` (default the last 365 days), the query, party and speaker words as full-text terms, newest first; turns matched as for the House; `debate_id` the item when it is a plenary debate; with an `h-ek-…` `report_id`, that item's turns; `kind: committee` gives an empty result. A call stops after 20 s; `searched.date_from` is then the oldest day searched in full | the Handelingen item | `h-ek-…` id |
+| `get_vote` `debate` | the last item with `w.subrubriek=="Plenair debat"` on the vote's dossier (a motion's without its letter, `w.behandeldDossier="36917"`) on or before the vote; null when the bill had no plenary debate; when the lookup fails, `debate` is null and `debate_note` says so, and the vote is still returned. `search_votes` leaves `debate` null | | |
 
-The Handelingen reach the SRU 36 to 42 days after a meeting, so a Senate vote of the last six
-weeks is not found yet. Withdrawn and held motions, and votes that are not on a paper, are left
+The Handelingen reach the SRU 36 to 42 days after a meeting, so a Senate vote, debate or speech
+of the last six weeks is not found yet; the uncorrected report that eerstekamer.nl publishes on
+the day itself is not read. Withdrawn and held motions, and votes that are not on a paper, are left
 out.
 
 ### Contract tests
