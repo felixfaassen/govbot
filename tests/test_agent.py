@@ -11,6 +11,7 @@ import httpx
 import pytest
 from mcp.client import Client
 
+import govbot.agent
 from govbot.agent import LAST_TURN, MAX_TOOL_CALLS, MESSAGES, answer, llm
 from govbot.agent.citations import Numbering, check
 from govbot.core.errors import NotFound
@@ -827,7 +828,7 @@ def test_a_vote_cited_through_its_motion_paper_keeps_its_groups():
     assert shown["source"] == 1 and len(shown["parties"]) == len(vote["parties"])
 
 
-def search_only(vote: dict, totals: dict) -> dict:
+def search_only(vote: dict, totals: dict, delay: float = 0) -> dict:
     """The sources event of an answer that cites a vote the model found with search_votes
     only; the agent fetches the vote with get_vote itself."""
     found = {
@@ -845,6 +846,7 @@ def search_only(vote: dict, totals: dict) -> dict:
 
     async def get_vote(args):
         asked.append(args["vote_id"])
+        await asyncio.sleep(delay)
         return vote
 
     parliament = ToolServer(
@@ -875,3 +877,12 @@ def test_a_senate_vote_found_by_search_only_gets_groups_without_seats():
     [shown] = search_only(vote, {"for": None, "against": None})["votes"]
     assert not shown["seats"] and shown["for"] is None
     assert {"party": "PRO", "position": "for"} in shown["parties"]
+
+
+def test_a_slow_get_vote_leaves_the_vote_its_totals(monkeypatch, capsys):
+    monkeypatch.setattr(govbot.agent, "VOTE_FETCH_SECONDS", 0.1)
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    sources = search_only(vote, {"for": 54, "against": 96}, delay=1)
+    [shown] = sources["votes"]
+    assert (shown["for"], shown["against"], shown["parties"]) == (54, 96, [])
+    assert "agent_vote_fetch_timeout" in capsys.readouterr().out

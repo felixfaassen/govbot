@@ -27,6 +27,7 @@ MAX_TOOL_CALLS = 8
 # shortcut: a long result (a whole law's table of contents) is cut, not paged; page it if answers need more
 MAX_RESULT_CHARS = 20_000
 MAX_CHARTS = 3  # vote charts under one answer
+VOTE_FETCH_SECONDS = 8  # for all of the agent's own get_vote calls together
 VOTE_POSITIONS = ("for", "against", "not_participating")
 DECLINE = "DECLINE"
 LAST_TURN = (
@@ -253,14 +254,22 @@ async def votes_with_groups(
     client: Client | None, calls: list[dict], numbering: Numbering, cited: list[dict]
 ) -> list[dict]:
     """The cited votes to chart, each found only by search_votes (totals, no groups) fetched
-    again with get_vote, outside the model's view; a failed call leaves its vote as it was."""
+    again with get_vote, outside the model's view; a failed call, or all of them taking longer
+    than VOTE_FETCH_SECONDS, leaves the votes as they were."""
     votes = _cited_votes(calls, numbering.sources, cited)
     missing = [vote_id for vote_id, v in votes.items() if not v["parties"]]
     if not missing or client is None:
         return list(votes.values())
-    fetched = await asyncio.gather(
-        *(_call(client, "get_vote", {"vote_id": i}, numbering) for i in missing)
-    )
+    try:
+        fetched = await asyncio.wait_for(
+            asyncio.gather(
+                *(_call(client, "get_vote", {"vote_id": i}, numbering) for i in missing)
+            ),
+            VOTE_FETCH_SECONDS,
+        )
+    except TimeoutError:
+        log("warning", "agent_vote_fetch_timeout", votes=len(missing))
+        return list(votes.values())
     extra = [{"tool": "get_vote", "result": whole} for _, whole in fetched]
     return cited_votes(calls + extra, numbering.sources, cited)
 
