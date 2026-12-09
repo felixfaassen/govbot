@@ -47,7 +47,7 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 
 ## What Govbot does with it
 
-Eight review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
+Nine review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
 cards, pill buttons, amber accents). Round 2 went to a museum and modern-art style after Decidim
 (gallery white, ultramarine, an abstract artwork, wall labels). Round 3, this version, mixes the
 two: friendly to use, with taste.
@@ -106,16 +106,11 @@ Round 7, after round 6 asked for a sponsors page in the style of omarchy.org:
 
 - A sponsors page in three parts: incubated by Rebrave, powered by open data (the three Dutch
   sources), and supported by, with an open slot and a "become a sponsor" button.
-- Round 8 replaced the vertical Rebrave lockup with a full-width Rebrave band at the bottom of
-  every page: "Incubated by", the Rebrave wordmark large in Rebrave Teal `#76abae`, and the
-  payoff "Wij maken moed / Steeds opnieuw" in Cloud White `#f5f5f5` (Urbanist, self-hosted under
-  the SIL OFL in `fonts/`), on Rebrave Dark Blue `#303841`. On the sponsors page the band is the
-  "Incubated by" section itself. No Govbot blue touches the band.
-- [img/rebrave-wordmark-teal.svg](img/rebrave-wordmark-teal.svg) is the official Rebrave
-  wordmark SVG with only its fill set to Rebrave Teal, as the user agreed; paths and viewBox are
-  unchanged.
-- Contrast on the band: teal wordmark 4.64:1, Cloud White text 10.9:1, secondary text
-  `#c9ccd1` 7.38:1.
+- Round 9 (after round 8's large teal band read as too much) closes every page with a compact
+  Rebrave line on the grey band `#eeebe3`: "Incubated by" in black ink and the official Rebrave
+  wordmark SVG, unchanged, in Rebrave Dark Blue `#303841`. It links to the sponsors page; on the
+  sponsors page the same band is the "Incubated by" section. No payoff, no lockup, no teal.
+- Contrast on the grey band: ink text 15.8:1, wordmark 9.97:1, secondary text 6.49:1.
 
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |
