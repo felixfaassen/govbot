@@ -8,7 +8,7 @@ Plain HTML and CSS; open any file in a browser.
 | Home | [nl/home.html](nl/home.html) | [en/home.html](en/home.html) |
 | Chat, with source footnotes and the votes-per-party chart | [nl/chat.html](nl/chat.html) | [en/chat.html](en/chat.html) |
 | Facts | [nl/facts.html](nl/facts.html) | [en/facts.html](en/facts.html) |
-| Sponsors (incubated by, powered by, supported by) | [nl/sponsors.html](nl/sponsors.html) | [en/sponsors.html](en/sponsors.html) |
+| Sponsors (sponsored by, powered by, supported by) | [nl/sponsors.html](nl/sponsors.html) | [en/sponsors.html](en/sponsors.html) |
 
 Screenshots at 1440 px (desktop) and 390 px (mobile) are in [screenshots/](screenshots/).
 Design tokens are in [tokens.css](tokens.css); components in [style.css](style.css).
@@ -104,12 +104,12 @@ Measured contrast of the chart (WCAG 1.4.11 asks 3:1 for graphics, 1.4.3 asks 4.
 
 Round 7, after round 6 asked for a sponsors page in the style of omarchy.org:
 
-- A sponsors page in three parts: incubated by Rebrave, powered by open data (the three Dutch
+- A sponsors page in three parts: sponsored and hosted by Rebrave, powered by open data (the three Dutch
   sources), and supported by, with an open slot and a "become a sponsor" button.
 - Round 9 (after round 8's large teal band read as too much) closes every page with a compact
-  Rebrave line on the grey band `#eeebe3`: "Incubated by" in black ink and the official Rebrave
+  Rebrave line on the grey band `#eeebe3`: "Sponsored and hosted by" in black ink and the official Rebrave
   wordmark SVG, unchanged, in Rebrave Dark Blue `#303841`. It links to the sponsors page; on the
-  sponsors page the same band is the "Incubated by" section. No payoff, no lockup, no teal.
+  sponsors page the same band is the sponsor section. No payoff, no lockup, no teal. Round 10 renamed "incubated by" to "sponsored by": Rebrave sponsors and hosts Govbot.
 - Contrast on the grey band: ink text 15.8:1, wordmark 9.97:1, secondary text 6.49:1.
 
 | Token | Value | Role | Related to |
