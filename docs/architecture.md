@@ -1307,9 +1307,13 @@ sequenceDiagram
 4. A failed call (see Errors) goes to the model as the instruction text only.
    A protocol error, a timeout and a success result without `sources` go to the model as a
    generic failure instruction in the same form. A result longer than 20,000 characters is cut.
-5. After the final answer, the agent removes markers that point to no source and renumbers the
-   rest in order of first citation. An answer with no marker left is replaced by a fixed message
-   that no source was found. For voting advice, an opinion or an off-topic question the model
+5. After the final answer, the agent checks it per paragraph; a list item and a table row each
+   count as one. A paragraph that states something (four words or more, not a heading, lead-in
+   or question) needs a marker; one without a marker, or with a marker that points to no
+   source, is left out whole, so no claim reaches the visitor without its source. A lead-in,
+   heading or table header with nothing left under it goes too. The remaining markers are
+   renumbered in order of first citation. An answer with no marker left is replaced by a fixed
+   message that no source was found. For voting advice, an opinion or an off-topic question the model
    answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
    the only answer without a source.
 6. The website receives the answer as a stream of text pieces, then the sources in order of
@@ -1332,7 +1336,10 @@ that task and the sessions close.
 The fixed question set in `tests/questions/nl.yaml` is the gate for a change to the prompt, the
 model or the search ranking: `govbot-eval` runs it against the configured model and scores each
 question on the right answer (the expected article or vote is cited, or the fixed message), every
-sentence cited, and nothing invented, with tokens and cost per question.
+paragraph that states something cited, and nothing invented (a question with nothing to find
+gets no made-up answer), with the paragraphs the check left out, tokens and cost per question.
+`--rescore` scores a stored run again without calling the model, from its raw answers and tool
+results.
 
 The agent keeps no state between questions beyond the conversation the website sends with each
 request.

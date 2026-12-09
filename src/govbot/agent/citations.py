@@ -49,35 +49,129 @@ class Numbering:
         return numbered
 
 
-def check(text: str, sources: dict[int, dict]) -> tuple[str, list[dict], int]:
-    """Drop markers that point to no source and renumber the rest by first citation.
+def check(
+    text: str, sources: dict[int, dict]
+) -> tuple[str, list[dict], int, list[str]]:
+    """Keep the paragraphs a visitor may see, and renumber their markers by first citation.
 
-    Returns the text, the cited sources with their new `n`, and how many markers were dropped.
+    A paragraph, list item or table row that states something needs a marker; one without a
+    marker, or with a marker that points to no source, is left out, so no claim reaches the
+    visitor without its source. A lead-in, heading or table header with nothing left under it
+    goes too. Returns the text, the cited sources with their new `n`, how many markers pointed
+    to no source, and the paragraphs left out.
     """
+    found = _paragraphs(text)
+    header = [_header(found, i) for i in range(len(found))]
+    keep, removed, dropped = [], [], 0
+    for i, (_, p) in enumerate(found):
+        numbers = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
+        unknown = sum(n not in sources for n in numbers)
+        dropped += unknown
+        ok = not unknown and bool(numbers or header[i] or not states_something(p))
+        keep.append(ok)
+        if not ok:
+            removed.append(p.strip())
+    content, after = (
+        False,
+        None,
+    )  # walking back: is there kept content below, and what follows
+    for i in reversed(range(len(found))):
+        if not keep[i]:
+            continue
+        p = found[i][1].strip()
+        if SEPARATOR.fullmatch(p):
+            keep[i] = after is not None and after.startswith("|")
+        elif header[i]:
+            keep[i] = after is not None and bool(SEPARATOR.fullmatch(after))
+        elif _lead(p) and not MARKER.search(p):
+            keep[i], content = content, False
+        else:
+            content = True
+        if keep[i]:
+            after = p
+
     order: dict[int, int] = {}
-    dropped = 0
 
     def replace(match: re.Match) -> str:
-        nonlocal dropped
         kept = []
         for part in match.group(1).split(","):
-            n = int(part)
-            if n not in sources:
-                dropped += 1
-                continue
-            new = order.setdefault(n, len(order) + 1)
+            new = order.setdefault(int(part), len(order) + 1)
             if new not in kept:
                 kept.append(new)
         return "".join(f"[{k}]" for k in kept)
 
-    checked = MARKER.sub(replace, text)
-    if dropped:  # a dropped marker leaves "word ." behind
-        checked = re.sub(r"[ \t]+([.,;:])", r"\1", checked)
-    checked = checked.strip()
+    shown = [(block, p) for (block, p), ok in zip(found, keep) if ok]
+    joined = "".join(
+        ("" if j == 0 else "\n" if block == shown[j - 1][0] else "\n\n") + p
+        for j, (block, p) in enumerate(shown)
+    )
+    checked = MARKER.sub(replace, joined).strip()
     cited = [{"n": new, **sources[old]} for old, new in order.items()]
-    return checked, cited, dropped
+    return checked, cited, dropped, removed
 
 
 def strip_markers(text: str) -> str:
     """Earlier answers in the conversation lose their markers: those numbers are gone."""
     return MARKER.sub("", text)
+
+
+# A list item or a table row is a paragraph of its own.
+ITEM = re.compile(r"\s*([-*+]|\d+[.)])\s+")
+CITED = re.compile(r"\[\d+\]")
+SEPARATOR = re.compile(r"\|[\s|:-]*")
+BOLD = re.compile(r"\*\*[^*]+\*\*:?")
+
+
+def _paragraphs(text: str) -> list[tuple[int, str]]:
+    """The paragraphs of an answer with the number of the block (between blank lines) each is
+    in: a list item and a table row each stand apart."""
+    found = []
+    for block, part in enumerate(re.split(r"\n[ \t]*\n", text)):
+        current: list[str] = []
+        for line in part.split("\n"):
+            row = line.lstrip().startswith("|")
+            if current and (row or ITEM.match(line)):
+                found.append((block, "\n".join(current)))
+                current = []
+            current.append(line)
+            if row:
+                found.append((block, line))
+                current = []
+        if current:
+            found.append((block, "\n".join(current)))
+    return [(b, p) for b, p in found if p.strip()]
+
+
+def paragraphs(text: str) -> list[str]:
+    return [p for _, p in _paragraphs(text)]
+
+
+def _header(found: list[tuple[int, str]], i: int) -> bool:
+    """A table row directly above the separator row."""
+    return i + 1 < len(found) and bool(SEPARATOR.fullmatch(found[i + 1][1].strip()))
+
+
+def _lead(plain: str) -> bool:
+    """A heading or lead-in, which introduces what follows."""
+    return plain.startswith("#") or bool(BOLD.fullmatch(plain)) or plain.endswith(":")
+
+
+def states_something(paragraph: str) -> bool:
+    """A paragraph that needs a marker: four words or more, and no heading, lead-in or question."""
+    plain = paragraph.strip()
+    return (
+        len(re.findall(r"\w+", plain)) >= 4
+        and not _lead(plain)
+        and not SEPARATOR.fullmatch(plain)
+        and not plain.endswith("?")
+    )
+
+
+def unsourced(text: str) -> list[str]:
+    """Paragraphs that state something without a marker; a table's header row states nothing."""
+    found = _paragraphs(text)
+    return [
+        p
+        for i, (_, p) in enumerate(found)
+        if states_something(p) and not CITED.search(p) and not _header(found, i)
+    ]

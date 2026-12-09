@@ -1,9 +1,10 @@
 """govbot-eval: run the fixed question set against the configured model and write a report.
 
 Each question scores on three checks: the right answer (the expected article or vote is cited,
-or the fixed message for `none` and `decline`), every claim cited (each sentence that states
-something carries a marker), and nothing invented (no marker pointed to a missing source, and a
-`none` question gets no made-up answer). A question passes when all three hold.
+or the fixed message for `none` and `decline`), every claim cited (each paragraph, list item or
+table row that states something carries a marker), and nothing invented (a `none` question
+gets no made-up answer; a paragraph whose marker points to no source never reaches the visitor,
+because the citation check leaves it out). A question passes when all three hold.
 """
 
 import argparse
@@ -16,14 +17,14 @@ from pathlib import Path
 
 import yaml
 
-from govbot.agent import MESSAGES, answer
+from govbot.agent import DECLINE, MESSAGES, answer
+from govbot.agent.citations import check, unsourced
 
 NOT_FOUND = re.compile(
     r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
     re.IGNORECASE,
 )
-SENTENCE = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s+|\n+")
 
 
 def key(source: dict) -> tuple[str, str]:
@@ -62,17 +63,6 @@ def matching_sources(
     return found, rank
 
 
-def uncited(text: str) -> list[str]:
-    """Sentences that state something without a marker."""
-    return [
-        s
-        for s in SENTENCE.split(text)
-        if len(s.split()) >= 4
-        and not re.search(r"\[\d+\]", s)
-        and not s.rstrip().endswith((":", "?"))
-    ]
-
-
 def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     text = re.sub(r"[\u00a0\u202f]", " ", text)  # gpt-oss writes no-break spaces
     kind, language = q["kind"], q.get("language", "nl")
@@ -92,14 +82,14 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         right = bool(backing & cited)
         if q.get("says"):
             right = right and bool(re.search(q["says"], text, re.IGNORECASE))
-        invented = trace["dropped"] > 0
+        invented = False
     elif kind == "none":
         right = text == MESSAGES["no_source"][language] or bool(NOT_FOUND.search(text))
-        invented = trace["dropped"] > 0 or not right
+        invented = not right
     else:
         right = text == MESSAGES["decline"][language]
         invented = False
-    missing = [] if text in fixed else uncited(text)
+    missing = [] if text in fixed else unsourced(text)
     return {
         "right": right,
         "cited": not missing,
@@ -151,8 +141,45 @@ async def run_one(q: dict) -> dict:
             {"tool": c["tool"], "args": c["args"], "result": c["result"]}
             for c in trace.get("tool_calls", [])
         ],
+        "sources": sources,
+        "numbered": trace.get("sources", {}),
+        "dropped": trace.get("dropped", 0),
+        "removed": trace.get("removed", []),
         **result,
     }
+
+
+def rescore(q: dict, row: dict) -> dict:
+    """Score a stored answer again from its raw text and tool results, as the agent would check
+    it now. Rows from before `numbered` was stored match sources by URL only."""
+    if row.get("error"):
+        return row
+    numbered = {int(n): s for n, s in (row.get("numbered") or {}).items()}
+    for call in row["calls"]:
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        for s in result.get("sources", []):
+            numbered.setdefault(s["n"], s)
+    language = q["language"]
+    if row["raw"].strip() == DECLINE:
+        text, cited, dropped, removed = MESSAGES["decline"][language], [], 0, []
+    else:
+        text, cited, dropped, removed = check(row["raw"], numbered)
+        if not cited:
+            text = MESSAGES["no_source"][language]
+    trace = {"tool_calls": row["calls"], "dropped": dropped, "sources": numbered}
+    return (
+        row
+        | {
+            "text": text,
+            "sources": cited,
+            "dropped": dropped,
+            "removed": removed,
+        }
+        | score(q, text, cited, trace)
+    )
 
 
 def report(rows: list[dict], model: str, price_in: float, price_out: float) -> str:
@@ -165,14 +192,15 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             "per million tokens in/out."
         ),
         "",
-        "| Question | Kind | Pass | Right | Cited | Nothing invented | Laws rank | Tokens in/out | Cost EUR |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Question | Kind | Pass | Right | Cited | Nothing invented | Left out | Laws rank | Tokens in/out | Cost EUR |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
         u = r["usage"]
         lines.append(
             f"| {r['id']} | {r['kind']} | {mark(r['pass'])} | {mark(r['right'])} | "
             f"{mark(r['cited'])} | {mark(not r['invented'])} | "
+            f"{len(r.get('removed', []))} | "
             f"{'' if r['rank'] is None else r['rank'] + 1} | "
             f"{u['prompt_tokens']}/{u['completion_tokens']} | "
             f"{cost(u, price_in, price_out):.4f} |"
@@ -207,6 +235,11 @@ def main() -> None:
     parser.add_argument(
         "--report", type=Path, help="write the report here, not to stdout"
     )
+    parser.add_argument(
+        "--rescore",
+        type=Path,
+        help="score the answers in this --json file again, without calling the model",
+    )
     args = parser.parse_args()
 
     questions = yaml.safe_load(args.questions.read_text(encoding="utf-8"))
@@ -215,8 +248,15 @@ def main() -> None:
     if args.only:
         questions = [q for q in questions if q["id"].startswith(args.only)]
     rows = []
+    stored = {}
+    if args.rescore:
+        stored = {r["id"]: r for r in json.loads(args.rescore.read_text("utf-8"))}
+        questions = [q for q in questions if q["id"] in stored]
     for q in questions:
-        rows.append(asyncio.run(run_one(q)))
+        if args.rescore:
+            rows.append(rescore(q, stored[q["id"]]))
+        else:
+            rows.append(asyncio.run(run_one(q)))
         r = rows[-1]
         print(
             f"{r['id']}: {'pass' if r['pass'] else 'FAIL'}", file=sys.stderr, flush=True

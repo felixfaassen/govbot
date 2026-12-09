@@ -297,7 +297,9 @@ async def answer(
     if text.strip() == DECLINE:
         checked, cited = MESSAGES["decline"][language], []
     else:
-        checked, cited, trace["dropped"] = check(text, numbering.sources)
+        checked, cited, trace["dropped"], trace["removed"] = check(
+            text, numbering.sources
+        )
         if not cited:
             checked = MESSAGES["no_source"][language]
     for piece in re.findall(r"\S+\s*", checked):

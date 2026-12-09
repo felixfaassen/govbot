@@ -66,15 +66,19 @@ def test_vote_matches_case_insensitive_id():
     assert score(q, "Verworpen [1].", [V], trace(vote) | {"sources": {1: V}})["pass"]
 
 
-def test_uncited_sentence_fails_cited():
-    text = "Artikel 10 regelt dit [1]. Dat geldt voor iedereen in Nederland."
-    s = score(LAW, text, [B], trace(SEARCH))
+def test_each_paragraph_needs_a_marker():
+    one = "Artikel 10 regelt dit [1]. Dat geldt voor iedereen in Nederland."
+    assert score(LAW, one, [B], trace(SEARCH))["pass"]
+    two = one + "\n\nDe regel geldt ook voor bedrijven en verenigingen."
+    s = score(LAW, two, [B], trace(SEARCH))
     assert s["right"] and not s["cited"] and not s["pass"]
+    assert s["uncited"] == ["De regel geldt ook voor bedrijven en verenigingen."]
 
 
-def test_dropped_marker_counts_as_invented():
-    s = score(LAW, "Artikel 10 [1].", [B], trace(SEARCH, dropped=1))
-    assert s["invented"] and not s["pass"]
+def test_a_marker_without_source_is_left_out_so_nothing_invented_is_shown():
+    # the check already left out the paragraph that cited a missing source
+    s = score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH, dropped=1))
+    assert not s["invented"] and s["pass"]
 
 
 def test_none_and_decline():

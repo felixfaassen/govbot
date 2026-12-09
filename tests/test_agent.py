@@ -117,17 +117,18 @@ def test_answer_cites_numbered_sources():
     model = fake(
         tool_call("search_laws", {"query": "persoonlijke levenssfeer", "type": None}),
         {
-            "content": "Artikel 11 gaat over het lichaam [2]. Artikel 10 over privacy [1][7]."
+            "content": "Artikel 11 gaat over het lichaam [2].\n\n"
+            "Artikel 10 over privacy [1].\n\nArtikel 12 gaat over de woning [7]."
         },
     )
     events, trace = run(model)
     kinds = [e["type"] for e in events]
     assert kinds[0] == "status" and events[0]["text"] == "Wetten doorzoeken"
     assert kinds[-2:] == ["sources", "done"]
-    # renumbered by first citation; [7] points to no source and is gone
+    # renumbered by first citation; the paragraph citing [7], no source, is left out
     assert (
         text(events)
-        == "Artikel 11 gaat over het lichaam [1]. Artikel 10 over privacy [2]."
+        == "Artikel 11 gaat over het lichaam [1].\n\nArtikel 10 over privacy [2]."
     )
     sources = events[-2]["sources"]
     assert [(s["n"], s["url"]) for s in sources] == [
@@ -136,6 +137,7 @@ def test_answer_cites_numbered_sources():
     ]
     assert set(sources[0]) == {"n", *source(1)}
     assert trace["dropped"] == 1 and trace["usage"]["prompt_tokens"] == 20
+    assert trace["removed"] == ["Artikel 12 gaat over de woning [7]."]
     # the model saw the result with numbered sources and source refs
     result = json.loads(model.seen[1]["messages"][-1]["content"])
     assert [r["source"] for r in result["results"]] == [1, 2]
@@ -237,14 +239,52 @@ def test_numbering_tells_records_on_one_page_apart():
     ("raw", "expected", "dropped"),
     [
         ("A [1, 3]. B [2].", "A [1][2]. B [3].", 0),
-        ("A [9].", "A.", 1),
         ("A [3][3].", "A [1][1].", 0),
         ("A 【2】. B 【3†L1-L4】.", "A [1]. B [2].", 0),
+        # a marker without a source takes its paragraph with it
+        ("Het is zo [1].\n\nDat staat er ook [9].", "Het is zo [1].", 1),
+        ("Het is zo [1] en ook zo [9].", "", 1),
+        # a paragraph that states something without a marker is left out
+        (
+            "Het is zo [2]. Dat geldt voor iedereen.\n\nKortom, zo regelt de wet het.",
+            "Het is zo [1]. Dat geldt voor iedereen.",
+            0,
+        ),
+        # a list item stands apart; a lead-in with nothing under it goes
+        (
+            (
+                "Dit zijn ze:\n* Motie 83 over de huur [2]\n* Motie 82 over iets anders hier\n\n"
+                "Andere moties:\n* Motie 81 over nog iets anders"
+            ),
+            "Dit zijn ze:\n* Motie 83 over de huur [1]",
+            0,
+        ),
+        # a table keeps its header while a row is left; short lines and questions stay
+        (
+            (
+                "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
+                "| 83 | aangenomen [2] |\n| 82 | verworpen met een grote meerderheid |\n\n"
+                "Wil je meer weten over deze moties?"
+            ),
+            (
+                "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
+                "| 83 | aangenomen [2] |\n\nWil je meer weten over deze moties?"
+            ),
+            0,
+        ),
+        (
+            (
+                "Ja [1].\n\n| Motie | Uitslag van de stemming |\n| --- | --- |\n"
+                "| 82 | verworpen met een grote meerderheid |"
+            ),
+            "Ja [1].",
+            0,
+        ),
     ],
 )
 def test_check(raw, expected, dropped):
     sources = {1: source(1), 2: source(2), 3: source(3)}
-    checked, _, n = check(raw, sources)
+    checked, _, n, _ = check(raw, sources)
     assert (checked, n) == (expected, dropped)
 
 
