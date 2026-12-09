@@ -61,6 +61,14 @@
           ],
           "minimum": 0
         },
+        "abstain": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Only where the chamber records abstentions"
+        },
         "not_participating": {
           "type": [
             "integer",
@@ -245,6 +253,7 @@
       "enum": [
         "for",
         "against",
+        "abstain",
         "not_participating"
       ]
     },

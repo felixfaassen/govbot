@@ -824,3 +824,87 @@ def test_a_vote_cited_through_its_motion_paper_keeps_its_groups():
     assert [s["identifier"] for s in sources["sources"]] == [paper["identifier"]]
     [shown] = sources["votes"]
     assert shown["source"] == 1 and len(shown["parties"]) == len(vote["parties"])
+
+
+def test_tools_of_an_added_pack_stay_apart(tmp_path, monkeypatch):
+    """Two packs with the same tool names: the added one's reach the model prefixed, each call
+    goes to its own server under the plain name, and its text comes in the page language."""
+    seen = {}
+
+    def server(tag: str, first: int) -> ToolServer:
+        async def search(args):
+            seen.setdefault(tag, []).append(("search_laws", args))
+            return await search_laws(args) | {
+                "sources": [source(first), source(first + 1)]
+            }
+
+        async def law(args):
+            seen.setdefault(tag, []).append(("get_law", args))
+            raise NotFound(f"There is no law {args['law_id']}.")
+
+        return ToolServer(
+            "laws", {"search_laws": ("Search", search), "get_law": ("Law", law)}
+        )
+
+    (tmp_path / "agent.md").write_text("Base prompt.")
+    (tmp_path / "agent-nl.md").write_text("Added pack prompt.")
+    monkeypatch.setenv("GOVBOT_PROMPTS", str(tmp_path))
+    model = fake(
+        tool_call("nl_search_laws", {"query": "privacy"}, 0),
+        tool_call("nl_get_law", {"law_id": "X"}, 1),
+        tool_call("search_laws", {"query": "privacy"}, 2),
+        {"content": "De Grondwet regelt de persoonlijke levenssfeer [1]."},
+    )
+    _, trace = run(
+        model,
+        language="en",
+        servers={"laws": server("own", 1).server, "nl-laws": server("added", 5).server},
+    )
+    tools = {t["function"]["name"]: t["function"] for t in model.seen[0]["tools"]}
+    assert set(tools) == {"search_laws", "get_law", "nl_search_laws", "nl_get_law"}
+    assert tools["nl_search_laws"]["description"] == "Nederland: Search"
+    assert tools["search_laws"]["description"] == "Search"
+    assert [m["content"] for m in model.seen[0]["messages"][:1]] == [
+        "Base prompt.\n\nAdded pack prompt."
+    ]
+    assert seen["added"] == [
+        ("search_laws", {"query": "privacy"}),
+        ("get_law", {"law_id": "X", "language": "en"}),
+    ]
+    assert seen["own"] == [("search_laws", {"query": "privacy"})]
+    assert [c["tool"] for c in trace["tool_calls"]] == [
+        "nl_search_laws",
+        "nl_get_law",
+        "search_laws",
+    ]
+    # the two servers' sources keep their own numbers
+    assert {s["identifier"] for s in trace["sources"].values()} == {
+        "id-1",
+        "id-2",
+        "id-5",
+        "id-6",
+    }
+
+
+def test_default_servers_add_the_unions_of_the_country(tmp_path, monkeypatch):
+    from govbot.agent import default_servers
+    from govbot.core import config
+
+    nl = (Path(config.countries_dir()) / "nl" / "country.yaml").read_text()
+    for code, extra in (("nl", "member_of: [eu]\n"), ("eu", "")):
+        (tmp_path / code).mkdir()
+        text = nl.replace("code: nl", f"code: {code}", 1) + extra
+        (tmp_path / code / "country.yaml").write_text(text)
+    monkeypatch.setenv("GOVBOT_COUNTRIES", str(tmp_path))
+    monkeypatch.setenv("GOVBOT_EU_PARLIAMENT_URL", "http://ep/mcp")
+    assert default_servers() == {
+        "laws": "http://localhost:8001/mcp",
+        "parliament": "http://localhost:8002/mcp",
+        "eu-laws": "http://localhost:8003/mcp",
+        "eu-parliament": "http://ep/mcp",
+    }
+    assert set(default_servers(unions=False)) == {"laws", "parliament"}
+
+    (tmp_path / "eu" / "country.yaml").unlink()
+    with pytest.raises(config.ConfigError, match="member_of 'eu'"):
+        config.load("nl")

@@ -30,12 +30,14 @@ _SHAPE: dict[str, Any] = {
     "name": None,
     "languages": None,
     "timezone": None,
+    "member_of": None,
     "laws": {
         "adapter": None,
         "publisher": None,
         "licence": None,
         "index": {"path": None, "refresh_at": None},
         "cache_ttl": None,
+        "extra_tools": None,
     },
     "parliament": {
         "adapter": None,
@@ -48,7 +50,14 @@ _SHAPE: dict[str, Any] = {
     },
     "links": {"pattern_only": None},
 }
-_OPTIONAL = {"links", "links.pattern_only", "parliament.files", "parliament.index"}
+_OPTIONAL = {
+    "member_of",
+    "links",
+    "links.pattern_only",
+    "laws.extra_tools",
+    "parliament.files",
+    "parliament.index",
+}
 
 
 class ConfigError(Exception):
@@ -95,6 +104,13 @@ class CountryConfig:
         module, _, name = self.data[server]["adapter"].partition(":")
         return getattr(importlib.import_module(module), name)
 
+    def extra_tools(self, server: str) -> list[str]:
+        return self.data[server].get("extra_tools") or []
+
+    @property
+    def member_of(self) -> list[str]:
+        return self.data.get("member_of") or []
+
     @property
     def pattern_only(self) -> dict[str, str]:
         return (self.data.get("links") or {}).get("pattern_only") or {}
@@ -112,4 +128,9 @@ def load(code: str) -> CountryConfig:
             f"{path} has code {data['code']!r}, expected {code!r}; see {SECTION}"
         )
     ZoneInfo(data["timezone"])  # raises on an unknown zone
+    for union in data.get("member_of") or []:
+        if union == code or not (root / union / "country.yaml").is_file():
+            raise ConfigError(
+                f"{path} has member_of {union!r}, which names no other pack; see {SECTION}"
+            )
     return CountryConfig(code=code, data=data, root=root)

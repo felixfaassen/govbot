@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "country"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "act"
+      ]
+    },
+    {
+      "required": [
+        "law_id"
+      ]
+    }
+  ],
+  "properties": {
+    "country": {
+      "type": "string",
+      "pattern": "^[a-z]{2}$",
+      "description": "Member state pack code, such as nl"
+    },
+    "act": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id of the EU act as get_law gives it, such as 32019L1937"
+    },
+    "law_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Law id as the member state's laws server gives it, such as BWBR0037852"
+    },
+    "limit": {
+      "$ref": "#/$defs/limit"
+    },
+    "offset": {
+      "$ref": "#/$defs/offset"
+    }
+  },
+  "$defs": {
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    }
+  }
+}
