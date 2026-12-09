@@ -3,7 +3,24 @@
 #   docker compose run --rm laws-index     build the laws index into the volume (about 15 minutes)
 #   docker compose up laws                 start the laws server
 #   docker compose up parliament           start the parliament server (needs no index)
+#   docker compose up web laws parliament  start the website at http://localhost:8000
+# The website runs the fake agent unless GOVBOT_AGENT=govbot.agent:answer; the model settings
+# (GOVBOT_LLM_*) come from the file GOVBOT_ENV_FILE points to, kept outside the repository.
 services:
+  web:
+    build: .
+    image: govbot:local
+    command: [govbot-web, --host, 0.0.0.0, --port, "8000"]
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      GOVBOT_AGENT: ${GOVBOT_AGENT:-govbot.web.fake_agent:answer}
+      GOVBOT_LAWS_URL: http://laws:8001/mcp
+      GOVBOT_PARLIAMENT_URL: http://parliament:8002/mcp
+    env_file:
+      - path: ${GOVBOT_ENV_FILE:-.env.llm}
+        required: false
+
+
   laws:
     build: .
     image: govbot:local

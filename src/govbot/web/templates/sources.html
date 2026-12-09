@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ t.sources }} – Govbot{% endblock %}
+{% block main %}
+  <main id="content">
+    <section>
+      <div class="wrap">
+        <h1>{{ t.sources }}</h1>
+        {% if lang == "nl" %}
+        <p class="lead">Govbot haalt elk feit uit open data van de overheid. Elk antwoord linkt naar het officiële stuk, zodat je het zelf kunt nalezen.</p>
+        {% else %}
+        <p class="lead">Govbot takes every fact from open government data. Every answer links to the official document, so you can read it yourself.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="band" aria-labelledby="where">
+      <div class="wrap">
+        <h2 id="where" class="section-head">{{ "Waar de gegevens vandaan komen" if lang == "nl" else "Where the data comes from" }}</h2>
+        <ul class="cards partners">
+          {% if lang == "nl" %}
+          <li class="card"><span class="kicker">wetten.overheid.nl</span><h3>Basiswettenbestand</h3><p>Alle wetten en regelingen die nu gelden, elke dag bijgewerkt. Govbot zoekt in de tekst en linkt naar het artikel.</p></li>
+          <li class="card"><span class="kicker">tweedekamer.nl</span><h3>Gegevensmagazijn van de Tweede Kamer</h3><p>Kamerstukken, besluiten, stemmingen per partij en verslagen van debatten.</p></li>
+          <li class="card"><span class="kicker">officielebekendmakingen.nl</span><h3>Officiële bekendmakingen</h3><p>Kamerstukken van de Tweede Kamer, zoals ze officieel zijn gepubliceerd.</p></li>
+          {% else %}
+          <li class="card"><span class="kicker">wetten.overheid.nl</span><h3 lang="nl">Basiswettenbestand</h3><p>Every law and regulation in force today, updated daily. Govbot searches the text and links to the article.</p></li>
+          <li class="card"><span class="kicker">tweedekamer.nl</span><h3>House of Representatives data warehouse</h3><p>Parliamentary papers, decisions, votes per party and debate transcripts.</p></li>
+          <li class="card"><span class="kicker">officielebekendmakingen.nl</span><h3>Official publications</h3><p>Parliamentary papers of the House of Representatives, as officially published.</p></li>
+          {% endif %}
+        </ul>
+      </div>
+    </section>
+    <section aria-labelledby="rules">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="rules">Zo gaat Govbot met bronnen om</h2>
+        <ul>
+          <li>Elke bewering in een antwoord heeft een voetnoot met titel, uitgever, datum en link.</li>
+          <li>Vindt Govbot niets, dan zegt hij dat. Hij vult niets aan uit zijn geheugen.</li>
+          <li>Govbot beschrijft en citeert. Hij geeft geen stemadvies en geen mening.</li>
+          <li>Alle bronnen zijn vrij te gebruiken onder CC0 1.0.</li>
+        </ul>
+        {% else %}
+        <h2 id="rules">How Govbot handles sources</h2>
+        <ul>
+          <li>Every claim in an answer has a footnote with title, publisher, date and link.</li>
+          <li>When Govbot finds nothing, it says so. It adds nothing from memory.</li>
+          <li>Govbot describes and cites. It gives no voting advice and no opinion.</li>
+          <li>All sources are free to use under CC0 1.0.</li>
+        </ul>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+{% endblock %}

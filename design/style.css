@@ -175,9 +175,20 @@ section.rebrave-band .wrap { display: grid; gap: var(--space-4); }
 .sources li::marker { font-family: var(--font-mono); font-weight: 700; color: var(--gov-accent-ink); }
 .sources .src-title { font-weight: 700; display: block; }
 .sources .button { padding: 0.35rem 0.95rem; font-size: var(--text-sm); margin-top: var(--space-2); }
-.composer { background: var(--gov-band); padding-block: var(--space-4); }
-.composer .ask { margin-inline: auto; max-width: 58rem; padding-inline: clamp(1.25rem, 4vw, 3rem); }
-.composer p { max-width: 58rem; margin: var(--space-2) auto 0; padding-inline: clamp(1.25rem, 4vw, 3rem); font-size: var(--text-sm); color: var(--gov-ink-soft); }
+/* The composer is part of the conversation: its column, its paper, at the bottom of the screen while
+   the messages scroll under its soft top edge */
+.composer {
+  max-width: 58rem; margin-inline: auto; padding: var(--space-3) clamp(1.25rem, 4vw, 3rem) var(--space-4);
+  background: var(--gov-paper); box-shadow: 0 -1.25rem 1rem -1rem rgb(31 29 26 / 0.14);
+}
+.composer .ask { max-width: none; }
+.composer p { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--gov-ink-soft); }
+/* Sticky only with room to spare, so at 200% zoom it never covers half the screen; the scroll padding
+   keeps a focused link above it (WCAG 2.4.11) */
+@media (min-height: 30rem) {
+  .composer { position: sticky; bottom: 0; }
+  html:has(.composer) { scroll-padding-bottom: 11rem; }
+}
 
 /* Chart */
 figure { margin: 0; }
@@ -208,6 +219,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 40rem) {
   .ask { flex-direction: column; }
+  .composer .ask { flex-direction: row; }
   .site-nav { order: 3; width: 100%; }
   .site-nav ul { column-gap: var(--space-4); }
   .bar-row { grid-template-columns: 4.75rem 1fr auto; }

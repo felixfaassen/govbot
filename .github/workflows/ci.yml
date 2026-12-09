@@ -37,3 +37,11 @@ jobs:
       # Ubuntu 24.04 blocks the user namespaces Chrome's sandbox needs
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npx --yes pa11y-ci@5.0.0 --config design/.pa11yci.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.9"
+      - run: uv sync --locked --no-dev
+      # the real pages, served by govbot-web with the fake agent
+      - run: GOVBOT_AGENT=govbot.web.fake_agent:answer uv run --no-sync govbot-web --port 8000 &
+      - run: timeout 30 sh -c 'until curl -sf http://localhost:8000/nl/ > /dev/null; do sleep 1; done'
+      - run: npx --yes pa11y-ci@5.0.0 --config tests/a11y/pa11yci.json

@@ -1,0 +1,38 @@
+{
+  "defaults": {
+    "standard": "WCAG2AA",
+    "timeout": 30000
+  },
+  "urls": [
+    "http://localhost:8000/nl/",
+    "http://localhost:8000/en/",
+    "http://localhost:8000/nl/chat",
+    "http://localhost:8000/nl/facts",
+    "http://localhost:8000/en/facts",
+    "http://localhost:8000/nl/sources",
+    "http://localhost:8000/en/sources",
+    "http://localhost:8000/nl/developers",
+    "http://localhost:8000/en/developers",
+    "http://localhost:8000/nl/about",
+    "http://localhost:8000/en/about",
+    "http://localhost:8000/nl/sponsors",
+    "http://localhost:8000/en/sponsors",
+    "http://localhost:8000/nl/nothing",
+    {
+      "url": "http://localhost:8000/nl/chat",
+      "actions": [
+        "set field #question to Wat zegt de Grondwet over privacy?",
+        "click element .composer button[type=submit]",
+        "wait for element .sources li to be visible"
+      ]
+    },
+    {
+      "url": "http://localhost:8000/en/chat",
+      "actions": [
+        "set field #question to What does the Constitution say about privacy?",
+        "click element .composer button[type=submit]",
+        "wait for element .sources li to be visible"
+      ]
+    }
+  ]
+}

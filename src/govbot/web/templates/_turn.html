@@ -1,0 +1,38 @@
+<article class="turn" aria-labelledby="q{{ number }}">
+  <h2 class="visually-hidden" id="q{{ number }}">{{ t.question }}: {{ turn.question }}</h2>
+  <div class="msg from-you">
+    <span class="avatar you" aria-hidden="true"></span>
+    <div class="question">
+      <p class="who">{{ t.you }}</p>
+      <p>{{ turn.question }}</p>
+    </div>
+  </div>
+  <div class="msg from-govbot">
+    <span class="avatar govbot" aria-hidden="true"></span>
+    <div class="answer">
+      <p class="who">Govbot</p>
+      {% if turn.error %}
+      <p>{{ turn.error.message }}</p>
+      <p class="meta">{{ t.reference }}: {{ turn.error.request_id }}</p>
+      {% else %}
+      {{ turn.text | footnoted(turn.sources, number, lang) }}
+      {% if turn.sources %}
+      <div class="sources">
+        <h3>{{ t.sources }}</h3>
+        <ol>
+          {% for s in turn.sources %}
+          <li id="s{{ number }}-{{ s.n }}" value="{{ s.n }}">
+            <span class="src-title"{% if lang != "nl" %} lang="nl"{% endif %}>{{ s.title }}</span>
+            <span class="meta">{{ s.publisher }}{% if s.date %} · {{ s.date | nice_date }}{% endif %}{% if t.in_dutch %} · {{ t.in_dutch }}{% endif %}</span><br>
+            {% if s.url %}
+            <a class="button secondary" href="{{ s.url }}">{{ t.view_source }}<span class="visually-hidden">: {{ s.title }}</span></a>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+      {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</article>

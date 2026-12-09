@@ -6,7 +6,8 @@
 .pytest_cache
 .ruff_cache
 data
-design
+design/screenshots
+design/en
 docs
 tests
 countries/*/fixtures
