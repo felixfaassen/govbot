@@ -46,7 +46,7 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 
 ## What Govbot does with it
 
-Three review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
+Four review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
 cards, pill buttons, amber accents). Round 2 went to a museum and modern-art style after Decidim
 (gallery white, ultramarine, an abstract artwork, wall labels). Round 3, this version, mixes the
 two: friendly to use, with taste.
@@ -66,6 +66,15 @@ From round 2:
   document, an amber disc) with a caption like a museum wall label.
 - Room numbers per home section (01, 02), and a shape per kind of fact in a mono label
   (■ law, ● vote, ▲ debate), so the kind never depends on colour alone.
+
+Round 4, from the third review:
+
+- The hero shows a Govbot avatar in the same geometric style: a blue head with an amber
+  antenna and ears, a body that is a document, and a speech bubble holding footnote 1. A small
+  version of the head marks each answer in the chat.
+- The home page names all that Govbot covers (decisions, debates, who said what, votes per
+  party) and gets a section on the three ways to use it: follow politics, find the source of
+  laws and decisions, and connect the MCP servers to your own AI model.
 
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |

@@ -31,42 +31,75 @@
       <div class="wrap">
         <div>
           <h1>What does politics decide? <span class="mark">Check it.</span></h1>
-          <p class="lead">Govbot looks it up for you in the law and in parliament. With the source attached.</p>
+          <p class="lead">Govbot looks it up for you in the law and in parliament: decisions, debates and votes. With the source attached.</p>
           <form class="ask" action="chat.html" role="search">
             <label class="visually-hidden" for="question">Your question</label>
             <input id="question" name="q" type="text" placeholder="Ask about a law or a decision…">
             <button class="button" type="submit">Ask your question</button>
           </form>
-          <p class="tries">Try: <a href="chat.html">How did the parties vote on open data?</a> · <a href="chat.html">What does the Constitution say about privacy?</a></p>
+          <p class="tries">Try: <a href="chat.html">How did the parties vote on open data?</a> · <a href="chat.html">What does the Constitution say about privacy?</a> · <a href="chat.html">What did the minister say about the rent limit?</a></p>
         </div>
         <figure class="artwork">
           <svg viewBox="0 0 400 400" aria-hidden="true" focusable="false">
             <defs>
               <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="2" height="7" fill="#0d0d0d"/>
+                <rect width="2" height="7" fill="#111114"/>
               </pattern>
               <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
-                <circle cx="4" cy="4" r="3" fill="#0d0d0d"/>
+                <circle cx="4" cy="4" r="3" fill="#111114"/>
               </pattern>
             </defs>
-            <g fill="none" stroke="#0d0d0d" stroke-width="1">
-              <path d="M10 330 L110 157 L210 330 Z M60 330 L110 243 L160 330 M35 287 L185 287 M85 200 L135 200"/>
-            </g>
-            <circle cx="262" cy="150" r="118" fill="#1f36d6"/>
-            <circle cx="112" cy="96" r="72" fill="url(#hatch)"/>
-            <circle cx="70" cy="352" r="30" fill="#ffc94a"/>
-            <rect x="150" y="150" width="150" height="200" rx="14" fill="#111114"/>
-            <rect x="170" y="178" width="78" height="9" fill="#fff"/>
-            <rect x="170" y="200" width="108" height="5" fill="#fff"/>
-            <rect x="170" y="214" width="96" height="5" fill="#fff"/>
-            <rect x="170" y="228" width="108" height="5" fill="#1f36d6"/>
-            <rect x="170" y="242" width="70" height="5" fill="#fff"/>
-            <rect x="314" y="262" width="76" height="112" fill="url(#dots)"/>
-            <path d="M300 350 L360 350 L300 290 Z" fill="#1f36d6"/>
-            <circle cx="282" cy="172" r="12" fill="#fff"/>
+            <circle cx="92" cy="92" r="64" fill="url(#hatch)"/>
+            <rect x="318" y="250" width="72" height="112" fill="url(#dots)"/>
+            <path d="M14 372 L84 250 L154 372 Z" fill="none" stroke="#111114"/>
+            <line x1="200" y1="78" x2="200" y2="118" stroke="#111114" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="200" cy="66" r="16" fill="#ffc94a" stroke="#111114" stroke-width="4"/>
+            <rect x="94" y="168" width="28" height="64" rx="14" fill="#ffc94a" stroke="#111114" stroke-width="4"/>
+            <rect x="278" y="168" width="28" height="64" rx="14" fill="#ffc94a" stroke="#111114" stroke-width="4"/>
+            <rect x="110" y="114" width="180" height="168" rx="52" fill="#1f36d6" stroke="#111114" stroke-width="4"/>
+            <rect x="134" y="146" width="132" height="98" rx="34" fill="#111114"/>
+            <circle cx="176" cy="188" r="13" fill="#fff"/>
+            <circle cx="224" cy="188" r="13" fill="#fff"/>
+            <circle cx="180" cy="184" r="4" fill="#111114"/>
+            <circle cx="228" cy="184" r="4" fill="#111114"/>
+            <path d="M178 216 Q200 234 222 216" fill="none" stroke="#ffc94a" stroke-width="6" stroke-linecap="round"/>
+            <rect x="146" y="294" width="108" height="86" rx="12" fill="#fff" stroke="#111114" stroke-width="4"/>
+            <rect x="164" y="314" width="56" height="7" rx="3.5" fill="#111114"/>
+            <rect x="164" y="332" width="72" height="5" rx="2.5" fill="#dedad1"/>
+            <rect x="164" y="346" width="72" height="5" rx="2.5" fill="#1f36d6"/>
+            <rect x="164" y="360" width="48" height="5" rx="2.5" fill="#dedad1"/>
+            <path d="M296 96 h74 a16 16 0 0 1 16 16 v34 a16 16 0 0 1 -16 16 h-44 l-20 18 v-18 h-10 a16 16 0 0 1 -16 -16 v-34 a16 16 0 0 1 16 -16 z" fill="#fff" stroke="#111114" stroke-width="4"/>
+            <circle cx="333" cy="129" r="14" fill="#1f36d6"/>
+            <text x="333" y="134" text-anchor="middle" font-family="monospace" font-size="15" font-weight="700" fill="#fff">1</text>
           </svg>
-          <figcaption><strong>Govbot</strong>, <em>Question and source</em>, 2026. Digital, open data.</figcaption>
+          <figcaption><strong>Govbot</strong>, <em>Searches, reads and shows the source</em>, 2026. Digital, open data.</figcaption>
         </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="uses">
+      <div class="wrap">
+        <h2 id="uses" class="section-head">What you do with Govbot</h2>
+        <ul class="cards uses">
+          <li class="card">
+            <span class="kicker">follow politics</span>
+            <h3>Follow what parliament does</h3>
+            <p>What do they debate? Who said what? How did each party vote? Govbot looks it up in the transcripts and the votes.</p>
+            <a class="more" href="chat.html">Ask your question →</a>
+          </li>
+          <li class="card">
+            <span class="kicker">laws and decisions</span>
+            <h3>Find the source of a rule</h3>
+            <p>Which law applies and since when? Govbot points you to the article on wetten.overheid.nl and to the decision itself.</p>
+            <a class="more" href="#">See the sources →</a>
+          </li>
+          <li class="card">
+            <span class="kicker">developers</span>
+            <h3>Connect the sources to your own AI</h3>
+            <p>Govbot runs on open MCP servers. Plug them into your own language model and build your own tool.</p>
+            <a class="more" href="#">Go to the MCP servers →</a>
+          </li>
+        </ul>
       </div>
     </section>
 
