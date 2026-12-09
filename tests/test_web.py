@@ -22,7 +22,7 @@ from govbot.web.app import (
     parse_history,
     plain,
 )
-from govbot.web.counts import clean_counts
+from govbot.web.counts import clean_counts, figure
 from govbot.web.text import TEXT
 
 QUESTION = "Wat zegt de Grondwet over mijn geheime vraag?"
@@ -855,3 +855,20 @@ def test_monthly_over_time_scrolls_in_a_focusable_region(client):
         '<div class="columns-wrap" role="region" tabindex="0" '
         'aria-label="Hoe vaak PVV voor stemde, per maand">' in page
     )
+
+
+def test_a_chart_of_one_party_notes_only_its_own_line_changes(client):
+    page = client.post(
+        "/nl/chat", data={"q": "Hoe stemde de PVV per maand over asiel?"}
+    ).text
+    assert "Hoe vaak PVV voor stemde, per maand" in page
+    assert (
+        "volgt GroenLinks-PvdA" not in page
+        and '<div class="column change">' not in page
+    )
+    # the same count of PRO notes and marks PRO's change in June
+    [count] = clean_counts(fake_agent.count_event("over_time_months")["counts"])
+    count["selection"]["party"] = "PRO"
+    shown = figure(count, "nl")
+    assert len(shown["notes"]) == 1 and "PRO volgt GroenLinks-PvdA" in shown["notes"][0]
+    assert [c["label"] for c in shown["columns"] if c["change"]] == ["2026-06"]

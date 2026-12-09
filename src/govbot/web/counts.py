@@ -237,6 +237,15 @@ def figure(c: dict, lang: str) -> dict:
     party = sel.get("party", "")
     unit = unit_of(rows[0]["period"]) if view == "over_time" else ""
     key = "over_time_party" if view == "over_time" and party else view
+    # a chart of one party notes only the changes in that party's line, back through its
+    # earlier names; the other charts show every party
+    changes = c["changes"]
+    if key == "over_time_party":
+        line = {party}
+        for ch in sorted(changes, key=lambda ch: ch["date"], reverse=True):
+            if ch["party"] in line:
+                line.update(ch["previous"])
+        changes = [ch for ch in changes if ch["party"] in line]
     title = w["title"][key].format(party=party, unit=w["unit"].get(unit, ""))
 
     n = c["counted"]
@@ -278,7 +287,7 @@ def figure(c: dict, lang: str) -> dict:
     elif view == "over_time":
         field = "for_pct" if party else "adopted_pct"
         marks = {}
-        for ch in c["changes"]:
+        for ch in changes:
             marks.setdefault(period_of(ch["date"], unit), []).append(
                 w["change_short"].format(
                     party=ch["party"], previous=joined(ch["previous"], w)
@@ -315,7 +324,7 @@ def figure(c: dict, lang: str) -> dict:
                 previous=joined(ch["previous"], w),
                 date=day(ch["date"], lang),
             )
-            for ch in c["changes"]
+            for ch in changes
         ]
     )
     return {
