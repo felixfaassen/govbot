@@ -98,6 +98,13 @@ def test_rule2_3_4_7_examples(
     check_sources(data, where(3, "Sources", tool, args))
     if tool == "get_vote":
         check_totals(data, where(7, "Contract tests", tool, args))
+    if tool == "list_parties":
+        seats = {p["seats"] is None for p in data["parties"]}
+        label = where(7, "Contract tests", tool, args)
+        assert len(seats) <= 1, f"{label}: some parties have seats, others not"
+        assert seats != {True} or data.get("seats_note"), (
+            f"{label}: null seats, no note"
+        )
     if frozen_today == "offline":
         return
     patterns = country_config.load(pack.name).pattern_only

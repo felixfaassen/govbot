@@ -269,8 +269,25 @@ def test_ids_route_to_the_senate_in_any_case(monkeypatch):
     monkeypatch.setattr(adapter.senate, "get_vote", vote)
     monkeypatch.setattr(adapter.senate, "paper", paper)
     asyncio.run(adapter.get_vote({"vote_id": " H-EK-20262027-6-6:36917 H"}))
-    try:
-        asyncio.run(adapter.get_document({"document_id": " KST-36947-k"}))
-    except RuntimeError:
-        pass
-    assert seen == [" H-EK-20262027-6-6:36917 H", "kst-36947-K"]
+    for key in (" KST-36947-k", "kst-33519-a-N1"):
+        try:
+            asyncio.run(adapter.get_document({"document_id": key}))
+        except RuntimeError:
+            pass
+    assert seen == [" H-EK-20262027-6-6:36917 H", "kst-36947-K", "kst-33519-A-n1"]
+
+
+def test_parties_after_the_terms_first_split_have_no_seats():
+    import asyncio
+
+    from countries.nl.senate import GROUP_SIZES_UNKNOWN
+
+    senate = make_adapter("nl").senate
+    now = asyncio.run(senate.list_parties({"date": "2026-12-01"}))
+    assert now["seats_note"] == GROUP_SIZES_UNKNOWN
+    assert all(p["seats"] is None for p in now["parties"])
+    assert now["parties"][0]["abbreviation"] == "BBB"
+    assert "BBB 16" in now["sources"][0]["title"]
+    assert "niet de huidige fractiegroottes" in now["sources"][0]["title"]
+    then = asyncio.run(senate.list_parties({"date": "2024-12-01"}))
+    assert then["seats_note"] is None and then["parties"][0]["seats"] == 16

@@ -878,8 +878,9 @@ class Adapter:
     async def get_document(self, args: dict[str, Any]) -> dict[str, Any]:
         key = args["document_id"].strip()
         if key.lower().startswith("kst-"):
-            # the SRU matches ids exactly: kst-36947-K, kst-36800-XVII-G
-            args = {**args, "document_id": "kst-" + key[4:].upper()}
+            # the SRU matches ids exactly: kst-36947-K, kst-36800-XVII-G, a reprint kst-33519-A-n1
+            key = re.sub(r"-N(\d+)$", r"-n\1", "kst-" + key[4:].upper())
+            args = {**args, "document_id": key}
             # a published paper: the Senate's is read from its record, the House's is the
             # House document with the same dossier and number
             meta, response = await self.senate.paper(args["document_id"])

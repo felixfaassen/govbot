@@ -48,6 +48,10 @@ NO_ELECTION = (
     "Seats unknown: no Senate election result is loaded for this date (the seats start at the "
     "term of June 2015). The groups for and against are listed."
 )
+GROUP_SIZES_UNKNOWN = (
+    "Seats unknown: groups split off since the election, so the Kiesraad's seats per list are "
+    "no longer the size of each group. The election's seats per list are in the source title."
+)
 UNREAD = (
     "Seats unknown: the chair's result sentence does not name the groups for and against in a "
     "form the server reads. The outcome is the chair's; see outcome_text."
@@ -113,10 +117,20 @@ def group_of(election: dict | None, name: str) -> tuple[str, int]:
     return re.sub(r"^(de|het)\s+", "", name.strip()), 0
 
 
-def kiesraad_source(election: dict) -> dict[str, Any]:
+def kiesraad_source(election: dict, lists: bool = False) -> dict[str, Any]:
+    """The Kiesraad's result; with lists, its seats per list in the title, for reference once
+    groups split off and the seats per group are no longer known."""
     year = election["election"][:4]
+    title = f"Kiesraad: verkiezingsuitslag Eerste Kamer {year} (zetels per lijst)"
+    if lists:
+        seats = ", ".join(f"{a} {g['seats']}" for a, g in election["groups"].items())
+        title = (
+            f"Kiesraad: zetels per lijst bij de verkiezing van de Eerste Kamer {year}: {seats}; "
+            f"sinds {election['first_split']['date']} zijn fracties afgesplitst, dus dit zijn "
+            "niet de huidige fractiegroottes"
+        )
     return make_source(
-        title=f"Kiesraad: verkiezingsuitslag Eerste Kamer {year} (zetels per lijst)",
+        title=title,
         publisher="Kiesraad",
         url=election["url"],
         identifier=f"EK{year}",
@@ -786,17 +800,23 @@ class Senate:
         day = args.get("date") or self.config.today().isoformat()
         election = election_on(day)
         sources = Sources()
-        parties = []
+        parties, note = [], None
         if election:
             later = [e["seated_from"] for e in elections() if e["seated_from"] > day]
-            source = sources.add(kiesraad_source(election))
-            for abbreviation, group in election["groups"].items():
+            split = day >= election.get("first_split", {}).get("date", "9999")
+            note = GROUP_SIZES_UNKNOWN if split else None
+            source = sources.add(kiesraad_source(election, lists=split))
+            # in the order of the election's seats, which stay in the source title
+            ranked = sorted(
+                election["groups"].items(), key=lambda g: (-g[1]["seats"], g[0])
+            )
+            for abbreviation, group in ranked:
                 parties.append(
                     {
                         "party_id": abbreviation,
                         "abbreviation": abbreviation,
                         "name": " / ".join(group["lists"]),
-                        "seats": group["seats"],
+                        "seats": None if split else group["seats"],
                         "seated_from": election["seated_from"],
                         "seated_until": later[0] if later else None,
                         "source": source,
@@ -804,8 +824,7 @@ class Senate:
                 )
         else:
             sources.add(kiesraad_source(elections()[0]))
-        parties.sort(key=lambda p: (-p["seats"], p["abbreviation"]))
-        return {"parties": parties, "sources": sources}
+        return {"parties": parties, "seats_note": note, "sources": sources}
 
     # debates and speeches follow in a later step
 

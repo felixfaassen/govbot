@@ -253,5 +253,10 @@
 
 - server: parliament
   tool: list_parties
+  args: { chamber: eerste-kamer, date: "2024-12-01" }
+  expect: { parties.0.abbreviation: BBB, parties.0.seats: 16, parties.1.abbreviation: PRO, seats_note: null }
+
+- server: parliament
+  tool: list_parties
   args: { chamber: eerste-kamer, date: "2026-12-01" }
-  expect: { parties.0.abbreviation: BBB, parties.0.seats: 16, parties.1.abbreviation: PRO }
+  expect: { parties.0.abbreviation: BBB, parties.0.seats: null, parties.1.abbreviation: PRO }
