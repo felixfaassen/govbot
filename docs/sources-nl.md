@@ -12,7 +12,7 @@ checked against the live service on 2026-12-09 with the request shown.
 | House: documents, decisions, votes, reports | Tweede Kamer OData v4 | `zoek.officielebekendmakingen.nl/<id>.html` for published papers, otherwise a page on `tweedekamer.nl` |
 | House: what changed | Tweede Kamer SyncFeed | idem |
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
-| Senate: papers, votes, decisions | Officiële bekendmakingen SRU (`kst-…`, `h-ek-…`) | idem |
+| Senate: papers, votes, decisions, debates, speeches | Officiële bekendmakingen SRU (`kst-…`, `h-ek-…`) | idem |
 | Senate: seats per group | Kiesraad election results (EML) | the dataset on `data.overheid.nl` |
 
 All sources below are free, need no account and are published under CC0 1.0 unless stated.
@@ -255,6 +255,23 @@ wetsvoorstellen worden zonder beraadslaging en zonder stemming aanvaard" after t
 A vote's id is the item and the paper, `h-ek-20262027-6-6:36917-H`. Withdrawn and held motions,
 and votes on other things than a paper (the rules of procedure, a committee proposal), are left
 out. The public link is the item's page, `zoek.officielebekendmakingen.nl/h-ek-….html`.
+
+**Debates and speeches: the Handelingen.** A plenary debate is one record with `subrubriek`
+`Plenair debat` (a debate held over two meetings is two records, one per meeting); its subject is
+the title, searched as `dt.title=<word>`. Its turns are read from the item's XML as for the
+House's `h-tk-…` items, with the speaker's group as printed (`PVV`, `Fractie-Walenkamp`).
+
+```text
+query=… AND dt.creator="Eerste Kamer der Staten-Generaal" AND w.subrubriek=="Plenair debat"
+      AND w.behandeldDossier="36917"
+→ h-ek-20262027-5-2 "Wijziging van de Mediawet 2008 …", meeting of 2026-10-26, where the motions
+  36917-H … L were submitted
+```
+
+These are the final texts, about six weeks after the meeting. `eerstekamer.nl` publishes an
+uncorrected report on the day itself (`/verslag/<date>/verslag`), as HTML only; the server does
+not read it, so Senate debates of the last six weeks are not found. Committee meetings of the
+Senate keep no verbatim report, so only plenary debates are served.
 
 The repository answers bursts of requests with HTTP 429; the server fetches items one by one.
 
