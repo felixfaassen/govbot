@@ -42,7 +42,7 @@ read on any date, each with a link to the law on wetten.overheid.nl.
 
 ```sh
 uv sync
-uv run govbot-laws-index --country nl build      # once; takes hours, writes data/nl/laws.sqlite
+uv run govbot-laws-index --country nl build      # once; about 15 minutes, writes data/nl/laws.sqlite
 uv run govbot-laws --country nl                  # over stdio
 uv run govbot-laws --country nl --http --port 8001   # over HTTP at http://localhost:8001/mcp
 ```

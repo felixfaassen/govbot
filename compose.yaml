@@ -1,5 +1,5 @@
 # Local run of the laws server over HTTP at http://localhost:8001/mcp.
-#   docker compose run --rm laws-index     build the laws index into the volume (hours)
+#   docker compose run --rm laws-index     build the laws index into the volume (about 15 minutes)
 #   docker compose up laws                 start the server
 services:
   laws:

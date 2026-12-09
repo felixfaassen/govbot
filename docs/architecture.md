@@ -1200,7 +1200,7 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
    manifest stays in use for `get_law` and `get_article` with a `date`.
 3. Set `watermark` to the highest `dcterms.modified` seen.
 
-Requests stay sequential per host, so a full build takes hours; it runs once and after a schema
+Requests stay sequential per host, so a full build takes about 15 minutes; it runs once and after a schema
 change.
 
 `govbot-laws-index --country nl refresh` runs daily at `laws.index.refresh_at`:
