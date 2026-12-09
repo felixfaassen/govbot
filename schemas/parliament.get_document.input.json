@@ -16,6 +16,11 @@
       "minimum": 1,
       "default": 1,
       "description": "Page of the text, 20,000 characters each"
+    },
+    "read_file": {
+      "type": "boolean",
+      "default": false,
+      "description": "Download and read the document's file (PDF or Word) when it has no published text; slow, so only when the visitor asks to read the document or its attachments"
     }
   }
 }

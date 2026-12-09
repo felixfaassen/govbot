@@ -8,6 +8,7 @@ docs/architecture.md.
 import asyncio
 import html
 import json
+import os
 import re
 import time as clock
 import xml.etree.ElementTree as ET
@@ -372,6 +373,13 @@ class Adapter:
         self.publisher = section["publisher"]
         self.licence = section["licence"]
         self.file_hosts = set((section.get("files") or {}).get("hosts") or [])
+        # downloading files slows answers down, so it is off unless the server turns it on
+        self.read_files = os.environ.get("GOVBOT_READ_FILES", "").lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
         # turns of a report by (Verslag Id, GewijzigdOp): a report changes rarely once final
         self._turns: LRUCache = LRUCache(maxsize=400)
         # text read from files by (Document Id, GewijzigdOp), so later pages need no
@@ -873,7 +881,15 @@ class Adapter:
                 read |= {"format": "xml", "text_status": "ok"}
         file_url = f"{ODATA}/Document({key})/resource"
         from_file = not pages and bool(r.get("ContentLength"))
-        if from_file:
+        reading = self.read_files and args.get("read_file", False)
+        if from_file and not reading and r["ContentLength"] <= MAX_BYTES:
+            read = {
+                "format": FILE_FORMATS.get(r.get("ContentType")),
+                "text_status": "not_read",
+                "pages_with_text": None,
+                "pages_total": None,
+            }
+        elif from_file:
             known = (key, r.get("GewijzigdOp"))
             if known not in self._files:
                 self._files[known] = await self._file(file_url, r)
@@ -920,6 +936,7 @@ class Adapter:
             "page": page,
             "pages": len(pages),
             **read,
+            "size": r.get("ContentLength") or None,
             "attachments": [
                 {
                     "document_id": a["Id"],

@@ -91,9 +91,9 @@ KEY = "0d81d901-0fc1-4b03-a163-0258b0aa6a75"
 RESOURCE = f"{ODATA}/Document({KEY})/resource"
 
 
-def _adapter(file_answer):
+def _adapter(file_answer, read_files=True):
     """An adapter whose OData record for KEY (document number 2026D55799) has a PDF file,
-    answered by file_answer."""
+    answered by file_answer; read_files stands for the server setting GOVBOT_READ_FILES."""
 
     def answer(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/resource"):
@@ -116,12 +116,14 @@ def _adapter(file_answer):
             },
         )
 
-    return make_adapter("nl", httpx.MockTransport(answer))
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    adapter.read_files = read_files
+    return adapter
 
 
 def test_get_document_reads_the_file_and_cites_it():
     adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
-    r = asyncio.run(adapter.get_document({"document_id": KEY}))
+    r = asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
     assert (r["format"], r["text_status"]) == ("pdf", "ok")
     assert "MOTIE VAN HET LID BIKKER" in r["text"]
     assert r["sources"][r["source"]]["url"] == RESOURCE
@@ -134,14 +136,14 @@ def test_get_document_refuses_a_file_from_another_host():
         )
     )
     with pytest.raises(SourceError, match="files.example.org"):
-        asyncio.run(adapter.get_document({"document_id": KEY}))
+        asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
 
 
 def test_get_document_keeps_to_the_time_budget(monkeypatch):
     monkeypatch.setattr(parliament, "FILE_SECONDS", 0)
     adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
     with pytest.raises(SourceUnavailable):
-        asyncio.run(adapter.get_document({"document_id": KEY}))
+        asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
 
 
 def test_get_document_accepts_a_document_number():
@@ -202,8 +204,10 @@ def test_later_pages_of_a_file_need_no_second_download():
         return httpx.Response(200, content=long)
 
     adapter = _adapter(file_answer)
-    first = asyncio.run(adapter.get_document({"document_id": KEY}))
-    second = asyncio.run(adapter.get_document({"document_id": KEY, "page": 2}))
+    first = asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
+    second = asyncio.run(
+        adapter.get_document({"document_id": KEY, "page": 2, "read_file": True})
+    )
     assert first["pages"] == second["pages"] == 2
     assert second["text"] != first["text"]
     assert len(downloads) == 1
@@ -211,8 +215,48 @@ def test_later_pages_of_a_file_need_no_second_download():
 
 def test_the_file_cache_keeps_no_file_bytes():
     adapter = _adapter(lambda r: httpx.Response(200, content=SCAN))
-    r = asyncio.run(adapter.get_document({"document_id": KEY}))
+    r = asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
     assert r["text_status"] == "no_text_layer"
     [(found, response)] = adapter._files.values()
     assert response.content == b""
     assert found["text"] is None
+
+
+def _downloads(read_files, args):
+    downloads = []
+
+    def file_answer(request):
+        downloads.append(request.url)
+        return httpx.Response(200, content=MOTION)
+
+    adapter = _adapter(file_answer, read_files)
+    r = asyncio.run(adapter.get_document({"document_id": KEY, **args}))
+    return r, downloads
+
+
+def test_files_are_not_read_when_the_server_setting_is_off():
+    r, downloads = _downloads(False, {"read_file": True})
+    assert downloads == []
+    assert (r["text"], r["text_status"], r["format"]) == (None, "not_read", "pdf")
+    assert r["size"] == len(MOTION)
+    assert r["sources"][r["source"]]["url"] == RESOURCE
+
+
+def test_files_are_not_read_without_read_file():
+    r, downloads = _downloads(True, {})
+    assert downloads == []
+    assert r["text_status"] == "not_read"
+
+
+def test_files_are_read_with_the_setting_and_read_file():
+    r, downloads = _downloads(True, {"read_file": True})
+    assert len(downloads) == 1
+    assert r["text_status"] == "ok"
+
+
+@pytest.mark.parametrize(
+    "value, on", [("1", True), ("true", True), ("", False), ("0", False)]
+)
+def test_the_setting_comes_from_the_environment(monkeypatch, value, on):
+    monkeypatch.setenv("GOVBOT_READ_FILES", value)
+    assert make_adapter("nl").read_files is on

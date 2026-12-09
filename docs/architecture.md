@@ -461,7 +461,8 @@ Output:
 ### `get_document`
 
 One document with its submitters, the case it belongs to, its attachments and its text: the
-published paper when there is one, otherwise the text of the document's own file (PDF or Word).
+published paper when there is one, otherwise, on request, the text of the document's own file
+(PDF or Word).
 
 Input:
 
@@ -472,7 +473,8 @@ Input:
   "required": ["document_id"],
   "properties": {
     "document_id": { "type": "string", "minLength": 1, "description": "The document_id from a result, or the number the chamber gives the document, such as 2026D55799" },
-    "page":        { "type": "integer", "minimum": 1, "default": 1, "description": "Page of the text, 20,000 characters each" }
+    "page":        { "type": "integer", "minimum": 1, "default": 1, "description": "Page of the text, 20,000 characters each" },
+    "read_file":   { "type": "boolean", "default": false, "description": "Download and read the document's file (PDF or Word) when it has no published text; slow, so only when the visitor asks to read the document or its attachments" }
   }
 }
 ```
@@ -483,7 +485,7 @@ Output:
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["document_id", "title", "type", "date", "dossier", "number", "submitters", "case", "text", "page", "pages", "format", "text_status", "pages_with_text", "pages_total", "attachments", "source", "sources"],
+  "required": ["document_id", "title", "type", "date", "dossier", "number", "submitters", "case", "text", "page", "pages", "format", "text_status", "pages_with_text", "pages_total", "size", "attachments", "source", "sources"],
   "properties": {
     "document_id": { "type": "string" },
     "title":       { "type": "string" },
@@ -505,9 +507,10 @@ Output:
     "page":  { "type": "integer", "minimum": 1 },
     "pages": { "type": "integer", "minimum": 0 },
     "format":          { "enum": ["xml", "pdf", "docx", null], "description": "Where the text comes from: the published XML of the paper, or the file behind the document; null when there is neither" },
-    "text_status":     { "enum": ["ok", "no_file", "no_text_layer", "too_large", "unsupported_format"] },
+    "text_status":     { "enum": ["ok", "not_read", "no_file", "no_text_layer", "too_large", "unsupported_format"] },
     "pages_with_text": { "type": ["integer", "null"], "minimum": 0, "description": "For a PDF file, the pages that had text" },
     "pages_total":     { "type": ["integer", "null"], "minimum": 0, "description": "For a PDF file, its number of pages" },
+    "size":            { "type": ["integer", "null"], "minimum": 0, "description": "Bytes of the document's file; null when it has none" },
     "attachments": {
       "type": "array",
       "description": "Files attached to this document; read one with get_document",
@@ -530,10 +533,16 @@ Output:
 }
 ```
 
+Reading a file slows an answer down, so it happens only when two things hold: the server runs
+with `GOVBOT_READ_FILES=1` (default off), and the call passes `read_file: true`. Otherwise a
+document without published text returns `text` null and `text_status` `not_read`, with its
+`format`, `size`, `attachments` and the file as source, so the agent can link to the file and
+offer to read it.
+
 A file that cannot be read is a normal result, not an error: `text` is null and `text_status`
 says why. `no_file`: the document has neither a file nor a published text. `no_text_layer`: the
 file is a scan, or no page has 20 characters or more. `too_large`: the file is over 40 MB (known
-before download) or over 500 pages. `unsupported_format`: the file is neither PDF nor Word, or
+before download, so also without `read_file`) or over 500 pages. `unsupported_format`: the file is neither PDF nor Word, or
 is damaged. When some PDF pages have text and others do not, `text` holds what was read and
 `pages_with_text` of `pages_total` says how much. The source of a text read from a file is the
 file itself, so the reader can open it, also when it could not be read.

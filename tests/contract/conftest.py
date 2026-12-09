@@ -197,9 +197,12 @@ def laws_server(sample_index, frozen_today):
 
 
 @pytest.fixture
-def parliament_server(frozen_today):
-    """make(pack, transport=None) -> (ToolServer, FixtureTransport)"""
+def parliament_server(frozen_today, monkeypatch):
+    """make(pack, transport=None) -> (ToolServer, FixtureTransport); the server reads files,
+    so examples with read_file read them."""
     from govbot.servers.parliament import make_adapter, make_server
+
+    monkeypatch.setenv("GOVBOT_READ_FILES", "1")
 
     def make(pack: Path, transport=None):
         fixtures = FixtureTransport(pack, frozen_today)
