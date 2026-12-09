@@ -23,13 +23,22 @@ DESCRIPTIONS = {
         "attachments and, when published, its text in pages. With read_file, and when the "
         "server reads files, the text of the document's PDF or Word file instead."
     ),
-    "search_debates": "Search debates (plenary and committee meetings) by words in their subject.",
+    "search_debates": (
+        "Search debates (plenary and committee meetings) by words in their subject. Senate "
+        "debates (chamber eerste-kamer) are plenary only, from the Handelingen, about six weeks "
+        "after the meeting; the Senate's uncorrected same-day report is not available."
+    ),
     "search_speeches": (
         'Search what was said in debates: speaker turns that hold words or a "phrase", '
         "optionally by party or speaker, in a date range or in one debate's report. Each "
-        "result has the speaker, their party, a passage and a link to the report."
+        "result has the speaker, their party, a passage and a link to the report. Senate "
+        "speeches (chamber eerste-kamer, or a report_id h-ek-…) come from the Handelingen of "
+        "plenary meetings, about six weeks after the meeting, by default from the last year."
     ),
-    "get_report": "The report (verbatim record) of a debate, as speaker turns, in pages.",
+    "get_report": (
+        "The report (verbatim record) of a debate, as speaker turns, in pages. A Senate "
+        "report (h-ek-…) is the Handelingen, the final text."
+    ),
     "search_decisions": (
         "Search decisions the chamber took on a case: adopted, rejected, withdrawn, postponed "
         "and others. Senate decisions (chamber eerste-kamer), bills passed without a vote "

@@ -5,8 +5,8 @@ import re
 from collections.abc import Collection
 from typing import Any
 
-# [3], [3, 5], and the 【3】 or 【3†L1-L4】 that gpt-oss writes by habit
-MARKER = re.compile(r"[\[【]\s*(\d+(?:\s*,\s*\d+)*)(?:†[^\]】]*)?\s*[\]】]")
+# [3], [3, 5], and the 【3】, 【3†L1-L4】 or full-width ［3］ that gpt-oss writes by habit
+MARKER = re.compile(r"[\[【［]\s*(\d+(?:\s*,\s*\d+)*)(?:†[^\]】］]*)?\s*[\]】］]")
 # 1.000 or 1 000 as one number
 GROUPED = re.compile(r"(?<=\d)[.\s\u00a0\u202f](?=\d{3}(?!\d))")
 
@@ -79,7 +79,7 @@ def inferred(sentence: str) -> bool:
     return bool(INFERENCE.search(sentence)) and not NEGATED.search(sentence)
 
 
-SENTENCE = re.compile(r"(?<=[.!?\]】])\s+(?=[A-Z\u00c0-\u00de\"“])")
+SENTENCE = re.compile(r"(?<=[.!?\]】］])\s+(?=[A-Z\u00c0-\u00de\"“])")
 
 
 def figures(text: str, words: bool = False) -> set[int]:

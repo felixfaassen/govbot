@@ -264,6 +264,18 @@
   question: Heeft de Eerste Kamer al gestemd over de Wet bijmengverplichting groen gas?
   kind: none
 
+# Senate debates, from the Handelingen; the vote's debate is the one get_vote links
+
+- id: senate-why
+  question: Waarom stemde de PVV in de Eerste Kamer tegen de wijziging van de Mediawet over de lokale omroepen?
+  kind: why
+  expect: { party: PVV, report_id: h-ek-20262027-5-2 }
+
+- id: senate-speech
+  question: Wat zei de SGP in de Eerste Kamer in het debat over de Wet strafbaarstelling conversiehandelingen?
+  kind: why
+  expect: { party: SGP, report_id: h-ek-20252026-31-9 }
+
 # Why a party voted as it did
 
 - id: why-vacancy
