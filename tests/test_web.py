@@ -381,3 +381,30 @@ def test_chat_holds_the_avatar_that_blinks_while_busy(client):
     text = client.get("/nl/chat").text
     template = text.split('<template id="avatar-busy">')[1].split("</template>")[0]
     assert template.lstrip().startswith("<svg") and "<title>" not in template
+
+
+@pytest.mark.parametrize(
+    ("lang", "heading", "made"),
+    [
+        ("nl", "Wie maakt Govbot", "bedacht en gebouwd door Felix Faassen"),
+        ("en", "Who makes Govbot", "conceived and built by Felix Faassen"),
+    ],
+)
+def test_about_says_who_makes_govbot(client, lang, heading, made):
+    text = client.get(f"/{lang}/about").text
+    maker = text.split(f'<h2 id="maker">{heading}</h2>')[1].split("</section>")[0]
+    assert made in maker and 'href="https://rebrave.nl"' in maker
+    # until there is a bio, the section holds this one paragraph and nothing in its place
+    assert maker.count("<p>") == 1
+    assert (
+        'href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md"'
+        in text
+    )
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_rebrave_link_on_sponsors_and_in_the_footer(client, lang):
+    sponsors = client.get(f"/{lang}/sponsors").text
+    assert ">rebrave.nl</a>" in sponsors.split('<footer class="site-footer">')[0]
+    footer = client.get(f"/{lang}/about").text.split('<footer class="site-footer">')[1]
+    assert ">rebrave.nl</a>" in footer.split("</footer>")[0]
