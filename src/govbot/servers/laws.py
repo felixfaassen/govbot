@@ -54,6 +54,10 @@ def make_server(adapter) -> ToolServer:
                 f"use one of {', '.join(EXTRA_DESCRIPTIONS)}"
             )
         descriptions[tool] = EXTRA_DESCRIPTIONS[tool]
+    # a pack may word a tool for its own sources, such as an index with one language
+    for tool, text in getattr(adapter, "descriptions", {}).items():
+        if tool in descriptions:
+            descriptions[tool] = text
 
     def checked(handler):
         async def call(args: dict[str, Any]) -> dict[str, Any]:

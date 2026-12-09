@@ -1,0 +1,34 @@
+code: eu                      # the union's pack; a member state names it under member_of
+name: Europese Unie
+languages: [nl, en]           # languages get_law and get_article serve; the titles index is Dutch only
+timezone: Europe/Brussels     # defines "today"
+
+laws:
+  adapter: countries.eu.laws:Adapter
+  publisher: Publications Office of the European Union
+  # each source entry carries its own: CC0 1.0 for metadata, CC BY 4.0 for consolidated
+  # texts, Decision 2011/833/EU for texts as published in the Official Journal
+  licence: CC0 1.0
+  index:
+    path: data/eu/laws.sqlite   # titles of the acts in force and the national transposition measures
+    refresh_at: "06:00"       # local time, daily; keep the quotes
+  cache_ttl:                  # seconds, per source host
+    publications.europa.eu: 86400
+    zoekservice.overheid.nl: 3600
+  extra_tools: [search_transpositions]
+
+parliament:
+  adapter: countries.eu.parliament:Adapter
+  chambers:
+    - code: european-parliament
+      name: Europees Parlement
+  publisher: European Parliament
+  licence: "© European Union – Source: European Parliament"
+  cache_ttl:
+    data.europarl.europa.eu: 3600
+
+links:
+  # EUR-Lex refuses automated requests (a CloudFront challenge): the contract tests check
+  # its links against the pattern. The form is confirmed in a browser.
+  pattern_only:
+    eur-lex.europa.eu: '^https://eur-lex\.europa\.eu/(legal-content/(NL|EN)/(TXT|NIM)/\?uri=CELEX:[0-9A-Z()_-]+(#[a-z0-9_.]+)?|homepage\.html)$'

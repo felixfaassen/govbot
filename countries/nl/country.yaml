@@ -2,6 +2,7 @@ code: nl                      # ISO 3166-1 alpha-2, lower case; also the --count
 name: Nederland
 languages: [nl, en]           # first one is the language of the sources
 timezone: Europe/Amsterdam    # defines "today"
+member_of: [eu]               # the eu pack's servers join the agent; countries/nl/eu.py resolves its measures
 
 laws:
   adapter: countries.nl.laws:Adapter

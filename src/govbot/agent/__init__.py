@@ -346,11 +346,27 @@ async def answer(
             fills_language: set[str] = set()
             tools: list[dict] = []
             try:
+                skipped = set()
                 for name, target in servers.items():
-                    client = await stack.enter_async_context(Client(target))
                     pack = pack_of(name)
+                    try:
+                        client = await stack.enter_async_context(Client(target))
+                        listed = (await client.list_tools()).tools
+                    except Exception as e:
+                        if not pack:
+                            raise
+                        # the country's own servers still answer; the visitor loses only this pack
+                        log(
+                            "warning",
+                            "agent_server_skipped",
+                            server=name,
+                            exception=type(e).__name__,
+                            detail=str(e),
+                        )
+                        skipped.add(pack)
+                        continue
                     label = f"{pack_name(pack)}: " if pack else ""
-                    for tool in (await client.list_tools()).tools:
+                    for tool in listed:
                         named = f"{pack}_{tool.name}" if pack else tool.name
                         clients[named] = client
                         server_of[named] = name
@@ -374,8 +390,13 @@ async def answer(
                 events.put_nowait(error("tools_unavailable"))
                 return None
 
+            # no prompt text about the tools of a skipped pack
+            connected = {pack_of(name) for name in servers} - {""} - skipped
             conversation = [
-                {"role": "system", "content": system},
+                {
+                    "role": "system",
+                    "content": prompt(sorted(connected)) if skipped else system,
+                },
                 {
                     "role": "system",
                     "content": f"Today is {today().isoformat()}. The website page is in "
