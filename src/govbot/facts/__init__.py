@@ -681,8 +681,7 @@ def vote_fact(vote: dict, subject: dict[str, str | None]) -> dict:
         checked = {"headline": headline, "text": text, "sources": sources}
         checked = with_appreciation(checked, vote, lang)
         fact[lang] = checked | {"question": QUESTION[lang].format(headline)}
-    # what the website's chart draws, for both languages; source 1 is the fact's only source
-    fact["vote"] = chart_vote(vote) | {"source": 1}
+    fact["vote"] = chart_vote(vote)  # what the website's chart draws, in both languages
     return fact
 
 

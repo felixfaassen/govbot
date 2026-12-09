@@ -823,7 +823,7 @@ def publish(path: Path, facts: dict[str, dict]) -> None:
 def test_a_vote_fact_keeps_what_its_chart_needs():
     v = recorded("by-party")
     chart = vote_fact(v, {"nl": None, "en": None})["vote"]
-    assert chart["source"] == 1 and chart["seats"] is True
+    assert chart["seats"] is True
     assert (chart["for"], chart["against"]) == (54, 96)
     pvv = {"party": "PVV", "for": 19, "against": 0, "not_participating": 0}
     assert pvv in chart["parties"] and len(chart["parties"]) == len(v["parties"])

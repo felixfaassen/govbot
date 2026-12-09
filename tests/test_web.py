@@ -555,6 +555,24 @@ def test_history_votes_are_cleaned():
     assert votes[0]["parties"][0]["party"] == "5"
 
 
+def test_history_vote_without_seats_drops_a_group_with_an_unknown_position(client):
+    forged = {"seats": False, "outcome": "adopted",
+              "parties": [{"party": "x", "position": "maybe"},
+                          {"party": "y", "position": "for"}]}  # fmt: skip
+    history = [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "a", "sources": [], "votes": [forged]},
+    ]
+    [vote] = parse_history(json.dumps(history))[1]["votes"]
+    assert vote["seats"] is False
+    assert vote["parties"] == [{"party": "y", "position": "for"}]
+    page = client.post("/nl/chat", data={"q": "", "history": json.dumps(history)})
+    assert (
+        page.status_code == 200
+        and '<tr><th scope="row">y</th><td>voor</td>' in page.text
+    )
+
+
 @pytest.mark.parametrize("lang", ["nl", "en"])
 def test_a_senate_vote_without_seats_shows_its_groups_and_no_bars(lang):
     v = json.loads((FILES / "vote-senate-no-seats.json").read_text())
