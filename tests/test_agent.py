@@ -491,6 +491,30 @@ def test_check_leaves_out_a_number_no_cited_source_holds():
     )[0]
 
 
+def test_check_holds_a_percentage_to_a_percentage():
+    count = {"url": "https://k", "identifier": "count_votes?x", "title": "Stemmingen"}
+    texts = {
+        1: '{"counted": 160, "parties": [{"party": "PVV", "took_part": 160, "for": 118, '
+        '"against": 42, "for_pct": 74}], "selection": {"party": "D66"}, "agreement": [{"party": "VVD", "pct": 84}]}'
+    }
+    # a count given as a percentage, and a share the source does not give
+    slips = [
+        "De PVV stemde voor 118 moties en tegen 42 % [1].",
+        "De PVV nam aan alle 160 moties deel (100 % deelname) [1].",
+        "De PVV stemde in 160 procent van de gevallen voor [1].",
+    ]
+    for slip in slips:
+        assert check(slip, {1: count}, texts)[3] == [slip], slip
+    # the percentage fields, a percentage in a source text, and one the visitor named
+    for kept, held in [
+        ("De PVV stemde in 74\u202f% van de stemmingen voor [1].", texts),
+        ("De VVD stemde in 84 procent hetzelfde als D66 [1].", texts),
+        ("Het tarief is 21% [1].", {1: "een tarief van 21 procent"}),
+    ]:
+        assert check(kept, {1: count}, held)[0] == kept, kept
+    assert check("Klopt 50%? Nee, 74 % [1].", {1: count}, texts, "Is het 50%?")[0]
+
+
 async def get_document(args):
     read = bool(args.get("read_file"))
     return {

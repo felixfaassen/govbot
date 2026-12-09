@@ -47,7 +47,8 @@ DESCRIPTIONS = {
         "amendment or bill), in a policy area or of a type, in a period (default the last "
         "year). Views: parties (share of votes each party voted for), agreement (how often "
         "each party voted the same as party), over_time (per period the share adopted, or "
-        "with party its share for) and areas (adopted and rejected per policy area). The "
+        "with party its share for; use over_time for how a party's voting changed across "
+        "months or years) and areas (adopted and rejected per policy area). The "
         "figures are counted by the server, with the counted votes listed."
     ),
 }

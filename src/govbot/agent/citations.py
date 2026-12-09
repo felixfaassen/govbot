@@ -91,6 +91,24 @@ def figures(text: str, words: bool = False) -> set[int]:
     return found
 
 
+# a number given as a share: "84%", "84 procent", "84 percent"
+PERCENT = re.compile(
+    r"(\d+)[\s\u00a0\u202f]*(?:%|procent\b|per ?cent\b)", re.IGNORECASE
+)
+# a share in a tool result: a field such as for_pct or pct
+PCT_FIELD = re.compile(r'"\w*pct\w*"\s*:\s*(\d+)')
+
+
+def percentages(text: str, fields: bool = False) -> set[int]:
+    """The numbers a text gives as percentages; with `fields`, also the percentage fields of
+    the tool results it holds. A count never stands for a percentage."""
+    plain = GROUPED.sub("", MARKER.sub("", text))
+    found = {int(n) for n in PERCENT.findall(plain)}
+    if fields:
+        found |= {int(n) for n in PCT_FIELD.findall(text)}
+    return found
+
+
 class Numbering:
     """Gives every source a number for the whole answer; the same source keeps its number.
 
@@ -167,8 +185,8 @@ def check(
 
     With `texts`, the results each source came with, a paragraph is also left out when it
     states a number (a count, a date, an article) that none of its cited sources holds, nor
-    the question; and a sentence that gives a person a role (minister, fractievoorzitter)
-    that none of them holds.
+    the question, or gives a percentage that none of them holds as one; and a sentence that
+    gives a person a role (minister, fractievoorzitter) that none of them holds.
     """
     found = _paragraphs(text)
     header = [_header(found, i) for i in range(len(found))]
@@ -213,7 +231,10 @@ def check(
             held = figures(question).union(
                 *(figures(texts.get(n, ""), words=True) for n in numbers)
             )
-            ok = figures(p) <= held
+            shares = percentages(question).union(
+                *(percentages(texts.get(n, ""), fields=True) for n in numbers)
+            )
+            ok = figures(p) <= held and percentages(p) <= shares
         keep.append(ok)
         if not ok and p.strip():
             removed.append(p.strip())

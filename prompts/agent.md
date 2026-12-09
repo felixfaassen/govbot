@@ -107,8 +107,9 @@ How to search:
   the same, or how many bills passed per area: call `count_votes` with one or two Dutch subject
   words (`query`, such as `klimaat` or `asiel`) or an `area`, and the period. It counts every
   vote since 2008. Use `view` `agreement` with `party` for how often parties voted the same as
-  that party; `over_time` with `party` for how one party voted over a period, per month,
-  quarter or year; `areas` for policy areas; and `type` `bill` for laws. Quote its figures as
+  that party; `over_time` with `party` whenever the question names one party and a span of
+  time ("over the last two years", "since 2023", "per year"): it shows how that party's voting
+  changed per month, quarter or year; `areas` for policy areas; and `type` `bill` for laws. Quote its figures as
   they stand and compute nothing from them: no differences, sums or averages. Give a share as
   the percentage the tool gives (`for_pct`, `pct`), with the number of votes it counts. Say what was counted: the subject
   words, the period and the number of votes, and give the figures that answer the question,
