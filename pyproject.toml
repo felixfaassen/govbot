@@ -1,0 +1,29 @@
+[project]
+name = "govbot"
+version = "0.1.0"
+description = "Answers questions about laws and parliamentary decisions, with a link to the official source."
+readme = "README.md"
+license = "EUPL-1.2"
+requires-python = "==3.12.*"
+dependencies = ["pyyaml"]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.ruff]
+target-version = "py312"
+extend-exclude = [".claude"]
+
+[tool.ruff.format]
+# the code samples in the docs are illustrations, kept in their written form
+exclude = ["docs/**"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]

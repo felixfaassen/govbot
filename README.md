@@ -17,6 +17,20 @@ Design phase. The plan is in [docs/prd.md](docs/prd.md), the architecture in
 [docs/architecture.md](docs/architecture.md), and the work is tracked in the
 [milestones](https://github.com/felixfaassen/govbot/milestones).
 
+## Development
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then from the repository
+root:
+
+```sh
+uv sync
+uv run ruff check
+uv run ruff format --check
+uv run pytest
+```
+
+Run the contract tests for one country pack with `uv run pytest tests/contract --country nl`.
+
 ## Contributing
 
 Contributions are welcome, from code to a country pack for your own country. Code, documentation
