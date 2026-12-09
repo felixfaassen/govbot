@@ -86,7 +86,8 @@
           "against",
           "split",
           "not_participating",
-          "for_pct"
+          "for_pct",
+          "against_pct"
         ],
         "properties": {
           "party": {
@@ -126,6 +127,15 @@
             "minimum": 0,
             "maximum": 100,
             "description": "for / took_part, in whole percent"
+          },
+          "against_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "against / took_part, in whole percent"
           }
         }
       },
@@ -182,7 +192,9 @@
           "period",
           "counted",
           "adopted",
-          "pct"
+          "adopted_pct",
+          "for",
+          "for_pct"
         ],
         "properties": {
           "period": {
@@ -191,20 +203,38 @@
           },
           "counted": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Votes counted; with party, those it took part in"
           },
           "adopted": {
             "type": "integer",
             "minimum": 0
           },
-          "pct": {
+          "adopted_pct": {
             "type": [
               "integer",
               "null"
             ],
             "minimum": 0,
             "maximum": 100,
-            "description": "Share adopted; with party, the share of the votes it took part in that it voted for"
+            "description": "adopted / counted, in whole percent"
+          },
+          "for": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "With party: the votes it voted for; else null"
+          },
+          "for_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "With party: for / counted, in whole percent; else null"
           }
         }
       },

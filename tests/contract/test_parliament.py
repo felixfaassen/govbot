@@ -55,6 +55,10 @@ def check_figures(data: dict, label: str) -> None:
         )
         share = (200 * row["for"] + took_part) // (2 * took_part) if took_part else None
         assert row["for_pct"] == share, f"{label}: {row} for_pct is not {share}"
+        share = (
+            (200 * row["against"] + took_part) // (2 * took_part) if took_part else None
+        )
+        assert row["against_pct"] == share, f"{label}: {row} against_pct is not {share}"
     if data["counted"] < 500:
         assert data["counted"] == len(data["votes"]), (
             f"{label}: counted {data['counted']} but {len(data['votes'])} votes listed"

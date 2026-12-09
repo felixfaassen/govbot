@@ -86,12 +86,12 @@ def test_parties_counted_by_hand():
     by_vote, names = counted()
     assert counting.count_parties(by_vote, names) == [
         {"party": "A", "party_id": "a", "took_part": 5, "for": 4, "against": 1,
-         "split": 0, "not_participating": 0, "for_pct": 80},
+         "split": 0, "not_participating": 0, "for_pct": 80, "against_pct": 20},
         # Old and New are one line, named as in the newest vote
         {"party": "New", "party_id": "new", "took_part": 5, "for": 3, "against": 2,
-         "split": 0, "not_participating": 0, "for_pct": 60},
+         "split": 0, "not_participating": 0, "for_pct": 60, "against_pct": 40},
         {"party": "B", "party_id": "b", "took_part": 3, "for": 0, "against": 2,
-         "split": 1, "not_participating": 1, "for_pct": 0},
+         "split": 1, "not_participating": 1, "for_pct": 0, "against_pct": 67},
     ]  # fmt: skip
 
 
@@ -126,11 +126,21 @@ def test_periods_by_month_with_and_without_party():
     adopted = counting.count_periods(VOTES, by_vote, start, end, None)
     assert [r["period"] for r in adopted][:3] == ["2026-01", "2026-02", "2026-03"]
     assert len(adopted) == 8
-    assert adopted[0] == {"period": "2026-01", "counted": 1, "adopted": 1, "pct": 100}
-    assert adopted[3] == {"period": "2026-04", "counted": 0, "adopted": 0, "pct": None}
+    assert adopted[0] == {
+        "period": "2026-01",
+        "counted": 1,
+        "adopted": 1,
+        "adopted_pct": 100,
+        "for": None,
+        "for_pct": None,
+    }
+    assert adopted[3] == {"period": "2026-04", "counted": 0, "adopted": 0,
+                          "adopted_pct": None, "for": None, "for_pct": None}  # fmt: skip
     b = counting.count_periods(VOTES, by_vote, start, end, "b")
     # B voted against in January and February, split in March, sat out July and August
-    assert [r["pct"] for r in b] == [0, 0, 0, None, None, None, None, None]
+    assert [r["for_pct"] for r in b] == [0, 0, 0, None, None, None, None, None]
+    assert b[0] == {"period": "2026-01", "counted": 1, "adopted": 1,
+                    "adopted_pct": 100, "for": 0, "for_pct": 0}  # fmt: skip
 
 
 @pytest.mark.parametrize(

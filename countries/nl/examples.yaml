@@ -211,4 +211,4 @@
 - server: parliament
   tool: count_votes
   args: { view: over_time, party: PRO, date_from: "2026-11-12", date_to: "2026-11-12" }
-  expect: { periods.0.period: 2026-11, periods.0.counted: 79, periods.0.pct: 48 }
+  expect: { periods.0.period: 2026-11, periods.0.counted: 79, periods.0.for: 38, periods.0.for_pct: 48, periods.0.adopted_pct: 44 }

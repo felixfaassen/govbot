@@ -1035,9 +1035,9 @@ Output (one schema for every view; the arrays of the other views are empty):
     "counted":    { "type": "integer", "minimum": 0, "description": "Votes counted" },
     "by_member":  { "type": "integer", "minimum": 0, "description": "Roll calls among them" },
     "data_until": { "$ref": "#/$defs/date", "description": "Date of the last index refresh" },
-    "parties":    { "type": "array", "items": { "required": ["party", "party_id", "took_part", "for", "against", "split", "not_participating", "for_pct"] } },
+    "parties":    { "type": "array", "items": { "required": ["party", "party_id", "took_part", "for", "against", "split", "not_participating", "for_pct", "against_pct"] } },
     "agreement":  { "type": "array", "items": { "required": ["party", "party_id", "same", "both", "pct"] } },
-    "periods":    { "type": "array", "items": { "required": ["period", "counted", "adopted", "pct"] } },
+    "periods":    { "type": "array", "items": { "required": ["period", "counted", "adopted", "adopted_pct", "for", "for_pct"] } },
     "areas":      { "type": "array", "items": { "required": ["area", "name", "counted", "adopted", "rejected"] } },
     "changes":    { "type": "array", "items": { "required": ["date", "party", "previous", "source"] } },
     "source":     { "$ref": "#/$defs/source_ref" },
@@ -1054,13 +1054,16 @@ The full field definitions are in `schemas/parliament.count_votes.output.json`. 
 - Each vote counts once per party, whatever its seats. A party's position in a roll call is the
   side its members took; members who did not take part leave it as the others voted, and
   members on both sides make it `split`. `get_vote` gives each member's position.
-- `parties`: `took_part` counts for, against and split; `for_pct` is for / `took_part`, sorted
-  from most to least often for.
+- `parties`: `took_part` counts for, against and split; `for_pct` is for / `took_part` and
+  `against_pct` against / `took_part`, each rounded on its own; sorted from most to least
+  often for.
 - `agreement` against `party`: of the votes in which both took a side (for or against), the share
   with the same side. A split party sits that vote out.
 - `periods`: months for a span up to a year, quarters up to four years, years beyond, every period
-  of the span listed. Without `party`, `pct` is the share adopted; with it, the share of the votes
-  the party took part in that it voted for, and `counted` only those votes.
+  of the span listed, with the votes counted, those adopted and `adopted_pct`. With `party`,
+  `counted` holds only the votes the party took part in, `for` those it voted for and `for_pct`
+  their share; without it both are `null`. Each share has its own field, so a share for is never
+  read as a share adopted.
 - `areas`: per committee, the votes adopted and rejected; `area` `null` when no committee is
   known.
 - Percentages are whole numbers, halves rounded up, and `null` where nothing was counted, so a
@@ -1319,9 +1322,9 @@ Each pack must pass:
 7. **Vote totals.** For every `get_vote` result, `totals` equals the sum computed from `parties`
    or `members`.
 8. **Vote figures.** For every `count_votes` result, each `parties` row has `took_part` equal to
-   for, against and split together, at most `counted` votes in all, and `for_pct` equal to the
-   rounded share; `counted` equals the number of `votes` below 500. Live, the first three counted
-   votes agree with `get_vote`.
+   for, against and split together, at most `counted` votes in all, and `for_pct` and
+   `against_pct` equal to the rounded shares; `counted` equals the number of `votes` below 500.
+   Live, the first three counted votes agree with `get_vote`.
 
 Commands, for one pack or all:
 

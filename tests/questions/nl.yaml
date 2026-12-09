@@ -307,9 +307,16 @@
   says: \b84 ?(%|procent)|\b1341\b
 
 - id: figures-asylum-over-time-en
-  question: How did the PVV vote on asylum motions over the last two years?
+  question: How did the PVV's votes on asylum motions change over the last two years?
   kind: figures
   expect: { view: over_time, query: asiel, party: PVV }
+
+# asks for one total: the PVV's share for, 74% of all asylum votes or 76% of the motions
+- id: figures-asylum-total-en
+  question: How did the PVV vote on asylum motions over the last two years?
+  kind: figures
+  expect: { view: parties, query: asiel }
+  says: \b7[46] ?(%|percent|procent)
 
 - id: figures-laws-areas
   question: Op welke beleidsterreinen zijn in 2026 de meeste wetsvoorstellen aangenomen?

@@ -285,6 +285,7 @@ def count_parties(
                 "took_part": took_part,
                 **c,
                 "for_pct": pct(c["for"], took_part),
+                "against_pct": pct(c["against"], took_part),
             }
         )
     rows.sort(
@@ -353,8 +354,9 @@ def count_periods(
     date_to: date,
     party: str | None,
 ) -> list[dict]:
-    """Per period: the votes counted, those adopted, and as pct the share adopted, or with
-    party the share of the votes it took part in that it voted for."""
+    """Per period: the votes counted, those adopted and the share adopted; with party, only the
+    votes it took part in, with those it voted for and their share. Each share has its own
+    field, so a share for is never read as a share adopted."""
     unit = period_unit(date_from, date_to)
     rows = {
         p: {"period": p, "counted": 0, "adopted": 0, "for": 0}
@@ -373,7 +375,9 @@ def count_periods(
             "period": r["period"],
             "counted": r["counted"],
             "adopted": r["adopted"],
-            "pct": pct(r["for"] if party else r["adopted"], r["counted"]),
+            "adopted_pct": pct(r["adopted"], r["counted"]),
+            "for": r["for"] if party else None,
+            "for_pct": pct(r["for"], r["counted"]) if party else None,
         }
         for r in rows.values()
     ]
