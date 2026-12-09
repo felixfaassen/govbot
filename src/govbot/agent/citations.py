@@ -58,6 +58,21 @@ INFERENCE = re.compile(
 NEGATED = re.compile(r"\b(geen|niet|niets|no|not|nothing)\b", re.IGNORECASE)
 
 
+# a role or title for a person: the model adds them ("VVD-fractievoorzitter") when no source does
+ROLE = re.compile(
+    r"(?:fractievoorzitter|kamervoorzitter|minister-president|staatssecretaris|minister|"
+    r"woordvoerder|kamervrouw|fractieleider|partijleider|lijsttrekker|burgemeester|wethouder|"
+    r"hoogleraar|jurist|advocaat|spokesperson|party leader|chairman|chairwoman)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def unsupported_roles(sentence: str, held: str) -> list[str]:
+    """Role words in a sentence that the text its sources came with does not hold."""
+    held = held.lower()
+    return [r for r in ROLE.findall(sentence) if r.lower() not in held]
+
+
 def inferred(sentence: str) -> bool:
     """A sentence that links what a member said to a vote by itself."""
     return bool(INFERENCE.search(sentence)) and not NEGATED.search(sentence)
@@ -150,7 +165,8 @@ def check(
 
     With `texts`, the results each source came with, a paragraph is also left out when it
     states a number (a count, a date, an article) that none of its cited sources holds, nor
-    the question.
+    the question; and a sentence that gives a person a role (minister, fractievoorzitter)
+    that none of them holds.
     """
     found = _paragraphs(text)
     header = [_header(found, i) for i in range(len(found))]
@@ -162,6 +178,15 @@ def check(
             removed += [x.strip() for x in sentences if inferred(x)]
             p = " ".join(x for x in sentences if not inferred(x))
             found[i] = (block, p)
+        # a role for a person that none of the paragraph's sources gives goes, by sentence
+        if texts is not None:
+            cites = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
+            held = question + " " + " ".join(texts.get(n, "") for n in cites)
+            sentences = SENTENCE.split(p)
+            if any(unsupported_roles(x, held) for x in sentences):
+                removed += [x.strip() for x in sentences if unsupported_roles(x, held)]
+                p = " ".join(x for x in sentences if not unsupported_roles(x, held))
+                found[i] = (block, p)
         # a marker covers what comes before it: a claim after the last one has no source
         last = None
         for last in MARKER.finditer(p):

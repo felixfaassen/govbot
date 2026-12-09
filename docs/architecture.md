@@ -1473,7 +1473,9 @@ sequenceDiagram
    source, is left out whole, so no claim reaches the visitor without its source. A marker
    covers what comes before it, so a claim after a paragraph's last marker goes. A sentence
    that links what a member said to a vote by itself ("wat de stem verklaart", "gaf daarmee
-   aan", "stemde tegen omdat") goes too, unless it reports that nothing was found. A paragraph
+   aan", "stemde tegen omdat") goes too, unless it reports that nothing was found, and so does a
+   sentence that gives a person a role (fractievoorzitter, minister) that none of the
+   paragraph's sources holds. A paragraph
    with a number (a count, a date, an article label) that neither the visitor's messages nor
    the results its cited sources came with hold is left out too; a number a source writes as
    a word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under

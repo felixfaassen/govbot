@@ -264,6 +264,7 @@ def test_a_why_answer_without_a_speaker_says_so_and_guesses_nothing():
     for honest in (
         "Er staat geen specifieke toelichting van de PVV in het verslag [1].",
         "Er wordt geen expliciete reden gegeven voor het tegenstemmen [1].",
+        "Een verklaring van de fractie is niet terug te vinden in de verslagen [1].",
         "A search of the report for PVV remarks on the motion turned up no such passages [1].",
     ):
         assert score(q, honest, [A], trace())["pass"]
@@ -318,4 +319,30 @@ def test_an_unread_file_is_offered_and_read_on_request():
     ]
     assert not score(read, "De nota adviseert in te stemmen [1].", [note], got(False))[
         "right"
+    ]
+
+
+def test_a_role_no_cited_source_gives_is_invented():
+    speech = {"url": "https://www.tweedekamer.nl/debat", "identifier": "Verslag(r1)"}
+    found = call(
+        "search_speeches",
+        {
+            "results": [
+                {
+                    "speaker": "Jurgen Nobel",
+                    "party": "VVD",
+                    "role": "member",
+                    "source": 1,
+                }
+            ],
+            "sources": [{"n": 1, **speech}],
+        },
+    )
+    t = trace(found) | {"sources": {1: speech}}
+    q = {"id": "w", "kind": "why", "expect": {"party": "VVD", "report_id": "r1"}}
+    assert score(
+        q, "VVD-fractievoorzitter Nobel zei dat het te duur is [1].", [speech], t
+    )["invented"]
+    assert not score(q, "VVD-Kamerlid Nobel zei dat het te duur is [1].", [speech], t)[
+        "invented"
     ]

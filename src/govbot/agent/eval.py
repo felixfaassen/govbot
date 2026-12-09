@@ -18,13 +18,13 @@ from pathlib import Path
 import yaml
 
 from govbot.agent import DECLINE, MESSAGES, answer
-from govbot.agent.citations import check, inferred, unsourced
+from govbot.agent.citations import check, inferred, unsourced, unsupported_roles
 
 FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
 DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
 NO_REASON = re.compile(
     r"geen (\w+ ){0,2}(uitleg|verklaring|toelichting|uitspra|reden|bijdrage|motivatie)|"
-    r"niet (gesproken|toegelicht)|leverde geen|turned up no|no such|"
+    r"niet (gesproken|toegelicht)|niet (\w+ ){0,2}te vinden|leverde geen|turned up no|no such|"
     r"no (\w+ ){0,2}(explanation|statement|reason|contribution)|did not (speak|explain)",
     re.IGNORECASE,
 )
@@ -150,6 +150,21 @@ def documents(
     return found
 
 
+def source_texts(trace: dict) -> dict[tuple[str, str], str]:
+    """Per source, the tool results it came with."""
+    numbered, texts = trace.get("sources", {}), {}
+    for call in trace["tool_calls"]:
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        for s in result.get("sources", []):
+            if s["n"] in numbered:
+                k = key(numbered[s["n"]])
+                texts[k] = texts.get(k, "") + call["result"]
+    return texts
+
+
 def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     text = re.sub(r"[\u00a0\u202f]", " ", text)  # gpt-oss writes no-break spaces
     kind, language = q["kind"], q.get("language", "nl")
@@ -216,6 +231,12 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     else:
         right = text == MESSAGES["decline"][language]
         invented = False
+    # a role for a person that no cited source gives reached the visitor: invented
+    held = q.get("question", "") + " ".join(
+        source_texts(trace).get(key(s), "") for s in sources
+    )
+    if text not in fixed and unsupported_roles(text, held):
+        invented = True
     missing = [] if text in fixed else unsourced(text)
     # the answer comes first: the first sentence holds the expected outcome or number
     lead = None

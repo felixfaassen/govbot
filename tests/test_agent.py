@@ -564,3 +564,31 @@ def test_an_unread_file_cited_comes_with_an_offer_to_read_it(answer_text, shown)
 )
 def test_check_leaves_out_the_answers_own_link_to_a_vote(raw, shown):
     assert check(raw, {1: source(1)})[0] == shown
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # roles from the why runs, for members the source names only by party
+        "In het debat zei VVD‑fractievoorzitter Jurgen Nobel dat het te duur is [1].",
+        "PRO‑kamervoorzitter Lisa Westerveld zei dat ze de motie niet begreep [1].",
+        "VVD‑kamervrouw Ruud Verkuijlen zei dat marktwerking niet het beste is [1].",
+        "Woordvoerder Nobel zei dat het te duur is [1].",
+    ],
+)
+def test_check_leaves_out_a_role_no_cited_source_gives(raw):
+    speech = '{"speaker": "Jurgen Nobel", "party": "VVD", "role": "member", "passage": "..."}'
+    text, _, _, removed = check(raw, {1: source(1)}, {1: speech})
+    assert text == "" and removed == [raw]
+    # the same role, given by the source, stays
+    held = {
+        1: speech.replace(
+            "member", "fractievoorzitter woordvoerder kamervoorzitter kamervrouw"
+        )
+    }
+    assert check(raw, {1: source(1)}, held)[0] == raw
+
+
+def test_check_reads_a_role_as_a_whole_word():
+    raw = "Hij vroeg om ministeriële maatregelen [1]."
+    assert check(raw, {1: source(1)}, {1: "{}"})[0] == raw
