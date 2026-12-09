@@ -1,0 +1,39 @@
+# Adding or changing a country pack
+
+You are adding or changing a country pack: a folder under `countries/` that connects Govbot's
+`laws` and `parliament` servers to one country's official sources.
+
+## Read first
+
+- [docs/architecture.md](../docs/architecture.md): the sections Tool contract, Sources, Errors and
+  Country pack.
+- The `nl` pack in `countries/nl/`, the worked example.
+- [docs/sources-nl.md](../docs/sources-nl.md), the form your sources document follows.
+
+The adapter interface, the server tools and the recorded-fixture harness are still being built;
+until they land, a pack holds only its `country.yaml`.
+
+## Steps
+
+1. Copy `countries/_template/` to `countries/<code>/` and fill in `country.yaml`.
+2. Find the country's official sources for laws and parliament. Verify each endpoint with a real
+   request and write it down in `docs/sources-<code>.md`, with the request, the licence and the
+   public link for readers.
+3. Write `examples.yaml` first: ten or more calls per server with expected ids, taken from the
+   live sources.
+4. Implement the adapters until `pytest tests/contract --country <code> --record` passes, then
+   commit the recorded fixtures.
+5. Check that `pytest tests/contract --country <code>` passes offline.
+
+The contract tests are the definition of done. A failing test names the rule and the section of
+the architecture document that defines it.
+
+## Rules
+
+- Change only `countries/<code>/` and `docs/sources-<code>.md`. A pack never changes the core,
+  the tools or the schemas; a need that does goes to an issue.
+- Use only endpoints verified with a request, and record fixtures from the live source.
+- A source that needs an account or a paid licence is listed in the sources document and left out
+  of the adapter.
+- A tool the country has no source for raises `NotFound` for ids and returns an empty result with
+  the searched collection as source; `docs/sources-<code>.md` says which tools this applies to.

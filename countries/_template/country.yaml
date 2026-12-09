@@ -1,0 +1,30 @@
+# Every key is required unless marked optional. See "country.yaml" in docs/architecture.md.
+code: TODO                    # ISO 3166-1 alpha-2, lower case; also the --country value
+name: TODO                    # the country's name in its own language
+languages: [TODO]             # first one is the language of the sources
+timezone: TODO                # IANA name, such as Europe/Amsterdam; defines "today"
+
+laws:
+  adapter: countries.TODO.laws:Adapter
+  publisher: TODO
+  licence: TODO
+  index:
+    path: data/TODO/laws.sqlite
+    refresh_at: "05:00"       # local time, daily
+  cache_ttl:                  # seconds, per source host
+    TODO.example: 3600
+
+parliament:
+  adapter: countries.TODO.parliament:Adapter
+  chambers:
+    - code: TODO
+      name: TODO
+  publisher: TODO
+  licence: TODO
+  cache_ttl:
+    TODO.example: 600
+
+links:                        # optional
+  # Hosts whose pages refuse automated requests: the contract tests check these
+  # URLs against the pattern instead of fetching them.
+  pattern_only: {}

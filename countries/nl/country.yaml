@@ -1,0 +1,34 @@
+code: nl                      # ISO 3166-1 alpha-2, lower case; also the --country value
+name: Nederland
+languages: [nl, en]           # first one is the language of the sources
+timezone: Europe/Amsterdam    # defines "today"
+
+laws:
+  adapter: countries.nl.laws:Adapter
+  publisher: Overheid.nl
+  licence: CC0 1.0
+  index:
+    path: data/nl/laws.sqlite
+    refresh_at: "05:00"       # local time, daily
+  cache_ttl:                  # seconds, per source host
+    zoekservice.overheid.nl: 3600
+    repository.officiele-overheidspublicaties.nl: 2592000
+
+parliament:
+  adapter: countries.nl.parliament:Adapter
+  chambers:
+    - code: tweede-kamer
+      name: Tweede Kamer der Staten-Generaal
+  publisher: Tweede Kamer der Staten-Generaal
+  licence: CC0 1.0
+  cache_ttl:
+    gegevensmagazijn.tweedekamer.nl: 600
+    repository.overheid.nl: 3600
+
+links:
+  # Hosts whose pages refuse automated requests: the contract tests check these
+  # URLs against the pattern instead of fetching them. The wetten.overheid.nl
+  # form is confirmed in a browser; automated fetches hit its bot check.
+  # The path starts with the BWB id: BWBR for regulations, BWBV for treaties.
+  pattern_only:
+    wetten.overheid.nl: '^https://wetten\.overheid\.nl/BWB[RV]\d{7}/\d{4}-\d{2}-\d{2}(#.+)?$'
