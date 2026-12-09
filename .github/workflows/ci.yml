@@ -41,6 +41,8 @@ jobs:
         with:
           version: "0.12.9"
       - run: uv sync --locked --no-dev
+      # vote facts from the recorded votes, so the facts pages show their charts
+      - run: uv run --no-sync python tests/a11y/facts_db.py data/facts.sqlite
       # the real pages, served by govbot-web with the fake agent
       - run: GOVBOT_AGENT=govbot.web.fake_agent:answer uv run --no-sync govbot-web --port 8000 &
       - run: timeout 30 sh -c 'until curl -sf http://localhost:8000/nl/ > /dev/null; do sleep 1; done'
