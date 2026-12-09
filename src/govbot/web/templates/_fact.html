@@ -1,0 +1,16 @@
+{# one fact as a card; `fact` from govbot.facts.store, `key` makes its footnote ids unique #}
+{% set f = fact[lang] %}
+<li class="card fact">
+  <span class="label {{ "debate" if fact.kind == "speech" else fact.kind }}">{{ t["kind_" ~ fact.kind] }}</span>
+  <h3>{{ f.headline }}</h3>
+  {{ f.text | footnoted(f.sources, key, lang) }}
+  <ol class="fact-sources" aria-label="{{ t.sources }}">
+    {% for s in f.sources %}
+    <li id="s{{ key }}-{{ s.n }}" value="{{ s.n }}">
+      <a href="{{ s.url | safe_url }}"{% if lang != "nl" %} lang="nl"{% endif %}>{{ s.title }}</a>
+      <span class="meta">{% if s.date %}{{ s.date | nice_date }}{% endif %}{% if t.in_dutch %} · {{ t.in_dutch }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <a class="more" href="/{{ lang }}/chat?q={{ f.question | urlencode }}">{{ t.ask_on }} →<span class="visually-hidden">: {{ f.headline }}</span></a>
+</li>

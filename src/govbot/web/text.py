@@ -57,6 +57,11 @@ TEXT = {
             "postponed": "Aangehouden",
             "other": "Uitslag",
         },
+        "kind_law": "nieuwe wet",
+        "kind_vote": "stemming",
+        "kind_speech": "debat",
+        "ask_on": "Vraag door",
+        "earlier": "Eerdere dagen",
     },
     "en": {
         "skip": "Skip to content",
@@ -114,5 +119,10 @@ TEXT = {
             "postponed": "Postponed",
             "other": "Result",
         },
+        "kind_law": "new law",
+        "kind_vote": "vote",
+        "kind_speech": "debate",
+        "ask_on": "Ask more",
+        "earlier": "Earlier days",
     },
 }

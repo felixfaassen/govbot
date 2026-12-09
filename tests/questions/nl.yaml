@@ -201,6 +201,12 @@
   expect: { vote_id: 615100cc-3ca3-46fe-a102-fe420fe1ced5 }
   says: verworpen|verwierp|afgewezen|niet aangenomen
 
+- id: vote-appreciation
+  question: Wat vond het kabinet van de motie-Goudzwaard over een herbeoordeling van natuurdoelen?
+  kind: vote
+  expect: { vote_id: 615100cc-3ca3-46fe-a102-fe420fe1ced5 }
+  says: ontraden
+
 - id: vote-debates-access
   question: Is de motie-Van der Plas over het toegankelijk maken van debatten van de Tweede Kamer aangenomen?
   kind: vote

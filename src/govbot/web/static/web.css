@@ -34,3 +34,7 @@
   .chart .bar-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.2rem; }
   .chart .bar-row .bar { grid-column: 1 / -1; grid-row: 2; }
 }
+/* A fact's sources under its text, numbered as its footnote markers */
+.fact-sources { margin: 0; padding: var(--space-2) 0 0 1.5rem; border-top: 1px solid var(--gov-line); display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.fact-sources li::marker { font-family: var(--font-mono); font-weight: 700; color: var(--gov-accent-ink); }
+.fact-sources a { color: var(--gov-ink); display: block; }
