@@ -1,0 +1,11 @@
+{
+  "defaults": { "standard": "WCAG2AA" },
+  "urls": [
+    "design/nl/home.html",
+    "design/nl/chat.html",
+    "design/nl/facts.html",
+    "design/en/home.html",
+    "design/en/chat.html",
+    "design/en/facts.html"
+  ]
+}
