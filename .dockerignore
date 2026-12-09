@@ -9,7 +9,6 @@ data
 design/screenshots
 design/en
 docs
-prompts
 tests
 countries/*/fixtures
 node_modules

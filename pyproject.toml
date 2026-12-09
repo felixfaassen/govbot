@@ -22,6 +22,7 @@ dependencies = [
 govbot-laws = "govbot.servers.laws:main"
 govbot-laws-index = "govbot.servers.laws:index_main"
 govbot-parliament = "govbot.servers.parliament:main"
+govbot-eval = "govbot.agent.eval:main"
 govbot-web = "govbot.web.app:main"
 
 [build-system]

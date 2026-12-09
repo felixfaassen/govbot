@@ -59,22 +59,69 @@ INSERT INTO articles_fts(articles_fts, rank) VALUES ('rank', 'bm25(10.0, 5.0, 1.
 SEARCH = """
 SELECT * FROM (
   SELECT a.id, a.law_id, a.label, a.heading, a.anchor, a.juriconnect,
-         l.title, l.type, l.version_date, f.rank,
+         l.title, l.type, l.version_date,
+         f.rank * CASE l.type WHEN 'act' THEN 2.0 ELSE 1.0 END AS rank,
          ROW_NUMBER() OVER (PARTITION BY a.law_id ORDER BY f.rank, a.position) AS n
-  FROM articles_fts AS f
+  FROM (
+    -- shortcut: only the 1000 best matches by bm25 are ranked and counted, so a search on
+    -- common words stays fast; an act just past them is not lifted by its boost
+    SELECT rowid, rank FROM articles_fts
+    WHERE articles_fts MATCH :query
+      AND (:type IS NULL OR rowid IN (
+        SELECT a.id FROM articles AS a JOIN laws AS l ON l.law_id = a.law_id
+        WHERE l.type = :type))
+    ORDER BY rank LIMIT 1000
+  ) AS f
   JOIN articles AS a ON a.id = f.rowid
   JOIN laws AS l ON l.law_id = a.law_id
-  WHERE articles_fts MATCH :query AND (:type IS NULL OR l.type = :type)
 ) WHERE n <= 3
 """
 
 OPERATORS = {"AND", "OR", "NOT", "NEAR"}
+# Words that match nearly every article: with OR they add no ranking signal and make a search
+# score most of the index (2 to 4 s on the full index for "recht op bijstand").
+STOPWORDS = {
+    "aan",
+    "als",
+    "bij",
+    "dat",
+    "de",
+    "die",
+    "door",
+    "een",
+    "en",
+    "er",
+    "het",
+    "hoe",
+    "ik",
+    "in",
+    "is",
+    "je",
+    "mag",
+    "met",
+    "naar",
+    "niet",
+    "of",
+    "om",
+    "op",
+    "over",
+    "te",
+    "tot",
+    "uit",
+    "van",
+    "voor",
+    "wat",
+    "welke",
+    "wie",
+    "zegt",
+    "zijn",
+}
 
 
 def match_expression(query: str) -> str | None:
-    """The FTS5 MATCH for a visitor's query: quoted terms joined by AND, phrases in double
-    quotes kept together, words of four letters or more also as prefix. None when no word
-    is left."""
+    """The FTS5 MATCH for a visitor's query: quoted terms joined by OR (bm25 ranks rows with
+    more of them first), phrases in double quotes kept together, stopwords outside phrases left
+    out, words of four letters or more also as prefix. None when no word is left."""
     terms = []
     for phrase, word in re.findall(r'"([^"]*)"|(\S+)', query):
         if phrase:
@@ -82,11 +129,11 @@ def match_expression(query: str) -> str | None:
             if words:
                 terms.append('"' + " ".join(words) + '"')
             continue
-        if word in OPERATORS:
+        if word in OPERATORS or word.lower() in STOPWORDS:
             continue
         for part in re.findall(r"\w+", word):
             terms.append(f'"{part}"*' if len(part) >= 4 else f'"{part}"')
-    return " AND ".join(terms) or None
+    return " OR ".join(terms) or None
 
 
 class Index:

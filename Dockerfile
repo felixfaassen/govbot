@@ -10,6 +10,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
 COPY schemas ./schemas
 COPY countries ./countries
+COPY prompts ./prompts
 COPY design ./design
 RUN uv sync --locked --no-dev
 
