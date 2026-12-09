@@ -122,26 +122,36 @@ def count(value: object) -> int:
     return value if isinstance(value, int) and 0 <= value <= 1000 else 0
 
 
+def clean_group(g: dict, seats: bool) -> dict:
+    party = {"party": str(g.get("party") or "")}
+    if seats:
+        return party | {p: count(g.get(p)) for p in POSITIONS}
+    return party | {"position": g.get("position")}
+
+
 def clean_votes(votes: object) -> list[dict]:
-    """The votes to chart under an answer, from the agent or from the visitor's history."""
+    """The votes to chart, from the agent, a fact or the visitor's history. A vote without
+    seats per group (`seats` false) keeps only each group's position."""
     if not isinstance(votes, list):
         return []
     out = []
     for v in votes[:MAX_CHARTS]:
         if not isinstance(v, dict) or not isinstance(v.get("parties", []), list):
             continue
+        seats = v.get("seats") is not False
+        groups = [
+            clean_group(g, seats)
+            for g in v.get("parties", [])[:50]
+            if isinstance(g, dict) and (seats or g.get("position") in POSITIONS)
+        ]
         out.append(
             {
                 "title": str(v.get("title") or ""),
                 "date": str(v.get("date") or ""),
                 "outcome": str(v.get("outcome") or ""),
+                "seats": seats,
                 **{p: count(v.get(p)) for p in POSITIONS},
-                "parties": [
-                    {"party": str(g.get("party") or "")}
-                    | {p: count(g.get(p)) for p in POSITIONS}
-                    for g in v.get("parties", [])[:50]
-                    if isinstance(g, dict)
-                ],
+                "parties": groups,
             }
         )
     return out
@@ -149,7 +159,14 @@ def clean_votes(votes: object) -> list[dict]:
 
 def chart(vote: dict) -> dict:
     """A vote's bars: the groups for and the groups against, largest first, each width a
-    percentage of the largest group, and the totals bar as percentages of all votes."""
+    percentage of the largest group, and the totals bar as percentages of all votes. Without
+    seats, only the groups on each side, by name."""
+    if not vote["seats"]:
+        by_name = sorted(vote["parties"], key=lambda g: g["party"])
+        return {
+            side: [g for g in by_name if g["position"] == side]
+            for side in ("for", "against")
+        } | {"table": sorted(by_name, key=lambda g: POSITIONS.index(g["position"]))}
     top = max([g[p] for g in vote["parties"] for p in ("for", "against")] + [1])
     all_votes = max(sum(vote[p] for p in POSITIONS), 1)
     return {
@@ -435,6 +452,7 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     env.filters["footnoted"] = footnoted
     env.filters["nice_date"] = nice_date
     env.filters["chart"] = chart
+    env.filters["clean_votes"] = clean_votes
     env.filters["long_date"] = long_date
     env.filters["safe_url"] = safe_url
     # what the About page says about the language model, from the settings that choose it

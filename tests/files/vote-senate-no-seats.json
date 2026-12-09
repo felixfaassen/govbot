@@ -1,0 +1,136 @@
+{
+ "vote_id": "h-ek-20262027-6-6:36917-H",
+ "date": "2026-10-27",
+ "outcome": "adopted",
+ "outcome_text": "Ik constateer dat de leden van de fracties van PRO, Volt, de ChristenUnie, het CDA, de SGP, D66, FVD, de SP, de PvdD, de VVD, BBB, 50PLUS, OPNL en Fractie-Visseren-Hamakers voor deze motie hebben gestemd en de leden van de fracties van de PVV, JA21, Fractie-Walenkamp, Fractie-Beukering en Fractie-Van Gasteren ertegen, zodat zij is aanvaard.",
+ "method": "by_party",
+ "case": {
+  "case_id": "36917-H",
+  "number": "36917-H",
+  "title": "Motie-Roovers c.s. over de verdeelsleutel voor financiering van lokale omroepen",
+  "type": "motion"
+ },
+ "debate": null,
+ "totals": {
+  "for": null,
+  "against": null,
+  "not_participating": null
+ },
+ "seats_note": "Seats unknown: a group in this vote split off after the election, so the Kiesraad's seats per list do not give the seats per group. The groups for and against are listed.",
+ "parties": [
+  {
+   "party": "PRO",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "Volt",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "ChristenUnie",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "CDA",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "SGP",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "D66",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "FVD",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "SP",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "PvdD",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "VVD",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "BBB",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "50PLUS",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "OPNL",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "Fractie-Visseren-Hamakers",
+   "seats": null,
+   "position": "for"
+  },
+  {
+   "party": "PVV",
+   "seats": null,
+   "position": "against"
+  },
+  {
+   "party": "JA21",
+   "seats": null,
+   "position": "against"
+  },
+  {
+   "party": "Fractie-Walenkamp",
+   "seats": null,
+   "position": "against"
+  },
+  {
+   "party": "Fractie-Beukering",
+   "seats": null,
+   "position": "against"
+  },
+  {
+   "party": "Fractie-Van Gasteren",
+   "seats": null,
+   "position": "against"
+  },
+  {
+   "party": "Fractie-Van de Sanden",
+   "seats": null,
+   "position": "not_participating"
+  }
+ ],
+ "members": [],
+ "chamber": "eerste-kamer",
+ "source": 0,
+ "sources": [
+  {
+   "title": "Stemmingen moties Wijziging van de Mediawet 2008 in verband met de versterking van de uitvoering van de publieke mediaopdracht op lokaal niveau",
+   "publisher": "Eerste Kamer der Staten-Generaal",
+   "url": "https://zoek.officielebekendmakingen.nl/h-ek-20262027-6-6.html",
+   "identifier": "h-ek-20262027-6-6",
+   "date": "2026-10-27",
+   "retrieved_at": "2026-12-09T22:41:55Z",
+   "licence": "CC0 1.0"
+  }
+ ]
+}
