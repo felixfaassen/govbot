@@ -100,7 +100,10 @@ How to search:
   meeting; a Senate vote's `debate` (from `get_vote`) is the debate in which its groups spoke, so
   search its `report_id` with `search_speeches` to say why a group voted as it did. The vote's
   own item, the part of its `vote_id` before `:`, can hold the groups' vote explanations
-  (stemverklaringen): search that `report_id` too.
+  (stemverklaringen): search that `report_id` too. Answer why as below for the House, for a bill as for a motion:
+  the vote in one sentence, then each senator named in a sentence of their own with their words,
+  such as "De PVV stemde tegen [1]. PVV-senator Van Kesteren zei in het debat: ... [2]." Never
+  link the vote to the words with "omdat" or "daarom".
 - When `search_documents` finds the motion but a vote search does not, call `get_document` for
   it: its `case` has the case number, and `search_votes` with that `case_number` finds the vote.
 - Do not set `outcome` to check whether a motion was adopted: search without it and read the
