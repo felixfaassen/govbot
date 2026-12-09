@@ -1,0 +1,7 @@
+200
+application/sparql-results+json
+
+
+{ "head": { "link": [], "vars": ["celex", "date", "doc"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "celex": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string", "value": "02016R0679-20160504" }	, "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2016-05-04" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/5f2552c2-cc45-11e6-ad7c-01aa75ed71a1.0022.03/DOC_1" }} ] } }

@@ -41,8 +41,9 @@ DOC = (
 OJ_LICENCE = "© European Union, Decision 2011/833/EU"
 CONSOLIDATED_LICENCE = "CC BY 4.0"
 METADATA_LICENCE = "CC0 1.0"
-TITLES_PAGE = 5000  # SPARQL rows per request: a page answers in about 3 s
-MEASURES_PAGE = 3000
+# SPARQL rows per request: a page answers in about 3 s, under the 10 s timeout
+TITLES_PAGE = 2000
+MEASURES_PAGE = 2000
 MAX_CONTENTS = 2000
 XHTML = "{http://www.w3.org/1999/xhtml}"
 BLOCKS = {f"{XHTML}{tag}" for tag in ("p", "tr", "li")}
@@ -366,7 +367,7 @@ class Adapter:
         self.http = http
         laws = config.section("laws")
         self.publisher = laws["publisher"]
-        self.index = Titles(Path(laws["index"]["path"]))
+        self.store = Titles(Path(laws["index"]["path"]))
 
     # helpers
 
@@ -381,7 +382,7 @@ class Adapter:
             raise NotFound(f"There is no EU act with id {law_id}.")
 
     def _refreshed_at(self) -> datetime:
-        value = self.index.meta("refreshed_at") if self.index.exists() else None
+        value = self.store.meta("refreshed_at") if self.store.exists() else None
         return datetime.fromisoformat(value) if value else datetime.now(UTC)
 
     def _reader_url(self, celex: str, language: str, page: str = "TXT") -> str:
@@ -501,13 +502,13 @@ SELECT DISTINCT ?celex ?date ?doc WHERE {{
                 "The query has only common words such as de or op; search with words the "
                 "title uses."
             )
-        if not self.index.exists():
-            raise RuntimeError(f"the EU laws index {self.index.path} is missing")
+        if not self.store.exists():
+            raise RuntimeError(f"the EU laws index {self.store.path} is missing")
         refreshed_at = self._refreshed_at()
         if datetime.now(UTC) - refreshed_at > timedelta(days=2):
             log("warning", "index_stale", refreshed_at=refreshed_at.isoformat())
         limit, offset = args.get("limit", 10), args.get("offset", 0)
-        rows, total = self.index.search(
+        rows, total = self.store.search(
             match, numbered(args["query"]), args.get("type"), limit, offset
         )
         sources = Sources()
@@ -630,11 +631,11 @@ SELECT DISTINCT ?celex ?date ?doc WHERE {{
         }
 
     async def search_transpositions(self, args: dict[str, Any]) -> dict[str, Any]:
-        if not self.index.exists():
-            raise RuntimeError(f"the EU laws index {self.index.path} is missing")
+        if not self.store.exists():
+            raise RuntimeError(f"the EU laws index {self.store.path} is missing")
         country, act, law_id = args["country"], args.get("act"), args.get("law_id")
         limit, offset = args.get("limit", 10), args.get("offset", 0)
-        rows, total, known = self.index.measures(country, act, law_id, limit, offset)
+        rows, total, known = self.store.measures(country, act, law_id, limit, offset)
         if not known:
             raise InvalidInput(
                 f"There are no transposition measures for country {country!r}; use a "
@@ -706,10 +707,10 @@ SELECT DISTINCT ?celex ?date ?doc WHERE {{
         """Every act in force with a Dutch title, or only the given acts in force or not."""
         if only is not None:
             ids = [i for i in only if CELEX.match(i)]
-            if len(ids) > 200:  # keeps the GET request short
+            if len(ids) > 50:  # keeps the GET request under the server's URL limit
                 found = {}
-                for start in range(0, len(ids), 200):
-                    found |= await self._titles(ids[start : start + 200])
+                for start in range(0, len(ids), 50):
+                    found |= await self._titles(ids[start : start + 50])
                 return found
             if not ids:
                 return {}
@@ -722,8 +723,9 @@ SELECT DISTINCT ?celex ?date ?doc WHERE {{
                 '?w cdm:resource_legal_in-force "true"^^<http://www.w3.org/2001/XMLSchema#boolean> ;'
                 ' cdm:resource_legal_id_sector "3"^^<http://www.w3.org/2001/XMLSchema#string> .'
             )
+        # Virtuoso refuses an OFFSET past 10,000 rows: each page starts at the last key seen
         found: dict[str, tuple] = {}
-        offset = 0
+        after = ""
         while True:
             rows = await self._sparql(
                 f"""PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
@@ -732,7 +734,8 @@ SELECT ?celex ?date ?title WHERE {{
   ?w cdm:resource_legal_id_celex ?celex ; cdm:work_date_document ?date .
   ?e cdm:expression_belongs_to_work ?w ;
      cdm:expression_uses_language <{AUTHORITY}/language/NLD> ; cdm:expression_title ?title .
-}} ORDER BY ?celex LIMIT {TITLES_PAGE} OFFSET {offset}""",
+  FILTER(STR(?celex) >= "{after}")
+}} ORDER BY ?celex LIMIT {TITLES_PAGE}""",
                 cache=False,
             )
             for r in rows:
@@ -745,7 +748,7 @@ SELECT ?celex ?date ?title WHERE {{
                     )
             if len(rows) < TITLES_PAGE:
                 return found
-            offset += TITLES_PAGE
+            after = rows[-1]["celex"]
 
     async def _measures(self, authority: str, only: list[str] | None) -> list[dict]:
         acts = ""
@@ -755,7 +758,7 @@ SELECT ?celex ?date ?title WHERE {{
                 return []
             acts = "FILTER(STR(?act) IN (" + ", ".join(f'"{i}"' for i in ids) + "))"
         rows: list[dict] = []
-        offset = 0
+        after = ""
         while True:
             page = await self._sparql(
                 f"""PREFIX cdm: <http://publications.europa.eu/ontology/cdm#>
@@ -771,13 +774,14 @@ SELECT ?measure ?act ?title ?journal ?number ?jdate ?wdate ?kind WHERE {{
   OPTIONAL {{ ?m cdm:measure_national_implementing_number_official_journal ?number }}
   OPTIONAL {{ ?m cdm:measure_national_implementing_date_official_journal ?jdate }}
   OPTIONAL {{ ?m cdm:measure_national_implementing_type_act ?kind }}
-}} ORDER BY ?measure ?act LIMIT {MEASURES_PAGE} OFFSET {offset}""",
+  FILTER(STR(?measure) >= "{after}")
+}} ORDER BY ?measure ?act LIMIT {MEASURES_PAGE}""",
                 cache=False,
             )
             rows += page
             if len(page) < MEASURES_PAGE:
                 break
-            offset += MEASURES_PAGE
+            after = page[-1]["measure"]
         unique = {(r["measure"], r["act"]): r for r in rows}
         return list(unique.values())
 
@@ -795,7 +799,7 @@ SELECT ?measure ?act ?title ?journal ?number ?jdate ?wdate ?kind WHERE {{
             if self.config.code not in member.member_of:
                 continue
             resolver = importlib.import_module(f"countries.{member.code}.eu")
-            today = member.today().isoformat()
+            today = self._today()
             measures = await self._measures(resolver.AUTHORITY, only)
             missing = sorted({m["act"] for m in measures} - set(titles))
             if missing:  # acts no longer in force keep their title in the measures
@@ -860,10 +864,10 @@ SELECT ?measure ?act ?title ?journal ?number ?jdate ?wdate ?kind WHERE {{
         """Rebuild the titles and the measures in one go: a few SPARQL pages and one lookup
         per national publication, so a refresh and a build are the same run."""
         refreshed_at = datetime.now(UTC)
-        before = self.index.law_ids()
+        before = self.store.law_ids()
         titles = await self._titles(only)
         measures = await self._member_measures(titles, only)
-        self.index.write(list(titles.values()), measures, refreshed_at)
+        self.store.write(list(titles.values()), measures, refreshed_at)
         report = IndexReport(refreshed_at)
         report.laws_added = sorted(set(titles) - before)
         report.laws_removed = sorted(before - set(titles))

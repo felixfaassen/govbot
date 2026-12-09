@@ -1,0 +1,105 @@
+"""Unit tests for the eu pack: the XHTML split into articles, act numbers in a query, and the
+Dutch resolver's reading of a notified measure."""
+
+import pytest
+
+from countries.eu.laws import named, numbered, parse
+from countries.nl.eu import publication, publication_url
+
+XHTML = b"""<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<div class="eli-main-title" id="tit_1"><p>RICHTLIJN (EU) 2019/1937</p></div>
+<div id="cpt_I"><p class="title-division-1">HOOFDSTUK I</p>
+<p class="title-division-2">TOEPASSINGSGEBIED</p>
+<div class="eli-subdivision" id="art_5"><p class="title-article-norm">Artikel 5</p>
+<div class="eli-title" id="art_5.tit_1"><p>Definities</p></div>
+<div class="norm"><span class="no-parag">1.  </span><div><p>Voor deze richtlijn:</p>
+<table><tr><td><p>a)</p></td><td><p>\xe2\x80\x9cinbreuken\xe2\x80\x9d: handelingen;</p></td></tr></table>
+</div></div></div></div>
+<div id="anx_I"><p>BIJLAGE I</p><p>Lijst</p></div>
+</body></html>"""
+
+
+def test_parse_splits_articles_and_contents():
+    contents, articles = parse(XHTML)
+    assert contents == [
+        {
+            "kind": "chapter",
+            "label": "Hoofdstuk I",
+            "heading": "TOEPASSINGSGEBIED",
+            "depth": 0,
+        },
+        {"kind": "article", "label": "5", "heading": "Definities", "depth": 1},
+        {"kind": "annex", "label": "Bijlage I", "heading": "Lijst", "depth": 0},
+    ]
+    article = articles["5"]
+    assert article["path"] == ["Hoofdstuk I"] and article["anchor"] == "art_5"
+    assert article["text"] == "1. Voor deze richtlijn:\na) “inbreuken”: handelingen;"
+
+
+def test_numbered_reads_act_numbers():
+    assert "32019L1937" in numbered("Richtlijn (EU) 2019/1937")
+    assert "32016R0679" in numbered("AVG, verordening 2016/679")
+    assert "31995L0046" in numbered("richtlijn 95/46/EG")
+    assert "32001R0045" in numbered("Verordening (EG) nr. 45/2001")
+    assert numbered("artikel 17") == []
+
+
+STB = "Staatsblad (Bulletin des Lois et des Décrets royaux)"
+
+
+@pytest.mark.parametrize(
+    ("journal", "number", "day", "title", "kind", "expected"),
+    [
+        (STB, "2004/201", "2004-05-18", "x", None, "stb-2004-201"),
+        (STB, "97", "2016-03-14", "x", None, "stb-2016-97"),
+        (STB, "Stb. 2004, nr. 201", None, "x", None, "stb-2004-201"),
+        (
+            "Staatscourant (x)",
+            "Stcrt. 2012, nr. 12345",
+            None,
+            "x",
+            None,
+            "stcrt-2012-12345",
+        ),
+        (
+            STB,
+            "17",
+            "1992-01-24",
+            "Bekendmaking, Staatscourant nummer 17 van 24/01/1992",
+            None,
+            "stcrt-1992-17",
+        ),
+        (
+            None,
+            "29",
+            "2023-02-03",
+            "Wijziging van de Wet Huis voor klokkenluiders",
+            "Wet",
+            "stb-2023-29",
+        ),
+        (None, None, None, "Wijziging (Stb. 2023, 29) en meer", None, "stb-2023-29"),
+        (None, "12", "2020-01-01", "x", "Besluit", None),
+        ("Administrative measures", "12", "2001-01-01", "x", None, None),
+        (STB, "WJZ 1234567", "2001-01-01", "x", None, None),
+        (STB, "508", "1001-01-01", "x", None, None),
+    ],
+)
+def test_publication_of_a_measure(journal, number, day, title, kind, expected):
+    assert publication(journal, number, day, title, kind) == expected
+
+
+def test_publication_url_only_where_a_page_exists():
+    assert (
+        publication_url("stb-1983-70")
+        == "https://zoek.officielebekendmakingen.nl/stb-1983-70.html"
+    )
+    assert publication_url("stcrt-2005-120") is None
+
+
+def test_named_keeps_the_laws_a_title_names():
+    laws = [
+        {"law_id": "BWBR0005291", "title": "Burgerlijk Wetboek Boek 3"},
+        {"law_id": "BWBR0005288", "title": "Burgerlijk Wetboek Boek 5"},
+    ]
+    assert named(laws, "Burgerlijk Wetboek, boek 3") == laws[:1]
+    assert named(laws, "Wet van 1 januari 1991") == laws

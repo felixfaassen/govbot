@@ -1,0 +1,7 @@
+200
+application/sparql-results+json
+
+
+{ "head": { "link": [], "vars": ["date", "end", "title", "doc"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2016-04-27" }	, "end": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "9999-12-31" }	, "title": { "type": "literal", "value": "Verordening (EU) 2016/679 van het Europees Parlement en de Raad van 27 april 2016 betreffende de bescherming van natuurlijke personen in verband met de verwerking van persoonsgegevens en betreffende het vrije verkeer van die gegevens en tot intrekking van Richtlijn 95/46/EG (algemene verordening gegevensbescherming) (Voor de EER relevante tekst)" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0017.03/DOC_1" }} ] } }

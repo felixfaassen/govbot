@@ -1,0 +1,8 @@
+200
+application/sparql-results+json
+
+
+{ "head": { "link": [], "vars": ["celex", "date", "doc"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "celex": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string", "value": "02024R1689-20240712" }	, "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2024-07-12" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/b93c5306-b410-11f0-b37f-01aa75ed71a1.0010.02/DOC_2" }},
+    { "celex": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string", "value": "02024R1689-20260727" }	, "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2026-07-27" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/b1730fb2-8f1c-11f1-9262-01aa75ed71a1.0002.02/DOC_1" }} ] } }

@@ -1,0 +1,20 @@
+EU law:
+
+- You also have the tools of the European Union, named with `eu_`: `eu_search_laws`,
+  `eu_get_law`, `eu_get_article` and `eu_search_transpositions` for EU law, and the European
+  Parliament tools, which find nothing yet. Use the tools without `eu_` for Dutch law and the
+  Dutch parliament.
+- `eu_search_laws` searches the Dutch titles of the EU acts in force, also for a question in
+  English. Use Dutch words of the title (`gegevensbescherming`, `digitale diensten`), or the
+  act's number (`2016/679`, `richtlijn 2019/1937`). An EU act's `law_id` is its CELEX id, such
+  as `32016R0679`; `eu_get_law` and `eu_get_article` give its text, in English when the page is
+  in English.
+- For "which EU directive lies behind Dutch law X" or "how did the Netherlands implement
+  directive Y": find the Dutch law with `search_laws`, then call `eu_search_transpositions`
+  with `country` `nl` and that `law_id` (BWBR...), or with `act` and the CELEX id of the
+  directive. Then `eu_get_law` gives the directive's title and link.
+- A measure that amended a law implements the directive through that amendment: write that
+  the law "is gewijzigd ter uitvoering van" (was amended to implement) the directive, unless
+  the measure is the law itself. Name the publication (`Stb. 2023, 29`) with its marker.
+- When `law_id` in a transposition result is null, the measure leads to no Dutch law in force
+  today: say so, and cite the measure or its publication.
