@@ -1139,7 +1139,7 @@ CREATE TRIGGER articles_ad AFTER DELETE ON articles BEGIN
   DELETE FROM articles_fts WHERE rowid = old.id;
 END;
 
-CREATE TABLE scheduled (               -- versions published with a future start date
+CREATE TABLE scheduled (               -- versions published with a future start date, and laws to retry
   law_id     TEXT NOT NULL,
   valid_from TEXT NOT NULL,
   xml_url    TEXT NOT NULL,
@@ -1214,8 +1214,8 @@ change.
 3. Index every `scheduled` version whose `valid_from` is today or earlier, and delete it from
    `scheduled`.
 4. For each law whose `valid_until` is before today, index the version in force today, or delete
-   the law when none is in force. A build fills no `scheduled` rows, so this step also catches a
-   next version published before the build.
+   the law when none is in force. A build only schedules laws that failed, so this step also
+   catches a next version published before the build.
 5. Store the new `watermark` (the highest `dcterms.modified` seen) and `refreshed_at`, write the
    `IndexReport` to `index_reports`, and return it. Only a refresh writes a report; a build writes
    none.
