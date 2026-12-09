@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat – Govbot</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <a class="skip" href="#inhoud">Naar de inhoud</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="home.html"><img class="logo-mark" src="../favicon.svg" alt="" width="32" height="32">gov<span>bot</span></a>
+      <nav class="site-nav" aria-label="Hoofdmenu">
+        <ul>
+          <li><a href="facts.html">Weetjes</a></li>
+          <li><a href="#">Bronnen</a></li>
+          <li><a href="#">Ontwikkelaars</a></li>
+          <li><a href="#">Over</a></li>
+        </ul>
+      </nav>
+      <div class="lang" role="group" aria-label="Taal">
+        <span aria-current="true" lang="nl">nl</span>
+        <a href="../en/chat.html" lang="en" hreflang="en">en<span class="visually-hidden"> – English</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="inhoud" class="chat">
+    <h1 class="visually-hidden">Chat met Govbot</h1>
+
+    <article class="turn" aria-labelledby="v1">
+      <h2 class="visually-hidden" id="v1">Vraag: Wat zegt de Grondwet over privacy?</h2>
+      <div class="msg from-you">
+        <span class="avatar you" aria-hidden="true"></span>
+        <div class="question">
+          <p class="who">Jij</p>
+          <p>Wat zegt de Grondwet over privacy?</p>
+        </div>
+      </div>
+      <div class="msg from-govbot">
+        <span class="avatar govbot" aria-hidden="true"></span>
+        <div class="answer">
+        <p class="who">Govbot</p>
+        <p>Iedereen heeft recht op respect voor zijn persoonlijke levenssfeer. Dat staat in artikel 10 van de Grondwet.<sup><a href="#b1-1" aria-label="bron 1">1</a></sup></p>
+        <p>De wet mag daar grenzen aan stellen. Voor persoonsgegevens doet de Uitvoeringswet AVG dat.<sup><a href="#b1-2" aria-label="bron 2">2</a></sup></p>
+        <div class="sources">
+          <h3>Bronnen</h3>
+          <ol>
+            <li id="b1-1">
+              <span class="src-title">Grondwet, artikel 10</span>
+              <span class="meta">wetten.overheid.nl · geldig vanaf 22-02-2023</span><br>
+              <a class="button secondary" href="https://wetten.overheid.nl/BWBR0001840/2023-02-22#Hoofdstuk1_Artikel10">Bekijk de bron<span class="visually-hidden">: Grondwet, artikel 10</span></a>
+            </li>
+            <li id="b1-2">
+              <span class="src-title">Uitvoeringswet Algemene verordening gegevensbescherming</span>
+              <span class="meta">wetten.overheid.nl · BWBR0040940</span><br>
+              <a class="button secondary" href="https://wetten.overheid.nl/BWBR0040940">Bekijk de bron<span class="visually-hidden">: Uitvoeringswet AVG</span></a>
+            </li>
+          </ol>
+        </div>
+      </div>
+      </div>
+    </article>
+
+    <article class="turn" aria-labelledby="v2">
+      <h2 class="visually-hidden" id="v2">Vraag: Hoe stemden de partijen over open data?</h2>
+      <div class="msg from-you">
+        <span class="avatar you" aria-hidden="true"></span>
+        <div class="question">
+          <p class="who">Jij</p>
+          <p>Hoe stemden de partijen over de motie over open data?</p>
+        </div>
+      </div>
+      <div class="msg from-govbot">
+        <span class="avatar govbot" aria-hidden="true"></span>
+        <div class="answer">
+        <p class="who">Govbot</p>
+        <p>De motie is aangenomen. 99 Kamerleden stemden voor, 51 tegen.<sup><a href="#b2-1" aria-label="bron 1">1</a></sup></p>
+        <figure class="chart" aria-labelledby="g2-titel">
+          <figcaption id="g2-titel">Stemmen per partij, motie over open data</figcaption>
+          <p class="muted">Voor: D66, VVD, GroenLinks-PvdA, CDA, SP, DENK, PvdD, ChristenUnie en Volt, samen 99 zetels. Tegen: PVV, JA21, FVD, BBB, SGP en 50PLUS, samen 51 zetels.</p>
+          <div class="legend" aria-hidden="true"><span>voor</span><span class="against">tegen</span></div>
+          <div class="bars" aria-hidden="true">
+            <p class="bar-group">voor · 99 zetels</p>
+            <div class="bar-row"><span>D66</span><div class="bar"><span class="for" style="width:100%"></span></div><span class="count">26</span></div>
+            <div class="bar-row"><span>VVD</span><div class="bar"><span class="for" style="width:84.6%"></span></div><span class="count">22</span></div>
+            <div class="bar-row"><span>GL-PvdA</span><div class="bar"><span class="for" style="width:76.9%"></span></div><span class="count">20</span></div>
+            <div class="bar-row"><span>CDA</span><div class="bar"><span class="for" style="width:69.2%"></span></div><span class="count">18</span></div>
+            <div class="bar-row"><span>SP</span><div class="bar"><span class="for" style="width:11.5%"></span></div><span class="count">3</span></div>
+            <div class="bar-row"><span>DENK</span><div class="bar"><span class="for" style="width:11.5%"></span></div><span class="count">3</span></div>
+            <div class="bar-row"><span>PvdD</span><div class="bar"><span class="for" style="width:11.5%"></span></div><span class="count">3</span></div>
+            <div class="bar-row"><span>CU</span><div class="bar"><span class="for" style="width:11.5%"></span></div><span class="count">3</span></div>
+            <div class="bar-row"><span>Volt</span><div class="bar"><span class="for" style="width:3.8%"></span></div><span class="count">1</span></div>
+            <p class="bar-group">tegen · 51 zetels</p>
+            <div class="bar-row"><span>PVV</span><div class="bar"><span class="against" style="width:100%"></span></div><span class="count">26</span></div>
+            <div class="bar-row"><span>JA21</span><div class="bar"><span class="against" style="width:34.6%"></span></div><span class="count">9</span></div>
+            <div class="bar-row"><span>FVD</span><div class="bar"><span class="against" style="width:26.9%"></span></div><span class="count">7</span></div>
+            <div class="bar-row"><span>BBB</span><div class="bar"><span class="against" style="width:15.4%"></span></div><span class="count">4</span></div>
+            <div class="bar-row"><span>SGP</span><div class="bar"><span class="against" style="width:11.5%"></span></div><span class="count">3</span></div>
+            <div class="bar-row"><span>50PLUS</span><div class="bar"><span class="against" style="width:7.7%"></span></div><span class="count">2</span></div>
+          </div>
+          <details>
+            <summary>Bekijk de cijfers als tabel</summary>
+            <table>
+              <caption class="visually-hidden">Stemmen per partij, motie over open data</caption>
+              <thead><tr><th scope="col">Partij</th><th scope="col" class="num">Zetels</th><th scope="col">Stem</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">D66</th><td class="num">26</td><td>voor</td></tr>
+                <tr><th scope="row">PVV</th><td class="num">26</td><td>tegen</td></tr>
+                <tr><th scope="row">VVD</th><td class="num">22</td><td>voor</td></tr>
+                <tr><th scope="row">GroenLinks-PvdA</th><td class="num">20</td><td>voor</td></tr>
+                <tr><th scope="row">CDA</th><td class="num">18</td><td>voor</td></tr>
+                <tr><th scope="row">JA21</th><td class="num">9</td><td>tegen</td></tr>
+                <tr><th scope="row">FVD</th><td class="num">7</td><td>tegen</td></tr>
+                <tr><th scope="row">BBB</th><td class="num">4</td><td>tegen</td></tr>
+                <tr><th scope="row">SP</th><td class="num">3</td><td>voor</td></tr>
+                <tr><th scope="row">DENK</th><td class="num">3</td><td>voor</td></tr>
+                <tr><th scope="row">PvdD</th><td class="num">3</td><td>voor</td></tr>
+                <tr><th scope="row">ChristenUnie</th><td class="num">3</td><td>voor</td></tr>
+                <tr><th scope="row">SGP</th><td class="num">3</td><td>tegen</td></tr>
+                <tr><th scope="row">50PLUS</th><td class="num">2</td><td>tegen</td></tr>
+                <tr><th scope="row">Volt</th><td class="num">1</td><td>voor</td></tr>
+              </tbody>
+              <tfoot><tr><th scope="row">Totaal</th><td class="num">150</td><td>99 voor, 51 tegen</td></tr></tfoot>
+            </table>
+          </details>
+        </figure>
+        <div class="sources">
+          <h3>Bronnen</h3>
+          <ol>
+            <li id="b2-1">
+              <span class="src-title">Stemmingsuitslag motie over open data</span>
+              <span class="meta">tweedekamer.nl · voorbeelddata</span><br>
+              <a class="button secondary" href="#">Bekijk de bron<span class="visually-hidden">: stemmingsuitslag motie over open data</span></a>
+            </li>
+          </ol>
+        </div>
+      </div>
+      </div>
+    </article>
+  </main>
+
+  <div class="composer">
+    <form class="ask" action="chat.html">
+      <label class="visually-hidden" for="vraag">Je vraag</label>
+      <input id="vraag" name="q" type="text" placeholder="Stel nog een vraag…">
+      <button class="button" type="submit">Vraag</button>
+    </form>
+    <p>Govbot antwoordt alleen met een bron. Lees de bron zelf na voor je iets besluit.</p>
+  </div>
+  <aside class="rebrave-band" aria-label="Rebrave">
+    <div class="wrap">
+      <div>
+        <p class="rebrave-kicker">Gesponsord en gehost door</p>
+        <a class="rebrave-link" href="sponsors.html"><img class="rebrave-wordmark" src="../img/rebrave-wordmark.svg" alt="Rebrave" width="336" height="83"><span class="visually-hidden"> – Lees over onze sponsors</span></a>
+      </div>
+    </div>
+  </aside>
+</body>
+</html>
