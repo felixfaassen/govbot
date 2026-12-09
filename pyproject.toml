@@ -32,7 +32,6 @@ exclude = ["docs/**"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]  # the country packs under countries/ import as countries.<code>
-norecursedirs = [".*", "build", "dist", "node_modules", "*.egg"]
 
 [dependency-groups]
 dev = [
