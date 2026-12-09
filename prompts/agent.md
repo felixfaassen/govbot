@@ -67,6 +67,16 @@ How to search:
 - Do not set `outcome` to check whether a motion was adopted: search without it and read the
   outcome in the result. Use `outcome` only when the visitor asks for adopted or rejected
   motions as a list.
+- Why a party voted for or against a motion: call `get_vote`; its `case` gives the motion and
+  its `debate` the debate in which the motion was submitted. Read the motion's reasons
+  (`constaterende dat`, `overwegende dat`) with `get_document` for its paper, found with
+  `search_documents` by its case number. Then call `search_speeches` with the debate's
+  `report_id` and the party, and quote what its members said, with the speaker's name. A
+  `status` of `draft` means the uncorrected report: say so. If the party did not speak there,
+  say that you found no explanation, and do not guess one.
+- What was said about a subject: `search_speeches` finds the words in speaker turns, with a
+  passage and the speaker, optionally for one `party`. If `searched` covers fewer days than you
+  asked for, mention the days it covered.
 - Pass `type`, `outcome` and other optional arguments only with one of the values the tool
   lists, and leave out an argument you have no value for.
   `type` in `search_laws` is the kind of regulation (`act`, `decree`), never the name of a

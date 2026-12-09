@@ -1,0 +1,424 @@
+import json
+import re
+
+import pytest
+from starlette.testclient import TestClient
+
+from govbot.web import fake_agent
+from govbot.web.app import (
+    MAX_HISTORY_MESSAGES,
+    Limit,
+    client_ip,
+    footnoted,
+    load_agent,
+    make_app,
+    parse_history,
+    plain,
+)
+
+QUESTION = "Wat zegt de Grondwet over mijn geheime vraag?"
+
+
+@pytest.fixture
+def client():
+    return TestClient(make_app(agent=fake_agent.answer, limit_per_hour=3))
+
+
+def events_of(body: str) -> list[tuple[str, dict]]:
+    out = []
+    for block in body.strip().split("\n\n"):
+        kind = block.split("\n")[0].removeprefix("event: ")
+        out.append((kind, json.loads(block.split("\n")[1].removeprefix("data: "))))
+    return out
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+@pytest.mark.parametrize(
+    "path", ["", "chat", "facts", "sources", "developers", "about", "sponsors"]
+)
+def test_pages(client, lang, path):
+    response = client.get(f"/{lang}/{path}")
+    assert response.status_code == 200
+    assert f'<html lang="{lang}">' in response.text
+
+
+@pytest.mark.parametrize(("lang", "words"), [("nl", "tien weken"), ("en", "ten weeks")])
+def test_sources_page_says_how_recent_the_debate_text_is(client, lang, words):
+    page = client.get(f"/{lang}/sources").text
+    assert "Handelingen" in page and words in page
+
+
+def test_redirects_and_404(client):
+    assert client.get("/", follow_redirects=False).headers["location"] == "/nl/"
+    english = client.get(
+        "/developers/self-hosting",
+        headers={"accept-language": "en-GB"},
+        follow_redirects=False,
+    )
+    assert english.headers["location"] == "/en/developers#self-hosting"
+    assert client.get("/de/").status_code == 404
+    assert client.get("/nl/nothing").status_code == 404
+    assert client.get("/static/style.css").status_code == 200
+
+
+def test_form_post_renders_answer_with_footnotes(client):
+    response = client.post("/nl/chat", data={"q": QUESTION, "history": "[]"})
+    assert response.status_code == 200
+    text = response.text
+    assert QUESTION in text
+    assert '<sup><a href="#s1-1" aria-label="bron 1">1</a></sup>' in text
+    assert 'id="s1-2"' in text
+    assert "wetten.overheid.nl · 22-02-2023" in text
+    assert 'href="https://wetten.overheid.nl/BWBR0040940"' in text
+
+
+def test_form_post_continues_the_conversation(client):
+    first = client.post("/en/chat", data={"try": "First question"})
+    history = first.text.split('name="history" value="')[1].split('"')[0]
+    history = history.replace("&#34;", '"').replace("&quot;", '"')
+    second = client.post("/en/chat", data={"q": "Second", "history": history})
+    assert "First question" in second.text
+    assert 'id="s2-1"' in second.text
+
+
+def test_sse_stream(client):
+    response = client.post(
+        "/en/chat", data={"q": QUESTION}, headers={"accept": "text/event-stream"}
+    )
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = events_of(response.text)
+    kinds = [kind for kind, _ in events]
+    assert kinds[0] == "status" and kinds[-1] == "html" and "text" in kinds
+    final = events[-1][1]
+    assert re.search(r'id="s\w+-1"', final["html"])
+    assert "[1]" not in final["plain"]
+    history = json.loads(final["history"])
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert history[1]["sources"][0]["n"] == 1
+
+
+def test_limit_answers_in_plain_language(client):
+    for _ in range(3):
+        client.post("/nl/chat", data={"q": "vraag"})
+    response = client.post("/nl/chat", data={"q": "vraag"})
+    assert "Je hebt het afgelopen uur veel vragen gesteld" in response.text
+    assert "Referentie:" in response.text
+
+
+def test_agent_failure_shows_reference_and_logs_no_question(capsys):
+    async def broken(messages, language):
+        yield {"type": "status", "text": "..."}
+        raise RuntimeError("boom")
+
+    client = TestClient(make_app(agent=broken))
+    response = client.post("/en/chat", data={"q": QUESTION})
+    assert "Something went wrong" in response.text
+    out = capsys.readouterr().out
+    reference = response.text.split("Reference: ")[1].split("<")[0]
+    assert reference in out
+    assert QUESTION not in out
+    assert "geheime" not in out
+
+
+def test_agent_error_event_is_shown():
+    async def failing(messages, language):
+        yield {
+            "type": "error",
+            "code": "source_unavailable",
+            "message": "De bron is nu niet bereikbaar.",
+            "request_id": "abc123",
+        }
+
+    client = TestClient(make_app(agent=failing))
+    response = client.post("/nl/chat", data={"q": "vraag"})
+    assert "De bron is nu niet bereikbaar." in response.text
+    assert "Referentie: abc123" in response.text
+
+
+def test_question_too_long(client):
+    response = client.post("/nl/chat", data={"q": "x" * 1001})
+    assert "Je vraag is te lang" in response.text
+
+
+def test_answer_text_is_escaped_and_unknown_markers_dropped():
+    async def agent(messages, language):
+        yield {"type": "text", "text": "<script>x</script> fact [1] and [7]"}
+        yield {"type": "sources", "sources": fake_agent.SOURCES[:1]}
+        yield {"type": "done", "request_id": "r"}
+
+    client = TestClient(make_app(agent=agent))
+    text = client.post("/en/chat", data={"q": "q"}).text
+    assert "<script>x</script>" not in text
+    assert "&lt;script&gt;" in text
+    assert 'href="#s1-7"' not in text
+
+
+def test_history_rejects_bad_input():
+    assert parse_history("not json") == []
+    assert parse_history(json.dumps([{"role": "assistant", "content": "x"}])) == []
+    evil = [
+        {"role": "user", "content": "q"},
+        {
+            "role": "assistant",
+            "content": "a",
+            "sources": [{"n": 1, "url": "javascript:alert(1)"}],
+        },
+    ]
+    assert parse_history(json.dumps(evil))[1]["sources"][0]["url"] == ""
+
+
+def test_limit_window():
+    limit = Limit(per_hour=2)
+    assert limit.allow("1.2.3.4", now=0)
+    assert limit.allow("1.2.3.4", now=1)
+    assert not limit.allow("1.2.3.4", now=2)
+    assert limit.allow("5.6.7.8", now=2)
+    assert limit.allow("1.2.3.4", now=3601)
+    assert all("1.2.3.4" not in key for key in limit.seen)
+
+
+class FakeRequest:
+    def __init__(self, peer, forwarded=None):
+        self.client = type("C", (), {"host": peer})
+        self.headers = {"x-forwarded-for": forwarded} if forwarded else {}
+
+
+def test_client_ip_rule():
+    import ipaddress
+
+    trusted = [ipaddress.ip_network("10.0.0.0/8")]
+    via_proxy = FakeRequest("10.0.0.2", "6.6.6.6, 1.2.3.4")
+    assert client_ip(via_proxy, trusted) == "1.2.3.4"
+    direct = FakeRequest("9.9.9.9", "1.2.3.4")
+    assert client_ip(direct, trusted) == "9.9.9.9"
+    assert client_ip(via_proxy, []) == "10.0.0.2"
+
+
+def stream_turn(client, question, history="[]"):
+    response = client.post(
+        "/nl/chat",
+        data={"q": question, "history": history},
+        headers={"accept": "text/event-stream"},
+    )
+    return events_of(response.text)[-1][1]
+
+
+def test_streamed_turns_get_ids_that_never_repeat():
+    calls = []
+
+    async def flaky(messages, language):
+        calls.append(1)
+        if len(calls) == 1:
+            yield {
+                "type": "error",
+                "code": "internal",
+                "message": "m",
+                "request_id": "r",
+            }
+            return
+        async for event in fake_agent.answer(messages, language):
+            yield event
+
+    client = TestClient(make_app(agent=flaky))
+    failed = stream_turn(client, "first")
+    answered = stream_turn(client, "second", failed["history"])
+    ids = [re.search(r'id="(q[^"]+)"', turn["html"])[1] for turn in (failed, answered)]
+    assert ids[0] != ids[1]
+    assert re.search(r'href="#s(\w+)-1"', answered["html"])[1] == ids[1][1:]
+
+
+def test_long_chat_keeps_its_newest_turns():
+    history = []
+    for i in range(MAX_HISTORY_MESSAGES // 2):
+        history += [
+            {"role": "user", "content": f"q{i}"},
+            {"role": "assistant", "content": f"a{i}", "sources": []},
+        ]
+    big = make_app(agent=fake_agent.answer, limit_per_hour=100)
+    final = stream_turn(TestClient(big), "newest", json.dumps(history))
+    kept = json.loads(final["history"])
+    assert len(kept) == MAX_HISTORY_MESSAGES
+    assert kept[0]["content"] == "q1" and kept[-2]["content"] == "newest"
+    assert parse_history(final["history"]) != []
+
+
+def test_unknown_agent_stops_with_one_clear_line(monkeypatch):
+    monkeypatch.setenv("GOVBOT_AGENT", "govbot.web.text:answer")
+    with pytest.raises(SystemExit) as stop:
+        load_agent()
+    assert "GOVBOT_AGENT=govbot.web.text:answer" in str(stop.value)
+    assert "govbot.web.fake_agent:answer" in str(stop.value)
+    assert "has no attribute 'answer'" in str(stop.value)
+
+
+def test_agent_with_a_failing_import_shows_its_cause(monkeypatch, tmp_path):
+    (tmp_path / "broken_agent.py").write_text("import no_such_module_xyz\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setenv("GOVBOT_AGENT", "broken_agent:answer")
+    with pytest.raises(SystemExit) as stop:
+        load_agent()
+    assert str(stop.value).endswith("No module named 'no_such_module_xyz'")
+
+
+def test_language_without_slash_redirects_relatively(client):
+    response = client.get("/en", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/en/"
+
+
+SRC = [{"n": 1, "title": "t", "publisher": "p", "url": "", "date": ""}]
+
+
+@pytest.mark.parametrize(
+    ("markdown", "html"),
+    [
+        ("een\n\ntwee", "<p>een</p>\n<p>twee</p>"),
+        ("**vet**", "<strong>vet</strong>"),
+        ("*schuin*", "<em>schuin</em>"),
+        ("- a\n- b", "<ul>\n<li>a</li>\n<li>b</li>\n</ul>"),
+        ("1. a\n2. b", "<ol>\n<li>a</li>\n<li>b</li>\n</ol>"),
+        ("## Kop", "<p><strong>Kop</strong></p>"),
+        ("feit [1]", '<p>feit<sup><a href="#s4-1" aria-label="bron 1">1</a></sup></p>'),
+    ],
+)
+def test_markdown_elements(markdown, html):
+    assert html in footnoted(markdown, SRC, 4, "nl")
+
+
+def test_markdown_table_has_a_header_row():
+    html = footnoted("| A | B |\n|---|---|\n| 1 [1] | 2 |", SRC, 4, "en")
+    assert '<div class="table" role="region" tabindex="0" aria-label="table">' in html
+    assert '<th scope="col">A</th>' in html
+    assert '<td>1<sup><a href="#s4-1"' in html
+
+
+@pytest.mark.parametrize(
+    "evil",
+    [
+        "<script>alert(1)</script>",
+        '<img src=x onerror="alert(1)">',
+        "[klik](javascript:alert(1))",
+        "![x](https://example.org/x.png)",
+        "<https://example.org>",
+        "[klik][r]\n\n[r]: https://example.org",
+        "| <b>x</b> |\n|---|\n| <i>y</i> |",
+    ],
+)
+def test_markdown_lets_no_html_or_links_through(evil):
+    html = footnoted(evil, SRC, 4, "nl")
+    assert "<script" not in html and "<img" not in html and "<b>" not in html
+    assert "href" not in html
+
+
+def test_stream_shows_only_complete_blocks():
+    async def agent(messages, language):
+        for part in ["Intro.\n\n| A | B |\n", "|---|---|\n| 1 | 2 |", "\n\nEinde."]:
+            yield {"type": "text", "text": part}
+        yield {"type": "done", "request_id": "r"}
+
+    client = TestClient(make_app(agent=agent))
+    body = client.post(
+        "/nl/chat", data={"q": "q"}, headers={"accept": "text/event-stream"}
+    ).text
+    partial = [data["html"] for kind, data in events_of(body) if kind == "text"]
+    assert partial[0] == "<p>Intro.</p>\n" and len(partial) == 2
+    assert partial[1].endswith(
+        "<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table></div>\n"
+    )
+    assert "Einde." in events_of(body)[-1][1]["html"]
+
+
+def test_spoken_answer_has_no_markdown():
+    assert plain("**Vet** en *schuin* [1]\n\n- a") == "Vet en schuin a"
+    assert plain("a\nb") == "a b"
+    assert plain("a  \nb") == "a b"
+
+
+@pytest.mark.parametrize(
+    ("lang", "words"),
+    [
+        (
+            "nl",
+            [
+                "Het taalmodel",
+                "open-weight-model van OpenAI",
+                "in een datacenter in Parijs, Frankrijk.",
+                "3 oktober 2025",
+            ],
+        ),
+        (
+            "en",
+            [
+                "The language model",
+                "open-weight model by OpenAI",
+                "in a data centre in Paris, France.",
+                "3 October 2025",
+            ],
+        ),
+    ],
+)
+def test_about_names_the_model_and_where_it_runs(client, lang, words):
+    text = client.get(f"/{lang}/about").text
+    for word in words + [
+        "gpt-oss-120b",
+        "Scaleway",
+        "Sliplane",
+        "prompts/agent.md",
+    ]:
+        assert word in text
+
+
+def test_about_follows_the_model_settings(monkeypatch):
+    monkeypatch.setenv("GOVBOT_LLM_MODEL", "mistral-small")
+    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_NAME", "Elders")
+    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_REGION_NL", "Amsterdam, Nederland")
+    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_REGION_EN", "Amsterdam, the Netherlands")
+    client = TestClient(make_app(agent=fake_agent.answer))
+    assert "in een datacenter in Amsterdam, Nederland." in client.get("/nl/about").text
+    text = client.get("/en/about").text
+    assert (
+        "<strong>mistral-small</strong>. The model runs at Elders, "
+        "in a data centre in Amsterdam, the Netherlands."
+    ) in text
+    assert "OpenAI" not in text and "Scaleway" not in text
+
+
+def test_chat_holds_the_avatar_that_blinks_while_busy(client):
+    text = client.get("/nl/chat").text
+    template = text.split('<template id="avatar-busy">')[1].split("</template>")[0]
+    assert template.lstrip().startswith("<svg") and "<title>" not in template
+
+
+@pytest.mark.parametrize(
+    ("lang", "heading", "made"),
+    [
+        (
+            "nl",
+            "Wie maakt Govbot",
+            "Govbot is bedacht door Felix Faassen. Felix werkt bij",
+        ),
+        (
+            "en",
+            "Who makes Govbot",
+            "Govbot was conceived by Felix Faassen. Felix works at",
+        ),
+    ],
+)
+def test_about_says_who_makes_govbot(client, lang, heading, made):
+    text = client.get(f"/{lang}/about").text
+    maker = text.split(f'<h2 id="maker">{heading}</h2>')[1].split("</section>")[0]
+    assert made in maker and 'href="https://rebrave.nl"' in maker
+    # until there is a bio, the section holds this one paragraph and nothing in its place
+    assert maker.count("<p>") == 1
+    assert (
+        'href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md"'
+        in text
+    )
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_rebrave_link_on_sponsors_and_in_the_footer(client, lang):
+    sponsors = client.get(f"/{lang}/sponsors").text
+    assert ">rebrave.nl</a>" in sponsors.split('<footer class="site-footer">')[0]
+    footer = client.get(f"/{lang}/about").text.split('<footer class="site-footer">')[1]
+    assert ">rebrave.nl</a>" in footer.split("</footer>")[0]

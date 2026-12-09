@@ -384,6 +384,18 @@ Shared definitions for this server:
         "title":   { "type": "string" },
         "type":    { "$ref": "#/$defs/document_type" }
       }
+    },
+    "debate": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["debate_id", "report_id", "title", "date"],
+      "description": "The debate in which the motion or amendment was submitted",
+      "properties": {
+        "debate_id": { "type": "string" },
+        "report_id": { "type": ["string", "null"], "description": "Pass to get_report or search_speeches" },
+        "title":     { "type": "string" },
+        "date":      { "$ref": "#/$defs/date" }
+      }
     }
   }
 }
@@ -607,6 +619,87 @@ Output:
 
 Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`.
 
+### `search_speeches`
+
+Search what was said in debates: the speaker turns that hold every word or "quoted phrase" of
+the query, optionally by a party or a speaker, in a date range or in one debate's report. Each
+result is one turn with a passage around the first match. The search runs in a time budget; when
+it runs out, `searched` gives the days it covered, so the client can narrow the range and ask
+again. Without `date_from` the range is the seven days up to `date_to` (default today).
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "anyOf": [{ "required": ["query"] }, { "required": ["report_id"] }],
+  "properties": {
+    "query":     { "$ref": "#/$defs/query", "description": "Words that must all occur in a turn; \"quoted words\" for a phrase" },
+    "report_id": { "type": "string", "minLength": 1, "description": "Search one debate, from search_debates or a vote's debate" },
+    "party":     { "type": "string", "minLength": 1, "description": "Abbreviation as list_parties gives it" },
+    "speaker":   { "type": "string", "minLength": 2, "maxLength": 100, "description": "Part of the speaker's name" },
+    "kind":      { "enum": ["plenary", "committee"] },
+    "date_from": { "$ref": "#/$defs/date" },
+    "date_to":   { "$ref": "#/$defs/date" },
+    "chamber":   { "$ref": "#/$defs/chamber" },
+    "limit":     { "$ref": "#/$defs/limit" },
+    "offset":    { "$ref": "#/$defs/offset" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results", "total", "next_offset", "searched", "sources"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["report_id", "debate_id", "title", "kind", "date", "speaker", "party", "role", "passage", "status", "source"],
+        "properties": {
+          "report_id": { "type": ["string", "null"], "description": "Pass to get_report; null when the source names no meeting" },
+          "debate_id": { "type": ["string", "null"], "description": "The debate in search_debates; null when the report does not name it" },
+          "title":     { "type": "string" },
+          "kind":      { "enum": ["plenary", "committee"] },
+          "date":      { "$ref": "#/$defs/date" },
+          "speaker":   { "type": "string" },
+          "party":     { "type": ["string", "null"] },
+          "role":      { "type": ["string", "null"], "description": "Such as chair or minister" },
+          "passage":   { "type": "string", "description": "The words around the first match" },
+          "status":    { "enum": ["draft", "final"], "description": "draft: the uncorrected report" },
+          "source":    { "$ref": "#/$defs/source_ref" }
+        }
+      }
+    },
+    "total":       { "$ref": "#/$defs/total" },
+    "next_offset": { "$ref": "#/$defs/next_offset" },
+    "searched": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date_from", "date_to"],
+      "description": "The days the search covered; narrower than asked when the time ran out",
+      "properties": {
+        "date_from": { "$ref": "#/$defs/date" },
+        "date_to":   { "$ref": "#/$defs/date" }
+      }
+    },
+    "sources": { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+The chair's turns match only a `speaker` filter, since the chair speaks for the House.
+
+Errors: `not_found` for an unknown `report_id`; `invalid_input` without `query` and `report_id`,
+or for `date_from` after `date_to`.
+
 ### `search_decisions`
 
 Search decisions a chamber took on a case: adopted, rejected, withdrawn, postponed and others.
@@ -703,7 +796,7 @@ Output:
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["vote_id", "date", "outcome", "method", "for", "against", "case", "source"],
+        "required": ["vote_id", "date", "outcome", "method", "for", "against", "case", "debate", "source"],
         "properties": {
           "vote_id": { "type": "string" },
           "date":    { "$ref": "#/$defs/date" },
@@ -712,6 +805,7 @@ Output:
           "for":     { "type": "integer", "minimum": 0, "description": "Seats or members for" },
           "against": { "type": "integer", "minimum": 0 },
           "case":    { "$ref": "#/$defs/case" },
+          "debate":  { "$ref": "#/$defs/debate" },
           "source":  { "$ref": "#/$defs/source_ref" }
         }
       }
@@ -747,7 +841,7 @@ Output:
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["vote_id", "date", "outcome", "outcome_text", "method", "case", "totals", "parties", "members", "source", "sources"],
+  "required": ["vote_id", "date", "outcome", "outcome_text", "method", "case", "debate", "totals", "parties", "members", "source", "sources"],
   "properties": {
     "vote_id":      { "type": "string" },
     "date":         { "$ref": "#/$defs/date" },
@@ -755,6 +849,7 @@ Output:
     "outcome_text": { "type": "string" },
     "method":       { "enum": ["by_party", "by_member"] },
     "case":         { "$ref": "#/$defs/case" },
+    "debate":       { "$ref": "#/$defs/debate" },
     "totals": {
       "type": "object",
       "additionalProperties": false,
@@ -940,6 +1035,7 @@ class ParliamentAdapter(Protocol):
     async def search_documents(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def get_document(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def search_speeches(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def get_report(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]: ...
@@ -985,8 +1081,9 @@ Endpoints, as verified in [sources-nl.md](sources-nl.md):
 | `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise `tweedekamer.nl/kamerstukken/detail?id=<DocumentNummer>&did=<DocumentNummer>` | `kst-…` id, or `Document(<guid>)` |
 | `search_debates` | OData `Activiteit` (debates); `report_id` is `<Vergadering guid>:<Activiteit Nummer>` for the `Vergadering` on the debate's day with a `Verslag`: the plenary meeting, or the committee meeting with the debate's subject. For today, and on a day with more than one such meeting, the meeting whose newest `Verslag` holds the debate, or none | `tweedekamer.nl/debat_en_vergadering/plenaire_vergaderingen/details/activiteit?id=<Nummer>` for a plenary debate, `…/commissievergaderingen/details?id=<Nummer>` for a committee one | `Activiteit(<guid>)` |
 | `get_report` | XML of the meeting's newest `Verslag` (final before draft; each draft holds the meeting so far), only the turns of the activity whose `parlisid` is that `Nummer` | for a past plenary meeting `tweedekamer.nl/kamerstukken/plenaire_verslagen/detail/<Vergaderjaar>/<VergaderingNummer>`; otherwise the debate's page as in `search_debates` (a committee report's page has a document number the `Verslag` does not give) | `Verslag(<guid>)` |
+| `search_speeches` | Meetings of the last ten weeks (longer than the 52 to 61 days the Handelingen take) without a final report (every committee meeting, and plenary ones until their `Eindpublicatie`): the turns in the XML of the newest `Verslag`, searched by the server, newest meeting first; `status` from the `Verslag` as in `get_report`. Older plenary meetings: the Handelingen in the officiële bekendmakingen SRU (`w.publicatienaam==Handelingen`, creator Tweede Kamer, a `dt.date` range, and the query, party and speaker words as full-text terms), newest first, then the turns in each item's XML, `status` `final`. An item's meeting is the plenary `Vergadering` with its `vergaderjaar` and `publicatienummer`; its debate is the one plenary `Activiteit` of that day with the same subject (its kind and remarks in brackets left out) or with a dossier the item treats; without exactly one, `report_id` is the meeting's guid alone and `debate_id` is null. With `report_id`: the turns of that report as in `get_report`. Parsed reports are kept per `Verslag` id and `GewijzigdOp`; a call stops searching after 20 s; `searched.date_from` is then the oldest day both sources covered in full | draft: the report page as in `get_report`; final: `zoek.officielebekendmakingen.nl/h-tk-….html` | `Verslag(<guid>)` or the `h-tk-…` id |
 | `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the case page `tweedekamer.nl/kamerstukken/detail?id=<Zaak Nummer>&did=<DocumentNummer>` with the newest document of the `Zaak`; the OData record only for a `Zaak` without documents | `Besluit(<guid>)` |
-| `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the case page as in `search_decisions`, which shows the result per party | `Besluit(<guid>)` |
+| `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id; `debate` is the earliest debate (an `Activiteit` of a plenary or committee kind) among the agenda items of the `Zaak`'s decisions, where the motion was submitted ("Moties ingediend tijdens het debat"), with its `report_id` as in `search_debates` | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the case page as in `search_decisions`, which shows the result per party | `Besluit(<guid>)` |
 | `list_parties` | OData `Fractie`; the party pages from the links on `tweedekamer.nl/kamerleden_en_commissies/fracties`, by `NaamNL` | the party's page, such as `…/fracties/partij_voor_de_vrijheid`; the parties page for a party without one (a former party) or when that page fails | `Fractie(<guid>)` |
 | `changes` | Tweede Kamer SyncFeed, categories `Document`, `Besluit`, `Stemming`, `Activiteit`; consecutive `Stemming` rows of one `Besluit` give one `vote` change with the cursor of the last row | n/a | n/a |
 

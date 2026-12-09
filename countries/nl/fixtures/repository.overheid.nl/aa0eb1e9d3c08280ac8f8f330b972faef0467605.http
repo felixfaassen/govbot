@@ -1,0 +1,1264 @@
+200
+application/xml;charset=UTF-8
+
+﻿<?xml version="1.0" encoding="utf-8"?>
+<officiele-publicatie xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://repository.officiele-overheidspublicaties.nl/Schema/OP/2020-10-12/xsd/OP.xsd">
+  <metadata>
+    <meta name="OVERHEIDop.externMetadataRecord" scheme="" content="https://zoek.officielebekendmakingen.nl/h-tk-20262027-11-14/metadata.xml" />
+  </metadata>
+  <handelingen>
+    <agendapunt>
+      <nr>14</nr>
+      <item-titel>Opvang Oekraïne</item-titel>
+      <onderwerp>
+        <al-groep>
+          <al>Opvang Oekraïne</al>
+        </al-groep>
+        <al-groep>
+          <al>Aan de orde is het <nadruk type="vet">tweeminutendebat Opvang Oekraïne (CD d.d. 02/07)</nadruk>.</al>
+        </al-groep>
+      </onderwerp>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>We gaan direct door met het tweeminutendebat Opvang Oekraïne. De eerste spreker in dit tweeminutendebat is mevrouw Vondeling. Ik nodig haar uit voor haar bijdrage.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Marina</voornaam>
+            <achternaam>Vondeling</achternaam>
+          </naam>
+          <politiek>PVV</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Vondeling</nadruk> (PVV):</al>
+            <al>Oké, drie moties, voorzitter.</al>
+          </al-groep>
+          <motie id="M-19637-3662">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat uit het landenbeleid Oekraïne blijkt dat grote delen van Oekraïne veilig genoeg zijn om te wonen;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat Oekraïners zelf regelmatig heen en weer reizen voor familiebezoek, vakanties of de feestdagen;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering alle in Nederland verblijvende Oekraïense ontheemden terug te sturen naar Oekraïne,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door het lid Vondeling.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3662">3662</extref> (<extref soort="document" status="actief" doc="kst-19637-3662">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+          <motie id="M-19637-3663">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering te voorkomen dat de huidige bewoners van de Stroomflat in Assen hun huis moeten verlaten om plaats te maken voor Oekraïense ontheemden,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door de leden Vondeling en Wilders.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3663">3663</extref> (<extref soort="document" status="actief" doc="kst-19637-3663">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Marina</voornaam>
+            <achternaam>Vondeling</achternaam>
+          </naam>
+          <politiek>PVV</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Vondeling</nadruk> (PVV):</al>
+            <al>Dan de laatste motie.</al>
+          </al-groep>
+          <motie id="M-19637-3664">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat het kabinet geen zicht heeft op de duizenden derdelanders die vorig jaar Nederland al zouden hebben moeten verlaten;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering de opvang van derdelanders uit Oekraïne per direct stop te zetten en ze Nederland uit te zetten,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door het lid Vondeling.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3664">3664</extref> (<extref soort="document" status="actief" doc="kst-19637-3664">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Marina</voornaam>
+            <achternaam>Vondeling</achternaam>
+          </naam>
+          <politiek>PVV</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Vondeling</nadruk> (PVV):</al>
+            <al>Dank u wel.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank u wel. Dan de heer Ellian. Aan hem het woord voor zijn bijdrage in dit tweeminutendebat. Gaat uw gang.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Ulysse</voornaam>
+            <achternaam>Ellian</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Ellian</nadruk> (VVD):</al>
+            <al>Even kijken … Er staat 30 seconden op mijn klokje.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>U krijgt twee minuten.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Ulysse</voornaam>
+            <achternaam>Ellian</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Ellian</nadruk> (VVD):</al>
+            <al>Voorzitter. Gisteren werden we natuurlijk onaangenaam verrast door het arrest van het Hof van Justitie over het in behandeling nemen van 140.000 asielaanvragen van Oekraïners. Daarom de volgende motie.</al>
+          </al-groep>
+          <motie id="M-19637-3665">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat het Europees Hof heeft gesteld dat asielaanvragen van Oekraïense ontheemden niet meer zomaar opgeschort mogen worden;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat dit verstrekkende gevolgen kan hebben indien de regering hieruit concludeert dat alle openstaande asielaanvragen van Oekraïense ontheemden individueel beoordeeld moeten worden, en dat dit leidt tot een onaanvaardbare belasting van onder andere de IND;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat de opvangvoorzieningen voor Oekraïense ontheemden in veel gevallen een stuk beter geregeld zijn dan de opvang van asielzoekers;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering om geen asielaanvragen van Oekraïense ontheemden te behandelen totdat alle achterstanden bij de IND zijn weggewerkt en de druk op de asielketen fors verlaagd en beheersbaar is,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door het lid Ellian.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3665">3665</extref> (<extref soort="document" status="actief" doc="kst-19637-3665">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Ulysse</voornaam>
+            <achternaam>Ellian</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Ellian</nadruk> (VVD):</al>
+            <al>Voorzitter. Die motie dienen we niet zomaar in. Het is ons wel ernst. 140.000 aanvragen erbij kan natuurlijk niet. Als dat de realiteit wordt, moeten we serieus bekijken of er sprake is van een situatie waarin het aantal asielaanvragen dat moet worden behandeld ineens fors stijgt en waarop niet vooraf kon worden geanticipeerd, waardoor de asielketen dreigt te bezwijken onder de instroom. In dat geval ligt ook op tafel dat er mogelijk extra instroombeperkende maatregelen nodig zijn.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank u wel. De heer Vermeer, aan u het woord voor uw bijdrage in dit tweeminutendebat. Ga uw gang.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Henk</voornaam>
+            <achternaam>Vermeer</achternaam>
+          </naam>
+          <politiek>BBB</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Vermeer</nadruk> (BBB):</al>
+            <al>Dank u wel, voorzitter. BBB is tegen de Spreidingswet, zoals u weet, maar we hebben het er nu nog mee te doen. Daarom de volgende motie.</al>
+          </al-groep>
+          <motie id="M-19637-3666">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat sommige gemeentes bovengemiddeld veel Oekraïense ontheemden opvangen;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat deze opvang eveneens druk legt op woningen, zorg, onderwijs en gemeentelijke voorzieningen;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering de bestaande opvang van Oekraïense ontheemden nadrukkelijk mee te wegen bij de verdeling van asielopvang onder de Spreidingswet,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door de leden Vermeer en Van der Plas.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3666">3666</extref> (<extref soort="document" status="actief" doc="kst-19637-3666">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Henk</voornaam>
+            <achternaam>Vermeer</achternaam>
+          </naam>
+          <politiek>BBB</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Vermeer</nadruk> (BBB):</al>
+            <al>Wegens andere verplichtingen zal ik de appreciaties online volgen.</al>
+          </al-groep>
+          <al-groep>
+            <al>Dank u wel.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank, meneer Vermeer. De heer Van Asten is de volgende spreker in dit tweeminutendebat. Ga uw gang.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Robert</voornaam>
+            <achternaam>Asten van</achternaam>
+          </naam>
+          <politiek>D66</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Van Asten</nadruk> (D66):</al>
+            <al>Eén motie, voorzitter.</al>
+          </al-groep>
+          <motie id="M-19637-3667">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat de arbeidsparticipatie onder Oekraïense ontheemden relatief hoog is, maar er sprake blijft van onbenut arbeidspotentieel;</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat het onvoldoende beheersen van de Nederlandse taal als grootste obstakel wordt genoemd en 75% van de Oekraïense ontheemden de Nederlandse taal beter zou willen leren;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat Oekraïense ontheemden geen toegang hebben tot de reguliere inburgering en daardoor minder ondersteuning krijgen bij het leren van de taal;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat het bieden van ondersteuning bij het leren van de taal de participatie kan bevorderen;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering als onderdeel van het langetermijnbeleid voor Oekraïense ontheemden een verkenning uit te voeren naar taalondersteuning in relatie tot werk, en dit te betrekken bij de financiële besluitvorming komend voorjaar,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door het lid Van Asten.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3667">3667</extref> (<extref soort="document" status="actief" doc="kst-19637-3667">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Dank u wel. De heer Russcher is de volgende spreker in dit tweeminutendebat.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Tom</voornaam>
+            <achternaam>Russcher</achternaam>
+          </naam>
+          <politiek>FVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Russcher</nadruk> (FVD):</al>
+            <al>Dank, voorzitter. Zo'n 140.000 Oekraïners verblijven in Nederland onder de Europese Richtlijn Tijdelijke Bescherming. Om daar in Nederland onder te vallen, is ook een asielvraag ingediend. De behandeling daarvan werd opgeschort zolang die tijdelijke bescherming liep, maar het Europees Hof zegt nu dat zo'n automatische algemene opschorting niet mag en dat Nederland de asielaanvragen gewoon moet behandelen. Dus, de tijdelijke beschermingsrichtlijn had moeten voorkomen dat bij massale toestroom het reguliere asielstelsel overbelast raakt, maar nu zorgt het Europees Hof ervoor dat Nederland 140.000 asielaanvragen moet behandelen.</al>
+          </al-groep>
+          <al-groep>
+            <al>Voorzitter. Wat Forum voor Democratie betreft wordt de tijdelijke opvang van Oekraïners nu afgebouwd en keren zij ook nu al terug naar Oekraïne, maar ondertussen loopt de tijdelijke bescherming tot 2028, wil het kabinet daarna een transitiedocument van nog eens drie jaar invoeren en moeten asielprocedures nu al worden behandeld, terwijl 43% van de Oekraïners aangeeft überhaupt niet te willen terugkeren. Mijn vraag aan de minister is daarom: verandert dit arrest de aannames waarop het langetermijnbeleid van het kabinet is gebaseerd? Voor het transitiedocument moet een Oekraïner namelijk zijn asielaanvraag intrekken, maar het Hof verplicht Nederland nu juist die asielaanvragen te behandelen. Ontstaat daarmee niet een perverse prikkel? Waarom zou een Oekraïner een asielaanvraag intrekken voor maximaal drie jaar overgangsverblijf met daarna terugkeer, wanneer voortzetting van de asielprocedure mogelijk een langer verblijfsrecht oplevert? Gaat de minister bij zijn nieuwe handelswijze in kaart brengen hoeveel Oekraïners voor het einde van de tijdelijke bescherming een asielstatus kunnen krijgen en wat dat betekent voor terugkeer?</al>
+          </al-groep>
+          <al-groep>
+            <al>Tot slot, voorzitter. Welke ruimte heeft Nederland nog om de gevolgen van dit arrest maximaal te beperken? Gaat de minister die ruimte volledig benutten of legt dit kabinet zich er opnieuw bij neer dat het Europese Hof Nederland steeds minder zeggenschap laat over het eigen asielbeleid? Het kan niet zo zijn dat 140.000 Oekraïners hier voor altijd blijven.</al>
+          </al-groep>
+          <al-groep>
+            <al>Dank u wel.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank u wel. De heer Ceulemans is de volgende spreker in dit tweeminutendebat.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Simon</voornaam>
+            <achternaam>Ceulemans</achternaam>
+          </naam>
+          <politiek>JA21</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Ceulemans</nadruk> (JA21):</al>
+            <al>Voorzitter, dank u wel. Dit is een heel alarmerende uitspraak van het Europese Hof van Justitie, met mogelijk zeer verstrekkende gevolgen voor Nederland. Dank voor de brief die ik gevraagd en gekregen heb. Naar aanleiding daarvan heb ik wel drie moties.</al>
+          </al-groep>
+          <motie id="M-19637-3668">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat het Hof van Justitie op 1 oktober 2026 heeft geoordeeld dat Nederland de automatisch opgeschorte asielaanvragen van Oekraïense ontheemden die onder de RTB vallen alsnog in behandeling moet nemen;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat deze ontheemden al die tijd volledige bescherming, opvang, zorg en toegang tot de arbeidsmarkt hebben genoten en door opschorting van de asielaanvraag geen enkel nadeel hebben geleden;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat het onaanvaardbaar is wanneer Nederland een nog hoger bedrag aan dwangsommen kwijt zal zijn dan de 377 miljoen euro die hiervoor al gereserveerd staat, nota bene aan een groep die al bescherming genoot;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering te garanderen dat Oekraïense ontheemden die onder de RTB vallen niet in aanmerking zullen komen voor rechterlijke dwangsommen voor niet tijdig beslissen op een asielaanvraag,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door de leden Ceulemans en Boomsma.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3668">3668</extref> (<extref soort="document" status="actief" doc="kst-19637-3668">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+          <motie id="M-19637-3669">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat het Hof van Justitie op 1 oktober 2026 heeft geoordeeld dat Nederland automatisch opgeschorte asielaanvragen van Oekraïners die onder de RTB vallen in behandeling moet nemen;</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat de Eerste Kamer op korte termijn stemt over de Wet terugkeer en vreemdelingenbewaring waaraan bij amendement de afschaffing van rechterlijke dwangsommen voor asielzoekers is toegevoegd, waarin zoals gebruikelijk een overgangstermijn is opgenomen;</al>
+            </al-groep>
+            <al-groep>
+              <al>spreekt uit dat automatisch opgeschorte asielverzoeken van Oekraïners die onder de RTB vallen niet in aanmerking kunnen komen voor dit overgangsrecht;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering indien nodig met spoedwetgeving te komen om dit te bewerkstelligen,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door de leden Ceulemans, Boomsma en Diederik van Dijk.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3669">3669</extref> (<extref soort="document" status="actief" doc="kst-19637-3669">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Simon</voornaam>
+            <achternaam>Ceulemans</achternaam>
+          </naam>
+          <politiek>JA21</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Ceulemans</nadruk> (JA21):</al>
+            <al>Tot slot.</al>
+          </al-groep>
+          <motie id="M-19637-3670">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat de Kamer bij aangenomen motie heeft verzocht werkende ontheemden uit Oekraïne te laten bijdragen aan hun zorgkosten;</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat de minister inning niet haalbaar acht wegens het ontbreken van een wettelijke grondslag, en voor een oplossing verwijst naar het transitiedocument;</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat de zorgkosten voor deze groep met 82% zijn gestegen en de RTB opnieuw is verlengd, tot 4 maart 2028;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering een wetsvoorstel voor te bereiden dat een eigen bijdrage in de zorgkosten voor werkende ontheemden mogelijk maakt, los van de voortgang van het transitiedocument,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door de leden Ceulemans en Boomsma.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3670">3670</extref> (<extref soort="document" status="actief" doc="kst-19637-3670">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Dank u wel. Mevrouw Straatman is de volgende spreker in dit tweeminutendebat. Het woord is aan u.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Jeltje</voornaam>
+            <achternaam>Straatman</achternaam>
+          </naam>
+          <politiek>CDA</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Straatman</nadruk> (CDA):</al>
+            <al>Dank, voorzitter. Het noodplan waar we in juli over spraken, lijkt helaas nodig, want afgelopen donderdag bepaalde het Europese Hof dat de IND asielaanvragen van Oekraïners die onder de RTB vallen toch in behandeling moet nemen. Het is voor de IND simpelweg onmogelijk om de 140.000 asielaanvragen van Oekraïners te behandelen binnen de gestelde termijnen. Wat het CDA betreft mag dit nu ook helemaal geen prioriteit krijgen. De minister heeft al aangegeven aanvragen gefaseerd te willen behandelen en termijnen mogelijk op te rekken, maar volgens het Hof mogen beslistermijnen slechts in uitzonderlijke gevallen overschreden worden. Dit maakt wat ons betreft één ding duidelijk: we moeten met alle spoed werk maken van de afschaffing van de dwangsomregeling, zoals de heer Ceulemans zojuist ook zei. Het arrest werkt ook door in de uitwerking van het transitiedocument, want als voorwaarde moet de asielaanvraag dan worden ingetrokken. Is dit volgens de minister na de uitspraak van afgelopen donderdag nog steeds haalbaar?</al>
+          </al-groep>
+          <al-groep>
+            <al>Voorzitter. Dan over de opvang. We blijven Oekraïense vluchtelingen natuurlijk opvangen zolang dat nodig is, maar het blijkt wel dat de overheid niet door een gemeenschappelijke bril naar vluchtelingen kijkt. In de zomer was ik in Oss. In Oss slapen een Oekraïense en een Syrische vrouw samen op één kamer. Beide vrouwen werken en verdienen inkomen, maar de Syrische vrouw betaalt op basis van de Reba significant meer dan de Oekraïense vrouw op basis van de eigen bijdrage van Oekraïense vluchtelingen. Dat kan natuurlijk eigenlijk niet waar zijn. Kan de minister daarom toezeggen opnieuw te verkennen of hij de eigen bijdrage van deze beide doelgroepen gelijk kan trekken en de eigen bijdrage van de Oekraïners kan verhogen?</al>
+          </al-groep>
+          <al-groep>
+            <al>Dank, voorzitter.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Dank u wel. De laatste spreker in dit tweeminutendebat is mevrouw Westerveld.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Lisa</voornaam>
+            <achternaam>Westerveld</achternaam>
+          </naam>
+          <politiek>PRO</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Westerveld</nadruk> (PRO):</al>
+            <al>Dank, voorzitter. Al in 2022 vroeg ik aan toenmalig onderwijsminister Robbert Dijkgraaf of hij kon zorgen dat de Oekraïense jongeren die hiernaartoe komen tegen het reguliere Europese collegegeld kunnen studeren. Want als je van buiten de EU komt, betaal je een veel hoger tarief. Dat tarief kan oplopen tot €10.000, maar voor sommige studies kan het zelfs €15.000 of €20.000 zijn.</al>
+          </al-groep>
+          <al-groep>
+            <al>We zijn nu bijna vijf jaar verder en in die vijf jaar hoor ik opeenvolgende kabinetten zeggen dat ze het probleem zien en dat ze in gesprek zijn met de hogescholen, de universiteiten, de Oekraïense jongeren zelf en de belangenorganisaties. Maar er is nog steeds geen oplossing. Ook in de laatste brief las ik dat er nog geen besluit is genomen. Daarom wil ik de minister vragen om met zijn collega op Onderwijs echt te gaan zorgen dat er duidelijkheid komt. Ik zou natuurlijk heel graag zien dat er een oplossing komt, maar of je nu voor of tegen een oplossing bent, het kan toch zeker niet zo zijn dat we al vijf jaar achter elkaar hetzelfde gesprek voeren en dat de onduidelijkheid er blijft voor deze jongeren.</al>
+          </al-groep>
+          <al-groep>
+            <al>De volgende motie gaat over onduidelijkheid voor de gemeenten.</al>
+          </al-groep>
+          <motie id="M-19637-3671">
+            <kop>
+              <titel status="officieel">Motie</titel>
+            </kop>
+            <al-groep>
+              <al>De Kamer,</al>
+            </al-groep>
+            <al-groep>
+              <al>gehoord de beraadslaging,</al>
+            </al-groep>
+            <al-groep>
+              <al>constaterende dat de opvang van Oekraïners steeds maar voor korte termijn wordt gepland en gefinancierd, waardoor deze niet goed kan worden georganiseerd door gemeenten;</al>
+            </al-groep>
+            <al-groep>
+              <al>overwegende dat duidelijkheid voor langere tijd zorgt voor kwalitatief betere en goedkopere opvang voor Oekraïners;</al>
+            </al-groep>
+            <al-groep>
+              <al>verzoekt de regering te zorgen voor langjarige duidelijkheid voor gemeenten en een kwaliteitskader op te stellen voor de opvang van Oekraïners en samen met de VNG voor de Voorjaarsnota een plan hiervoor op te stellen,</al>
+            </al-groep>
+            <al-groep>
+              <al>en gaat over tot de orde van de dag.</al>
+            </al-groep>
+            <motie-info>
+              <al-groep>
+                <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+                <al>Deze motie is voorgesteld door het lid Westerveld.</al>
+              </al-groep>
+              <al-groep>
+                <al>Zij krijgt nr. <extref soort="document" status="actief" doc="kst-19637-3671">3671</extref> (<extref soort="document" status="actief" doc="kst-19637-3671">19637</extref>).</al>
+              </al-groep>
+            </motie-info>
+          </motie>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Dank u wel. Daarmee zijn we aan het einde gekomen van de inbreng van de Kamer in dit tweeminutendebat. Ik schors tien minuten. Om 20.48 uur gaan we luisteren naar de reactie van de minister.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <tekst status="goed">
+        <al-groep>
+          <al>De vergadering wordt van 20.38 uur tot 20.46 uur geschorst.</al>
+        </al-groep>
+      </tekst>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Ik heropen de vergadering. Aan de orde is het tweeminutendebat Opvang Oekraïne. We gaan luisteren naar de reactie van de minister. Het woord is aan hem.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>Misschien even in zijn algemeenheid: ik snap heel goed dat de uitspraak van het Hof en mijn reactie vandaag daarop op z'n minst ruimte geven voor een debat van een hele avond en misschien wel van een hele ochtend. De vragen die zijn gesteld, de implicaties daarvan en mijn antwoorden daarop leiden namelijk waarschijnlijk ook weer tot vervolgvragen. Ik kan dat natuurlijk niet allemaal in een tweeminutendebat doen. Ik ga er zo veel mogelijk recht aan doen, maar ik snap dat dit nog een flink vervolg zal krijgen.</al>
+          </al-groep>
+          <al-groep>
+            <al>Ik begin met de eerste motie, de motie op stuk nr. 3662, van mevrouw Vondeling. Ik ontraad deze motie.</al>
+          </al-groep>
+          <al-groep>
+            <al>Dat geldt ook voor de motie op stuk nr. 3663 van mevrouw Vondeling en de heer Wilders. Dat is namelijk echt een lokale afweging.</al>
+          </al-groep>
+          <al-groep>
+            <al>Dan de motie op stuk nr. 3664. Wij zijn niet van plan om die mensen nu uit te gaan zetten. Ik ontraad de motie.</al>
+          </al-groep>
+          <al-groep>
+            <al>De motie op stuk nr. 3665 van de heer Ellian gaat precies over die uitspraak van het Hof. Het lijkt heel dicht bij elkaar te liggen, maar ik zit er toch slightly different in. In de brief van vanochtend van het kabinet heb ik gezegd dat wij een prioritering hebben aangebracht door voorrang te geven aan het bijhouden van het Migratiepact en daarnaast aan afdoening van de openstaande asielaanvragen. Dat is mijn beleidsinzet en die heb ik zo ook met u afgesproken. Aan deze prioritering wil ik geen afbreuk doen.</al>
+          </al-groep>
+          <al-groep>
+            <al>Dat is dus wat ik over mijn inzet heb gezegd in de reactie op de uitspraak van het Hof en dat is net iets anders dan: "verzoekt de regering om geen asielaanvragen van Oekraïense ontheemden te behandelen (...)". Om die reden moet ik 'm ontraden. Er ligt een uitspraak van het Hof, maar ik heb ook een beleidsverantwoordelijkheid en een uitvoeringsverantwoordelijkheid. En dat alles ga ik in mijn reactie, die langer is dan de brief van vandaag aan u, verder uitwerken.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>De motie op stuk nr. 3665 is ontraden. Een korte vraag van de heer Ellian.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Ulysse</voornaam>
+            <achternaam>Ellian</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Ellian</nadruk> (VVD):</al>
+            <al>Ik wil het standpunt van het kabinet gewoon graag helder hebben. Gisteren was de minister bij de NOS best stevig. Het kwam eigenlijk over als "we gaan ze niet behandelen". Maar in de brief staat dus — dat wil ik even checken — dat hij ze wel gaat behandelen, maar dat er een prioritering in wordt aangebracht. Dat is iets anders dan "ik schuif ze aan de kant" of "ik leg ze onderaan de stapel".</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>Nou ja, precies. Laat ik het zo zeggen: er is een heel groot grijs gebied. Dat grijze gebied is nodig omdat — laat ik daarin scherp zijn — "140.000 aanvragen van Oekraïners" in het asielsysteem onhanteerbaar is in de uitvoering. Laat ik dat als vertrekpunt in ieder geval benoemen. De prioritering is zoals ik heb uiteengezet. Daarnaast ga ik met de IND in overleg hoe dan toch een vervolg kan worden gegeven aan de uitspraak en hoe dat er dan in fasering en prioritering uitziet, zonder dat dat dan weer ten koste gaat van die twee elementen die ik net noemde.</al>
+          </al-groep>
+          <al-groep>
+            <al>De motie op stuk nr. 3666 van de heer Vermeer en mevrouw Van der Plas. De Oekraïense opvang kan meegenomen bij de PRT. Dat is dus al mogelijk. Dat kan binnen de Spreidingswet als zodanig niet op de locatie van de provinciale overlegtafel. Ik ontraad dus de motie op stuk nr. 3666.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>De motie op stuk nr. 3666 is ontraden.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>De motie op stuk nr. 3667 van de heer Van Asten over de taal. Dat is absoluut een belangrijk punt voor Oekraïners die hier zijn. Op weg naar dat langetermijnbeleid gaan we hier zeker induiken en kijken hoe dat is vorm te geven. Met alle caveats die daar rondom financiering bij zijn komt dat in het voorjaar bij elkaar. Ik geef 'm oordeel Kamer.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>De motie op stuk nr. 3667: oordeel Kamer.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>De motie op stuk nr. 3668 en die op stuk nr. 3669 gaan allebei over de uitspraak en de dwangsommen. Het is altijd moeilijk: ik kan niks garanderen. Ik kan wel alles op alles zetten. Het woord "garanderen" maakt dus dat ik de motie op stuk nr. 3668 moet ontraden. Maar ik ga wel alles op alles zetten.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>De motie op stuk nr. 3668: ontraden. Dan de motie op stuk nr. 3669.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>De motie op stuk nr. 3669 heeft … Ik moet het wel even noemen, al is de heer Van Dijk al naar buiten. Er zit volgende week een amendement in de wet die ik in de Eerste Kamer behandel die gaat over het afschaffen van de rechterlijke dwangsommen. In dat amendement heeft de heer Van Dijk een overgangsrecht opgenomen omdat dat hem waarschijnlijk juridisch geadviseerd is. Dat snap ik. Dat deel van die wet die dan mogelijk volgende week wordt aangenomen kan ik niet nu hier op een achternamiddag weer ongedaan maken. Ik moet dus toch echt verwijzen naar uw amendement, zeg ik dan tegen de Kamer. Daar ben ik aan gehouden. Ik kan dus niet in een week een wetsaanpassing vormgeven. Nadien hebben we dan natuurlijk eigenlijk de oplossing alweer voorhanden, want dan is op een gegeven moment de tijd dat dit relevant is, alweer voorbij. Dus ontraden.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Daarmee is de motie op stuk nr. 3669 ontraden. Dat leidt tot een vraag van de heer Ceulemans.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Simon</voornaam>
+            <achternaam>Ceulemans</achternaam>
+          </naam>
+          <politiek>JA21</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Ceulemans</nadruk> (JA21):</al>
+            <al>Ja, ik heb één vraag over beide moties bij elkaar. Ik snap dat de minister niet binnen een week een wet kan gaan veranderen. Dat staat ook niet in de motie. Er staat dat er een overgangsrecht is dat altijd in zo'n bepaling in de wet zit. Dit is een uitzonderlijke situatie, namelijk opgeschorte asielverzoeken. Wij zeggen dat die opgeschorte asielverzoeken niet onder dat overgangsrecht vallen dat normaal gesproken in de wet zit. Dat is één. En twee: de minister zegt dat hij het niet kan garanderen, maar dat het over een week misschien niet meer relevant is. Kan ik daaruit opmaken dat de minister zegt: het gaat in de praktijk niet gebeuren dat Oekraïense ontheemden aanspraak gaan maken op asieldwangsommen? En wat gaat hij, op het moment dat hij dat niet kan garanderen, dan doen om te voorkomen dat dat wel gebeurt?</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>De Kamer en ik hebben het amendement omarmd om afscheid te nemen van rechterlijke dwangsommen. Daar sta ik volledig achter. Dat gaan we mogelijk volgende week, nadat die wet is aanvaard, ook direct in werking laten treden. Maar daar zit een koppeling aan, en die geldt voor mogelijk lopende dwangsomverzoeken. Dat overgangsrecht zal ik gestand moeten doen, en daarna zo snel mogelijk overgaan tot de afwikkeling van al die verzoeken. Maar we gaan stoppen met het uitkeren van die rechterlijke dwangsommen op basis van de wet die volgende week voorligt.</al>
+          </al-groep>
+          <al-groep>
+            <al>De motie op stuk nr. 3670 van de heer Ceulemans doet een verzoek over de zorgkosten. Dat is een discussie die al lange tijd loopt. De snelste route hiernaartoe is gewoon het transitiedocument, want daarin worden de zaken die u vraagt allemaal verankerd. Er is dus geen snellere route dan de wetgeving van het transitiedocument die nu bijna in consultatie gaat. Dus om die reden ben ik niet van plan om nog een ander kader neer te leggen. Ik ontraad dus de motie op stuk nr. 3670.</al>
+          </al-groep>
+          <al-groep>
+            <al>De motie op stuk nr. 3671 van mevrouw Westerveld verzoekt de regering voor langjarige duidelijkheid voor gemeenten een kwaliteitskader op te stellen. Dat eerste ga ik zeker doen, maar ik ga niet nog een nieuw kwaliteitskader opstellen en daardoor de grote problemen die we al hebben om voldoende opvangplekken te vinden nog een keer extra verzwaren met een kwaliteitskader. Om die reden ontraad ik de motie op stuk nr. 3671. Maar ik ga die duidelijkheid wel bieden. Om die reden ontraad ik deze motie.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Motie op stuk nr. 3671: ontraden. Minister, u heeft ook een heel aantal vragen gekregen. Gelet op de actualiteit en de brief die pas aan het einde van de dag is binnengekomen, begrijp ik dat de Kamer daar vragen over heeft. Ik gooi het hier maar even in de groep: is het een idee om die vragen middels een brief te beantwoorden, waarna u er in het eerstvolgende debat met elkaar een goede discussie over kunt hebben? Want als u nu die antwoorden gaat geven, leiden die tot vragen en daar heb ik op deze avond de ruimte niet voor.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>Dat moeten we de behandeling van de begroting Koninkrijksrelaties niet willen aandoen.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Zo is het. Er zijn een hoop mensen die daar al vanaf 20.00 uur op zitten te wachten. Het is aan u. U bepaalt de orde.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>Mag ik één reactie geven? Ik moet met IND nog overleg voeren over de wijze waarop we omgaan met deze Hofuitspraak. Ik heb vandaag mijn inzet in de brief neergelegd en ik kom daar bij de begroting nog op terug. Dan kan ik dit soort vragen daarin meenemen, want die zullen mede onderdeel zijn van het gesprek dat ik ga voeren.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Oké. De door de Kamer gestelde vragen worden schriftelijk beantwoord inclusief de terugkoppeling van het gesprek met de IND. Tijdens de begroting van AenM heeft u daar dan een debat over. Kunt u daarmee instemmen? Mevrouw Straatman.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Jeltje</voornaam>
+            <achternaam>Straatman</achternaam>
+          </naam>
+          <politiek>CDA</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Straatman</nadruk> (CDA):</al>
+            <al>Als het gaat om de uitspraak van het Hof van Justitie van afgelopen week, lijkt me dat helemaal akkoord. Ik had ook nog een vraag over de eigen bijdrage van Oekraïners. Die zou ik wel graag beantwoord willen hebben, want anders had ik dat in een motie gedaan. Gezien de drukte bij de stemmingen op dinsdag wordt mij altijd aangeraden om dat via toezeggingen te doen.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Heel goed. De heer Ceulemans met een reactie op mijn voorstel?</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Simon</voornaam>
+            <achternaam>Ceulemans</achternaam>
+          </naam>
+          <politiek>JA21</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De heer <nadruk type="vet">Ceulemans</nadruk> (JA21):</al>
+            <al>Ja, een reactie op het voorstel. Ik begrijp inderdaad dat als we hierover heel uitgebreid heen en weer gaan praten, de planning helemaal in de soep loopt. Ik vind wel dat dit heel urgent is, omdat het op korte termijn grote gevolgen kan hebben. Mijn verzoek is om die brief zo snel mogelijk te sturen. Ik vind persoonlijk de begroting AenM dan vrij aan de late kant, maar het staat ons dan vrij om bij de regeling op dinsdag op korte termijn een plenair debat hierover aan te vragen. Daarvoor is het wel nodig dat die brief op korte termijn komt.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Ja, of u kunt via de commissie alle stukken aanvragen en het met elkaar organiseren.</al>
+          </al-groep>
+          <al-groep>
+            <al>Minister, de openstaande vraag van mevrouw Straatman en de termijn waarop we een brief kunnen ontvangen.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>Ja. De termijn is net gegeven. Ik ga eerst het overleg met de IND voeren en dan kom ik bij u terug. Dat is niet komende dinsdag. Ik wacht uw procedures altijd af en ik reageer daar altijd netjes op als u andere verzoeken heeft.</al>
+          </al-groep>
+          <al-groep>
+            <al>Ik wil kijken om de regelingen bij elkaar brengen, maar tegelijkertijd blijven er echt verschillen tussen asiel- en Oekraïneopvang. Die zijn nooit helemaal bij elkaar te brengen. Ik ga dat gesprek zeker nog een keer voeren, maar wil daar wel gematigde verwachtingen over wekken.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Een korte vraag van mevrouw Straatman.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Jeltje</voornaam>
+            <achternaam>Straatman</achternaam>
+          </naam>
+          <politiek>CDA</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Mevrouw <nadruk type="vet">Straatman</nadruk> (CDA):</al>
+            <al>Heel kort. In het eerste debatje is een motie van de heer Van Dijk aangenomen om een verkenning te doen naar het verhogen van de eigen bijdrage van asielzoekers. Is het mogelijk Oekraïne daarin mee te nemen?</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>De heer</voorvoegsels>
+          <naam>
+            <voornaam>Bart</voornaam>
+            <achternaam>Brink van den</achternaam>
+          </naam>
+          <politiek />
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>Minister <nadruk type="vet">Van den Brink</nadruk>:</al>
+            <al>U bent te praktisch voor deze dag en voor mijn creatief vermogen. Dank u wel. Ik ga dat doen.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>Allemaal service van de zaak. Ik dank de minister hartelijk. Daarmee zijn we aan het einde gekomen van het tweeminutendebat over de opvang Oekraïne.</al>
+          </al-groep>
+          <al-groep>
+            <al>De beraadslaging wordt gesloten.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <spreekbeurt nieuw="nee">
+        <spreker>
+          <voorvoegsels>Mevrouw</voorvoegsels>
+          <naam>
+            <voornaam>Ingrid</voornaam>
+            <achternaam>Michon-Derkzen</achternaam>
+          </naam>
+          <politiek>VVD</politiek>
+        </spreker>
+        <tekst status="goed">
+          <al-groep>
+            <al>De <nadruk type="vet">voorzitter</nadruk>:</al>
+            <al>We stemmen op dinsdag 13 oktober over de ingediende moties. Ik schors voor een enkel moment en dan gaan we naar het debat over de begroting Koninkrijksrelaties.</al>
+          </al-groep>
+        </tekst>
+      </spreekbeurt>
+      <tekst status="goed">
+        <al-groep>
+          <al>De vergadering wordt enkele ogenblikken geschorst.</al>
+        </al-groep>
+      </tekst>
+    </agendapunt>
+  </handelingen>
+</officiele-publicatie>

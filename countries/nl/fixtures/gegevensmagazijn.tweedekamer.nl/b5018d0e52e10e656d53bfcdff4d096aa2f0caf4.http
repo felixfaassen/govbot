@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Activiteit(Id,Nummer)","value":[{"Id":"81503cfd-9254-4f9f-91f3-2a5b718a98d2","Nummer":"2026A07452"}]}

@@ -20,6 +20,11 @@ DESCRIPTIONS = {
         "published, its text in pages."
     ),
     "search_debates": "Search debates (plenary and committee meetings) by words in their subject.",
+    "search_speeches": (
+        'Search what was said in debates: speaker turns that hold words or a "phrase", '
+        "optionally by party or speaker, in a date range or in one debate's report. Each "
+        "result has the speaker, their party, a passage and a link to the report."
+    ),
     "get_report": "The report (verbatim record) of a debate, as speaker turns, in pages.",
     "search_decisions": (
         "Search decisions the chamber took on a case: adopted, rejected, withdrawn, postponed "

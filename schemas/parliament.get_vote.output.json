@@ -13,7 +13,8 @@
     "parties",
     "members",
     "source",
-    "sources"
+    "sources",
+    "debate"
   ],
   "properties": {
     "vote_id": {
@@ -122,6 +123,9 @@
     },
     "sources": {
       "$ref": "#/$defs/sources"
+    },
+    "debate": {
+      "$ref": "#/$defs/debate"
     }
   },
   "$defs": {
@@ -245,6 +249,38 @@
         },
         "type": {
           "$ref": "#/$defs/document_type"
+        }
+      }
+    },
+    "debate": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "debate_id",
+        "report_id",
+        "title",
+        "date"
+      ],
+      "description": "The debate in which the motion or amendment was submitted",
+      "properties": {
+        "debate_id": {
+          "type": "string"
+        },
+        "report_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass to get_report or search_speeches"
+        },
+        "title": {
+          "type": "string"
+        },
+        "date": {
+          "$ref": "#/$defs/date"
         }
       }
     }

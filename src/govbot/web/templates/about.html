@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ t.about }} – Govbot{% endblock %}
+{% block main %}
+  <main id="content">
+    <section>
+      <div class="wrap">
+        {% if lang == "nl" %}
+        <h1>Over Govbot</h1>
+        <p class="lead">Iedereen moet kunnen nagaan wat de wet zegt, wat de politiek besluit en hoe partijen stemmen. In gewone taal, met de bron erbij.</p>
+        {% else %}
+        <h1>About Govbot</h1>
+        <p class="lead">Everyone should be able to check what the law says, what politics decides and how parties vote. In plain language, with the source attached.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="band" aria-labelledby="values">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="values">Waar we voor staan</h2>
+        <ul>
+          <li><strong>Open.</strong> Alle code is open source onder de EUPL-1.2. Iedereen kan meekijken, meebouwen of een land toevoegen.</li>
+          <li><strong>Eerlijk.</strong> Govbot beschrijft en citeert. Hij geeft geen stemadvies en geen mening.</li>
+          <li><strong>Controleerbaar.</strong> Elk feit heeft een bron die je zelf opent. De instructies voor het taalmodel staan openbaar in de code.</li>
+        </ul>
+        {% else %}
+        <h2 id="values">What we stand for</h2>
+        <ul>
+          <li><strong>Open.</strong> All code is open source under the EUPL-1.2. Anyone can look, build along or add a country.</li>
+          <li><strong>Fair.</strong> Govbot describes and cites. It gives no voting advice and no opinion.</li>
+          <li><strong>Verifiable.</strong> Every fact has a source you open yourself. The instructions for the language model are public in the code.</li>
+        </ul>
+        {% endif %}
+      </div>
+    </section>
+    <section aria-labelledby="privacy" id="privacy-section">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="privacy">Privacy</h2>
+        <p>Je hebt geen account nodig. Je gesprek blijft in je eigen browser: de server bewaart het niet en schrijft je vragen niet in een logboek. Om misbruik te beperken telt de server per uur hoeveel vragen er van een adres komen; dat adres houdt hij alleen als hash bij, in het geheugen.</p>
+        {% else %}
+        <h2 id="privacy">Privacy</h2>
+        <p>You need no account. Your conversation stays in your own browser: the server keeps none of it and writes no questions to a log. To limit abuse, the server counts per hour how many questions come from an address; it keeps that address only hashed, in memory.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="band" aria-labelledby="model">
+      <div class="wrap prose">
+        {% set gpt_oss = llm.model.startswith("gpt-oss") %}
+        {% set scaleway = llm.provider == "Scaleway" %}
+        {% if lang == "nl" %}
+        <h2 id="model">Het taalmodel</h2>
+        <p>De antwoorden komen van het taalmodel <strong>{{ llm.model }}</strong>{% if gpt_oss %}, een open-weight-model van OpenAI: iedereen kan het downloaden en zelf draaien{% endif %}. Het model draait bij {{ llm.provider }}, in een datacenter in {{ llm.region[lang] }}. De website en de servers die wetten en stemmingen opzoeken draaien bij Sliplane, in de EU.</p>
+        <p>Om een antwoord te maken gaan je vraag en wat Govbot in de bronnen vindt naar {{ llm.provider }}. Govbot zelf bewaart geen gesprekken en schrijft je vraag niet in een logboek.</p>
+        {% if scaleway %}
+        <p>Wat Scaleway met je vraag doet, volgens het privacybeleid van Scaleway voor Generative APIs (bijgewerkt op 3 oktober 2025):</p>
+        <ul>
+          <li>Scaleway bewaart vragen en antwoorden standaard niet.</li>
+          <li>Vragen en antwoorden worden niet gebruikt om modellen te trainen of te verbeteren. De makers van het model kunnen er niet bij.</li>
+          <li>De verwerking gebeurt in Parijs, Frankrijk, onder de AVG.</li>
+          <li>Eén uitzondering: geeft een vraag een fout of lijkt ze op misbruik, dan mag Scaleway de inhoud van die vraag tot twee weken bewaren om dat te onderzoeken.</li>
+        </ul>
+        <p><a href="https://www.scaleway.com/en/docs/generative-apis/reference-content/data-privacy/" hreflang="en">Lees het privacybeleid van Scaleway</a> (in het Engels).</p>
+        {% endif %}
+        <p>De instructies voor het taalmodel staan openbaar in de code: <a href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md">prompts/agent.md</a>.</p>
+        {% else %}
+        <h2 id="model">The language model</h2>
+        <p>The answers come from the language model <strong>{{ llm.model }}</strong>{% if gpt_oss %}, an open-weight model by OpenAI: anyone can download it and run it themselves{% endif %}. The model runs at {{ llm.provider }}, in a data centre in {{ llm.region[lang] }}. The website and the servers that look up laws and votes run at Sliplane, in the EU.</p>
+        <p>To make an answer, your question and what Govbot finds in the sources go to {{ llm.provider }}. Govbot itself stores no conversations and writes no question to a log.</p>
+        {% if scaleway %}
+        <p>What Scaleway does with your question, according to Scaleway's privacy policy for Generative APIs (reviewed on 3 October 2025):</p>
+        <ul>
+          <li>By default, Scaleway keeps no questions or answers.</li>
+          <li>Questions and answers are not used to train or improve models. The makers of the model have no access to them.</li>
+          <li>Processing takes place in Paris, France, under the GDPR.</li>
+          <li>One exception: when a question causes an error or looks like misuse, Scaleway may keep the content of that question for up to two weeks to investigate it.</li>
+        </ul>
+        <p><a href="https://www.scaleway.com/en/docs/generative-apis/reference-content/data-privacy/">Read Scaleway's privacy policy</a>.</p>
+        {% endif %}
+        <p>The instructions for the language model are public in the code: <a href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md">prompts/agent.md</a>.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section aria-labelledby="maker">
+      <div class="wrap prose">
+        {# a short bio per language; an empty one shows nothing #}
+        {% set bio = {"nl": "", "en": ""}[lang] %}
+        {% if lang == "nl" %}
+        <h2 id="maker">Wie maakt Govbot</h2>
+        <p>Govbot is bedacht door Felix Faassen. Felix werkt bij <a href="https://rebrave.nl">Rebrave</a>, dat Govbot sponsort en host.</p>
+        {% else %}
+        <h2 id="maker">Who makes Govbot</h2>
+        <p>Govbot was conceived by Felix Faassen. Felix works at <a href="https://rebrave.nl" hreflang="nl">Rebrave</a>, which sponsors and hosts Govbot.</p>
+        {% endif %}
+        {% if bio %}
+        <p>{{ bio }}</p>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+{% endblock %}
