@@ -5,7 +5,6 @@ from typing import Any
 
 class GovbotError(Exception):
     code = "internal"
-    retryable = False
 
     def __init__(
         self, message: str, *, url: str | None = None, status: int | None = None
@@ -26,7 +25,6 @@ class NotFound(GovbotError):
 
 class SourceUnavailable(GovbotError):
     code = "source_unavailable"
-    retryable = True
 
 
 class SourceError(GovbotError):

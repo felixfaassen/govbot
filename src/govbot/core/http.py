@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 import httpx
 from cachetools import TTLCache
 
-from govbot.core.errors import SourceUnavailable
+from govbot.core.errors import SourceError, SourceUnavailable
 
 TIMEOUT = 10.0
 RETRY_DELAY = 1.0
@@ -50,9 +50,6 @@ class SourceClient:
             headers={"User-Agent": user_agent},
         )
 
-    async def aclose(self) -> None:
-        await self._client.aclose()
-
     async def get(
         self, url: str, params: dict[str, str] | None = None, *, cache: bool = True
     ) -> Response:
@@ -80,6 +77,8 @@ class SourceClient:
                 await asyncio.sleep(RETRY_DELAY)
             try:
                 r = await self._client.get(url)
+            except httpx.TooManyRedirects as e:  # a fixed fault at the source: no retry
+                raise SourceError(str(e), url=str(url)) from e
             except httpx.TransportError as e:
                 status, error = None, e
                 continue

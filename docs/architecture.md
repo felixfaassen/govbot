@@ -1212,12 +1212,15 @@ change.
    delete it.
 3. Index every `scheduled` version whose `valid_from` is today or earlier, and delete it from
    `scheduled`.
-4. Delete laws whose `valid_until` is before today.
-5. Store the new `watermark` and `refreshed_at`, write the `IndexReport` to `index_reports`, and
-   return it. Only a refresh writes a report; a build writes none.
+4. For each law whose `valid_until` is before today, index the version in force today, or delete
+   the law when none is in force. A build fills no `scheduled` rows, so this step also catches a
+   next version published before the build.
+5. Store the new `watermark` (the highest `dcterms.modified` seen) and `refreshed_at`, write the
+   `IndexReport` to `index_reports`, and return it. Only a refresh writes a report; a build writes
+   none.
 
-A failed law is logged and retried on the next run; the watermark only moves past laws that
-succeeded. When `refreshed_at` is older than two days, `search_laws` still answers and the server
+A failed law is logged and added to `scheduled` with today's date, so the next run retries it and
+the watermark never waits for it. When `refreshed_at` is older than two days, `search_laws` still answers and the server
 logs a warning on each call. The empty-search source carries `refreshed_at` as its date.
 
 ## Flows

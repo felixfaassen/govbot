@@ -105,3 +105,109 @@ def test_source_client_retries_once_then_caches(monkeypatch):
     first, again = asyncio.run(run())
     assert first.status == 200 and again is first
     assert len(calls) == 4  # x: 503 then 200, cached after; y: 500 twice
+
+
+def _record(law_id, version_date, valid_until, modified, xml_url):
+    return {
+        "law_id": law_id,
+        "title": "Testbesluit",
+        "type": "decree",
+        "modified": modified,
+        "version_date": version_date,
+        "valid_until": valid_until,
+        "xml_url": xml_url,
+    }
+
+
+def test_refresh_replaces_expired_law_and_reschedules_failure(tmp_path, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from govbot.servers.laws import make_adapter
+
+    adapter = make_adapter("nl", index_path=tmp_path / "laws.sqlite")
+    today = adapter.config.today()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    adapter.index.create()
+    old = _record("BWBR0000001", "2020-01-01", yesterday, "2020-01-01", "https://x/old")
+    adapter.index.put(old, parse(XML))
+    adapter.index.set_meta(
+        watermark="2026-01-01", refreshed_at="2026-01-01T00:00:00+00:00"
+    )
+
+    new = _record("BWBR0000001", today.isoformat(), None, "2026-11-01", "https://x/new")
+    failing = _record("BWBR0000002", "2026-01-01", None, "2026-11-05", "https://x/fail")
+
+    async def records(query):
+        return [failing]  # the expired law is not among the changes since the watermark
+
+    async def in_force(law_ids):
+        if law_ids == ["BWBR0000002"]:
+            raise SourceUnavailable("down")
+        return {"BWBR0000001": new}
+
+    async def law_xml(url, *, cache=True):
+        return parse(XML), datetime.now(UTC)
+
+    monkeypatch.setattr(adapter, "_records", records)
+    monkeypatch.setattr(adapter, "_in_force", in_force)
+    monkeypatch.setattr(adapter, "_law_xml", law_xml)
+    report = asyncio.run(adapter.refresh_index())
+
+    assert adapter.index.law("BWBR0000001")["version_date"] == today.isoformat()
+    assert report.laws_updated == ["BWBR0000001"] and report.laws_removed == []
+    assert adapter.index.meta("watermark") == "2026-11-05"
+    assert [r["law_id"] for r in adapter.index.due(today.isoformat())] == [
+        "BWBR0000002"
+    ]
+
+
+def test_redirect_loop_is_a_source_error():
+    from govbot.core.errors import SourceError
+
+    def handler(request):
+        return httpx.Response(302, headers={"Location": str(request.url)})
+
+    client = http.SourceClient({}, transport=httpx.MockTransport(handler))
+    with pytest.raises(SourceError):
+        asyncio.run(client.get("https://a.test/loop"))
+
+
+def test_stdio_keeps_log_lines_off_stdout(tmp_path):
+    """A failed call logs; over stdio both results must still reach the client intact."""
+    import shutil
+    import sys
+    from pathlib import Path
+
+    from mcp import Client, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    from countries.nl.laws_index import Index
+
+    index = Index(tmp_path / "data" / "nl" / "laws.sqlite")
+    index.create()
+    index.put(
+        _record("BWBR0000001", "2024-01-01", None, "2024-01-01", "https://x/a"),
+        parse(XML),
+    )
+    index.set_meta(watermark="2024-01-01", refreshed_at="2026-01-01T00:00:00+00:00")
+    command = shutil.which("govbot-laws", path=str(Path(sys.executable).parent))
+    server = StdioServerParameters(
+        command=command, args=["--country", "nl"], cwd=tmp_path
+    )
+
+    errlog = tmp_path / "stderr.log"
+
+    async def run():
+        with errlog.open("w") as err:
+            async with Client(stdio_client(server, errlog=err)) as client:
+                failed = await client.call_tool("get_law", {"law_id": "made-up"})
+                found = await client.call_tool("search_laws", {"query": "begrippen"})
+                return failed, found
+
+    failed, found = asyncio.run(run())
+    assert failed.is_error and failed.structured_content["error"]["code"] == "not_found"
+    assert (
+        not found.is_error
+        and found.structured_content["results"][0]["law_id"] == "BWBR0000001"
+    )
+    assert '"event": "tool_failed"' in errlog.read_text()  # the log line went to stderr

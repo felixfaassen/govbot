@@ -10,6 +10,8 @@ import httpx
 from conftest import MADE_UP_ID, Unavailable, examples
 from mcp.client import Client
 
+from govbot.core import config as country_config
+
 DOC = "docs/architecture.md"
 SCHEMAS = Path(__file__).resolve().parents[2] / "schemas"
 NO_HITS = "zzqxjvwk"
@@ -124,11 +126,7 @@ def test_rule2_3_4_examples(pack, example, laws_server, frozen_today):
     check_sources(data, where(3, "Sources", tool, args))
     if frozen_today == "offline":
         return
-    import yaml
-
-    patterns = (
-        yaml.safe_load((pack / "country.yaml").read_text()).get("links") or {}
-    ).get("pattern_only") or {}
+    patterns = country_config.load(pack.name).pattern_only
     for source in data["sources"]:
         url, host = source["url"], urlsplit(source["url"]).hostname
         label = where(4, "Contract tests", tool, args) + f", url {url}"

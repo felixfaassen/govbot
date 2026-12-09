@@ -3,6 +3,7 @@
 Endpoints as verified in docs/sources-nl.md.
 """
 
+import asyncio
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -121,7 +122,9 @@ class Adapter:
                 status=response.status,
             )
         try:
-            return parse(response.content), response.retrieved_at
+            return await asyncio.to_thread(
+                parse, response.content
+            ), response.retrieved_at
         except ET.ParseError as e:
             raise SourceError(f"unreadable law XML: {e}", url=xml_url) from e
 
@@ -373,7 +376,6 @@ class Adapter:
         today = self._today()
         watermark = self.index.meta("watermark")
         changed = await self._records(f"dcterms.modified>={watermark}")
-        failed: list[str] = []
         for record in changed:
             if (
                 record["version_date"]
@@ -383,14 +385,19 @@ class Adapter:
                 self.index.schedule(
                     record["law_id"], record["version_date"], record["xml_url"]
                 )
-        ids = sorted({r["law_id"] for r in changed if r["law_id"]})
         due = self.index.due(today)
-        ids = sorted(set(ids) | {r["law_id"] for r in due})
+        # an expired law gets its next version here, or leaves when none is in force
+        ids = sorted(
+            {r["law_id"] for r in changed if r["law_id"]}
+            | {r["law_id"] for r in due}
+            | set(self.index.expired(today))
+        )
         have = self.index.law_ids()
+        failed: set[str] = set()
         for law_id in ids:
             try:
                 current = (await self._in_force([law_id])).get(law_id)
-            except Exception as e:  # noqa: BLE001 - retried on the next run
+            except Exception as e:  # noqa: BLE001 - scheduled again below
                 log(
                     "error",
                     "index_law_failed",
@@ -398,7 +405,7 @@ class Adapter:
                     exception=type(e).__name__,
                     detail=str(e),
                 )
-                failed.append(law_id)
+                failed.add(law_id)
                 continue
             known = have.get(law_id)
             if current is None:
@@ -416,18 +423,12 @@ class Adapter:
                     report.laws_updated if known is not None else report.laws_added
                 ).append(law_id)
             else:
-                failed.append(law_id)
+                failed.add(law_id)
         for row in due:
-            if row["law_id"] not in failed:
-                self.index.unschedule(row["law_id"], row["valid_from"])
-        for law_id in self.index.expired(today):
-            self.index.delete(law_id)
-            report.laws_removed.append(law_id)
-        seen = [r["modified"] for r in changed if r["law_id"] not in failed] or [
-            watermark
-        ]
-        stuck = [r["modified"] for r in changed if r["law_id"] in failed]
-        new_watermark = min(stuck) if stuck else max(seen)
+            self.index.unschedule(row["law_id"], row["valid_from"])
+        for law_id in failed:  # retried on the next run through due()
+            self.index.schedule(law_id, today, "")
+        new_watermark = max([r["modified"] for r in changed] + [watermark])
         self.index.set_meta(watermark=new_watermark, refreshed_at=started.isoformat())
         self.index.add_report(report.as_json()["refreshed_at"], report.as_json())
         return report
