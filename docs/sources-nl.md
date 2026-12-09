@@ -9,7 +9,7 @@ checked against the live service on 2026-12-09 with the request shown.
 | --- | --- | --- |
 | Laws: find | BWB SRU, metadata and title search | see "Link to a law" |
 | Laws: full text per date | BWB XML repository | `wetten.overheid.nl` link (confirmed in a browser) |
-| House: documents, decisions, votes, reports | Tweede Kamer OData v4 | `zoek.officielebekendmakingen.nl/<id>.html` for published papers |
+| House: documents, decisions, votes, reports | Tweede Kamer OData v4 | `zoek.officielebekendmakingen.nl/<id>.html` for published papers, otherwise a page on `tweedekamer.nl` |
 | House: what changed | Tweede Kamer SyncFeed | idem |
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
 | Senate | Officiële bekendmakingen SRU (`h-ek-…`, `kst-…`) | idem |
@@ -73,10 +73,24 @@ Verslag, Kamerstukdossier, Toezegging and more. Votes per party and per member s
 **SyncFeed** at `https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed` (Atom, `category=`
 per entity) for the facts agent.
 
-**Link for the reader.** `tweedekamer.nl/kamerstukken/detail?id=<zaaknummer>` returns 404, so a
-public page per Zaak or vote on `tweedekamer.nl` is unconfirmed. Published papers have a stable link
-on `zoek.officielebekendmakingen.nl` (below). For a vote, the link goes to the motion or amendment
-it decided on, with the vote figures from OData beside it.
+**Link for the reader.** Published papers have a stable link on `zoek.officielebekendmakingen.nl`
+(below). Everything else links to `https://www.tweedekamer.nl`. Each form was checked with a plain
+request on 2026-12-09: 200 for the item, 404 for a made-up number.
+
+| Item | Page | Checked with |
+| --- | --- | --- |
+| Document | `/kamerstukken/detail?id=<DocumentNummer>&did=<DocumentNummer>` | `2026D64982` |
+| Case, decision, vote | `/kamerstukken/detail?id=<Zaak Nummer>&did=<DocumentNummer of the case>`; it shows the vote result per party | `id=2026Z27349&did=2026D63377` |
+| Plenary debate | `/debat_en_vergadering/plenaire_vergaderingen/details/activiteit?id=<Activiteit Nummer>` | `2026A08729` |
+| Committee debate | `/debat_en_vergadering/commissievergaderingen/details?id=<Activiteit Nummer>` | `2026A08563` |
+| Plenary report | `/kamerstukken/plenaire_verslagen/detail/<Vergaderjaar>/<VergaderingNummer>` | `2026-2027/33` |
+| Party | `/kamerleden_en_commissies/fracties/<slug>`; the slug follows no rule (`partij_voor_de_vrijheid`, `d66`, `groep-markuszower`), so it is read from the links on `/kamerleden_en_commissies/fracties`, whose text is the `NaamNL` | `vvd` |
+
+`/kamerstukken/detail?id=<Zaak Nummer>` without `did` returns 404, and so does a `did` of another
+case; the page with `id=<DocumentNummer>` shows the document without the vote result. A committee
+report's page (`/kamerstukken/commissieverslagen/detail?id=<DocumentNummer>&did=…`) needs a
+document number that the OData `Verslag` does not give, so a committee report links to its
+debate's page. A former party has no page; it links to the parties page.
 
 ## Parliamentary papers and transcripts of both chambers: officiële bekendmakingen
 

@@ -9,9 +9,14 @@ import pytest
 
 from countries.nl.parliament import (
     ODATA,
+    PARTIES_PAGE,
+    activity_page,
+    case_page,
+    document_page,
     document_type,
     outcome,
     paper_id,
+    party_pages,
     seat_counts,
     vote_totals,
     words,
@@ -376,6 +381,7 @@ def test_search_falls_back_to_the_record_when_publications_fail():
                     {
                         "Id": "d",
                         "Soort": "Motie",
+                        "DocumentNummer": "2026D00007",
                         "Volgnummer": 7,
                         "Datum": "2026-12-01T00:00:00",
                         "Kamerstukdossier": [{"Nummer": 37020, "Toevoeging": "XV"}],
@@ -394,3 +400,57 @@ def test_search_falls_back_to_the_record_when_publications_fail():
     result = asyncio.run(adapter.search_decisions({"case_number": "2026Z00001"}))
     assert [r["decision_id"] for r in result["results"]] == [besluit["Id"]]
     assert result["sources"][0]["identifier"] == f"Besluit({besluit['Id']})"
+    assert result["sources"][0]["url"] == (
+        "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z00001&did=2026D00007"
+    )
+
+
+def test_pages_for_people():
+    tk = "https://www.tweedekamer.nl"
+    assert document_page("2026D1") == f"{tk}/kamerstukken/detail?id=2026D1&did=2026D1"
+    assert document_page(None) is None
+    zaak = {
+        "Nummer": "2026Z1",
+        "Document": [
+            {"DocumentNummer": "2026D2", "Datum": "2026-12-02"},
+            {"DocumentNummer": "2026D1", "Datum": "2026-12-01"},
+            {"DocumentNummer": None, "Datum": "2026-12-03"},
+        ],
+    }
+    assert case_page([zaak]) == f"{tk}/kamerstukken/detail?id=2026Z1&did=2026D2"
+    assert case_page([{"Nummer": "2026Z1", "Document": []}]) is None
+    assert case_page([]) is None
+    assert activity_page(True, "2026A1").endswith(
+        "/plenaire_vergaderingen/details/activiteit?id=2026A1"
+    )
+    assert activity_page(False, "2026A1").endswith(
+        "/commissievergaderingen/details?id=2026A1"
+    )
+    page = (
+        b'<a class="x" href="/kamerleden_en_commissies/fracties/partij_voor_de_vrijheid">'
+        b"<span>Partij voor de\n Vrijheid</span></a>"
+        b'<a href="/kamerleden_en_commissies/fracties/cda">Christen-Democratisch App&egrave;l</a>'
+    )
+    assert party_pages(page) == {
+        "Partij voor de Vrijheid": f"{PARTIES_PAGE}/partij_voor_de_vrijheid",
+        "Christen-Democratisch Appèl": f"{PARTIES_PAGE}/cda",
+    }
+
+
+def test_report_page_for_past_plenary_and_otherwise_the_debate():
+    adapter = make_adapter("nl", httpx.MockTransport(lambda r: httpx.Response(500)))
+    today = adapter.config.today().isoformat()
+    plenary = {
+        "Soort": "Plenair",
+        "Datum": "2026-12-03T00:00:00+01:00",
+        "Vergaderjaar": "2026-2027",
+        "VergaderingNummer": 33,
+    }
+    assert adapter._report_page(plenary, "2026A1") == (
+        "https://www.tweedekamer.nl/kamerstukken/plenaire_verslagen/detail/2026-2027/33"
+    )
+    ongoing = plenary | {"Datum": f"{today}T00:00:00+01:00"}
+    assert adapter._report_page(ongoing, "2026A1") == activity_page(True, "2026A1")
+    committee = plenary | {"Soort": "Commissie", "VergaderingNummer": 0}
+    assert adapter._report_page(committee, "2026A1") == activity_page(False, "2026A1")
+    assert adapter._report_page(committee, "") is None

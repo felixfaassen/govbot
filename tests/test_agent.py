@@ -357,3 +357,26 @@ def test_arguments_as_an_object_reach_the_tool():
     events, trace = run(fake(reply, {"content": "Privacy [1]."}))
     assert trace["tool_calls"][0]["args"] == {"query": "persoonlijke levenssfeer"}
     assert [e["type"] for e in events][-2:] == ["sources", "done"]
+
+
+def test_markdown_structure_passes_through_unchanged():
+    answer_text = (
+        "Twee moties:\n\n"
+        "* **Motie 83** over iets [2]\n"
+        "* **Motie 82** over iets anders [1]\n\n"
+        "1. Eerst [1]\n"
+        "2. Dan [2]\n\n"
+        "| Motie | Uitslag |\n"
+        "| --- | --- |\n"
+        "| 83 | aangenomen [2] |\n"
+        "| 82 | verworpen [1] |"
+    )
+    model = fake(
+        tool_call("search_laws", {"query": "persoonlijke levenssfeer"}),
+        {"content": answer_text},
+    )
+    events, _ = run(model)
+    renumbered = (
+        answer_text.replace("[1]", "[x]").replace("[2]", "[1]").replace("[x]", "[2]")
+    )
+    assert text(events) == renumbered

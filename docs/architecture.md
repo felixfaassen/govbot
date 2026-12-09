@@ -976,17 +976,18 @@ Endpoints, as verified in [sources-nl.md](sources-nl.md):
 | Tweede Kamer change feed | `https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed` |
 | Parliamentary papers and transcripts | `https://repository.overheid.nl/sru` |
 | Paper or transcript page for readers | `https://zoek.officielebekendmakingen.nl/<identifier>.html` |
+| Tweede Kamer pages for readers | `https://www.tweedekamer.nl`: forms in the table below |
 
 | Tool | Source and entity | `url` in the source entry | `identifier` |
 | --- | --- | --- | --- |
 | `search_laws` | laws index | law page on `wetten.overheid.nl` with the article anchor | juriconnect reference |
 | `get_law`, `get_article` | index for today; otherwise the BWB XML repository manifest and the version folder valid on `date` | law page on `wetten.overheid.nl` for the version date, with the article anchor | juriconnect reference |
-| `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise the OData record of the `Document` | `kst-…` id, or `Document(<guid>)` |
-| `search_debates` | OData `Activiteit` (debates); `report_id` is `<Vergadering guid>:<Activiteit Nummer>` for the `Vergadering` on the debate's day with a `Verslag`: the plenary meeting, or the committee meeting with the debate's subject. For today, and on a day with more than one such meeting, the meeting whose newest `Verslag` holds the debate, or none | OData record of the `Activiteit` | `Activiteit(<guid>)` |
-| `get_report` | XML of the meeting's newest `Verslag` (final before draft; each draft holds the meeting so far), only the turns of the activity whose `parlisid` is that `Nummer` | OData record of the `Verslag` | `Verslag(<guid>)` |
-| `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the OData record of the `Besluit` | `Besluit(<guid>)` |
-| `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the OData record of the `Besluit` with its `Stemming` rows | `Besluit(<guid>)` |
-| `list_parties` | OData `Fractie` | OData record of the `Fractie` | `Fractie(<guid>)` |
+| `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise `tweedekamer.nl/kamerstukken/detail?id=<DocumentNummer>&did=<DocumentNummer>` | `kst-…` id, or `Document(<guid>)` |
+| `search_debates` | OData `Activiteit` (debates); `report_id` is `<Vergadering guid>:<Activiteit Nummer>` for the `Vergadering` on the debate's day with a `Verslag`: the plenary meeting, or the committee meeting with the debate's subject. For today, and on a day with more than one such meeting, the meeting whose newest `Verslag` holds the debate, or none | `tweedekamer.nl/debat_en_vergadering/plenaire_vergaderingen/details/activiteit?id=<Nummer>` for a plenary debate, `…/commissievergaderingen/details?id=<Nummer>` for a committee one | `Activiteit(<guid>)` |
+| `get_report` | XML of the meeting's newest `Verslag` (final before draft; each draft holds the meeting so far), only the turns of the activity whose `parlisid` is that `Nummer` | for a past plenary meeting `tweedekamer.nl/kamerstukken/plenaire_verslagen/detail/<Vergaderjaar>/<VergaderingNummer>`; otherwise the debate's page as in `search_debates` (a committee report's page has a document number the `Verslag` does not give) | `Verslag(<guid>)` |
+| `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the case page `tweedekamer.nl/kamerstukken/detail?id=<Zaak Nummer>&did=<DocumentNummer>` with the newest document of the `Zaak`; the OData record only for a `Zaak` without documents | `Besluit(<guid>)` |
+| `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the case page as in `search_decisions`, which shows the result per party | `Besluit(<guid>)` |
+| `list_parties` | OData `Fractie`; the party pages from the links on `tweedekamer.nl/kamerleden_en_commissies/fracties`, by `NaamNL` | the party's page, such as `…/fracties/partij_voor_de_vrijheid`; the parties page for a party without one (a former party) or when that page fails | `Fractie(<guid>)` |
 | `changes` | Tweede Kamer SyncFeed, categories `Document`, `Besluit`, `Stemming`, `Activiteit`; consecutive `Stemming` rows of one `Besluit` give one `vote` change with the cursor of the last row | n/a | n/a |
 
 Mapping of values:
@@ -1016,8 +1017,13 @@ Mapping of values:
   hold every word), then filter `Besluit` by those case ids: a word search on `Besluit` takes
   15 to 30 s at the source for two words or more. An HTTP 400 from the source becomes
   `invalid_input` with the advice to search with fewer words.
+- A search with no hits cites the tweedekamer.nl page of the collection: `kamerstukken`,
+  `kamerstukken/stemmingsuitslagen`, `debat_en_vergadering` or `kamerleden_en_commissies/fracties`.
+- The forms on `tweedekamer.nl` were each checked with a plain request (200, and 404 for a
+  made-up number). Only the case page shows the vote result; `detail?id=<Zaak Nummer>` without
+  `did` is 404, and a `did` from another case is 404 too.
 - When the publications source (officiële bekendmakingen) fails, search results and `get_vote`
-  cite the OData record instead of the paper; `get_document` still fails, because its text comes
+  cite the tweedekamer.nl page instead of the paper; `get_document` still fails, because its text comes
   from that source.
 - Parliament searches return `total` as `null`: `$count` makes a `contains(...)` search exceed
   the request timeout. One extra row tells whether `next_offset` is set.
