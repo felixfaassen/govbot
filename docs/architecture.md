@@ -1781,7 +1781,8 @@ sequenceDiagram
 `govbot.agent.answer(messages, language)` is the interface: it takes the conversation (the last
 message is the new question) and the page language (`nl` or `en`), and yields events: `status`
 (such as "Searching laws") before each tool call, `text` pieces, one `sources` list with the
-`votes` behind the cited sources (at most three, for the website's charts), and `done`
+`votes` and the `counts` (`count_votes` results with their vote list, the model never saw it)
+behind the cited sources, at most three of each, for the website's charts, and `done`
 with a request id; or one `error` with a code (`model_unavailable`, `tools_unavailable`,
 `internal`), a plain message in the page language and the request id. The server URLs come from
 `GOVBOT_LAWS_URL` and `GOVBOT_PARLIAMENT_URL` (defaults `http://localhost:8001/mcp` and
@@ -1823,6 +1824,16 @@ request.
   A vote without seats per group (a Senate group that split off since the election) shows the
   groups on each side without bars. Every vote fact shows it compact, from the `vote` the facts
   agent stores in the fact: the outcome and the totals bar, with the groups behind one disclosure; a fact written before that has none and shows no chart.
+- Under an answer that cites a `count_votes` result of at least one vote, a chart of its view
+  (`_count.html`, from `govbot.web.counts`): per party the share for and against on one bar
+  (`parties`), per party the share of votes the same as the chosen party (`agreement`), a column
+  per month, quarter or year with ◆ on a period with a change of group (`over_time`), or adopted
+  and rejected per committee (`areas`). The bars are hidden from screen readers; the caption, a
+  text alternative built in code, the party-line notes and a table carry the figures. Under it,
+  the counted votes (the newest 500) with a link to each case page. The hidden history keeps a
+  chart's figures without its vote list, so a reload redraws earlier charts and the vote list
+  comes with the newest answer only. Past the history's 200 KB cap the oldest answers lose their
+  charts first, then the oldest turns go, so the conversation itself always fits.
 - Conversations live in the visitor's browser and in the request; the server stores none. Logs
   hold a request id, tool names, durations and error codes, not the question.
 - A per-visitor limit (hashed IP, in memory) caps questions per hour, with the visitor's IP taken

@@ -19,6 +19,9 @@
       {% for vote in turn.votes %}
       {% with id = "v" ~ number ~ "-" ~ loop.index %}{% include "_vote.html" %}{% endwith %}
       {% endfor %}
+      {% for count in turn.counts %}
+      {% with id = "c" ~ number ~ "-" ~ loop.index %}{% include "_count.html" %}{% endwith %}
+      {% endfor %}
       {% if turn.sources %}
       <div class="sources">
         <h3>{{ t.sources }}</h3>
