@@ -5,7 +5,7 @@
 #   docker compose run --rm votes-index    build the votes index into its volume (about an hour)
 #   docker compose up parliament votes-refresh
 #                                          start the parliament server, its votes index refreshed hourly
-#   docker compose run --rm eu-laws-index  build the EU laws index: titles and transpositions (about 20 minutes)
+#   docker compose run --rm eu-laws-index  build the EU laws index: titles and transpositions (about three minutes)
 #   docker compose up eu-laws eu-parliament eu-laws-refresh
 #                                          start the EU servers (ports 8003 and 8004), the index refreshed daily
 #   docker compose up web laws parliament eu-laws eu-parliament

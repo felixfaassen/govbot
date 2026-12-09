@@ -119,7 +119,8 @@ not publications, so those get no link.
 publications); 2,715 measures resolve to at least one BWB id (1,818 laws in all); 2,439 name a
 publication that leads to no law in force today; 2,305 name no publication (mostly
 administrative measures, and a `Besluit` without a journal). A full refresh takes about three
-minutes.
+minutes. When more than 2 % of the BWB lookups fail, a refresh keeps the old index and
+reports `source_unavailable`; a first build writes what it has.
 
 A measure whose publication leads to no law in force (repealed since, or a publication BWB does
 not index) is kept with `law_id` null and its publication link.

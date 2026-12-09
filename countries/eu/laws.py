@@ -44,6 +44,7 @@ METADATA_LICENCE = "CC0 1.0"
 # SPARQL rows per request: a page answers in about 3 s, under the 10 s timeout
 TITLES_PAGE = 2000
 MEASURES_PAGE = 2000
+UNRESOLVED_SHARE = 0.02  # failed lookups above this share keep the old index
 MAX_CONTENTS = 2000
 XHTML = "{http://www.w3.org/1999/xhtml}"
 BLOCKS = {f"{XHTML}{tag}" for tag in ("p", "tr", "li")}
@@ -833,6 +834,12 @@ SELECT ?measure ?act ?title ?journal ?number ?jdate ?wdate ?kind WHERE {{
                     "transpositions_unresolved",
                     country=member.code,
                     count=failed,
+                )
+            # a source outage would write every measure without its law: keep the old index
+            if failed > UNRESOLVED_SHARE * len(resolved) and self.store.exists():
+                raise SourceUnavailable(
+                    f"{failed} of {len(resolved)} {member.code} publications unresolved; "
+                    "index kept"
                 )
             for m in measures:
                 pub = m["publication"]

@@ -103,3 +103,73 @@ def test_named_keeps_the_laws_a_title_names():
     ]
     assert named(laws, "Burgerlijk Wetboek, boek 3") == laws[:1]
     assert named(laws, "Wet van 1 januari 1991") == laws
+
+
+def _stubbed(monkeypatch, path, laws):
+    """An eu adapter on `path` with one act and one Dutch measure, its BWB lookup `laws`."""
+    import countries.nl.eu
+    from govbot.servers.laws import make_adapter
+
+    adapter = make_adapter("eu", index_path=str(path))
+
+    async def titles(only):
+        return {
+            "32019L1937": (
+                "32019L1937",
+                "Richtlijn (EU) 2019/1937",
+                "directive",
+                "2019-10-23",
+            )
+        }
+
+    async def measures(authority, only):
+        return [
+            {
+                "measure": "72019L1937NLD_202300029",
+                "act": "32019L1937",
+                "title": "Wet van 25 januari 2023",
+                "journal": "Staatsblad",
+                "number": "2023/29",
+                "jdate": "2023-02-01",
+                "wdate": "2023-01-25",
+            }
+        ]
+
+    monkeypatch.setattr(adapter, "_titles", titles)
+    monkeypatch.setattr(adapter, "_measures", measures)
+    monkeypatch.setattr(countries.nl.eu, "laws", laws)
+    return adapter
+
+
+def test_failed_lookups_keep_the_old_index(monkeypatch, tmp_path):
+    import asyncio
+
+    from govbot.core.errors import SourceUnavailable
+
+    path = tmp_path / "laws.sqlite"
+
+    async def found(http, pub, today):
+        return [{"law_id": "BWBR0037852", "title": "Wet bescherming klokkenluiders"}]
+
+    async def down(http, pub, today):
+        raise SourceUnavailable("zoekservice.overheid.nl did not answer")
+
+    asyncio.run(_stubbed(monkeypatch, path, found).refresh_index(full=True))
+    before = path.read_bytes()
+    with pytest.raises(SourceUnavailable):
+        asyncio.run(_stubbed(monkeypatch, path, down).refresh_index(full=True))
+    assert path.read_bytes() == before
+
+
+def test_a_first_build_writes_despite_failed_lookups(monkeypatch, tmp_path):
+    import asyncio
+
+    from govbot.core.errors import SourceUnavailable
+
+    path = tmp_path / "laws.sqlite"
+
+    async def down(http, pub, today):
+        raise SourceUnavailable("zoekservice.overheid.nl did not answer")
+
+    asyncio.run(_stubbed(monkeypatch, path, down).refresh_index(full=True))
+    assert path.is_file()
