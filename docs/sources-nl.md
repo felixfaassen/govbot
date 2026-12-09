@@ -186,6 +186,12 @@ ingediend tijdens het debat" of the debate where it was submitted:
 `Zaak.Activiteit` was empty for the motions checked. The motion's text is in its paper (`kst-…`)
 and in the report of that debate.
 
+**The cabinet's appreciation.** `Zaak.Kabinetsappreciatie` gives the cabinet's view of a motion or
+amendment: "Oordeel Kamer", "Ontraden", "Ontijdig", "Overbodig", "Verzocht aan te houden" and so on.
+`search_votes` and `get_vote` give it as `case.appreciation`, selected with the case in the same
+request. "Nog niet bekend", "Niet beschikbaar bij gewijzigde moties en/of amendementen" and
+"Geen (expliciete) appreciatie" carry no appreciation and leave the field out.
+
 ## Senate
 
 No open-data API was found on `eerstekamer.nl` (`/open_data` and `opendata.eerstekamer.nl` do not
