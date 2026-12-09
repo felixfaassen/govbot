@@ -5,6 +5,7 @@ Endpoints as verified in docs/sources-nl.md; the value mappings are under "nl ma
 docs/architecture.md.
 """
 
+import asyncio
 import html
 import json
 import re
@@ -13,9 +14,11 @@ import xml.etree.ElementTree as ET
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from cachetools import LRUCache
 
+from countries.nl.parliament_files import MAX_BYTES, file_text
 from countries.nl.parliament_xml import (
     VLOS,
     activity_turns,
@@ -55,6 +58,11 @@ GUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 ATOM = "{http://www.w3.org/2005/Atom}"
 TKDATA = "{http://www.tweedekamer.nl/xsd/tkData/v1-0}"
 GZD = "{http://standaarden.overheid.nl/sru}"
+FILE_SECONDS = 20  # budget for downloading and reading the file behind a document
+FILE_FORMATS = {
+    "application/pdf": "pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+}
 DCTERMS = "{http://purl.org/dc/terms/}"
 
 # (start of Soort, document_type); the first match wins. Covers Document and Zaak.
@@ -360,6 +368,7 @@ class Adapter:
         section = config.section("parliament")
         self.publisher = section["publisher"]
         self.licence = section["licence"]
+        self.file_hosts = set((section.get("files") or {}).get("hosts") or [])
         # turns of a report by (Verslag Id, GewijzigdOp): a report changes rarely once final
         self._turns: LRUCache = LRUCache(maxsize=400)
 
@@ -820,7 +829,9 @@ class Adapter:
             {
                 "$expand": "DocumentActor($filter=Verwijderd eq false),"
                 "Kamerstukdossier($select=Nummer,Toevoeging),"
-                "Zaak($filter=Verwijderd eq false;$select=Id,Nummer,Soort,Titel,Onderwerp)"
+                "Zaak($filter=Verwijderd eq false;$select=Id,Nummer,Soort,Titel,Onderwerp),"
+                "BijlageDocument($filter=Verwijderd eq false;"
+                "$select=Id,Soort,Titel,Onderwerp,ContentType,ContentLength)"
             },
         )
         if r.get("Verwijderd"):
@@ -829,10 +840,24 @@ class Adapter:
         published = await self._published([kst])
         title = r.get("Onderwerp") or r.get("Titel") or key
         pages: list[str] = []
+        read: dict[str, Any] = {
+            "format": None,
+            "text_status": "no_file",
+            "pages_with_text": None,
+            "pages_total": None,
+        }
         if kst in published:
             paper = await self.http.get(published[kst]["xml"])
             if paper.status == 200:
                 pages = text_pages(paper_text(xml_root(paper.content, paper.url)))
+                read |= {"format": "xml", "text_status": "ok"}
+        file_url = f"{ODATA}/Document({key})/resource"
+        from_file = not pages and bool(r.get("ContentLength"))
+        if from_file:
+            read, file_response = await self._file(file_url, r)
+            response = file_response or response
+            text = read.pop("text")
+            pages = text_pages(text) if text else []
         page = args.get("page", 1)
         if page > max(1, len(pages)):
             raise InvalidInput(
@@ -841,14 +866,14 @@ class Adapter:
         sources = Sources()
         main = sources.add(
             self._paper(kst, published)
-            if kst in published
+            if kst in published and not from_file
             else self._record(
                 "Document",
                 key,
                 title,
                 _day(r["Datum"]),
                 response,
-                url=document_page(r.get("DocumentNummer")),
+                url=file_url if from_file else document_page(r.get("DocumentNummer")),
             )
         )
         dossiers = r.get("Kamerstukdossier") or []
@@ -870,9 +895,54 @@ class Adapter:
             "text": pages[page - 1] if pages else None,
             "page": page,
             "pages": len(pages),
+            **read,
+            "attachments": [
+                {
+                    "document_id": a["Id"],
+                    "title": a.get("Onderwerp") or a.get("Titel") or a["Id"],
+                    "type": document_type(a.get("Soort")),
+                    "format": FILE_FORMATS.get(a.get("ContentType")),
+                    "size": a.get("ContentLength"),
+                }
+                for a in r.get("BijlageDocument") or []
+            ],
             "source": main,
             "sources": sources,
         }
+
+    async def _file(
+        self, url: str, record: dict
+    ) -> tuple[dict[str, Any], Response | None]:
+        """The text of the file behind a document, within the size and time limits; the
+        response is None when the file was too large to fetch."""
+        if record["ContentLength"] > MAX_BYTES:
+            return {
+                "format": FILE_FORMATS.get(record.get("ContentType")),
+                "text": None,
+                "text_status": "too_large",
+                "pages_with_text": None,
+                "pages_total": None,
+            }, None
+        try:
+            async with asyncio.timeout(FILE_SECONDS):
+                # not cached: the cache holds whole bodies
+                response = await self.http.get(url, cache=False)
+                if response.status != 200:
+                    raise SourceError(
+                        f"HTTP {response.status}", url=url, status=response.status
+                    )
+                host = urlsplit(response.url).hostname
+                if host not in self.file_hosts:
+                    raise SourceError(
+                        f"the file moved to {host}, which is not a source of this "
+                        "country pack",
+                        url=response.url,
+                    )
+                return await asyncio.to_thread(file_text, response.content), response
+        except TimeoutError as e:
+            raise SourceUnavailable(
+                f"reading the file took longer than {FILE_SECONDS} s", url=url
+            ) from e
 
     async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]:
         kinds = {

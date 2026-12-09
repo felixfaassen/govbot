@@ -459,7 +459,8 @@ Output:
 
 ### `get_document`
 
-One document with its submitters, the case it belongs to and, when published, its text.
+One document with its submitters, the case it belongs to, its attachments and its text: the
+published paper when there is one, otherwise the text of the document's own file (PDF or Word).
 
 Input:
 
@@ -481,7 +482,7 @@ Output:
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["document_id", "title", "type", "date", "dossier", "number", "submitters", "case", "text", "page", "pages", "source", "sources"],
+  "required": ["document_id", "title", "type", "date", "dossier", "number", "submitters", "case", "text", "page", "pages", "format", "text_status", "pages_with_text", "pages_total", "attachments", "source", "sources"],
   "properties": {
     "document_id": { "type": "string" },
     "title":       { "type": "string" },
@@ -499,16 +500,49 @@ Output:
       }
     },
     "case":  { "oneOf": [{ "$ref": "#/$defs/case" }, { "type": "null" }] },
-    "text":  { "type": ["string", "null"], "description": "Plain text of this page; null when no text is published" },
+    "text":  { "type": ["string", "null"], "description": "Plain text of this page; null when the text could not be read, see text_status" },
     "page":  { "type": "integer", "minimum": 1 },
     "pages": { "type": "integer", "minimum": 0 },
+    "format":          { "enum": ["xml", "pdf", "docx", null], "description": "Where the text comes from: the published XML of the paper, or the file behind the document; null when there is neither" },
+    "text_status":     { "enum": ["ok", "no_file", "no_text_layer", "too_large", "unsupported_format"] },
+    "pages_with_text": { "type": ["integer", "null"], "minimum": 0, "description": "For a PDF file, the pages that had text" },
+    "pages_total":     { "type": ["integer", "null"], "minimum": 0, "description": "For a PDF file, its number of pages" },
+    "attachments": {
+      "type": "array",
+      "description": "Files attached to this document; read one with get_document",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["document_id", "title", "type", "format", "size"],
+        "properties": {
+          "document_id": { "type": "string" },
+          "title":       { "type": "string" },
+          "type":        { "$ref": "#/$defs/document_type" },
+          "format":      { "enum": ["pdf", "docx", null] },
+          "size":        { "type": ["integer", "null"], "minimum": 0, "description": "Bytes" }
+        }
+      }
+    },
     "source":  { "$ref": "#/$defs/source_ref" },
     "sources": { "$ref": "#/$defs/sources" }
   }
 }
 ```
 
-Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`.
+A file that cannot be read is a normal result, not an error: `text` is null and `text_status`
+says why. `no_file`: the document has neither a file nor a published text. `no_text_layer`: the
+file is a scan, or no page has 20 characters or more. `too_large`: the file is over 40 MB (known
+before download) or over 500 pages. `unsupported_format`: the file is neither PDF nor Word, or
+is damaged. When some PDF pages have text and others do not, `text` holds what was read and
+`pages_with_text` of `pages_total` says how much. The source of a text read from a file is the
+file itself, so the reader can open it, also when it could not be read.
+
+The file is fetched without the cache, only from the hosts in `parliament.files.hosts` in
+`country.yaml` (after redirects), and within 20 s for download and extraction together.
+
+Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`;
+`source_error` for a file served from a host outside `parliament.files.hosts`;
+`source_unavailable` when reading the file takes longer than 20 s.
 
 ### `search_debates`
 
@@ -991,6 +1025,10 @@ parliament:
   cache_ttl:
     gegevensmagazijn.tweedekamer.nl: 600
     repository.overheid.nl: 3600
+  files:                      # optional
+    # Hosts get_document may read a document's file from, after redirects; a file
+    # served from any other host is refused.
+    hosts: [gegevensmagazijn.tweedekamer.nl, repository.overheid.nl]
 
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these
@@ -1078,7 +1116,7 @@ Endpoints, as verified in [sources-nl.md](sources-nl.md):
 | --- | --- | --- | --- |
 | `search_laws` | laws index | law page on `wetten.overheid.nl` with the article anchor | juriconnect reference |
 | `get_law`, `get_article` | index for today; otherwise the BWB XML repository manifest and the version folder valid on `date` | law page on `wetten.overheid.nl` for the version date, with the article anchor | juriconnect reference |
-| `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise `tweedekamer.nl/kamerstukken/detail?id=<DocumentNummer>&did=<DocumentNummer>` | `kst-…` id, or `Document(<guid>)` |
+| `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak`, `DocumentActor` and `BijlageDocument` (the attachments); text from the officiële bekendmakingen SRU when the paper is published there, otherwise from the document's file at `Document(<guid>)/resource` (PDF through pypdf, Word through its `word/document.xml`) | `zoek.officielebekendmakingen.nl/<id>.html` when published; for a text read from the file, the file itself at `gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Document(<guid>)/resource`; otherwise `tweedekamer.nl/kamerstukken/detail?id=<DocumentNummer>&did=<DocumentNummer>` | `kst-…` id, or `Document(<guid>)` |
 | `search_debates` | OData `Activiteit` (debates); `report_id` is `<Vergadering guid>:<Activiteit Nummer>` for the `Vergadering` on the debate's day with a `Verslag`: the plenary meeting, or the committee meeting with the debate's subject. For today, and on a day with more than one such meeting, the meeting whose newest `Verslag` holds the debate, or none | `tweedekamer.nl/debat_en_vergadering/plenaire_vergaderingen/details/activiteit?id=<Nummer>` for a plenary debate, `…/commissievergaderingen/details?id=<Nummer>` for a committee one | `Activiteit(<guid>)` |
 | `get_report` | XML of the meeting's newest `Verslag` (final before draft; each draft holds the meeting so far), only the turns of the activity whose `parlisid` is that `Nummer` | for a past plenary meeting `tweedekamer.nl/kamerstukken/plenaire_verslagen/detail/<Vergaderjaar>/<VergaderingNummer>`; otherwise the debate's page as in `search_debates` (a committee report's page has a document number the `Verslag` does not give) | `Verslag(<guid>)` |
 | `search_speeches` | Meetings of the last ten weeks (longer than the 52 to 61 days the Handelingen take) without a final report (every committee meeting, and plenary ones until their `Eindpublicatie`): the turns in the XML of the newest `Verslag`, searched by the server, newest meeting first; `status` from the `Verslag` as in `get_report`. Older plenary meetings: the Handelingen in the officiële bekendmakingen SRU (`w.publicatienaam==Handelingen`, creator Tweede Kamer, a `dt.date` range, and the query, party and speaker words as full-text terms), newest first, then the turns in each item's XML, `status` `final`. An item's meeting is the plenary `Vergadering` with its `vergaderjaar` and `publicatienummer`; its debate is the one plenary `Activiteit` of that day with the same subject (its kind and remarks in brackets left out) or with a dossier the item treats; without exactly one, `report_id` is the meeting's guid alone and `debate_id` is null. With `report_id`: the turns of that report as in `get_report`. Parsed reports are kept per `Verslag` id and `GewijzigdOp`; a call stops searching after 20 s; `searched.date_from` is then the oldest day both sources covered in full | draft: the report page as in `get_report`; final: `zoek.officielebekendmakingen.nl/h-tk-….html` | `Verslag(<guid>)` or the `h-tk-…` id |

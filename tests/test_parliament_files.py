@@ -1,13 +1,19 @@
-"""Unit tests for reading the files behind Tweede Kamer documents (countries/nl/parliament_files),
-on files fetched from the OData API."""
+"""Unit tests for reading the files behind Tweede Kamer documents: text extraction on files
+fetched from the OData API, and get_document's host allowlist and time budget."""
 
+import asyncio
 import io
 from pathlib import Path
 
+import httpx
+import pytest
 from pypdf import PdfReader, PdfWriter
 
-from countries.nl import parliament_files
+from countries.nl import parliament, parliament_files
+from countries.nl.parliament import ODATA
 from countries.nl.parliament_files import file_format, file_text
+from govbot.core.errors import SourceError, SourceUnavailable
+from govbot.servers.parliament import make_adapter
 
 FILES = Path(__file__).parent / "files"
 DOCX = (FILES / "5ad94fee-antwoord.docx").read_bytes()
@@ -59,3 +65,56 @@ def test_unsupported_formats():
     assert file_text(b"<html>")["text_status"] == "unsupported_format"
     assert file_text(b"%PDF-1.7 broken")["text_status"] == "unsupported_format"
     assert file_text(b"PK\x03\x04 broken")["format"] is None
+
+
+KEY = "0d81d901-0fc1-4b03-a163-0258b0aa6a75"
+RESOURCE = f"{ODATA}/Document({KEY})/resource"
+
+
+def _adapter(file_answer):
+    """An adapter whose OData record for KEY has a PDF file, answered by file_answer."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/resource"):
+            return file_answer(request)
+        if request.url.host != "gegevensmagazijn.tweedekamer.nl":
+            return httpx.Response(200, content=MOTION)
+        return httpx.Response(
+            200,
+            json={
+                "Id": KEY,
+                "Soort": "Bijlage",
+                "Onderwerp": "Beslisnota",
+                "Datum": "2026-12-09T00:00:00+01:00",
+                "ContentType": "application/pdf",
+                "ContentLength": len(MOTION),
+                "Verwijderd": False,
+            },
+        )
+
+    return make_adapter("nl", httpx.MockTransport(answer))
+
+
+def test_get_document_reads_the_file_and_cites_it():
+    adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
+    r = asyncio.run(adapter.get_document({"document_id": KEY}))
+    assert (r["format"], r["text_status"]) == ("pdf", "ok")
+    assert "MOTIE VAN HET LID BIKKER" in r["text"]
+    assert r["sources"][r["source"]]["url"] == RESOURCE
+
+
+def test_get_document_refuses_a_file_from_another_host():
+    adapter = _adapter(
+        lambda r: httpx.Response(
+            302, headers={"Location": "https://files.example.org/x.pdf"}
+        )
+    )
+    with pytest.raises(SourceError, match="files.example.org"):
+        asyncio.run(adapter.get_document({"document_id": KEY}))
+
+
+def test_get_document_keeps_to_the_time_budget(monkeypatch):
+    monkeypatch.setattr(parliament, "FILE_SECONDS", 0)
+    adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
+    with pytest.raises(SourceUnavailable):
+        asyncio.run(adapter.get_document({"document_id": KEY}))

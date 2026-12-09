@@ -108,6 +108,36 @@
   args: { document_id: f33ef5b4-42a5-4d8c-a9c0-c5f5a6f6759f }
   expect: { type: motion, dossier: 37020-J, number: "11", case.number: 2026Z26127 }
 
+# get_document on documents that exist only as a file: their attachments, Word and PDF
+# text, a scan without text and a file over the size limit
+- server: parliament
+  tool: get_document
+  args: { document_id: 11e698b9-1456-4ac0-82c1-1a663d1b5995 }
+  expect:
+    type: letter
+    attachments.0.document_id: 73c4fcb7-62a1-4dbd-be66-077722beec80
+    attachments.1.format: pdf
+
+- server: parliament
+  tool: get_document
+  args: { document_id: 73c4fcb7-62a1-4dbd-be66-077722beec80 }
+  expect: { format: docx, text_status: ok }
+
+- server: parliament
+  tool: get_document
+  args: { document_id: a8a33161-e43b-4f95-a3e0-3833ca5a0105 }
+  expect: { format: pdf, text_status: ok, pages_with_text: 2, pages_total: 2 }
+
+- server: parliament
+  tool: get_document
+  args: { document_id: 0d81d901-0fc1-4b03-a163-0258b0aa6a75 }
+  expect: { format: pdf, text: null, text_status: no_text_layer, pages_total: 1 }
+
+- server: parliament
+  tool: get_document
+  args: { document_id: 4118d82f-88f2-4077-b3ba-c10cc57cb045 }
+  expect: { format: pdf, text: null, text_status: too_large }
+
 - server: parliament
   tool: search_debates
   args: { query: MIRT, kind: committee, date_from: "2026-12-07", date_to: "2026-12-07" }

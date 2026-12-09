@@ -43,10 +43,11 @@ _SHAPE: dict[str, Any] = {
         "publisher": None,
         "licence": None,
         "cache_ttl": None,
+        "files": {"hosts": None},
     },
     "links": {"pattern_only": None},
 }
-_OPTIONAL = {"links", "links.pattern_only"}
+_OPTIONAL = {"links", "links.pattern_only", "parliament.files"}
 
 
 class ConfigError(Exception):

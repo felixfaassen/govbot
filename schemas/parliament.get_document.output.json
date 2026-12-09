@@ -14,6 +14,11 @@
     "text",
     "page",
     "pages",
+    "format",
+    "text_status",
+    "pages_with_text",
+    "pages_total",
+    "attachments",
     "source",
     "sources"
   ],
@@ -79,7 +84,7 @@
         "string",
         "null"
       ],
-      "description": "Plain text of this page; null when no text is published"
+      "description": "Plain text of this page; null when the text could not be read, see text_status"
     },
     "page": {
       "type": "integer",
@@ -88,6 +93,82 @@
     "pages": {
       "type": "integer",
       "minimum": 0
+    },
+    "format": {
+      "enum": [
+        "xml",
+        "pdf",
+        "docx",
+        null
+      ],
+      "description": "Where the text comes from: the published XML of the paper, or the file behind the document; null when there is neither"
+    },
+    "text_status": {
+      "enum": [
+        "ok",
+        "no_file",
+        "no_text_layer",
+        "too_large",
+        "unsupported_format"
+      ],
+      "description": "ok: text holds the text. no_file: the document has no file and no published text. no_text_layer: the file is a scan without text. too_large: the file exceeds the size or page limit. unsupported_format: the file is not PDF or Word. Unless ok, the source url opens the file"
+    },
+    "pages_with_text": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "For a PDF file, the pages that had text; the other pages could not be read"
+    },
+    "pages_total": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "For a PDF file, its number of pages"
+    },
+    "attachments": {
+      "type": "array",
+      "description": "Files attached to this document; read one with get_document",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document_id",
+          "title",
+          "type",
+          "format",
+          "size"
+        ],
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/document_type"
+          },
+          "format": {
+            "enum": [
+              "pdf",
+              "docx",
+              null
+            ]
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Bytes"
+          }
+        }
+      }
     },
     "source": {
       "$ref": "#/$defs/source_ref"
