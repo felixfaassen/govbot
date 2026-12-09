@@ -17,6 +17,7 @@ from govbot.facts import (
     collect_laws,
     find_speech,
     ranked,
+    repeat,
     run,
     store,
     subject_words,
@@ -526,3 +527,39 @@ def test_chat_fills_in_the_question(site):
     _, client = site
     page = client.get("/nl/chat", params={"q": 'Vertel me meer over: "fietsen"'}).text
     assert 'value="Vertel me meer over: &#34;fietsen&#34;"' in page
+
+
+# --- the loop -------------------------------------------------------------------------------
+
+
+def test_a_failed_run_is_retried_sooner_backing_off_to_the_interval(capsys):
+    outcomes = iter(["fail", "fail", "fail", "fail", "fail", "ok", "fail", "stop"])
+    waits: list[float] = []
+
+    async def once():
+        outcome = next(outcomes)
+        if outcome == "stop":
+            raise KeyboardInterrupt  # ends the loop in the test
+        if outcome == "fail":
+            raise ExceptionGroup("in a TaskGroup", [ConnectionError("refused")])
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    with pytest.raises(KeyboardInterrupt):
+        asyncio.run(repeat(once, 3600, sleep))
+    assert waits == [60, 120, 240, 480, 960, 3600, 60]
+    logged = capsys.readouterr().out
+    assert (
+        '"exception": "ConnectionError"' in logged and '"detail": "refused"' in logged
+    )
+
+
+def test_without_every_one_run():
+    runs = []
+
+    async def once():
+        runs.append(1)
+
+    asyncio.run(repeat(once, None))
+    assert runs == [1]

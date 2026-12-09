@@ -1507,7 +1507,9 @@ request.
 
 ### Facts agent
 
-`govbot-facts --country nl --every 3600` runs every hour; without `--every` it runs once. Like
+`govbot-facts --country nl --every 3600` runs every hour; without `--every` it runs once. A run
+that fails, such as one that starts before the servers listen, is tried again after 60 seconds,
+then after twice as long each time, up to the hour; the log names the error inside it. Like
 the agent, it is a client of both MCP servers over streamable HTTP (`GOVBOT_LAWS_URL`,
 `GOVBOT_PARLIAMENT_URL`), so every figure and source comes from the same contract as a chat
 answer.

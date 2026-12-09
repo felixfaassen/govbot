@@ -30,6 +30,9 @@ services:
     image: govbot:local
     command: [govbot-facts, --country, nl, --every, "3600"]
     restart: unless-stopped
+    depends_on:
+      laws: {condition: service_healthy}
+      parliament: {condition: service_healthy}
     environment:
       GOVBOT_LAWS_URL: http://laws:8001/mcp
       GOVBOT_PARLIAMENT_URL: http://parliament:8002/mcp
@@ -47,12 +50,20 @@ services:
     command: [govbot-laws, --country, nl, --http, --host, 0.0.0.0, --port, "8001"]
     ports: ["127.0.0.1:8001:8001"]
     volumes: [laws-index:/data]
+    healthcheck: &listening  # the port accepts connections
+      test: [CMD, python, -c, "import socket, sys; socket.create_connection(('localhost', int(sys.argv[1])), 2)", "8001"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   parliament:
     build: .
     image: govbot:local
     command: [govbot-parliament, --country, nl, --http, --host, 0.0.0.0, --port, "8002"]
     ports: ["127.0.0.1:8002:8002"]
+    healthcheck:
+      <<: *listening
+      test: [CMD, python, -c, "import socket, sys; socket.create_connection(('localhost', int(sys.argv[1])), 2)", "8002"]
 
   laws-index:
     image: govbot:local

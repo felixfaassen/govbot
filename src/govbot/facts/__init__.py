@@ -612,6 +612,44 @@ def dump(db: sqlite3.Connection) -> dict:
     }
 
 
+RETRY = (
+    60  # seconds before the first retry of a failed run; it doubles up to the interval
+)
+
+
+def leaves(error: BaseException) -> list[BaseException]:
+    """The exceptions inside an exception group, which the MCP client raises from its tasks."""
+    if isinstance(error, BaseExceptionGroup):
+        return [leaf for e in error.exceptions for leaf in leaves(e)]
+    return [error]
+
+
+async def repeat(
+    once: Callable[[], Awaitable[None]],
+    every: int | None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
+    """Run `once`, then again every `every` seconds; once only without `every`. A failed run,
+    such as one that starts before the servers listen, is tried again sooner."""
+    failures = 0
+    while True:
+        try:
+            await once()
+            failures = 0
+        except Exception as e:  # noqa: BLE001 - a failed run is tried again
+            failures += 1
+            for leaf in leaves(e):
+                log(
+                    "error",
+                    "facts_run_failed",
+                    exception=type(leaf).__name__,
+                    detail=str(leaf),
+                )
+        if not every:
+            return
+        await sleep(min(every, RETRY * 2 ** (failures - 1)) if failures else every)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="govbot-facts", description=__doc__)
     parser.add_argument("--country", required=True)
@@ -645,20 +683,8 @@ def main() -> None:
             print(json.dumps(dump(db), ensure_ascii=False, indent=2))
         return
 
-    async def loop() -> None:
+    async def forever() -> None:
         with closing(store.connect(store.path())) as db:
-            while True:
-                try:
-                    await once(db)
-                except Exception as e:  # noqa: BLE001 - a run that fails is tried next hour
-                    log(
-                        "error",
-                        "facts_run_failed",
-                        exception=type(e).__name__,
-                        detail=str(e),
-                    )
-                if not args.every:
-                    return
-                await asyncio.sleep(args.every)
+            await repeat(partial(once, db), args.every)
 
-    asyncio.run(loop())
+    asyncio.run(forever())
