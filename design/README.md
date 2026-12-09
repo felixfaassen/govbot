@@ -8,6 +8,7 @@ Plain HTML and CSS; open any file in a browser.
 | Home | [nl/home.html](nl/home.html) | [en/home.html](en/home.html) |
 | Chat, with source footnotes and the votes-per-party chart | [nl/chat.html](nl/chat.html) | [en/chat.html](en/chat.html) |
 | Facts | [nl/facts.html](nl/facts.html) | [en/facts.html](en/facts.html) |
+| Sponsors (incubated by, powered by, supported by) | [nl/sponsors.html](nl/sponsors.html) | [en/sponsors.html](en/sponsors.html) |
 
 Screenshots at 1440 px (desktop) and 390 px (mobile) are in [screenshots/](screenshots/).
 Design tokens are in [tokens.css](tokens.css); components in [style.css](style.css).
@@ -46,7 +47,7 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 
 ## What Govbot does with it
 
-Six review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
+Seven review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
 cards, pill buttons, amber accents). Round 2 went to a museum and modern-art style after Decidim
 (gallery white, ultramarine, an abstract artwork, wall labels). Round 3, this version, mixes the
 two: friendly to use, with taste.
@@ -101,6 +102,19 @@ Measured contrast of the chart (WCAG 1.4.11 asks 3:1 for graphics, 1.4.3 asks 4.
 | "against" bar `#b45309` on bar track / chart background | 4.22 / 4.61 |
 | White seat count on "for" / "against" bar | 8.21 / 5.02 |
 
+Round 7, after round 6 asked for a sponsors page in the style of omarchy.org:
+
+- A sponsors page in three parts: incubated by Rebrave, powered by open data (the three Dutch
+  sources), and supported by, with an open slot and a "become a sponsor" button.
+- Every footer carries "Incubated by" with the Rebrave logo, as omarchy.org does with its
+  incubator, and links to the sponsors page.
+- **Rebrave brand rules.** [img/rebrave-logo.svg](img/rebrave-logo.svg) is the primary
+  Rebrave lockup from the official template, copied unchanged: icon in Bright Orange above the
+  wordmark in Dark Blue, always vertical, never redrawn or recoloured. It sits on a white field
+  with clear space, away from the Govbot blue. The payoff "Wij maken moed / Steeds opnieuw"
+  is set on two lines in Urbanist, Rebrave's typeface (SIL OFL, self-hosted in `fonts/`), in
+  Dutch on both language versions.
+
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |
 | `--gov-paper` | `#f7f5f0` | page | PublicSpaces WildSand `#f4f4f4`, warmer |
@@ -132,4 +146,4 @@ table under "View the figures as a table", and the source footnote.
 npx pa11y-ci --config design/.pa11yci.json
 ```
 
-Runs WCAG2AA over all six screens from the repository root.
+Runs WCAG2AA over all eight screens from the repository root.
