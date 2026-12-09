@@ -219,7 +219,7 @@ def test_streamed_turns_get_ids_that_never_repeat():
     assert re.search(r'href="#s(\w+)-1"', answered["html"])[1] == ids[1][1:]
 
 
-def test_long_chat_keeps_its_newest_turns(client):
+def test_long_chat_keeps_its_newest_turns():
     history = []
     for i in range(MAX_HISTORY_MESSAGES // 2):
         history += [
@@ -240,6 +240,16 @@ def test_unknown_agent_stops_with_one_clear_line(monkeypatch):
         load_agent()
     assert "GOVBOT_AGENT=govbot.web.text:answer" in str(stop.value)
     assert "govbot.web.fake_agent:answer" in str(stop.value)
+    assert "has no attribute 'answer'" in str(stop.value)
+
+
+def test_agent_with_a_failing_import_shows_its_cause(monkeypatch, tmp_path):
+    (tmp_path / "broken_agent.py").write_text("import no_such_module_xyz\n")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setenv("GOVBOT_AGENT", "broken_agent:answer")
+    with pytest.raises(SystemExit) as stop:
+        load_agent()
+    assert str(stop.value).endswith("No module named 'no_such_module_xyz'")
 
 
 def test_language_without_slash_redirects_relatively(client):

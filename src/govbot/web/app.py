@@ -185,10 +185,11 @@ def load_agent() -> Callable[..., AsyncIterator[dict]]:
     )
     try:
         return getattr(importlib.import_module(module), attr)
-    except (ImportError, AttributeError):
+    except (ImportError, AttributeError) as exc:
         raise SystemExit(
-            f"govbot-web: GOVBOT_AGENT={module}:{attr} has no such agent; set "
-            "GOVBOT_AGENT=govbot.web.fake_agent:answer to run without a language model"
+            f"govbot-web: cannot load the agent GOVBOT_AGENT={module}:{attr} (set "
+            "GOVBOT_AGENT=govbot.web.fake_agent:answer to run without a language "
+            f"model): {exc}"
         ) from None
 
 
