@@ -339,3 +339,21 @@ def test_stopping_midway_closes_the_sessions(monkeypatch, stop):
     assert TrackedClient.open == 0
     assert left == []
     assert not caught, [str(w.message) for w in caught]
+
+
+def test_an_unexpected_error_in_the_run_ends_with_an_internal_error():
+    reply = tool_call("search_laws", {"query": "persoonlijke levenssfeer"})
+    del reply["tool_calls"][0]["id"]  # the run raises a KeyError
+    events, _ = run(fake(reply, {"content": "x"}))
+    assert [e["type"] for e in events] == ["status", "error"]
+    assert events[-1]["code"] == "internal" and events[-1]["request_id"]
+
+
+def test_arguments_as_an_object_reach_the_tool():
+    reply = tool_call("search_laws", {})
+    reply["tool_calls"][0]["function"]["arguments"] = {
+        "query": "persoonlijke levenssfeer"
+    }
+    events, trace = run(fake(reply, {"content": "Privacy [1]."}))
+    assert trace["tool_calls"][0]["args"] == {"query": "persoonlijke levenssfeer"}
+    assert [e["type"] for e in events][-2:] == ["sources", "done"]

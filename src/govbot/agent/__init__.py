@@ -10,7 +10,7 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import AsyncExitStack, suppress
+from contextlib import AsyncExitStack
 from datetime import UTC, date, datetime
 from functools import partial
 from pathlib import Path
@@ -239,9 +239,10 @@ async def answer(
                 for call in tool_calls:
                     name = call["function"]["name"]
                     calls += 1
-                    try:
-                        args = json.loads(call["function"].get("arguments") or "{}")
-                    except ValueError:
+                    raw = call["function"].get("arguments") or "{}"
+                    try:  # some providers send the arguments as an object
+                        args = raw if isinstance(raw, dict) else json.loads(raw)
+                    except (TypeError, ValueError):
                         args = None
                     if isinstance(
                         args, dict
@@ -277,11 +278,17 @@ async def answer(
     try:
         while (event := await events.get()) is not None:
             yield event
-        text = task.result()
     finally:
         task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+        await asyncio.wait(
+            [task]
+        )  # unlike await task, does not raise the task's error here
+    try:
+        text = task.result()
+    except Exception as e:  # noqa: BLE001 - an odd model reply or a session that fails to close
+        log("error", "agent_internal", exception=type(e).__name__, detail=str(e))
+        yield error("internal")
+        return
     if text is None:
         return
 
