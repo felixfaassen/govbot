@@ -46,7 +46,7 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 
 ## What Govbot does with it
 
-Four review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
+Five review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
 cards, pill buttons, amber accents). Round 2 went to a museum and modern-art style after Decidim
 (gallery white, ultramarine, an abstract artwork, wall labels). Round 3, this version, mixes the
 two: friendly to use, with taste.
@@ -75,6 +75,15 @@ Round 4, from the third review:
 - The home page names all that Govbot covers (decisions, debates, who said what, votes per
   party) and gets a section on the three ways to use it: follow politics, find the source of
   laws and decisions, and connect the MCP servers to your own AI model.
+
+Round 5, asked by the user through the coordinator:
+
+- **Logo.** The avatar's head is the logo mark, set beside the wordmark gov**bot** in the
+  header of every screen and in the footer. The mark is [favicon.svg](favicon.svg), inlined in
+  the pages as a decorative image (`aria-hidden`); the link text "govbot" is its text
+  alternative. The same file is the favicon and the small avatar by each chat answer, so the
+  logo, the favicon, the chat and the hero avatar form one identity. It stays legible at 16 to
+  32 px: a blue head, two white eyes, an amber antenna.
 
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |

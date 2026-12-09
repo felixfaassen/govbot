@@ -36,7 +36,8 @@ h1 + .lead { margin-block: var(--space-4) var(--space-5); }
 .site-header { border-bottom: 1px solid var(--gov-line); background: var(--gov-paper); }
 .site-header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); padding-block: var(--space-3); }
 .logo { display: inline-flex; align-items: center; font-weight: 700; font-size: 1.625rem; letter-spacing: -0.03em; color: var(--gov-ink); text-decoration: none; margin-right: auto; }
-.logo::before { content: ""; margin-right: 0.45rem; width: 0.75em; height: 0.75em; border-radius: 50%; background: var(--gov-accent); box-shadow: 0.3em 0.3em 0 -0.1em var(--gov-highlight); }
+.logo-mark { width: 1.55em; height: 1.55em; margin-right: 0.4rem; flex: none; }
+.logo-small { font-size: 1.25rem; margin-bottom: var(--space-4); }
 .logo span { color: var(--gov-accent); }
 .site-nav ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); list-style: none; margin: 0; padding: 0; }
 .site-nav a { color: var(--gov-ink); text-decoration: none; font-weight: 500; padding-block: 0.2rem; border-bottom: var(--rule) solid transparent; }
@@ -146,8 +147,8 @@ section[aria-labelledby]:not(.cta) h2:first-of-type::before {
   border-radius: var(--radius); padding: var(--space-4); display: grid; gap: var(--space-3);
 }
 .answer .who { display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--gov-ink-soft); }
-/* Mini avatar: the hero bot's blue head with its amber antenna */
-.answer .who::before { content: ""; width: 1.5rem; height: 1.3rem; border-radius: 0.45rem; background: radial-gradient(circle at 34% 50%, #fff 0 2px, transparent 2.5px), radial-gradient(circle at 66% 50%, #fff 0 2px, transparent 2.5px), var(--gov-accent); box-shadow: 0 -0.3rem 0 -0.15rem var(--gov-highlight); }
+/* Mini avatar: the logo mark */
+.answer .who::before { content: ""; width: 1.5rem; height: 1.5rem; background: url("favicon.svg") center / contain no-repeat; }
 .answer sup a { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; text-decoration: none; padding: 0.05em 0.4em; border-radius: 0.3em; background: var(--gov-accent-soft); }
 .sources { border-top: 1px solid var(--gov-line); padding-top: var(--space-3); }
 .sources h2, .sources h3 { font-size: var(--text-sm); font-family: var(--font-mono); font-weight: 400; color: var(--gov-ink-soft); margin-bottom: var(--space-3); }
