@@ -1,0 +1,453 @@
+"""The facts agent with fake tools and a fake language model."""
+
+import asyncio
+import json
+import sqlite3
+from datetime import date
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+from starlette.testclient import TestClient
+
+from govbot.agent import llm
+from govbot.facts import (
+    PER_DAY,
+    add,
+    collect_laws,
+    find_speech,
+    ranked,
+    run,
+    store,
+    subject_words,
+    wanted,
+    written,
+)
+from govbot.web import fake_agent
+from govbot.web.app import make_app
+
+TZ = ZoneInfo("Europe/Amsterdam")
+TODAY = date(2026, 12, 9)
+
+
+def source(name: str, day: str = "2026-12-08") -> dict:
+    return {
+        "title": f"Stemming {name}",
+        "publisher": "Tweede Kamer der Staten-Generaal",
+        "url": f"https://www.tweedekamer.nl/{name}",
+        "identifier": name,
+        "date": day,
+        "retrieved_at": "2026-12-09T10:00:00Z",
+        "licence": "CC0 1.0",
+    }
+
+
+def vote(
+    vote_id: str,
+    day: str = "2026-12-08",
+    yes: int = 76,
+    no: int = 74,
+    kind: str = "motion",
+    outcome: str = "adopted",
+) -> dict:
+    return {
+        "vote_id": vote_id,
+        "date": day,
+        "outcome": outcome,
+        "outcome_text": "Aangenomen.",
+        "method": "by_party",
+        "case": {
+            "case_id": f"case-{vote_id}",
+            "number": "2026Z00001",
+            "title": "Motie van het lid Jansen over fietsparkeerplekken bij stations",
+            "type": kind,
+        },
+        "debate": {
+            "debate_id": "d1",
+            "report_id": "r1",
+            "title": "Debat over fietsen",
+            "date": day,
+        },
+        "totals": {"for": yes, "against": no, "not_participating": 0},
+        "parties": [
+            {"party": "AA", "seats": yes, "position": "for"},
+            {"party": "BB", "seats": no, "position": "against"},
+        ],
+        "members": [],
+        "source": 0,
+        "sources": [source(vote_id, day)],
+    }
+
+
+def found(v: dict) -> dict:
+    """A vote as search_votes lists it."""
+    return {
+        "vote_id": v["vote_id"],
+        "date": v["date"],
+        "outcome": v["outcome"],
+        "method": v["method"],
+        "for": v["totals"]["for"],
+        "against": v["totals"]["against"],
+        "case": v["case"],
+        "debate": v["debate"],
+        "source": 0,
+    }
+
+
+class Tools:
+    """search_votes and get_vote over a list of votes; `broken` ids fail."""
+
+    def __init__(self, votes: list[dict], broken=(), speeches=None):
+        self.votes = {v["vote_id"]: v for v in votes}
+        self.broken = set(broken)
+        self.speeches = speeches or []
+        self.calls: list[tuple[str, dict]] = []
+
+    async def call(self, tool: str, args: dict) -> dict | None:
+        self.calls.append((tool, args))
+        if tool == "search_votes":
+            hits = [
+                found(v)
+                for v in self.votes.values()
+                if args["date_from"] <= v["date"] <= args["date_to"]
+            ]
+            page = hits[args["offset"] : args["offset"] + args["limit"]]
+            more = args["offset"] + args["limit"]
+            return {
+                "results": page,
+                "total": len(hits),
+                "next_offset": more if more < len(hits) else None,
+                "sources": [source("zoek")],
+            }
+        if tool == "get_vote":
+            if args["vote_id"] in self.broken:
+                return None
+            return self.votes[args["vote_id"]]
+        if tool == "search_speeches":
+            return {
+                "results": self.speeches,
+                "total": len(self.speeches),
+                "next_offset": None,
+                "searched": {"date_from": "2026-12-01", "date_to": "2026-12-08"},
+                "sources": [source("verslag")],
+            }
+        return None
+
+
+def good_text(messages: list[dict]) -> str:
+    return json.dumps(
+        {
+            "nl": {
+                "headline": "Kamer neemt motie over fietsen aan",
+                "text": "De motie is aangenomen met 76 stemmen voor en 74 tegen [1].",
+            },
+            "en": {
+                "headline": "House adopts motion on bicycles",
+                "text": "The motion was adopted by 76 votes to 74 [1].",
+            },
+        }
+    )
+
+
+def model(text=good_text):
+    async def write(messages):
+        return {"role": "assistant", "content": text(messages)}, {}
+
+    return write
+
+
+@pytest.fixture
+def db():
+    return store.connect(":memory:")
+
+
+def go(db, tools, write=None, today=TODAY, laws_index=None, days=7):
+    asyncio.run(
+        run(
+            db,
+            tools.call,
+            write or model(),
+            today,
+            laws_index or Path("/nonexistent"),
+            TZ,
+            days,
+        )
+    )
+
+
+# --- rules ----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("yes", "no", "kind", "outcome", "expected"),
+    [
+        (100, 50, "bill", "adopted", True),  # a bill, however wide the margin
+        (80, 70, "motion", "adopted", True),  # ten seats: close
+        (81, 70, "motion", "rejected", False),  # eleven seats
+        (85, 65, "motion", "adopted", False),
+        (76, 74, "motion", "withdrawn", False),
+        (0, 0, "bill", "adopted", False),
+    ],
+)
+def test_which_votes_are_candidates(yes, no, kind, outcome, expected):
+    v = found(vote("v", yes=yes, no=no, kind=kind, outcome=outcome))
+    assert wanted(v) is expected
+
+
+def test_ranking_puts_laws_first_then_the_smallest_margin_then_the_newest(db):
+    rows = [
+        ("vote:wide", "vote", 40, "2026-12-08"),
+        ("vote:close-old", "vote", 2, "2026-12-07"),
+        ("vote:close-new", "vote", 2, "2026-12-08"),
+        ("speech:close-new", "speech", 2, "2026-12-08"),
+        ("law:L1", "law", None, "2026-12-01"),
+    ]
+    for cid, kind, margin, happened in rows:
+        add(db, cid, kind, "2026-12-09", margin, happened, [])
+    assert [r["id"] for r in ranked(db, "2026-12-09")] == [
+        "law:L1",
+        "vote:close-new",
+        "speech:close-new",
+        "vote:close-old",
+        "vote:wide",
+    ]
+
+
+def test_subject_words_come_from_what_the_motion_is_about():
+    assert subject_words(
+        "Motie van het lid Bontenbal over fietsparkeerplekken bij stations"
+    ) == ["fietsparkeerplekken", "stations"]
+
+
+# --- a run ----------------------------------------------------------------------------------
+
+
+def test_at_most_five_facts_a_day(db):
+    votes = [vote(f"v{i}", day="2026-12-09", yes=75 + i, no=75) for i in range(8)]
+    plain = json.dumps(
+        {
+            "nl": {
+                "headline": "Kamer stemt over fietsen",
+                "text": "De Kamer stemde [1].",
+            },
+            "en": {
+                "headline": "House votes on bicycles",
+                "text": "The House voted [1].",
+            },
+        }
+    )
+    go(db, Tools(votes), write=model(lambda m: plain))
+    count = db.execute(
+        "SELECT count(*) FROM facts WHERE day = '2026-12-09'"
+    ).fetchone()[0]
+    assert count == PER_DAY
+    left = db.execute(
+        "SELECT count(*) FROM candidates WHERE status = 'new'"
+    ).fetchone()[0]
+    assert left == len(votes) - PER_DAY
+
+
+def test_a_failing_tool_call_skips_the_candidate_and_is_tried_again(db):
+    votes = [vote("ok"), vote("broken")]
+    go(db, Tools(votes, broken={"broken"}))
+    ids = {r[0] for r in db.execute("SELECT id FROM candidates")}
+    assert ids == {"vote:ok"}
+    # the look back failed in part, so the next run scans from its start again
+    assert (
+        db.execute("SELECT value FROM state WHERE key = 'votes_through'").fetchone()[0]
+        == "2026-12-03"
+    )
+    go(db, Tools(votes))
+    assert "vote:broken" in {r[0] for r in db.execute("SELECT id FROM candidates")}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "De motie is aangenomen met 76 stemmen voor en 74 tegen.",  # no marker
+        "De motie is aangenomen met 76 stemmen voor en 74 tegen [7].",  # no such source
+        "De motie is aangenomen met 77 stemmen voor [1].",  # a figure the source lacks
+        "De motie is aangenomen [1]. Er stemden 76 voor [1]. En 74 tegen [1].",  # 3 sentences
+        "De motie is aangenomen. Er stemden 76 voor [1].",  # one sentence without a marker
+    ],
+)
+def test_a_fact_without_its_source_is_never_published(db, text):
+    def bad(messages):
+        answer = json.loads(good_text(messages))
+        answer["nl"]["text"] = text
+        return json.dumps(answer)
+
+    go(db, Tools([vote("v1")]), write=model(bad))
+    assert db.execute("SELECT count(*) FROM facts").fetchone()[0] == 0
+    assert db.execute("SELECT status FROM candidates").fetchone()[0] == "rejected"
+
+
+def test_unreadable_model_answer_is_rejected(db):
+    go(db, Tools([vote("v1")]), write=model(lambda m: "geen json"))
+    assert db.execute("SELECT count(*) FROM facts").fetchone()[0] == 0
+
+
+def test_model_unavailable_leaves_the_candidate_for_the_next_run(db):
+    async def down(messages):
+        raise llm.ModelError("down")
+
+    go(db, Tools([vote("v1")]), write=down)
+    assert db.execute("SELECT status FROM candidates").fetchone()[0] == "new"
+
+
+def test_published_fact_has_both_languages_with_sources(db):
+    go(db, Tools([vote("v1")]))
+    fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])
+    for lang in ("nl", "en"):
+        assert fact[lang]["sources"][0]["url"] == "https://www.tweedekamer.nl/v1"
+        assert fact[lang]["text"].endswith("[1].")
+        assert fact[lang]["question"]
+
+
+def test_backfill_files_each_vote_under_its_own_day_then_runs_file_under_today(db):
+    votes = [
+        vote("old", day="2026-12-01"),
+        vote("in", day="2026-12-04"),
+        vote("new", day="2026-12-08"),
+    ]
+    tools = Tools(votes)
+    go(db, tools)
+    days = dict(db.execute("SELECT id, day FROM candidates"))
+    # 2026-12-01 is before the seven days up to 2026-12-09
+    assert days == {"vote:in": "2026-12-04", "vote:new": "2026-12-08"}
+    assert {r[0] for r in db.execute("SELECT day FROM facts")} == {
+        "2026-12-04",
+        "2026-12-08",
+    }
+    assert tools.calls[0] == (
+        "search_votes",
+        {"date_from": "2026-12-03", "date_to": "2026-12-09", "limit": 50, "offset": 0},
+    )
+
+    tools.votes["late"] = vote("late", day="2026-12-09")
+    go(db, tools, today=date(2026, 12, 10))
+    assert (
+        db.execute("SELECT day FROM candidates WHERE id = 'vote:late'").fetchone()[0]
+        == "2026-12-10"
+    )
+    # the next run rescans a few days back for votes the source published late
+    assert (
+        "search_votes",
+        {"date_from": "2026-12-08", "date_to": "2026-12-10", "limit": 50, "offset": 0},
+    ) in tools.calls
+
+
+def test_a_published_vote_brings_a_speech_by_a_member_who_voted(db):
+    turn = {
+        "report_id": "r1",
+        "debate_id": "d1",
+        "title": "Debat over fietsen",
+        "kind": "plenary",
+        "date": "2026-12-08",
+        "speaker": "Jansen",
+        "party": "BB",
+        "role": None,
+        "passage": "Meer fietsparkeerplekken kosten te veel.",
+        "status": "draft",
+        "source": 0,
+    }
+    chair = turn | {"role": "chair", "party": None, "speaker": "Voorzitter"}
+    go(db, Tools([vote("v1")], speeches=[chair, turn]))
+    row = db.execute("SELECT results FROM candidates WHERE id = 'speech:v1'").fetchone()
+    assert json.loads(row[0])[1]["results"] == [turn]
+
+
+def test_no_speech_fact_when_no_turn_names_the_subject():
+    turn = {"party": "AA", "role": None, "passage": "Ik wil iets anders zeggen."}
+    tools = Tools([], speeches=[turn])
+    assert asyncio.run(find_speech(tools.call, vote("v1"))) is None
+
+
+def test_laws_that_came_into_force_from_the_index_reports(db, tmp_path):
+    index = tmp_path / "laws.sqlite"
+    with sqlite3.connect(index) as laws:
+        laws.execute(
+            "CREATE TABLE index_reports (refreshed_at TEXT PRIMARY KEY, report_json TEXT NOT NULL)"
+        )
+        for at, added in [
+            ("2026-12-07T04:00:00+00:00", ["OLD"]),
+            ("2026-12-08T04:00:00+00:00", ["NEW", "META"]),
+        ]:
+            laws.execute(
+                "INSERT INTO index_reports VALUES (?, ?)",
+                (at, json.dumps({"laws_added": added})),
+            )
+
+    async def call(tool, args):
+        version = {"NEW": "2026-12-08", "META": "2019-01-01", "OLD": "2026-12-07"}[
+            args["law_id"]
+        ]
+        return {
+            "law_id": args["law_id"],
+            "version_date": version,
+            "contents": [1],
+            "sources": [source("w")],
+        }
+
+    handled = asyncio.run(
+        collect_laws(db, call, index, "2026-12-07T04:00:00+00:00", None, TZ)
+    )
+    assert handled == "2026-12-08T04:00:00+00:00"
+    rows = db.execute("SELECT id, day, results FROM candidates").fetchall()
+    assert [(r[0], r[1]) for r in rows] == [("law:NEW", "2026-12-08")]
+    assert "contents" not in json.loads(rows[0][2])[0]
+
+
+def test_written_drops_markers_from_the_headline():
+    sources = {1: source("v1") | {"n": 1}}
+    fact = written(
+        {"headline": "Kop [1]", "text": "Zin met 76 [1]."}, sources, '{"a": 76}'
+    )
+    assert fact["headline"] == "Kop" and fact["sources"][0]["n"] == 1
+
+
+# --- the website ----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    path = tmp_path / "facts.sqlite"
+    monkeypatch.setenv("GOVBOT_FACTS_DB", str(path))
+    return path, TestClient(make_app(agent=fake_agent.answer))
+
+
+def test_pages_show_the_empty_state_without_facts(site):
+    _, client = site
+    assert "Hier komen de nieuwste wetten" in client.get("/nl/").text
+    assert "Er zijn nog geen weetjes" in client.get("/nl/facts").text
+
+
+def test_pages_show_facts(site):
+    path, client = site
+    with store.connect(path) as db:
+        go(
+            db,
+            Tools([vote(f"v{d}", day=f"2026-12-0{d}") for d in range(1, 10)]),
+            days=9,
+        )
+    home = client.get("/nl/").text
+    assert home.count('class="card fact"') == 5
+    assert "Kamer neemt motie over fietsen aan" in home
+    assert 'href="https://www.tweedekamer.nl/v9"' in home
+    assert "/nl/chat?q=Vertel%20me%20meer%20over%3A%20Kamer" in home
+
+    page = client.get("/en/facts").text
+    assert (
+        "Wednesday 9 December 2026" in page
+        and "House adopts motion on bicycles" in page
+    )
+    assert page.count("<h2>") == 7
+    assert 'href="/en/facts?before=2026-12-03"' in page
+    earlier = client.get("/en/facts?before=2026-12-03").text
+    assert "Wednesday 2 December 2026" in earlier and "?before=" not in earlier
+
+
+def test_chat_fills_in_the_question(site):
+    _, client = site
+    page = client.get("/nl/chat", params={"q": 'Vertel me meer over: "fietsen"'}).text
+    assert 'value="Vertel me meer over: &#34;fietsen&#34;"' in page

@@ -4,6 +4,10 @@
 #   docker compose up laws                 start the laws server
 #   docker compose up parliament           start the parliament server (needs no index)
 #   docker compose up web laws parliament  start the website at http://localhost:8000
+#   docker compose up facts                write facts every hour into the facts volume, which
+#                                          the website reads (needs the GOVBOT_LLM_* settings)
+#   docker compose run --rm facts govbot-facts --country nl --dry-run --days 7
+#                                          print a week of candidates and facts, publish nothing
 # The website runs the fake agent unless GOVBOT_AGENT=govbot.agent:answer; the model settings
 # (GOVBOT_LLM_*) come from the file GOVBOT_ENV_FILE points to, kept outside the repository.
 services:
@@ -16,10 +20,26 @@ services:
       GOVBOT_AGENT: ${GOVBOT_AGENT:-govbot.web.fake_agent:answer}
       GOVBOT_LAWS_URL: http://laws:8001/mcp
       GOVBOT_PARLIAMENT_URL: http://parliament:8002/mcp
+      GOVBOT_FACTS_DB: /facts/facts.sqlite
     env_file:
       - path: ${GOVBOT_ENV_FILE:-.env.llm}
         required: false
+    volumes: [facts:/facts:ro]
 
+  facts:
+    image: govbot:local
+    command: [govbot-facts, --country, nl, --every, "3600"]
+    restart: unless-stopped
+    environment:
+      GOVBOT_LAWS_URL: http://laws:8001/mcp
+      GOVBOT_PARLIAMENT_URL: http://parliament:8002/mcp
+      GOVBOT_FACTS_DB: /facts/facts.sqlite
+    env_file:
+      - path: ${GOVBOT_ENV_FILE:-.env.llm}
+        required: false
+    # the laws index is opened read-only for its refresh reports; the volume stays writable
+    # because the index runs in WAL mode, where a reader writes the -shm file
+    volumes: [laws-index:/data, facts:/facts]
 
   laws:
     build: .
@@ -42,3 +62,4 @@ services:
 
 volumes:
   laws-index:
+  facts:

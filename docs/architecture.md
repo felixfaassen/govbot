@@ -1498,35 +1498,68 @@ request.
 - A per-visitor limit (hashed IP, in memory) caps questions per hour, with the visitor's IP taken
   as the Client rule under "Public endpoints and self-hosting" describes.
 - Errors reach the visitor in plain language with the reference id.
-- The facts page and the home page read `facts.sqlite`.
+- The home page section "Just found" shows the five newest facts; `/{lang}/facts` shows the facts
+  per day, newest day first, seven days a page, with a link to earlier days. Each fact has its
+  headline, its text with footnote markers, its sources with title and date, and an "Ask more"
+  link to `/{lang}/chat?q=...`, which opens the chat with a question about the fact filled in;
+  the visitor sends it. Both pages read `facts.sqlite` read-only and show an empty state while
+  it holds no facts.
 
 ### Facts agent
 
-`govbot-facts --country nl` runs hourly.
+`govbot-facts --country nl --every 3600` runs every hour; without `--every` it runs once. Like
+the agent, it is a client of both MCP servers over streamable HTTP (`GOVBOT_LAWS_URL`,
+`GOVBOT_PARLIAMENT_URL`), so every figure and source comes from the same contract as a chat
+answer.
 
-`facts.sqlite` keeps the agent's state next to the facts: the parliament cursor and the last
-`refreshed_at` of the laws index it handled.
+`facts.sqlite` (`GOVBOT_FACTS_DB`, default `data/facts.sqlite`) keeps the agent's state next to
+the facts: the last day the votes were scanned through, and the last `refreshed_at` of the laws
+index it handled.
 
-1. Read changes since the stored cursor from `ParliamentAdapter.changes`, and every row of
-   `index_reports` in the laws index (read-only, path from `country.yaml`) with a `refreshed_at`
-   after the stored one.
-2. Pick candidates by rule: a law that came into force, a vote on a bill, and a vote decided by
-   ten seats or fewer. A law that came into force is a law in a report's `laws_added` whose
-   `version_date` is on or after the day of the previous report (for the first report, its own
-   day), so a metadata change on an old version stays out, and amendments to laws already in
-   force (`laws_updated`) leave room for votes. For each candidate, call the MCP tools
-   (`get_vote`, `get_law`) like any client, so the figures and sources come from the same
-   contract as a chat answer.
+1. Find new votes with `search_votes` from two days before the stored day up to today, page by
+   page, because the source publishes some votes a day or two after they were cast. A vote seen
+   before is skipped by its id. Read every row of `index_reports` in the laws index (read-only,
+   path from `country.yaml`) with a `refreshed_at` after the stored one.
+2. Pick candidates by rule:
+   - **a law that came into force**: a law in a report's `laws_added` whose `version_date` is on
+     or after the day of the previous report (for the first report, its own day), so a metadata
+     change on an old version stays out, and amendments to laws already in force
+     (`laws_updated`) leave room for votes;
+   - **a vote on a bill**: a vote on a case of type `bill`;
+   - **a close vote**: a motion or amendment adopted or rejected by ten seats or fewer
+     (`|for - against| <= 10`).
+
+   For each candidate, call `get_vote` or `get_law` and keep the result; a law's table of
+   contents is left out.
 3. Store each candidate in `facts.sqlite`, unpublished, with the day it belongs to (country time
-   zone), and move both stored values forward. A candidate whose tool call fails is skipped and
-   picked up again next run.
-4. Rank the unpublished candidates of today: new laws in force first, then votes by the smallest
-   margin (seats for minus seats against, as an absolute number), then the newest.
-5. While fewer than ten facts are published today, take the best-ranked candidate, let the
-   language model write a headline and at most two sentences in each website language from its
-   tool results only (`prompts/facts.md`), and publish it with its sources. Once ten are
-   published, the run makes no more model calls that day; the other candidates stay stored and
-   unpublished. A fact is never published without a source.
+   zone): today. A candidate whose tool call fails is not stored, and the stored values do not
+   move past it, so the next run tries it again.
+4. Rank the unpublished candidates of the day: new laws in force first, then votes by the
+   smallest margin (seats for minus seats against, as an absolute number), then the newest.
+5. While fewer than five facts are published for the day, take the best-ranked candidate, let
+   the language model write a headline and one or two sentences in Dutch and English from its
+   tool results only (`prompts/facts.md`), and check the text: every sentence ends with a
+   marker, every marker points to a source of those results, and every number in the headline
+   and text occurs in them. A fact that passes is published with its sources in both languages;
+   one that fails is set aside and never published. Once five are published, the run makes no
+   more model calls that day; the other candidates stay stored and unpublished. A fact is never
+   published without a source.
+6. **A speech in the debate**: when a vote is published, the agent looks in the debate in which
+   the motion was submitted (`get_vote` → `debate.report_id`) with `search_speeches`, once for
+   each of the two longest words of what the motion is about (the title after "over"). A turn
+   counts when its speaker is a member, not the chair or a minister, of a party that voted for
+   or against, and its passage holds one of those words. The first such turn becomes a candidate
+   of its own for the same day, ranked with its vote's margin, right after it. Without such a
+   turn there is no speech fact.
+
+**First run.** With an empty database the run looks back over the last seven days: it scans the
+votes and the index reports of those days, files each candidate under the day of its vote or
+report, and publishes up to five facts for each of those days. Later runs file what they find
+under today.
+
+**Dry run.** `govbot-facts --country nl --dry-run --days 7` does the first run on an empty
+database in memory and prints the candidates and the written facts as JSON, for a review before
+anything is published.
 
 ### Other MCP clients
 

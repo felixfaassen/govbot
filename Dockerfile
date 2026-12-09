@@ -15,9 +15,9 @@ COPY design ./design
 RUN uv sync --locked --no-dev
 
 # The laws index lives on a volume at /data; country.yaml paths such as data/nl/laws.sqlite
-# resolve from /app, so /app/data points there.
+# resolve from /app, so /app/data points there. facts.sqlite lives on a volume at /facts.
 RUN useradd --system --uid 10001 govbot \
-    && mkdir /data && chown govbot /data && ln -s /data /app/data
+    && mkdir /data /facts && chown govbot /data /facts && ln -s /data /app/data
 USER govbot
 VOLUME /data
 

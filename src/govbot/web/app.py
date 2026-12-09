@@ -16,6 +16,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import AsyncIterator, Callable
+from datetime import date
 from pathlib import Path
 
 import uvicorn
@@ -29,6 +30,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from govbot.core.log import log
+from govbot.facts import store
 from govbot.web.text import TEXT
 
 LANGUAGES = ("nl", "en")
@@ -218,6 +220,70 @@ def nice_date(value: str) -> str:
     return f"{m[3]}-{m[2]}-{m[1]}" if m else value
 
 
+DAYS = {
+    "nl": [
+        "maandag",
+        "dinsdag",
+        "woensdag",
+        "donderdag",
+        "vrijdag",
+        "zaterdag",
+        "zondag",
+    ],
+    "en": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ],
+}
+MONTHS = {
+    "nl": [
+        "januari",
+        "februari",
+        "maart",
+        "april",
+        "mei",
+        "juni",
+        "juli",
+        "augustus",
+        "september",
+        "oktober",
+        "november",
+        "december",
+    ],
+    "en": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ],
+}
+
+
+def long_date(value: str, lang: str) -> str:
+    """2026-12-08 as "dinsdag 8 december 2026" or "Tuesday 8 December 2026"."""
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return value
+    return (
+        f"{DAYS[lang][day.weekday()]} {day.day} {MONTHS[lang][day.month - 1]} "
+        f"{day.year}"
+    )
+
+
 # --- answering -------------------------------------------------------------------------------
 
 
@@ -335,6 +401,8 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     )
     env.filters["footnoted"] = footnoted
     env.filters["nice_date"] = nice_date
+    env.filters["long_date"] = long_date
+    env.filters["safe_url"] = safe_url
     # what the About page says about the language model, from the settings that choose it
     env.globals["llm"] = {
         "model": os.environ.get("GOVBOT_LLM_MODEL") or "gpt-oss-120b",
@@ -384,19 +452,27 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
         lang = request.path_params["lang"]
         if lang not in LANGUAGES:
             return not_found(request)
-        return page("home", lang)
+        return page("home", lang, facts=store.latest(5))
 
     async def static_page(request: Request):
         lang, name = request.path_params["lang"], request.path_params["page"]
         if lang not in LANGUAGES or name not in PAGES:
             return not_found(request)
+        if name == "facts":
+            before = request.query_params.get("before", "")
+            before = before if re.fullmatch(r"\d{4}-\d{2}-\d{2}", before) else None
+            days = store.by_day(before)
+            earlier = days[-1][0] if days and store.by_day(days[-1][0], 1) else None
+            return page(name, lang, days=days, earlier=earlier)
         return page(name, lang)
 
     async def chat_get(request: Request):
         lang = request.path_params["lang"]
         if lang not in LANGUAGES:
             return not_found(request)
-        return page("chat", lang, turns=[], history_json="[]")
+        # "Ask more" on a fact fills in the question; the visitor sends it
+        question = request.query_params.get("q", "")[:MAX_QUESTION]
+        return page("chat", lang, turns=[], history_json="[]", question=question)
 
     async def chat_post(request: Request):
         lang = request.path_params["lang"]
