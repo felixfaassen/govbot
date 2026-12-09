@@ -31,6 +31,13 @@ def tools() -> set[str]:
 
 
 def check_totals(data: dict, label: str) -> None:
+    if data["totals"]["for"] is None:  # seats unknown: no count anywhere, and a reason
+        assert set(data["totals"].values()) == {None}, f"{label}: totals partly null"
+        assert all(p["seats"] is None for p in data["parties"]), (
+            f"{label}: totals are null but parties carry seats"
+        )
+        assert data.get("seats_note"), f"{label}: totals are null without a seats_note"
+        return
     if data["method"] == "by_member":
         counted = {p: 0 for p in data["totals"]}
         for m in data["members"]:

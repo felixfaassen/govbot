@@ -207,7 +207,14 @@
 - server: parliament
   tool: get_vote
   args: { vote_id: "h-ek-20262027-6-6:36917-H" }
-  expect: { outcome: adopted, method: by_party, case.number: 36917-H, totals.for: 68, totals.against: 7, parties.0.party: PRO, parties.0.seats: 14 }
+  # a group split off since the election (Fractie-Walenkamp) votes: no seat counts
+  expect: { outcome: adopted, method: by_party, case.number: 36917-H, totals.for: null, totals.against: null, parties.0.party: PRO, parties.0.seats: null }
+
+# before the first group split of the 2023 term: seats from the Kiesraad result
+- server: parliament
+  tool: get_vote
+  args: { vote_id: "h-ek-20232024-14-17:36427" }
+  expect: { outcome: adopted, method: by_party, totals.for: 52, totals.against: 23, seats_note: null }
 
 - server: parliament
   tool: get_vote

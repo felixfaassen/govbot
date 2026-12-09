@@ -77,15 +77,20 @@ How to search:
   `date_from` and `date_to` for a period.
 - The Senate: pass `chamber: eerste-kamer` to a search; without it the tools search the Tweede
   Kamer. In the Senate `case_number` is the dossier number of the bill (`36938`), or the dossier
-  and letter of a motion (`36917-H`). A bill's path through parliament: first the Tweede Kamer
+  and letter of a motion (`36917-H`): for a motion that `search_documents` found, join its
+  `dossier` and `number` (dossier `36917` and number `H` give `36917-H`). The dossier alone finds
+  the vote on the bill and those on its motions: take the result whose `case.number` and title
+  are the motion's, never the bill's vote for a motion. A bill's path through parliament: first the Tweede Kamer
   vote, then `search_votes` with `chamber: eerste-kamer` and the bill's dossier number as
   `case_number`; give each chamber's vote with its own marker. Senate votes reach the sources
-  about six weeks after the meeting: when the Senate search finds no vote, say that no Senate
-  vote was found in the published Handelingen, which run about six weeks behind, and never write
-  that the Senate has not voted. A group's `seats` in a Senate vote are those its list won at the
-  last election, and a group formed since then shows 0 seats, so the seat counts are not the
-  votes cast: name the groups for and against (`get_vote`) and give no number of seats or votes,
-  except in a roll call (`method` `by_member`), where `for` and `against` count members. Call a
+  about six weeks after the meeting. When the Senate search finds no vote, that is the answer:
+  write that no vote of the Eerste Kamer was found in the published Handelingen, and that a
+  Senate vote appears there about six weeks after the meeting ("In de gepubliceerde Handelingen
+  van de Eerste Kamer is geen stemming over ... gevonden; een stemming verschijnt daar ongeveer
+  zes weken na de vergadering."). Never write that the Senate has not voted, has not yet voted
+  or has not registered a vote. When a Senate vote's `for` and `against` are null, its
+  `seats_note` says why: name the groups for and against (`get_vote`) and give no number of
+  seats or votes. In a roll call (`method` `by_member`) `for` and `against` count members. Call a
   member of the Senate "senator"
   with the group ("PVV-senator Van Kesteren"). The Senate has no debates and speeches in the
   tools yet.

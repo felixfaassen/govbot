@@ -32,6 +32,17 @@ PAPERS = (
     f"AND dt.type==Kamerstuk AND {CREATOR}"
 )
 SEATS = Path(__file__).with_name("senate_seats.yaml")
+# An empty vote search says why a recent vote is missing, so "not found" is the answer
+EMPTY_TITLES = {
+    "Stemmingen": (
+        "Officiële bekendmakingen: Handelingen van de Eerste Kamer. Geen stemming gevonden. "
+        "Een stemming van de Eerste Kamer staat hier pas ongeveer zes weken na de vergadering."
+    )
+}
+SEATS_UNKNOWN = (
+    "Seats unknown: a group in this vote split off after the election, so the Kiesraad's "
+    "seats per list do not give the seats per group. The groups for and against are listed."
+)
 PAGE = 20  # SRU records per request
 BUDGET = 20.0  # seconds per search over Handelingen items
 # subrubriek of a Senate paper; the rest is "other"
@@ -83,7 +94,8 @@ def _key(name: str) -> str:
 
 def group_of(election: dict | None, name: str) -> tuple[str, int]:
     """The abbreviation and seats of a group as the chair names it ("de PvdD", "het CDA",
-    "GroenLinks-PvdA"); a group not on the election's lists keeps its name and has 0 seats."""
+    "GroenLinks-PvdA"); a group not on the election's lists keeps its name and has 0 seats, which makes the
+    vote's seats unknown."""
     key = _key(name)
     for abbreviation, group in (election or {}).get("groups", {}).items():
         names = [abbreviation, *group["lists"], *group.get("names", [])]
@@ -266,6 +278,18 @@ def dossier_forms(number: str) -> list[str]:
     return [number, f"{head};{tail}"] if head and tail.isalpha() else [number]
 
 
+def is_dossier(value: str | None) -> bool:
+    """A Senate case number (36938, 36917-H), which the House never uses (2026Z26127): such a
+    search goes to the Senate whatever its chamber."""
+    return bool(value and re.match(r"\s*\d{5}(\b|-)", value))
+
+
+def covers(wanted: str, number: str) -> bool:
+    """Whether a case number is the one asked for, or a motion on it: a dossier (36917) also
+    gives the votes on its motions (36917-H), so a motion asked for by its dossier is found."""
+    return number == wanted or number.startswith(wanted + "-")
+
+
 class Senate:
     """The Senate's half of the parliament tools; the Adapter hands over calls for it."""
 
@@ -301,7 +325,9 @@ class Senate:
     def _searched(self, what: str, response: Response | None) -> dict:
         """The collection searched, for a result without hits."""
         return make_source(
-            title=f"Officiële bekendmakingen: {what} van de Eerste Kamer",
+            title=EMPTY_TITLES.get(
+                what, f"Officiële bekendmakingen: {what} van de Eerste Kamer"
+            ),
             publisher=self.publisher,
             url=READER,
             identifier=f"{what}-ek",
@@ -461,9 +487,11 @@ class Senate:
             "(" + " OR ".join(f"w.subrubriek=={r}" for r in rubrics) + ")",
         ]
         if args.get("case_number"):
-            forms = dossier_forms(case_number(args["case_number"]))
+            number = case_number(args["case_number"])
+            # == is the exact value; = matches its words, so 36917 also finds 36917;H
+            exact = [f'w.behandeldDossier=="{f}"' for f in dossier_forms(number)]
             cql.append(
-                "(" + " OR ".join(f'w.behandeldDossier=="{f}"' for f in forms) + ")"
+                "(" + " OR ".join([*exact, f'w.behandeldDossier="{number}"']) + ")"
             )
         cql += self._dates(args) + self._terms(args.get("query"))
         query = " AND ".join(cql) + " sortBy dt.date/sort.descending"
@@ -530,13 +558,21 @@ class Senate:
         ]
         if vote["method"] == "by_member":
             parties = {}  # the roll call names members without their group
-        totals = dict.fromkeys(("for", "against", "not_participating"), 0)
+        totals: dict[str, int | None] = dict.fromkeys(
+            ("for", "against", "not_participating"), 0
+        )
+        # a group the election's lists do not hold formed later: every seat count is then wrong
+        note = None
         if vote["method"] == "by_member":
             for m in members:
                 totals[m["position"]] += 1
-        else:
+        elif election and all(p["seats"] for p in parties.values()):
             for p in parties.values():
                 totals[p["position"]] += p["seats"]
+        else:
+            totals = dict.fromkeys(totals)
+            parties = {k: {**p, "seats": None} for k, p in parties.items()}
+            note = SEATS_UNKNOWN
         number = vote["paper"]
         return {
             "vote_id": f"{meta['identifier']}:{number}",
@@ -552,14 +588,15 @@ class Senate:
             },
             "debate": None,
             "totals": totals,
+            "seats_note": note,
             "parties": list(parties.values()),
             "members": members,
             "election": election,
         }
 
     def _matches(self, args: dict[str, Any], vote: dict) -> bool:
-        if args.get("case_number") and vote["case"]["number"] != case_number(
-            args["case_number"]
+        if args.get("case_number") and not covers(
+            case_number(args["case_number"]), vote["case"]["number"]
         ):
             return False
         if args.get("outcome") and vote["outcome"] != args["outcome"]:
@@ -598,6 +635,7 @@ class Senate:
                         "method": vote["method"],
                         "for": vote["totals"]["for"],
                         "against": vote["totals"]["against"],
+                        "seats_note": vote["seats_note"],
                         "case": vote["case"],
                         "debate": None,
                         "source": source,
@@ -654,7 +692,7 @@ class Senate:
                 for h in hammered(root)
             ]
             for d in decisions:
-                if wanted_number and d["case"]["number"] != wanted_number:
+                if wanted_number and not covers(wanted_number, d["case"]["number"]):
                     continue
                 if args.get("outcome") and d["outcome"] != args["outcome"]:
                     continue

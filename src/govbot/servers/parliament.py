@@ -36,7 +36,7 @@ DESCRIPTIONS = {
         "Search votes, optionally only those in which a given party voted a given way. Senate "
         "votes (chamber eerste-kamer) come from the Handelingen, parsed from the chair's words, "
         "about six weeks after the meeting; their seats are those each group's list won at the "
-        "last election."
+        "last election, and null when a group split off since then."
     ),
     "get_vote": (
         "One vote with the position of every party and, for a roll call, every member, with "

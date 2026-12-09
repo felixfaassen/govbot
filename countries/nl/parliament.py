@@ -1518,7 +1518,9 @@ class Adapter:
         return activity_page(plenary, activity)
 
     async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]:
-        if args.get("chamber") == senate.CODE:
+        if args.get("chamber") == senate.CODE or senate.is_dossier(
+            args.get("case_number")
+        ):
             return await self.senate.search_decisions(args)
         filters = self._decision_filters(args)
         if args.get("query"):
@@ -1570,7 +1572,9 @@ class Adapter:
         return self._page(results, more, args, sources, "Besluit", response)
 
     async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]:
-        if args.get("chamber") == senate.CODE:
+        if args.get("chamber") == senate.CODE or senate.is_dossier(
+            args.get("case_number")
+        ):
             return await self.senate.search_votes(args)
         filters = self._decision_filters(args) + [
             "StemmingsSoort ne null",

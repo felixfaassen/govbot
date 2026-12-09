@@ -6,11 +6,13 @@ from pathlib import Path
 
 from countries.nl.senate import (
     case_number,
+    covers,
     dossier_forms,
     election_on,
     elections,
     group_of,
     hammered,
+    is_dossier,
     votes_in,
 )
 from govbot.servers.parliament import make_adapter
@@ -105,3 +107,24 @@ def test_case_numbers_take_every_written_form():
     assert dossier_forms("36938") == ["36938"]
     assert dossier_forms("36917-H") == ["36917-H", "36917;H"]
     assert dossier_forms("36800-XVII-G") == ["36800-XVII-G", "36800-XVII;G"]
+
+
+def test_a_vote_with_a_group_split_off_since_the_election_has_no_seat_counts():
+    root, meta = _item("h-ek-20262027-6-6", [])
+    vote = votes_in(root, meta)[0]
+    result = make_adapter("nl").senate._vote({**meta, "date": "2026-10-27"}, vote)
+    assert result["totals"] == {"for": None, "against": None, "not_participating": None}
+    assert all(p["seats"] is None for p in result["parties"])
+    assert "Fractie-Walenkamp" in [p["party"] for p in result["parties"]]
+    assert result["seats_note"].startswith("Seats unknown")
+
+
+def test_a_dossier_covers_its_motions():
+    assert covers("36917", "36917") and covers("36917", "36917-H")
+    assert covers("36917-H", "36917-H") and not covers("36917-H", "36917")
+    assert not covers("3691", "36917")
+
+
+def test_a_dossier_number_is_a_senate_case_number():
+    assert is_dossier("36938") and is_dossier("36917-H") and is_dossier("36800-XVII-G")
+    assert not is_dossier("2026Z26127") and not is_dossier(None)

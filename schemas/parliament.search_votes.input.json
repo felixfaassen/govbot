@@ -9,7 +9,7 @@
     },
     "case_number": {
       "type": "string",
-      "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H"
+      "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H; a Senate dossier also finds the votes on its motions"
     },
     "party": {
       "type": "string",
