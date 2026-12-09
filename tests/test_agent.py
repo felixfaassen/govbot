@@ -1,6 +1,7 @@
 """The agent with a fake language model and in-process servers built on the real schemas."""
 
 import asyncio
+import copy
 import functools
 import gc
 import json
@@ -16,6 +17,7 @@ from govbot.agent import LAST_TURN, MAX_TOOL_CALLS, MESSAGES, answer, finish, ll
 from govbot.agent.citations import Numbering, check
 from govbot.core.errors import NotFound
 from govbot.core.server import ToolServer
+from govbot.web import fake_agent
 
 
 def source(n: int) -> dict:
@@ -151,7 +153,7 @@ def test_answer_cites_numbered_sources():
 def test_answer_without_source_is_replaced():
     events, _ = run(fake({"content": "De Grondwet is uit 1815."}))
     assert text(events) == MESSAGES["no_source"]["nl"]
-    assert events[-2] == {"type": "sources", "sources": [], "votes": []}
+    assert events[-2] == {"type": "sources", "sources": [], "votes": [], "counts": []}
 
 
 def test_decline_gives_fixed_message():
@@ -826,6 +828,46 @@ def test_a_vote_cited_through_its_motion_paper_keeps_its_groups():
     assert [s["identifier"] for s in sources["sources"]] == [paper["identifier"]]
     [shown] = sources["votes"]
     assert shown["source"] == 1 and len(shown["parties"]) == len(vote["parties"])
+
+
+def count_answer(reply: str, result: dict):
+    """count_votes returning result, answered with reply, as the website receives it."""
+
+    async def count_votes(args):
+        return result
+
+    parliament = ToolServer("parliament", {"count_votes": ("Count", count_votes)})
+    model = fake(tool_call("count_votes", {"query": "klimaat"}), {"content": reply})
+    events, _ = run(model, servers={"parliament": parliament.server})
+    return next(e for e in events if e["type"] == "sources")
+
+
+def recorded_count() -> dict:
+    return copy.deepcopy(fake_agent.COUNTS["parties"])
+
+
+def test_a_cited_count_reaches_the_website_with_its_votes():
+    result = recorded_count()
+    sources = count_answer(
+        "PRO stemde het vaakst voor: 63% van 40 stemmingen [1].", result
+    )
+    [count] = sources["counts"]
+    assert count["source"] == 1 and count["view"] == "parties"
+    assert count["rows"] == result["parties"] and count["counted"] == 40
+    assert count["changes"] == [
+        {"date": "2026-06-10", "party": "PRO", "previous": ["GroenLinks-PvdA"]}
+    ]
+    # the vote list the model never saw goes to the chart
+    assert [v["vote_id"] for v in count["votes"]] == [
+        v["vote_id"] for v in result["votes"]
+    ]
+
+
+def test_no_chart_for_an_uncited_count_or_a_count_of_nothing():
+    result = recorded_count()
+    assert count_answer("Er is gestemd over klimaat.", result)["counts"] == []
+    empty = result | {"counted": 0, "parties": [], "votes": []}
+    assert count_answer("Er waren 0 stemmingen [1].", empty)["counts"] == []
 
 
 def test_tools_of_an_added_pack_stay_apart(tmp_path, monkeypatch):
