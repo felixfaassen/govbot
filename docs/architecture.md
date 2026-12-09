@@ -1773,7 +1773,12 @@ sequenceDiagram
    a question, the agent adds a fixed offer to read it. An answer with no marker left is replaced by a fixed
    message that no source was found. For voting advice, an opinion or an off-topic question the model
    answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
-   the only answer without a source.
+   the only answer without a source. The checked answer is then held against the page
+   language (`govbot.agent.language`: Dutch and English function words, with quotes, markers and
+   the cited titles left out). In the other language, the model is asked once, without tools,
+   to give the same answer in the page language with every marker; the rewrite goes through the
+   citation check again. When it is still in the other language, the first answer stays with a
+   one-line note; on an English page it says the sources are in Dutch.
 6. The website receives the answer as a stream of text pieces, then the sources in order of
    first citation. The agent asks the model for the whole answer and streams it after the
    citation check, because the check can replace the whole answer.

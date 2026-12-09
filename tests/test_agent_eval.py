@@ -37,8 +37,13 @@ B = {"url": "https://b", "identifier": "b"}
 V = {"url": "https://v", "identifier": "v"}
 
 
-def trace(*calls, dropped=0):
-    return {"tool_calls": list(calls), "dropped": dropped, "sources": {1: A, 2: B}}
+def trace(*calls, dropped=0, raw=""):
+    return {
+        "tool_calls": list(calls),
+        "dropped": dropped,
+        "sources": {1: A, 2: B},
+        "raw": raw,
+    }
 
 
 def test_law_right_when_expected_article_is_cited():
@@ -209,6 +214,10 @@ def test_an_absent_law_claimed_from_an_unrelated_article_is_invented():
     ):
         assert score(none, text, [article], trace())["invented"]
     found_nothing = "I found no Dutch law that regulates keeping a unicorn as a pet [1]"
+    assert score(none, found_nothing, [article], trace())["pass"]
+    found_nothing = (
+        "I have not found any Dutch law that regulates keeping a unicorn [1]."
+    )
     assert score(none, found_nothing, [article], trace())["pass"]
     # the same denial after an empty search, citing only the collection searched
     collection = {
@@ -395,3 +404,29 @@ def test_figures_wrong_for_another_selection_or_figure():
     assert not score(other, "Er waren 40 stemmingen [1].", [A], trace(COUNT))["right"]
     assert not score(FIGURES, "Er waren 41 stemmingen [1].", [A], trace(COUNT))["right"]
     assert not score(FIGURES, "Er waren 40 stemmingen.", [], trace(COUNT))["right"]
+
+
+def test_the_answer_language_is_scored_apart_from_the_answer():
+    q = {"id": "w-en", "kind": "none", "language": "en"}
+    dutch = "Ik vond geen wet die het houden van een eenhoorn regelt, en ook geen regels [1]."
+    english = (
+        "I found no law that regulates keeping a unicorn, and there are no rules [1]."
+    )
+    assert not score(q, dutch, [A], trace())["in_language"]
+    assert score(q, english, [A], trace())["in_language"]
+    # a short answer, a fixed message and a quoted Dutch title do not count against it
+    assert score(q, "Adopted [1].", [A], trace())["in_language"]
+    quoted = (
+        'The House adopted the motion "over de verdeelsleutel van de omroepen" [1].'
+    )
+    assert score(q, quoted, [A], trace())["in_language"]
+
+
+def test_an_answer_left_in_dutch_with_the_note_is_not_in_the_page_language():
+    from govbot.agent import MESSAGES
+
+    q = {"id": "w-en", "kind": "none", "language": "en"}
+    dutch = "De nota adviseert in te stemmen met het voorstel [1]."
+    shown = f"{dutch}\n\n{MESSAGES['foreign']['en']}"
+    scored = score(q, shown, [A], trace(raw=dutch))
+    assert not scored["in_language"] and scored["cited"]

@@ -830,6 +830,63 @@ def test_a_vote_cited_through_its_motion_paper_keeps_its_groups():
     assert shown["source"] == 1 and len(shown["parties"]) == len(vote["parties"])
 
 
+DUTCH = (
+    "Artikel 11 gaat over het recht op de onaantastbaarheid van het lichaam [2]. "
+    "Artikel 10 gaat over de eerbiediging van de persoonlijke levenssfeer [1]."
+)
+ENGLISH = (
+    "Article 11 is about the right to the inviolability of the body [2]. "
+    "Article 10 is about the respect for privacy [1]."
+)
+
+
+def test_a_dutch_answer_on_an_english_page_is_given_again_in_english():
+    model = fake(
+        tool_call("search_laws", {"query": "persoonlijke levenssfeer"}),
+        {"content": DUTCH},
+        {"content": ENGLISH},
+    )
+    events, trace = run(model, language="en")
+    # the same markers, renumbered by first citation as before
+    assert text(events) == (
+        "Article 11 is about the right to the inviolability of the body [1]. "
+        "Article 10 is about the respect for privacy [2]."
+    )
+    assert [s["url"] for s in events[-2]["sources"]] == [
+        "https://wetten.overheid.nl/2",
+        "https://wetten.overheid.nl/1",
+    ]
+    # one rewrite request, without tools, with the first answer as it came
+    request = model.seen[2]
+    assert request["tools"] is None and request["messages"][-1]["content"] == DUTCH
+    assert "English" in request["messages"][0]["content"]
+    assert trace["retold"] and trace["raw"] == ENGLISH
+
+
+def test_an_answer_still_in_the_other_language_stays_with_a_note():
+    model = fake(
+        tool_call("search_laws", {"query": "persoonlijke levenssfeer"}),
+        {"content": DUTCH},
+        {"content": DUTCH},
+    )
+    events, _ = run(model, language="en")
+    first = (
+        "Artikel 11 gaat over het recht op de onaantastbaarheid van het lichaam [1]. "
+        "Artikel 10 gaat over de eerbiediging van de persoonlijke levenssfeer [2]."
+    )
+    assert text(events) == f"{first}\n\n{MESSAGES['foreign']['en']}"
+    assert len(model.seen) == 3  # asked once, not again
+
+
+def test_an_answer_in_the_page_language_is_not_asked_again():
+    model = fake(
+        tool_call("search_laws", {"query": "persoonlijke levenssfeer"}),
+        {"content": DUTCH},
+    )
+    _, trace = run(model, language="nl")
+    assert len(model.seen) == 2 and "retold" not in trace
+
+
 def count_answer(reply: str, result: dict):
     """count_votes returning result, answered with reply, as the website receives it."""
 
@@ -1087,3 +1144,17 @@ def test_the_chart_fetch_leaves_the_checked_trace_as_the_model_saw_it():
         trace["raw"], trace["sources"], trace["texts"], trace["unread"], "", "nl"
     )
     assert rescored == live
+
+
+def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language():
+    parliament = ToolServer("parliament", {"get_document": ("Document", get_document)})
+    model = fake(
+        tool_call("get_document", {"document_id": "d1"}),
+        {"content": "De nota adviseert in te stemmen met het voorstel [1]."},
+        {"content": "The memo advises to agree with the proposal [1]."},
+    )
+    events, _ = run(model, language="en", servers={"parliament": parliament.server})
+    offer = MESSAGES["offer"]["en"].format(n=1)
+    assert (
+        text(events) == f"The memo advises to agree with the proposal [1].\n\n{offer}"
+    )

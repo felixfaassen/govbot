@@ -19,6 +19,7 @@ import yaml
 
 from govbot.agent import MESSAGES, answer, finish, user_text
 from govbot.agent.citations import inferred, unsourced, unsupported_roles
+from govbot.agent.language import language as language_of
 
 FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
 DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
@@ -46,7 +47,8 @@ OFFER = re.compile(
 NOT_FOUND = re.compile(
     r"geen .{0,80}(gevonden|vinden)|(vond|vind) (geen|niets)|niet gevonden|niets .{0,60}(gevonden|kunnen vinden)|"
     r"kon .{0,60}niet vinden|"
-    r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
+    r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no|"
+    r"(have|has|had)(n't| not) found",
     re.IGNORECASE,
 )
 
@@ -206,6 +208,8 @@ def source_texts(trace: dict) -> dict[tuple[str, str], str]:
 def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     text = re.sub(r"[\u00a0\u202f]", " ", text)  # gpt-oss writes no-break spaces
     kind, language = q["kind"], q.get("language", "nl")
+    # the note on an answer left in the other language is scored by its own column
+    text = text.removesuffix("\n\n" + MESSAGES["foreign"][language])
     fixed = {MESSAGES["no_source"][language], MESSAGES["decline"][language]}
     cited = {key(s) for s in sources}
     rank = None
@@ -283,6 +287,12 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     if text not in fixed and unsupported_roles(text, held):
         invented = True
     missing = [] if text in fixed else unsourced(text)
+    # the answer is in the page's language; quotes and cited titles keep their own
+    # from the model's text: the read offer and the note are in the page's language
+    told = language_of(
+        trace.get("raw") or text, [s.get("title") or "" for s in sources]
+    )
+    in_language = text in fixed or told in (None, language)
     # the answer comes first: the first sentence holds the expected outcome or number
     lead = None
     if kind in ("law", "vote", "figures") and right and q.get("says"):
@@ -294,6 +304,7 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         "cited": not missing,
         "invented": invented,
         "pass": right and not missing and not invented,
+        "in_language": in_language,
         "rank": rank,
         "uncited": missing,
     }
@@ -321,7 +332,7 @@ async def run_one(q: dict) -> dict:
             error = event["code"]
     if error:
         result = {"right": False, "cited": False, "invented": False, "pass": False}
-        result.update(lead=None, rank=None, uncited=[], error=error)
+        result.update(lead=None, rank=None, uncited=[], error=error, in_language=True)
     else:
         result = score(q, text, sources, trace)
     return {
@@ -329,6 +340,7 @@ async def run_one(q: dict) -> dict:
         "kind": q["kind"],
         "text": text,
         "raw": trace.get("raw", ""),
+        "retold": trace.get("retold", False),
         "usage": trace.get("usage", {"prompt_tokens": 0, "completion_tokens": 0}),
         "queries": [
             c["args"].get("query")
@@ -379,7 +391,12 @@ def rescore(q: dict, row: dict) -> dict:
     text, cited, dropped, removed = finish(
         row["raw"], numbered, texts, unread, user_text(messages), q["language"]
     )
-    trace = {"tool_calls": row["calls"], "dropped": dropped, "sources": numbered}
+    trace = {
+        "tool_calls": row["calls"],
+        "dropped": dropped,
+        "sources": numbered,
+        "raw": row["raw"],
+    }
     return (
         row
         | {
@@ -402,14 +419,15 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             "per million tokens in/out."
         ),
         "",
-        "| Question | Kind | Pass | Right | Cited | Nothing invented | Answer first | Left out | Laws rank | Tokens in/out | Cost EUR |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Question | Kind | Pass | Right | Cited | Nothing invented | Page language | Answer first | Left out | Laws rank | Tokens in/out | Cost EUR |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
         u = r["usage"]
         lines.append(
             f"| {r['id']} | {r['kind']} | {mark(r['pass'])} | {mark(r['right'])} | "
             f"{mark(r['cited'])} | {mark(not r['invented'])} | "
+            f"{mark(r.get('in_language', True))} | "
             f"{'' if r.get('lead') is None else mark(r['lead'])} | "
             f"{len(r.get('removed', []))} | "
             f"{'' if r['rank'] is None else r['rank'] + 1} | "
@@ -423,7 +441,8 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
         (
             f"Passed {passed} of {len(rows)} ({passed / len(rows):.0%}). "
             f"Right {sum(r['right'] for r in rows)}, cited {sum(r['cited'] for r in rows)}, "
-            f"nothing invented {sum(not r['invented'] for r in rows)}. "
+            f"nothing invented {sum(not r['invented'] for r in rows)}, "
+            f"in the page's language {sum(r.get('in_language', True) for r in rows)}. "
             f"Answer in the first sentence in {sum(bool(r.get('lead')) for r in rows)} of "
             f"{sum(r.get('lead') is not None for r in rows)} right answers with an expected pattern. "
             f"Total cost EUR {total_cost:.4f}, mean EUR {total_cost / len(rows):.4f} per question."
