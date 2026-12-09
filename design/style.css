@@ -159,10 +159,10 @@ section.rebrave-band .wrap { display: grid; gap: var(--space-4); }
 .avatar.you { background-image: url("img/avatar-you.svg"); }
 .who { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--gov-ink-soft); }
 .question {
-  justify-self: end; max-width: 85%; background: var(--gov-ink); color: #fff; font-weight: 500;
+  justify-self: end; max-width: 85%; background: #ffeab0; border: 1px solid #f2cf6b; color: var(--gov-ink); font-weight: 500;
   padding: var(--space-3) var(--space-4); border-radius: var(--radius) 0.25rem var(--radius) var(--radius);
 }
-.question .who { color: #c9c9cf; font-weight: 400; margin-bottom: 0.25rem; }
+.question .who { font-weight: 400; margin-bottom: 0.25rem; }
 .answer {
   background: var(--gov-surface); border: 1px solid var(--gov-line);
   border-radius: 0.25rem var(--radius) var(--radius) var(--radius); padding: var(--space-4); display: grid; gap: var(--space-3);
