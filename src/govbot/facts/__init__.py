@@ -362,6 +362,10 @@ ENGLISH = re.compile(
 )
 # "het Kostić-c.s." for "de motie van Kostić c.s."
 SUBMITTER = re.compile(r"\w-c\.s\.")
+# the outcome weighed against the cabinet's advice, which a fixed sentence reports instead
+ADVICE = re.compile(
+    r"\b(advies|ontraden|oordeel kamer|ondanks|advice|advised|despite)\b", re.IGNORECASE
+)
 ONE_MEMBER = re.compile(r"\bLid\s+[A-Z]")  # how the source names a one-member group
 
 
@@ -392,6 +396,10 @@ def written(
         (bool(ONE_MEMBER.search(both)), "a one-member group named as a party"),
         (bool(re.search(r"\b(\w+)\s+\1\b", both)), "a doubled word"),
         (lang == "nl" and bool(SUBMITTER.search(both)), "a garbled submitter name"),
+        (
+            bool(ADVICE.search(both)),
+            "the cabinet's appreciation, which Govbot adds itself",
+        ),
     ]:
         if failed:
             return f"{lang}: {reason}"
@@ -408,6 +416,60 @@ QUESTION = {
     "nl": "Vertel me meer over: {}",
     "en": "Tell me more about: {}",
 }
+
+
+# the cabinet's appreciation in a fixed sentence, so it reports the advice and never weighs
+# the outcome against it; {} is the motion or the amendment
+APPRECIATION = {
+    "Ontraden": ("Het kabinet had {} ontraden.", "The cabinet had advised against {}."),
+    "Oordeel Kamer": (
+        "Het kabinet had het oordeel over {} aan de Kamer gelaten.",
+        "The cabinet had left {} to the judgement of the House.",
+    ),
+    "Ontijdig": (
+        "Het kabinet had {} ontijdig genoemd.",
+        "The cabinet had called {} premature.",
+    ),
+    "Overbodig": (
+        "Het kabinet had {} overbodig genoemd.",
+        "The cabinet had called {} unnecessary.",
+    ),
+}
+CASE_WORD = {
+    "motion": ("de motie", "the motion"),
+    "amendment": ("het amendement", "the amendment"),
+}
+
+
+def with_appreciation(fact: dict, vote: dict, lang: str) -> dict:
+    """The fact with one sentence on the cabinet's appreciation of the motion or amendment,
+    cited to the vote, when the source gives one."""
+    case = vote.get("case") or {}
+    value = case.get("appreciation")
+    if not value or case.get("type") not in CASE_WORD:
+        return fact
+    i = 0 if lang == "nl" else 1
+    word = CASE_WORD[case["type"]][i]
+    if value in APPRECIATION:
+        sentence = APPRECIATION[value][i].format(word)
+    else:  # a value the table does not know, quoted as the source gives it
+        sentence = (
+            f"Het oordeel van het kabinet over {word}: “{value}”."
+            if i == 0
+            else f"The cabinet's appreciation of {word}: “{value}” (in Dutch)."
+        )
+    source = vote["sources"][vote["source"]]
+    sources = list(fact["sources"])
+    n = next((s["n"] for s in sources if s["url"] == source["url"]), None)
+    if n is None:
+        n = len(sources) + 1
+        sources.append(
+            {"n": n} | {k: source[k] for k in ("title", "publisher", "date", "url")}
+        )
+    return fact | {
+        "text": f"{fact['text']} {sentence[:-1]} [{n}].",
+        "sources": sources,
+    }
 
 
 async def write_fact(candidate: sqlite3.Row, write: Write, today: date) -> dict | str:
@@ -449,6 +511,8 @@ async def write_fact(candidate: sqlite3.Row, write: Write, today: date) -> dict 
         )
         if isinstance(checked, str):
             return checked
+        if candidate["kind"] == "vote":
+            checked = with_appreciation(checked, results[0], lang)
         fact[lang] = checked | {"question": QUESTION[lang].format(checked["headline"])}
     return fact
 

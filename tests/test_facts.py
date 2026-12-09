@@ -282,6 +282,7 @@ def test_a_failing_tool_call_skips_the_candidate_and_is_tried_again(db):
         "De motie van Van der Plas Plas is aangenomen [1].",  # a doubled word
         "De Kamer adopteerde de motie met 76 voor [1].",  # an anglicism
         "De Kamer nam het Jansen-c.s. motie aan met 76 voor [1].",  # a garbled submitter
+        "De motie is tegen het advies in aangenomen met 76 voor [1].",  # weighs the advice
     ],
 )
 def test_a_fact_without_its_source_is_never_published(db, text):
@@ -581,3 +582,36 @@ def test_a_look_back_whose_publishing_failed_is_finished_by_a_later_run(db):
     go(db, Tools(votes), today=date(2026, 12, 10))
     days = {r[0] for r in db.execute("SELECT day FROM facts")}
     assert days == {"2026-12-04", "2026-12-08"}
+
+
+@pytest.mark.parametrize(
+    ("appreciation", "nl", "en"),
+    [
+        (
+            "Ontraden",
+            "Het kabinet had de motie ontraden [1].",
+            "The cabinet had advised against the motion [1].",
+        ),
+        (
+            "Oordeel Kamer",
+            "Het kabinet had het oordeel over de motie aan de Kamer gelaten [1].",
+            "The cabinet had left the motion to the judgement of the House [1].",
+        ),
+        (
+            "Verzocht aan te houden",
+            "Het oordeel van het kabinet over de motie: “Verzocht aan te houden” [1].",
+            "The cabinet's appreciation of the motion: “Verzocht aan te houden” (in Dutch) [1].",
+        ),
+        (None, None, None),
+    ],
+)
+def test_a_vote_fact_names_the_cabinets_appreciation(db, appreciation, nl, en):
+    v = vote("v1")
+    if appreciation:
+        v["case"] = v["case"] | {"appreciation": appreciation}
+    go(db, Tools([v]))
+    fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])
+    written_nl = "De motie is aangenomen met 76 stemmen voor en 74 tegen [1]."
+    assert fact["nl"]["text"] == (f"{written_nl} {nl}" if nl else written_nl)
+    assert fact["en"]["text"].endswith(en or "by 76 votes to 74 [1].")
+    assert len(fact["nl"]["sources"]) == 1  # the sentence cites the vote's own source

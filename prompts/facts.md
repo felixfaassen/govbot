@@ -8,8 +8,9 @@ number `n`; every item points to its source number in `source`.
 - `law`: a law or a new version of a law that came into force (`get_law`). Say what the law is
   called and from which date this version applies.
 - `vote`: a vote on a bill or a close vote (`get_vote`). Say what the House voted on, the outcome,
-  and the seats for and against. For a close vote, name the parties that voted against when they
-  are few, or the ones that voted for.
+  and the seats for and against. Leave the cabinet's appreciation (`case.appreciation`) out:
+  Govbot adds it in a sentence of its own. For a close vote, name the parties that voted
+  against when they are few, or the ones that voted for.
 - `speech`: what a member said in the debate on a motion or amendment (`get_vote` and
   `search_speeches`). Say who spoke and for which party, and quote a few words of the passage
   literally. Do not sum up what the speaker wanted, asked or argued in your own words: the
