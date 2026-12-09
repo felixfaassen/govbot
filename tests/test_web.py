@@ -324,6 +324,8 @@ def test_stream_shows_only_complete_blocks():
 
 def test_spoken_answer_has_no_markdown():
     assert plain("**Vet** en *schuin* [1]\n\n- a") == "Vet en schuin a"
+    assert plain("a\nb") == "a b"
+    assert plain("a  \nb") == "a b"
 
 
 @pytest.mark.parametrize(

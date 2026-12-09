@@ -205,9 +205,9 @@ def plain(text: str) -> str:
         if token.type == "inline":
             words.append(
                 "".join(
-                    c.content
+                    " " if c.type in ("softbreak", "hardbreak") else c.content
                     for c in token.children
-                    if c.type in ("text", "code_inline")
+                    if c.type in ("text", "code_inline", "softbreak", "hardbreak")
                 )
             )
     return re.sub(r"\s*\[\d+\]", "", " ".join(w for w in words if w)).strip()

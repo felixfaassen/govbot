@@ -48,7 +48,7 @@
     bot.append(botAvatar, answer);
     article.append(h2, you, bot);
     main.append(article);
-    return { article, status, text };
+    return { article, status, text, avatar: botAvatar };
   }
 
   async function ask(q) {
@@ -95,6 +95,9 @@
       }
       if (!finished) throw new Error("stream ended");
     } catch (error) {
+      // back to the still design avatar: Govbot is no longer working
+      view.avatar.classList.remove("busy");
+      view.avatar.replaceChildren();
       view.status.textContent = form.dataset.error;
       view.text.textContent = "";
       announce.textContent = form.dataset.error;
