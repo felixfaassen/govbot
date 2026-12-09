@@ -187,6 +187,9 @@ def go(db, tools, write=None, today=TODAY, laws_index=None, days=7):
         (85, 65, "motion", "adopted", False),
         (76, 74, "motion", "withdrawn", False),
         (0, 0, "bill", "adopted", False),
+        (75, 74, "motion", "rejected", False),  # the outcome contradicts the seats
+        (74, 76, "motion", "adopted", False),
+        (75, 75, "motion", "rejected", True),  # a tie is rejected
     ],
 )
 def test_which_votes_are_candidates(yes, no, kind, outcome, expected):
@@ -223,7 +226,9 @@ def test_subject_words_come_from_what_the_motion_is_about():
 
 
 def test_at_most_five_facts_a_day(db):
-    votes = [vote(f"v{i}", day="2026-12-09", yes=75 + i, no=75) for i in range(8)]
+    votes = [vote(f"v{i}", day="2026-12-09", yes=76 + i, no=74) for i in range(8)]
+    for i, v in enumerate(votes):  # eight members, so none is a near-duplicate
+        v["case"] = v["case"] | {"title": f"Motie van het lid Lid{i} over fietsen"}
     plain = json.dumps(
         {
             "nl": {
@@ -269,6 +274,11 @@ def test_a_failing_tool_call_skips_the_candidate_and_is_tried_again(db):
         "De motie is aangenomen met 77 stemmen voor [1].",  # a figure the source lacks
         "De motie is aangenomen [1]. Er stemden 76 voor [1]. En 74 tegen [1].",  # 3 sentences
         "De motie is aangenomen. Er stemden 76 voor [1].",  # one sentence without a marker
+        "De Kamer stemt de motion aan met 76 voor [1].",  # English in the Dutch text
+        "Lid Keijzer stemde voor, 76 voor en 74 tegen [1].",  # a one-member group as a party
+        "De motie is aangenomen omdat 76 leden voor stemden [1].",  # a causal link
+        "Lid\u00a0Keijzer stemde voor, 76 voor [1].",  # also with a non-breaking space
+        "De motie van Van der Plas Plas is aangenomen [1].",  # a doubled word
     ],
 )
 def test_a_fact_without_its_source_is_never_published(db, text):
@@ -279,7 +289,8 @@ def test_a_fact_without_its_source_is_never_published(db, text):
 
     go(db, Tools([vote("v1")]), write=model(bad))
     assert db.execute("SELECT count(*) FROM facts").fetchone()[0] == 0
-    assert db.execute("SELECT status FROM candidates").fetchone()[0] == "rejected"
+    status, reason = db.execute("SELECT status, reason FROM candidates").fetchone()
+    assert status == "rejected" and reason.startswith("nl: ")
 
 
 def test_unreadable_model_answer_is_rejected(db):
@@ -357,8 +368,44 @@ def test_a_published_vote_brings_a_speech_by_a_member_who_voted(db):
     assert json.loads(row[0])[1]["results"] == [turn]
 
 
+def test_one_fact_for_two_motions_by_the_same_member_on_the_same_subject(db):
+    first, second = vote("v1"), vote("v2", yes=77, no=73)
+    second["case"] = second["case"] | {
+        "title": "Motie van het lid Jansen over meer fietsparkeerplekken in steden"
+    }
+    go(db, Tools([first, second]))
+    assert db.execute("SELECT count(*) FROM facts").fetchone()[0] == 1
+    reason = db.execute("SELECT reason FROM candidates WHERE id = 'vote:v2'").fetchone()
+    assert reason[0] == "same member and subject as vote:v1"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"passage": "Verzoekt de regering meer fietsparkeerplekken te maken."},
+        {"date": "2026-12-09"},  # after the vote
+    ],
+)
+def test_no_speech_from_the_motion_text_or_after_the_vote(change):
+    turn = {
+        "party": "AA",
+        "role": None,
+        "date": "2026-12-01",
+        "passage": "Meer fietsparkeerplekken zijn nodig.",
+    }
+    good = asyncio.run(find_speech(Tools([], speeches=[turn]).call, vote("v1")))
+    assert good["results"] == [turn]
+    tools = Tools([], speeches=[turn | change])
+    assert asyncio.run(find_speech(tools.call, vote("v1"))) is None
+
+
 def test_no_speech_fact_when_no_turn_names_the_subject():
-    turn = {"party": "AA", "role": None, "passage": "Ik wil iets anders zeggen."}
+    turn = {
+        "party": "AA",
+        "role": None,
+        "date": "2026-12-01",
+        "passage": "Ik wil iets anders zeggen.",
+    }
     tools = Tools([], speeches=[turn])
     assert asyncio.run(find_speech(tools.call, vote("v1"))) is None
 
@@ -398,10 +445,27 @@ def test_laws_that_came_into_force_from_the_index_reports(db, tmp_path):
     assert "contents" not in json.loads(rows[0][2])[0]
 
 
+def test_written_moves_a_marker_after_the_stop_and_keeps_a_quote_with_its_marker():
+    sources = {1: source("v1") | {"n": 1}, 2: source("v2") | {"n": 2}}
+    fact = written(
+        {
+            "headline": "Jansen (AA) in debat over fietsen",
+            "text": "Jansen vroeg: “Kan het sneller?” [1] AA stemde voor de motie. [2]",
+        },
+        sources,
+        "{}",
+        "nl",
+    )
+    assert (
+        fact["text"]
+        == "Jansen vroeg: “Kan het sneller?” [1] AA stemde voor de motie [2]."
+    )
+
+
 def test_written_drops_markers_from_the_headline():
     sources = {1: source("v1") | {"n": 1}}
     fact = written(
-        {"headline": "Kop [1]", "text": "Zin met 76 [1]."}, sources, '{"a": 76}'
+        {"headline": "Kop [1]", "text": "Zin met 76 [1]."}, sources, '{"a": 76}', "nl"
     )
     assert fact["headline"] == "Kop" and fact["sources"][0]["n"] == 1
 

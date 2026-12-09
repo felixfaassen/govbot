@@ -1108,9 +1108,9 @@ class ParliamentAdapter(Protocol):
   the output schema and the source rules after it.
 - Every source entry is built with `govbot.core.sources.make_source(...)`, which fills
   `retrieved_at` from the `SourceClient` response time.
-- `changes` yields what changed at the source since `cursor`, oldest first; the facts agent stores
-  the last `cursor` it handled. Without a cursor it starts at the end of the source's feed, so a
-  first call yields only what changes after it. `refresh_index` reports what changed in the laws
+- `changes` yields what changed at the source since `cursor`, oldest first. Without a cursor it
+  starts at the end of the source's feed, so a first call yields only what changes after it.
+  The facts agent finds new votes with `search_votes` instead, over MCP. `refresh_index` reports what changed in the laws
   index.
 
 ### `nl` mapping
@@ -1529,6 +1529,9 @@ index it handled.
    - **a close vote**: a motion or amendment adopted or rejected by ten seats or fewer
      (`|for - against| <= 10`).
 
+   A vote whose outcome contradicts its seats (adopted without more seats for than against,
+   or rejected with more) is left out: the source holds a few of those.
+
    For each candidate, call `get_vote` or `get_law` and keep the result; a law's table of
    contents is left out.
 3. Store each candidate in `facts.sqlite`, unpublished, with the day it belongs to (country time
@@ -1539,16 +1542,21 @@ index it handled.
 5. While fewer than five facts are published for the day, take the best-ranked candidate, let
    the language model write a headline and one or two sentences in Dutch and English from its
    tool results only (`prompts/facts.md`), and check the text: every sentence ends with a
-   marker, every marker points to a source of those results, and every number in the headline
-   and text occurs in them. A fact that passes is published with its sources in both languages;
-   one that fails is set aside and never published. Once five are published, the run makes no
+   marker, every marker points to a source of those results, every number in the headline
+   and text occurs in them, no word links a vote to what was said ("omdat", "daarom",
+   "because"), the Dutch text holds no common English words, and no one-member group is named
+   as a party ("Lid Keijzer"). A fact that passes is published with its sources in both
+   languages; one that fails is set aside with its reason and never published. A vote on a
+   motion by the same members about the same subject as a vote published that day (a shared
+   word of the subject) is set aside too. Once five are published, the run makes no
    more model calls that day; the other candidates stay stored and unpublished. A fact is never
    published without a source.
 6. **A speech in the debate**: when a vote is published, the agent looks in the debate in which
    the motion was submitted (`get_vote` → `debate.report_id`) with `search_speeches`, once for
    each of the two longest words of what the motion is about (the title after "over"). A turn
    counts when its speaker is a member, not the chair or a minister, of a party that voted for
-   or against, and its passage holds one of those words. The first such turn becomes a candidate
+   or against, it was said on or before the day of the vote, and its passage holds one of those
+   words without reading out the motion itself ("verzoekt de regering", "constaterende dat"). The first such turn becomes a candidate
    of its own for the same day, ranked with its vote's margin, right after it. Without such a
    turn there is no speech fact.
 

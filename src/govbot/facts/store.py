@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS candidates (
   margin   INTEGER,                -- |seats for - seats against|; null for a law
   happened TEXT NOT NULL,          -- date of the vote or of the law's version
   results  TEXT NOT NULL,          -- the tool results, a JSON list
-  status   TEXT NOT NULL DEFAULT 'new'  -- new, published or rejected
+  status   TEXT NOT NULL DEFAULT 'new',  -- new, published or rejected
+  reason   TEXT                    -- why it was rejected
 );
 CREATE TABLE IF NOT EXISTS facts (
   id           TEXT PRIMARY KEY,   -- the candidate's id

@@ -59,6 +59,10 @@ STOP = {
     "wijziging",
     "zorgen",
 }
+# a turn that reads out a motion's own text says nothing of its own
+DICTUM = re.compile(
+    r"verzoekt de regering|constaterende dat|overwegende dat|gaat over tot de orde"
+)
 ABBREVIATIONS = re.compile(r"\b(c\.s|o\.a|d\.w\.z|bijv|nr|art|e\.d|i\.p\.v|t\.o\.v)\.")
 
 Call = Callable[[str, dict], Awaitable[dict | None]]
@@ -141,11 +145,17 @@ def add(
 # --- candidates -----------------------------------------------------------------------------
 
 
+def consistent(outcome: str, yes: int, no: int) -> bool:
+    """Adopted with more seats for than against, or rejected without; the source holds a
+    few votes whose outcome contradicts the seats it lists, and those are left out."""
+    return (outcome == "adopted" and yes > no) or (outcome == "rejected" and yes <= no)
+
+
 def wanted(vote: dict) -> bool:
     """A vote on a bill, or a close vote, that was decided."""
     seats = vote["for"] + vote["against"]
     return (
-        vote["outcome"] in ("adopted", "rejected")
+        consistent(vote["outcome"], vote["for"], vote["against"])
         and seats > 0
         and (
             vote["case"]["type"] == "bill"
@@ -255,13 +265,17 @@ async def collect_laws(
     return handled
 
 
-def subject_words(title: str) -> list[str]:
-    """The distinctive words of what a motion is about, longest first."""
-    subject = title.split(" over ", 1)[1] if " over " in title else title
-    words = {
-        w for w in re.findall(r"\w+", subject.lower()) if len(w) >= 6 and w not in STOP
+def subject(title: str) -> set[str]:
+    """The distinctive words of what a motion is about: its title after "over"."""
+    about = title.split(" over ", 1)[1] if " over " in title else title
+    return {
+        w for w in re.findall(r"\w+", about.lower()) if len(w) >= 6 and w not in STOP
     }
-    return sorted(words, key=lambda w: (-len(w), w))[:2]
+
+
+def subject_words(title: str) -> list[str]:
+    """The two longest distinctive words of what a motion is about."""
+    return sorted(subject(title), key=lambda w: (-len(w), w))[:2]
 
 
 async def find_speech(call: Call, vote: dict) -> dict | None:
@@ -280,8 +294,10 @@ async def find_speech(call: Call, vote: dict) -> dict | None:
             passage = turn["passage"].lower()
             if (
                 turn["role"] is None
+                and turn["date"] <= vote["date"]
                 and positions.get(turn["party"]) in ("for", "against")
                 and any(w in passage for w in words)
+                and not DICTUM.search(passage)
             ):
                 return found | {"results": [turn], "total": 1, "next_offset": None}
     return None
@@ -310,8 +326,11 @@ def prompt() -> str:
 
 
 def sentences(text: str) -> list[str]:
+    """The sentences of a text; a marker or a closing quote after the stop stays with it."""
     protected = ABBREVIATIONS.sub(lambda m: m.group(0).replace(".", "\0"), text)
-    return [s for s in re.split(r"(?<=[.!?])\s+", protected.strip()) if s]
+    return [
+        s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9“\"‘'])", protected.strip()) if s
+    ]
 
 
 def numbers(text: str) -> set[int]:
@@ -330,25 +349,48 @@ def supported(text: str, held: str) -> bool:
     return numbers(text) <= numbers(held)
 
 
-def written(language: dict, sources: dict[int, dict], held: str) -> dict | None:
+# words that link a vote to what was said, or that leave English in the Dutch text
+LINKS = re.compile(
+    r"\b(omdat|daarom|dat is de reden|dit verklaart|ten grondslag|because|therefore|"
+    r"which explains|the reason)\b",
+    re.IGNORECASE,
+)
+ENGLISH = re.compile(
+    r"\b(the|and|motion|amendment|vote|votes|voted|house|adopted|rejected|passed)\b",
+    re.IGNORECASE,
+)
+ONE_MEMBER = re.compile(r"\bLid\s+[A-Z]")  # how the source names a one-member group
+
+
+def written(
+    language: dict, sources: dict[int, dict], held: str, lang: str
+) -> dict | str:
     """One language of a fact, checked: a headline, one or two sentences that each cite a
-    source, and no number the results do not hold. None when it fails."""
+    source, and no number the results do not hold. The reason it fails, as text, otherwise."""
     # gpt-oss writes non-breaking hyphens, which some fonts and screen readers stumble on
     headline = MARKER.sub("", str(language.get("headline") or "")).strip()
     headline = headline.replace("\u2011", "-")
     text = str(language.get("text") or "").replace("\u2011", "-")
+    text = re.sub(r"\.\s*((?:\[\d+\])+)", r" \1.", text)  # "tegen. [1]" as "tegen [1]."
     text, cited, dropped = check(text, sources)
     parts = sentences(text)
-    if (
-        not headline
-        or len(headline) > 120
-        or not cited
-        or dropped
-        or not 1 <= len(parts) <= 2
-        or not all(MARKER.search(p) for p in parts)
-        or not supported(headline + " " + text, held)
-    ):
-        return None
+    both = headline + " " + text
+    for failed, reason in [
+        (not headline or len(headline) > 120, "headline missing or too long"),
+        (not cited or dropped, "no source, or a marker that points to none"),
+        (not 1 <= len(parts) <= 2, "not one or two sentences"),
+        (not all(MARKER.search(p) for p in parts), "a sentence without a marker"),
+        (not supported(both, held), "a number the tool results do not hold"),
+        (bool(LINKS.search(both)), "a causal link"),
+        (
+            lang == "nl" and bool(ENGLISH.search(both)),
+            "English words in the Dutch text",
+        ),
+        (bool(ONE_MEMBER.search(both)), "a one-member group named as a party"),
+        (bool(re.search(r"\b(\w+)\s+\1\b", both)), "a doubled word"),
+    ]:
+        if failed:
+            return f"{lang}: {reason}"
     return {
         "headline": headline,
         "text": text,
@@ -364,8 +406,8 @@ QUESTION = {
 }
 
 
-async def write_fact(candidate: sqlite3.Row, write: Write, today: date) -> dict | None:
-    """The fact in both languages, or None when the model's text fails the checks.
+async def write_fact(candidate: sqlite3.Row, write: Write, today: date) -> dict | str:
+    """The fact in both languages, or the reason the model's text fails the checks.
     A model that cannot be reached raises llm.ModelError."""
     results = json.loads(candidate["results"])
     numbering = Numbering()
@@ -389,21 +431,47 @@ async def write_fact(candidate: sqlite3.Row, write: Write, today: date) -> dict 
     try:
         answer = json.loads(raw)
     except ValueError:
-        return None
+        answer = None
     if not isinstance(answer, dict):
-        return None
+        return "the model's answer is not a JSON object"
     held = json.dumps(results, ensure_ascii=False)
     fact = {}
     for lang in ("nl", "en"):
         part = answer.get(lang)
         checked = (
-            written(part, numbering.sources, held) if isinstance(part, dict) else None
+            written(part, numbering.sources, held, lang)
+            if isinstance(part, dict)
+            else f"{lang}: missing"
         )
-        if checked is None:
-            log("info", "facts_rejected", id=candidate["id"], language=lang)
-            return None
+        if isinstance(checked, str):
+            return checked
         fact[lang] = checked | {"question": QUESTION[lang].format(checked["headline"])}
     return fact
+
+
+def submitters(title: str) -> str:
+    """Who submitted a motion or amendment: "het lid Jansen" in "Motie van het lid Jansen over"."""
+    match = re.search(r" van (?:het lid|de leden) (.+?)(?: c\.s\.)? over ", title)
+    return match.group(1) if match else ""
+
+
+def duplicate(db: sqlite3.Connection, candidate: sqlite3.Row) -> str | None:
+    """A vote published that day on a motion by the same members about the same subject."""
+    if candidate["kind"] != "vote":
+        return None
+    title = json.loads(candidate["results"])[0]["case"]["title"]
+    who, words = submitters(title), {w[:8] for w in subject(title)}
+    if not who:
+        return None
+    for row in db.execute(
+        "SELECT id, results FROM candidates WHERE day = ? AND kind = 'vote' "
+        "AND status = 'published'",
+        (candidate["day"],),
+    ):
+        other = json.loads(row["results"])[0]["case"]["title"]
+        if submitters(other) == who and words & {w[:8] for w in subject(other)}:
+            return row["id"]
+    return None
 
 
 async def publish_day(
@@ -418,11 +486,17 @@ async def publish_day(
         if not best:
             return
         candidate = best[0]
-        fact = await write_fact(candidate, write, today)
-        if fact is None:
+        twin = duplicate(db, candidate)
+        fact = (
+            f"same member and subject as {twin}"
+            if twin
+            else await write_fact(candidate, write, today)
+        )
+        if isinstance(fact, str):
+            log("info", "facts_rejected", id=candidate["id"], reason=fact)
             db.execute(
-                "UPDATE candidates SET status = 'rejected' WHERE id = ?",
-                (candidate["id"],),
+                "UPDATE candidates SET status = 'rejected', reason = ? WHERE id = ?",
+                (fact, candidate["id"]),
             )
             db.commit()
             continue
@@ -501,11 +575,20 @@ async def run(
         log("error", "facts_model", detail=str(e))
 
 
+def _title(results: list[dict]) -> str:
+    first = results[0] if results else {}
+    return (first.get("case") or {}).get("title") or first.get("title") or ""
+
+
 def dump(db: sqlite3.Connection) -> dict:
     """Candidates and facts as JSON, for a review before anything is published."""
     return {
         "candidates": [
-            {k: r[k] for k in ("id", "kind", "day", "margin", "happened", "status")}
+            {
+                k: r[k]
+                for k in ("id", "kind", "day", "margin", "happened", "status", "reason")
+            }
+            | {"title": _title(json.loads(r["results"]))}
             for r in db.execute("SELECT * FROM candidates ORDER BY day, id")
         ],
         "facts": [
