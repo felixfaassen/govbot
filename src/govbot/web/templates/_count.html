@@ -7,8 +7,7 @@
   <figcaption id="{{ id }}">{{ f.title }}</figcaption>
   <p class="muted">{{ f.line }} {{ f.summary }}{% for note in f.notes %} {{ note }}{% endfor %} {{ f.until }}</p>
   {% if count.view == "over_time" %}
-  {% set wide = f.columns | length > 12 %}
-  <div class="columns-wrap"{% if wide %} role="region" tabindex="0" aria-label="{{ f.title }}"{% endif %}>
+  <div class="columns-wrap" role="region" tabindex="0" aria-label="{{ f.title }}">
     <div class="columns" aria-hidden="true">
       {% for col in f.columns %}
       <div class="column{% if col.change %} change{% endif %}">

@@ -39,7 +39,7 @@
 .fact-sources li::marker { font-family: var(--font-mono); font-weight: 700; color: var(--gov-accent-ink); }
 .fact-sources a { color: var(--gov-ink); display: block; }
 /* A count over time: a column per period, its height the share in percent, the value above and
-   the period below; past twelve columns the row scrolls inside its own focusable region.
+   the period below; a row wider than the screen scrolls inside its own focusable region.
    ◆ marks a period with a change of group, which the table names. */
 .columns-wrap { overflow-x: auto; }
 .columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3rem, 1fr); gap: var(--space-2); height: 11rem; }

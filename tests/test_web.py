@@ -819,3 +819,16 @@ def test_a_forged_change_date_is_dropped_and_the_page_renders(client):
     ]
     page = client.post("/nl/chat", data={"q": "", "history": json.dumps(history)})
     assert page.status_code == 200 and '<figure class="chart count"' in page.text
+
+
+def test_monthly_over_time_scrolls_in_a_focusable_region(client):
+    page = client.post(
+        "/nl/chat", data={"q": "Hoe stemde de PVV per maand over asiel?"}
+    ).text
+    assert "Hoe vaak PVV voor stemde, per maand" in page
+    assert len(re.findall(r'<div class="column( change)?">', page)) == 11
+    # every columns row is a labelled region a keyboard can reach and scroll
+    assert (
+        '<div class="columns-wrap" role="region" tabindex="0" '
+        'aria-label="Hoe vaak PVV voor stemde, per maand">' in page
+    )

@@ -1052,5 +1052,248 @@
     "licence": "Alle rechten voorbehouden"
    }
   ]
+ },
+ "over_time_months": {
+  "view": "over_time",
+  "selection": {
+   "view": "over_time",
+   "date_from": "2026-01-01",
+   "date_to": "2026-11-30",
+   "query": "asiel",
+   "party": "PVV"
+  },
+  "counted": 89,
+  "by_member": 4,
+  "data_until": "2026-12-09",
+  "parties": [],
+  "agreement": [],
+  "periods": [
+   {
+    "period": "2026-01",
+    "counted": 0,
+    "adopted": 0,
+    "adopted_pct": null,
+    "for": 0,
+    "for_pct": null
+   },
+   {
+    "period": "2026-02",
+    "counted": 12,
+    "adopted": 3,
+    "adopted_pct": 25,
+    "for": 11,
+    "for_pct": 92
+   },
+   {
+    "period": "2026-03",
+    "counted": 16,
+    "adopted": 4,
+    "adopted_pct": 25,
+    "for": 13,
+    "for_pct": 81
+   },
+   {
+    "period": "2026-04",
+    "counted": 6,
+    "adopted": 3,
+    "adopted_pct": 50,
+    "for": 6,
+    "for_pct": 100
+   },
+   {
+    "period": "2026-05",
+    "counted": 3,
+    "adopted": 2,
+    "adopted_pct": 67,
+    "for": 3,
+    "for_pct": 100
+   },
+   {
+    "period": "2026-06",
+    "counted": 23,
+    "adopted": 8,
+    "adopted_pct": 35,
+    "for": 18,
+    "for_pct": 78
+   },
+   {
+    "period": "2026-07",
+    "counted": 0,
+    "adopted": 0,
+    "adopted_pct": null,
+    "for": 0,
+    "for_pct": null
+   },
+   {
+    "period": "2026-08",
+    "counted": 0,
+    "adopted": 0,
+    "adopted_pct": null,
+    "for": 0,
+    "for_pct": null
+   },
+   {
+    "period": "2026-09",
+    "counted": 8,
+    "adopted": 3,
+    "adopted_pct": 38,
+    "for": 7,
+    "for_pct": 88
+   },
+   {
+    "period": "2026-10",
+    "counted": 12,
+    "adopted": 5,
+    "adopted_pct": 42,
+    "for": 11,
+    "for_pct": 92
+   },
+   {
+    "period": "2026-11",
+    "counted": 9,
+    "adopted": 2,
+    "adopted_pct": 22,
+    "for": 9,
+    "for_pct": 100
+   }
+  ],
+  "areas": [],
+  "changes": [
+   {
+    "date": "2026-06-10",
+    "party": "PRO",
+    "previous": [
+     "GroenLinks-PvdA"
+    ],
+    "source": 1
+   }
+  ],
+  "source": 0,
+  "votes": [
+   {
+    "vote_id": "d9366460-4023-405b-8f34-d6946221328a",
+    "date": "2026-11-24",
+    "case_number": "2026Z25738",
+    "title": "Motie van de leden Ceulemans en Boomsma over aanvullende maatregelen om de asielinstroom in te perken ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 51,
+    "against": 99,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25738&did=2026D59530",
+    "source": 0
+   },
+   {
+    "vote_id": "b730a31c-f221-4e4c-9b7d-8c6f904ae324",
+    "date": "2026-11-24",
+    "case_number": "2026Z25750",
+    "title": "Motie van het lid Lammers over het per direct beëindigen van alle subsidies aan organisaties die asielinstroom en verblijf bevorderen ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 46,
+    "against": 104,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25750&did=2026D59542",
+    "source": 0
+   },
+   {
+    "vote_id": "b6ae4c5a-ec10-431d-9be0-7f727611dfff",
+    "date": "2026-11-24",
+    "case_number": "2026Z25753",
+    "title": "Motie van het lid Lammers over herbeoordeling en mogelijke intrekking van het Nederlandse paspoort van alle asielmigranten sinds 2015 ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 33,
+    "against": 117,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25753&did=2026D59545",
+    "source": 0
+   },
+   {
+    "vote_id": "512e9415-fa3a-403c-a80c-73f09183fe03",
+    "date": "2026-11-24",
+    "case_number": "2026Z25751",
+    "title": "Motie van het lid Lammers over voor 100% uitvoering geven aan overdrachten van asielzoekers aan verantwoordelijke EU-lidstaten ",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 91,
+    "against": 59,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25751&did=2026D59543",
+    "source": 0
+   },
+   {
+    "vote_id": "58b4bd78-c409-47e8-a21a-67c8e1392af5",
+    "date": "2026-11-24",
+    "case_number": "2026Z25736",
+    "title": "Motie van het lid Vondeling over het Ondersteuningsteam Asiel per direct stoppen ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 49,
+    "against": 101,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25736&did=2026D59528",
+    "source": 0
+   },
+   {
+    "vote_id": "70e42f52-d902-4d5c-85ae-4ac3485dc799",
+    "date": "2026-11-24",
+    "case_number": "2026Z25735",
+    "title": "Motie van het lid Vondeling over alle financiële bijdragen aan organisaties die asiel tot hun verdienmodel hebben gemaakt stopzetten ",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 37,
+    "against": 113,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25735&did=2026D59527",
+    "source": 0
+   },
+   {
+    "vote_id": "370bb530-3166-439e-9b29-0f1ced88d8c4",
+    "date": "2026-11-24",
+    "case_number": "2026Z25741",
+    "title": "Motie van het lid Boomsma c.s. over inventariseren welke EU-regelgeving bijdraagt aan de juridisering en complexiteit van het asielbeleid en concrete voorstellen doen voor herziening",
+    "type": "motion",
+    "outcome": "adopted",
+    "for": 94,
+    "against": 56,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25741&did=2026D59533",
+    "source": 0
+   },
+   {
+    "vote_id": "dbe42c00-ec04-4387-88b3-0336af492bce",
+    "date": "2026-11-24",
+    "case_number": "2026Z25733",
+    "title": "Motie van de leden Vondeling en Wilders over de eigen grenzen bewaken en een volledige asielstop afkondigen",
+    "type": "motion",
+    "outcome": "rejected",
+    "for": 43,
+    "against": 107,
+    "area": "AM",
+    "url": "https://www.tweedekamer.nl/kamerstukken/detail?id=2026Z25733&did=2026D59525",
+    "source": 0
+   }
+  ],
+  "sources": [
+   {
+    "title": "Stemmingsuitslagen Tweede Kamer 2026-01-01 t/m 2026-11-30",
+    "publisher": "Tweede Kamer der Staten-Generaal",
+    "url": "https://www.tweedekamer.nl/kamerstukken/stemmingsuitslagen?fromdate=2026-01-01&todate=2026-11-30",
+    "identifier": "count_votes?date_from=2026-01-01&date_to=2026-11-30&party=PVV&query=asiel&view=over_time",
+    "date": "2026-12-09",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "CC0 1.0"
+   },
+   {
+    "title": "Fractie GroenLinks-PvdA heet voortaan PRO",
+    "publisher": "Parlement.com",
+    "url": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "identifier": "https://parlement.com/nieuws/202606/fractie-groenlinks-pvda-heet-voortaan-pro",
+    "date": "2026-06-10",
+    "retrieved_at": "2026-12-09T21:42:39Z",
+    "licence": "Alle rechten voorbehouden"
+   }
+  ]
  }
 }

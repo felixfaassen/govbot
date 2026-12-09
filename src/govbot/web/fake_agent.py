@@ -122,6 +122,7 @@ COUNTS = json.loads(
 # a question naming one of these words gets that view of the recorded counts
 COUNT_WORDS = [
     ("agreement", r"hetzelfde|the same"),
+    ("over_time_months", r"per maand|by month"),
     ("over_time", r"jaren|years"),
     ("areas", r"beleidsterrein|policy area"),
     ("parties", r"klimaat|climate"),
@@ -135,6 +136,7 @@ COUNT_ANSWERS = {
         "1594 stemmingen hetzelfde als D66.[1]",
         "over_time": "PRO en zijn voorgangers stemden voor in 70% van de klimaatstemmingen "
         "in 2022 en in 63% in 2026.[1]",
+        "over_time_months": "In 2026 stemde de PVV per maand voor in 78% tot 100% van de asielstemmingen.[1]",
         "areas": "In 2026 vielen de meeste wetsvoorstellen onder Justitie en Veiligheid: 12, "
         "alle aangenomen.[1]",
     },
@@ -145,6 +147,7 @@ COUNT_ANSWERS = {
         "D66 in 84% of 1594 votes.[1]",
         "over_time": "PRO and its predecessors voted for in 70% of the climate votes in 2022 "
         "and in 63% in 2026.[1]",
+        "over_time_months": "In 2026 the PVV voted for in 78% to 100% of the asylum votes each month.[1]",
         "areas": "In 2026 most bills fell under Justice and Security: 12, all adopted.[1]",
     },
 }
