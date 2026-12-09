@@ -114,7 +114,8 @@ def test_rule2_3_4_7_examples(
         return
     if tool == "count_votes":  # the index and the live tool agree
         for counted in data["votes"][:3]:
-            live = call(server, "get_vote", {"vote_id": counted["vote_id"]})
+            live_server, _ = parliament_server(pack)  # one per event loop
+            live = call(live_server, "get_vote", {"vote_id": counted["vote_id"]})
             totals = live.structured_content["totals"]
             assert (counted["for"], counted["against"]) == (
                 totals["for"],
