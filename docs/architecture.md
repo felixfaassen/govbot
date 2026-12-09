@@ -959,7 +959,9 @@ class ParliamentAdapter(Protocol):
 - Every source entry is built with `govbot.core.sources.make_source(...)`, which fills
   `retrieved_at` from the `SourceClient` response time.
 - `changes` yields what changed at the source since `cursor`, oldest first; the facts agent stores
-  the last `cursor` it handled. `refresh_index` reports what changed in the laws index.
+  the last `cursor` it handled. Without a cursor it starts at the end of the source's feed, so a
+  first call yields only what changes after it. `refresh_index` reports what changed in the laws
+  index.
 
 ### `nl` mapping
 
@@ -980,8 +982,8 @@ Endpoints, as verified in [sources-nl.md](sources-nl.md):
 | `search_laws` | laws index | law page on `wetten.overheid.nl` with the article anchor | juriconnect reference |
 | `get_law`, `get_article` | index for today; otherwise the BWB XML repository manifest and the version folder valid on `date` | law page on `wetten.overheid.nl` for the version date, with the article anchor | juriconnect reference |
 | `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise the OData record of the `Document` | `kst-…` id, or `Document(<guid>)` |
-| `search_debates` | OData `Activiteit` (debates) with `Verslag` | OData record of the `Activiteit` | `Activiteit(<guid>)` |
-| `get_report` | OData `Verslag` XML | `zoek.officielebekendmakingen.nl/<id>.html` for published `h-tk-…` transcripts, otherwise the OData record of the `Verslag` | `h-tk-…` id, or `Verslag(<guid>)` |
+| `search_debates` | OData `Activiteit` (debates); the report is the newest `Verslag` (final before draft) of the `Vergadering` on the debate's day: the plenary meeting, or the committee meeting with the debate's subject | OData record of the `Activiteit` | `Activiteit(<guid>)` |
+| `get_report` | OData `Verslag` XML; `report_id` is `<Verslag guid>:<Activiteit Nummer>`, and only the turns of the activity whose `parlisid` is that `Nummer` are returned | OData record of the `Verslag` | `Verslag(<guid>)` |
 | `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the OData record of the `Besluit` | `Besluit(<guid>)` |
 | `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the OData record of the `Besluit` with its `Stemming` rows | `Besluit(<guid>)` |
 | `list_parties` | OData `Fractie` | OData record of the `Fractie` | `Fractie(<guid>)` |
@@ -996,12 +998,17 @@ Mapping of values:
   anything else → `other`. `outcome_text` keeps the original.
 - `method`: `StemmingsSoort` "Met handopsteken" → `by_party`, "Hoofdelijk" → `by_member`.
 - `position`: `Stemming.Soort` "Voor" → `for`, "Tegen" → `against`, "Niet deelgenomen" →
-  `not_participating`. `seats` is `FractieGrootte`.
-- `document_type`: `Wetsvoorstel` → `bill`, `Amendement` → `amendment`, `Motie` → `motion`,
-  `Brief regering` and `Brief Kamer` → `letter`, `Schriftelijke vragen` → `written_questions`,
+  `not_participating`. `seats` is `FractieGrootte`. `party` is the `Afkorting` of the
+  `Stemming`'s `Fractie`, as `list_parties` gives it; `ActorFractie` can differ.
+- `document_type`, from the start of `Soort` of a `Document` or `Zaak`, because the source
+  appends variants such as "Motie (gewijzigd/nader)": `Wetsvoorstel`, `Voorstel van wet` and
+  `Wetgeving` → `bill`, `Amendement` → `amendment`, `Motie` → `motion`, `Brief regering`,
+  `Brief Kamer` and `Brief commissie` → `letter`, `Schriftelijke vragen` → `written_questions`,
   `Antwoord schriftelijke vragen` → `answers`, `Verslag` → `report`, anything else → `other`.
 - OData queries skip records with `Verwijderd eq true`.
 - Searches in OData use `contains(...)` on `Titel` and `Onderwerp`, sorted newest first.
+- Parliament searches return `total` as `null`: `$count` makes a `contains(...)` search exceed
+  the request timeout. One extra row tells whether `next_offset` is set.
 
 Publishers: law sources `Overheid.nl`; House sources `Tweede Kamer der Staten-Generaal`; licence
 `CC0 1.0` for all.
