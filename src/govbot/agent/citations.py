@@ -109,9 +109,10 @@ def check(
 
     A paragraph, list item or table row that states something needs a marker; one without a
     marker, or with a marker that points to no source, is left out, so no claim reaches the
-    visitor without its source. A lead-in, heading or table header with nothing left under it
-    goes too. Returns the text, the cited sources with their new `n`, how many markers pointed
-    to no source, and the paragraphs left out.
+    visitor without its source; so is a claim after a paragraph's last marker. A lead-in,
+    heading or table header with nothing left under it goes too. Returns the text, the cited
+    sources with their new `n`, how many markers pointed to no source, and the paragraphs left
+    out.
 
     With `texts`, the results each source came with, a paragraph is also left out when it
     states a number (a count, a date, an article) that none of its cited sources holds, nor
@@ -120,6 +121,17 @@ def check(
     found = _paragraphs(text)
     header = [_header(found, i) for i in range(len(found))]
     keep, removed, dropped = [], [], 0
+    for i, (block, p) in enumerate(found):
+        # a marker covers what comes before it: a claim after the last one has no source
+        last = None
+        for last in MARKER.finditer(p):
+            pass
+        if last is not None:
+            close = re.match(r"[\s.,;:!?)\u200b]*", p[last.end() :])
+            rest = p[last.end() + close.end() :]
+            if states_something(rest) and not rest.lstrip().startswith("|"):
+                found[i] = (block, p[: last.end()] + close.group().rstrip())
+                removed.append(rest.strip())
     for i, (_, p) in enumerate(found):
         numbers = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
         unknown = sum(n not in sources for n in numbers)

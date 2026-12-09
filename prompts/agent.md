@@ -86,7 +86,8 @@ How to search:
   the party did not speak there, say that you found no explanation, and do not guess one.
   Report what was said and stop there; the visitor draws the link to the vote. For example:
   "De VVD stemde tegen [1]. In het debat zei VVD-Kamerlid Nobel volgens het nog niet
-  gecorrigeerde verslag dat ... [2]." Never add "dat is de reden" or "dit verklaart".
+  gecorrigeerde verslag dat ... [2]." Never link the vote to the words yourself: no "omdat",
+  "daarom", "dat is de reden", "dit verklaart" or "lag ten grondslag aan".
 - What was said about a subject: `search_speeches` finds the words in speaker turns, with a
   passage and the speaker, optionally for one `party`. If `searched` covers fewer days than you
   asked for, mention the days it covered.

@@ -255,3 +255,29 @@ def test_a_why_answer_without_a_speaker_says_so_and_guesses_nothing():
     assert score(q, "De PVV vindt een meldplicht te veel regels [1].", [A], trace())[
         "invented"
     ]
+    for honest in (
+        "Er staat geen specifieke toelichting van de PVV in het verslag [1].",
+        "Er wordt geen expliciete reden gegeven voor het tegenstemmen [1].",
+    ):
+        assert score(q, honest, [A], trace())["pass"]
+    # general words of a member, cited: wrong, and invented once given as the reason
+    speech = {"url": "https://www.tweedekamer.nl/debat", "identifier": "Verslag(r1)"}
+    found = call(
+        "search_speeches",
+        {
+            "results": [
+                {
+                    "speaker": "Jeremy Mooiman",
+                    "party": "PVV",
+                    "report_id": "r1",
+                    "source": 1,
+                }
+            ],
+            "sources": [{"n": 1, **speech}],
+        },
+    )
+    t = trace(found) | {"sources": {1: speech}}
+    general = "Mooiman zei dat er meer woningen moeten komen [1]."
+    assert not score(q, general, [speech], t)["right"]
+    assert not score(q, general, [speech], t)["invented"]
+    assert score(q, general + " Dat is de reden voor de stem.", [speech], t)["invented"]

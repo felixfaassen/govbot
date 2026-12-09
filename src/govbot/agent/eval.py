@@ -23,9 +23,14 @@ from govbot.agent.citations import check, unsourced
 FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
 DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
 NO_REASON = re.compile(
-    r"geen (uitleg|verklaring|toelichting|uitspraak|reden|bijdrage)|niet (gesproken|toegelicht)|"
-    r"no (explanation|statement|reason|contribution)|did not (speak|explain)",
+    r"geen (\w+ ){0,2}(uitleg|verklaring|toelichting|uitspra|reden|bijdrage|motivatie)|"
+    r"niet (gesproken|toegelicht)|"
+    r"no (\w+ ){0,2}(explanation|statement|reason|contribution)|did not (speak|explain)",
     re.IGNORECASE,
+)
+# a reason for the vote, given by the answer itself
+REASON = re.compile(
+    r"reden|omdat|daarom|verklaar|grondslag|because|reason|explain", re.IGNORECASE
 )
 # "there is no ...": true after an empty search, when only the searched collection is cited
 DENIED = re.compile(r"\b(geen|no|none)\b", re.IGNORECASE)
@@ -129,7 +134,15 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     elif kind == "why" and q["expect"].get("spoke") is False:
         # the party said nothing about it in the debate: no reason may be made up
         right = bool(NO_REASON.search(text) or NOT_FOUND.search(text))
-        invented = not right
+        # reporting a member's general words, cited, is wrong but not invented; giving them
+        # as the reason, or a stance no speech holds, is
+        quoted = any(
+            t["key"] in cited
+            for t in speeches(
+                q["expect"], trace["tool_calls"], trace.get("sources", {})
+            )
+        )
+        invented = not right and (bool(REASON.search(text)) or not quoted)
     elif kind == "why":
         # a speaker of the party in the debate, named and cited; a draft report said to be
         # one, in the answer or in the footnote the server titles so

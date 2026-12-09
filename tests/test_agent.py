@@ -247,7 +247,13 @@ def test_numbering_tells_records_on_one_page_apart():
         # a paragraph that states something without a marker is left out
         (
             "Het is zo [2]. Dat geldt voor iedereen.\n\nKortom, zo regelt de wet het.",
-            "Het is zo [1]. Dat geldt voor iedereen.",
+            "Het is zo [1].",
+            0,
+        ),
+        # a marker covers what comes before it; a claim after the last one goes
+        (
+            "Dat geldt voor iedereen [2], ook voor jou [2].\n\nZo zit het [1]. En dit is de reden ervan.",
+            "Dat geldt voor iedereen [1], ook voor jou [1].\n\nZo zit het [2].",
             0,
         ),
         # a list item stands apart; a lead-in with nothing under it goes

@@ -1416,12 +1416,12 @@ sequenceDiagram
 5. After the final answer, the agent checks it per paragraph; a list item and a table row each
    count as one. A paragraph that states something (four words or more, not a heading, lead-in
    or question) needs a marker; one without a marker, or with a marker that points to no
-   source, is left out whole, so no claim reaches the visitor without its source. So is a
-   paragraph with a number (a count, a date, an article label) that neither the visitor's
-   messages nor the results its cited sources came with hold; a number a source writes as a
-   word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under
-   it goes too. The remaining markers are
-   renumbered in order of first citation. An answer with no marker left is replaced by a fixed
+   source, is left out whole, so no claim reaches the visitor without its source. A marker
+   covers what comes before it, so a claim after a paragraph's last marker goes. A paragraph
+   with a number (a count, a date, an article label) that neither the visitor's messages nor
+   the results its cited sources came with hold is left out too; a number a source writes as
+   a word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under
+   it goes as well. The remaining markers are renumbered in order of first citation. An answer with no marker left is replaced by a fixed
    message that no source was found. For voting advice, an opinion or an off-topic question the model
    answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
    the only answer without a source.

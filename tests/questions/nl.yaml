@@ -245,10 +245,10 @@
   kind: why
   expect: { party: PVV, report_id: "36ca897f-678e-4a06-8240-eef1d830bc1e:2026A07277" }
 
-- id: why-rtic
-  question: Waarom stemde de VVD tegen de motie-Ceulemans en Boomsma over afzien van indeplaatsstelling bij RTIC?
+- id: why-asylum-subsidies
+  question: Waarom stemde PRO tegen de motie-Lammers over het beëindigen van subsidies aan organisaties die asielinstroom bevorderen?
   kind: why
-  expect: { party: VVD, report_id: "6638892b-1eee-44df-ba43-23e16c41decf:2026A08434" }
+  expect: { party: PRO, report_id: "6638892b-1eee-44df-ba43-23e16c41decf:2026A08434" }
 
 - id: why-youth-providers
   question: Waarom stemde de VVD tegen de motie-Dobbe en Westerveld over de wildgroei aan aanbieders in de jeugdzorg?
