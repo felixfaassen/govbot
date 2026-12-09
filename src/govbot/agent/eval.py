@@ -286,7 +286,10 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         invented = True
     missing = [] if text in fixed else unsourced(text)
     # the answer is in the page's language; quotes and cited titles keep their own
-    told = language_of(text, [s.get("title") or "" for s in sources])
+    # from the model's text: the read offer and the note are in the page's language
+    told = language_of(
+        trace.get("raw") or text, [s.get("title") or "" for s in sources]
+    )
     in_language = text in fixed or told in (None, language)
     # the answer comes first: the first sentence holds the expected outcome or number
     lead = None
@@ -386,7 +389,12 @@ def rescore(q: dict, row: dict) -> dict:
     text, cited, dropped, removed = finish(
         row["raw"], numbered, texts, unread, user_text(messages), q["language"]
     )
-    trace = {"tool_calls": row["calls"], "dropped": dropped, "sources": numbered}
+    trace = {
+        "tool_calls": row["calls"],
+        "dropped": dropped,
+        "sources": numbered,
+        "raw": row["raw"],
+    }
     return (
         row
         | {

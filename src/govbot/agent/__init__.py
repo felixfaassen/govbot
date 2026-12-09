@@ -65,8 +65,7 @@ MESSAGES = {
         "en": "The sources cannot be reached right now. Try again in a few minutes.",
     },
     "foreign": {
-        "nl": "Dit antwoord kon niet in het Nederlands worden gegeven; de bronnen zijn in het "
-        "Engels.",
+        "nl": "Dit antwoord kon niet in het Nederlands worden gegeven.",
         "en": "This answer could not be given in English; its sources are in Dutch.",
     },
     "internal": {

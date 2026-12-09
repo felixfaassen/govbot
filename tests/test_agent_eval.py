@@ -37,8 +37,13 @@ B = {"url": "https://b", "identifier": "b"}
 V = {"url": "https://v", "identifier": "v"}
 
 
-def trace(*calls, dropped=0):
-    return {"tool_calls": list(calls), "dropped": dropped, "sources": {1: A, 2: B}}
+def trace(*calls, dropped=0, raw=""):
+    return {
+        "tool_calls": list(calls),
+        "dropped": dropped,
+        "sources": {1: A, 2: B},
+        "raw": raw,
+    }
 
 
 def test_law_right_when_expected_article_is_cited():
@@ -415,3 +420,12 @@ def test_the_answer_language_is_scored_apart_from_the_answer():
         'The House adopted the motion "over de verdeelsleutel van de omroepen" [1].'
     )
     assert score(q, quoted, [A], trace())["in_language"]
+
+
+def test_an_answer_left_in_dutch_with_the_note_is_not_in_the_page_language():
+    from govbot.agent import MESSAGES
+
+    q = {"id": "w-en", "kind": "none", "language": "en"}
+    dutch = "De nota adviseert in te stemmen met het voorstel [1]."
+    shown = f"{dutch}\n\n{MESSAGES['foreign']['en']}"
+    assert not score(q, shown, [A], trace(raw=dutch))["in_language"]
