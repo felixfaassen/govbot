@@ -52,6 +52,9 @@ src/govbot/
 schemas/           normative JSON Schemas, one file per tool: <server>.<tool>.input.json and .output.json
 prompts/           system prompts of the agent and the facts agent, in the open
 countries/
+  AGENTS.md        instructions for a coding agent that adds or changes a pack
+  CLAUDE.md        one line, @AGENTS.md, so Claude Code reads the same instructions
+  _template/       a pack to copy, with every file and a TODO where country code goes
   nl/              the Dutch country pack (layout under "Country pack")
 tests/
   contract/        contract tests, run against every country pack
@@ -858,6 +861,9 @@ countries/nl/
   examples.yaml      example calls with expected results, used by the contract tests
 ```
 
+Each pack has a companion `docs/sources-<code>.md` in the form of [sources-nl.md](sources-nl.md):
+every endpoint with the request that verified it, its licence, and the public link for readers.
+
 ### `country.yaml`
 
 ```yaml
@@ -1034,6 +1040,52 @@ Each pack must pass:
 6. **Empty search.** A query with no hits succeeds with an empty `results` and at least one source.
 7. **Vote totals.** For every `get_vote` result, `totals` equals the sum computed from `parties`
    or `members`.
+
+Commands, for one pack or all:
+
+| Command | What it does |
+| --- | --- |
+| `pytest tests/contract --country xx` | Offline run against the fixtures |
+| `pytest tests/contract --country xx --live` | Live run against the real sources |
+| `pytest tests/contract --country xx --record` | Live run that writes every upstream response to `fixtures/` |
+
+A failing test names the rule by its number above, the server, the tool, the arguments, and the
+section of this document that defines the rule, so a person or a coding agent can fix it without
+reading the test code.
+
+### Adding a country with a coding agent
+
+A pack is built so a coding agent, such as Claude Code, can add one from a prompt like "add a
+country pack for Belgium". Everything the agent needs is in the repository:
+
+- **`countries/AGENTS.md`** is the agent's brief. It names what to read (this document's Tool
+  contract, Sources, Errors and Country pack sections, the `nl` pack as the worked example, and
+  [sources-nl.md](sources-nl.md)), the steps below, and the rules.
+- **`countries/_template/`** holds every file a pack needs, so the agent fills in code and never
+  invents a layout.
+- **The contract tests** are the definition of done, with failure messages that point to the rule.
+
+The steps in `AGENTS.md`:
+
+1. Copy `countries/_template/` to `countries/<code>/` and fill in `country.yaml`.
+2. Find the country's official sources for laws and parliament. Verify each endpoint with a real
+   request and write it down in `docs/sources-<code>.md`, with the request, the licence and the
+   public link for readers.
+3. Write `examples.yaml` first: ten or more calls per server with expected ids, taken from the
+   live sources.
+4. Implement the adapters until `pytest tests/contract --country <code> --record` passes, then
+   commit the recorded fixtures.
+5. Check that `pytest tests/contract --country <code>` passes offline.
+
+The rules in `AGENTS.md`:
+
+- Change only `countries/<code>/` and `docs/sources-<code>.md`. A pack never changes the core,
+  the tools or the schemas; a need that does goes to an issue.
+- Use only endpoints verified with a request, and record fixtures from the live source.
+- A source that needs an account or a paid licence is listed in the sources document and left out
+  of the adapter.
+- A tool the country has no source for raises `NotFound` for ids and returns an empty result with
+  the searched collection as source; `docs/sources-<code>.md` says which tools this applies to.
 
 ## Full-text index for laws
 
@@ -1261,9 +1313,10 @@ the same way the website does.
 
 ## Language-model provider
 
-The agent and the facts agent talk to the language model through one client that speaks the
-OpenAI-compatible chat completions API with tool calling, which most providers and local runtimes
-offer. The provider is a setting:
+Two components call a language model: the agent and the facts agent. Both use one client that
+speaks the OpenAI-compatible chat completions API with tool calling, which most providers and local
+runtimes offer. The provider is a setting, with one default for both and an optional override per
+component:
 
 | Setting | Meaning |
 | --- | --- |
@@ -1271,6 +1324,12 @@ offer. The provider is a setting:
 | `GOVBOT_LLM_MODEL` | Model name at that provider |
 | `GOVBOT_LLM_API_KEY` | API key; read from the environment only |
 | `GOVBOT_LLM_TIMEOUT` | Seconds per model call, default 60 |
+| `GOVBOT_AGENT_LLM_*` | The same four settings for the agent only |
+| `GOVBOT_FACTS_LLM_*` | The same four settings for the facts agent only |
+
+Each component reads its own setting first and falls back to the `GOVBOT_LLM_*` value, per
+setting. This lets a deployment run the chat on a fast model and the facts on a cheaper one, or put
+both on one provider with four settings.
 
 Changing provider is a change of these settings. The fixed question set in CI runs against the
 configured provider, so a switch shows its effect on correctness and citation before it goes live.
