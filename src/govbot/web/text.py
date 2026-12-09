@@ -51,6 +51,7 @@ TEXT = {
         "vote_none": "geen enkele partij",
         "and": "en",
         "vote_position": "Stem",
+        "vote_by_party": "Bekijk per partij",
         "vote_no_seats": "Het aantal zetels per fractie is niet bekend: een fractie in deze stemming is na de verkiezingen afgesplitst.",
         "outcomes": {
             "adopted": "Aangenomen",
@@ -115,6 +116,7 @@ TEXT = {
         "vote_none": "no party",
         "and": "and",
         "vote_position": "Vote",
+        "vote_by_party": "By party",
         "vote_no_seats": "The seats per group are unknown: a group in this vote split off after the election.",
         "outcomes": {
             "adopted": "Adopted",

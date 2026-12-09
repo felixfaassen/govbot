@@ -834,12 +834,14 @@ def test_vote_facts_show_their_chart_and_older_facts_none(site):
     old = vote_fact(recorded("by-party"), {"nl": None, "en": None})
     publish(path, {"vote:new": dict(old), "vote:old": old | {"vote": None}})
     page = client.get("/nl/facts").text
-    assert page.count('<figure class="chart"') == 1
+    assert page.count('<figure class="chart compact"') == 1
+    assert "54 voor, 96 tegen." in page
+    # compact: the totals bar shows, the groups' bars and table wait behind one disclosure
+    before, _, inside = page.partition("<summary>Bekijk per partij</summary>")
+    assert "<span>Totaal</span>" in before and "<span>PVV</span>" not in before
+    assert "<span>PVV</span>" in inside and "Bekijk de cijfers als tabel" not in page
     assert (
         '<tr><th scope="row">PVV</th><td class="num">19</td><td class="num">0</td>'
-        in page
+        in inside
     )
-    assert "54 voor, 96 tegen." in page and 'class="bar"' in page
-    assert page.count('<figure class="chart"') == client.get("/nl/").text.count(
-        '<figure class="chart"'
-    )
+    assert client.get("/nl/").text.count('<figure class="chart compact"') == 1
