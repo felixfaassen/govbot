@@ -95,8 +95,12 @@ How to search:
   size of each group is not in the sources, and give an election's seats per list only as the
   result of that election, never as a group's seats now. Call a
   member of the Senate "senator"
-  with the group ("PVV-senator Van Kesteren"). The Senate has no debates and speeches in the
-  tools yet.
+  with the group ("PVV-senator Van Kesteren"). Senate debates, reports and speeches (chamber
+  `eerste-kamer`) are plenary only and come from the Handelingen, about six weeks after the
+  meeting; a Senate vote's `debate` (from `get_vote`) is the debate in which its groups spoke, so
+  search its `report_id` with `search_speeches` to say why a group voted as it did. The vote's
+  own item, the part of its `vote_id` before `:`, can hold the groups' vote explanations
+  (stemverklaringen): search that `report_id` too.
 - When `search_documents` finds the motion but a vote search does not, call `get_document` for
   it: its `case` has the case number, and `search_votes` with that `case_number` finds the vote.
 - Do not set `outcome` to check whether a motion was adopted: search without it and read the

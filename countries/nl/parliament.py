@@ -1063,7 +1063,7 @@ class Adapter:
 
     async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]:
         if args.get("chamber") == senate.CODE:
-            return self.senate.no_debates(args)
+            return await self.senate.search_debates(args)
         kinds = {
             "plenary": any_of(PLENARY),
             "committee": "("
@@ -1171,6 +1171,8 @@ class Adapter:
         return {el.text for el in root.iter(f"{VLOS}parlisid") if el.text}
 
     async def get_report(self, args: dict[str, Any]) -> dict[str, Any]:
+        if args["report_id"].strip().lower().startswith("h-ek-"):
+            return await self.senate.get_report(args)
         key, _, activity = args["report_id"].lower().partition(":")
         if not GUID.match(key):
             raise NotFound(f"There is no report {args['report_id']}.")
@@ -1293,8 +1295,10 @@ class Adapter:
     async def search_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
         if not args.get("query") and not args.get("report_id"):
             raise InvalidInput("Give a query, a report_id or both.")
-        if args.get("chamber") == senate.CODE:
-            return self.senate.no_debates(args, searched=True)
+        if args.get("chamber") == senate.CODE or (
+            args.get("report_id") or ""
+        ).strip().lower().startswith("h-ek-"):
+            return await self.senate.search_speeches(args)
         if args.get("report_id"):
             return await self._speeches_in_report(args)
         today = self.config.today()

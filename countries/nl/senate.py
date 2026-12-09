@@ -8,14 +8,21 @@ result is one sentence of the chair, parsed here. Endpoints and mappings in docs
 import re
 import time as clock
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from countries.nl.parliament_xml import paper_text, text_pages, xml_root
+from countries.nl.parliament_xml import (
+    handelingen_turns,
+    matching,
+    paginate,
+    paper_text,
+    text_pages,
+    xml_root,
+)
 from govbot.core.errors import InvalidInput, NotFound, SourceError
 from govbot.core.http import Response
 from govbot.core.sources import Sources, make_source
@@ -28,6 +35,8 @@ GZD = "{http://standaarden.overheid.nl/sru}"
 LICENCE = "CC0 1.0"
 CREATOR = 'dt.creator="Eerste Kamer der Staten-Generaal"'
 HANDELINGEN = f"c.product-area==officielepublicaties AND w.publicatienaam==Handelingen AND {CREATOR}"
+DEBATES = f'{HANDELINGEN} AND w.subrubriek=="Plenair debat"'
+SPEECH_DAYS = 365  # days a speech search covers without date_from
 PAPERS = (
     "c.product-area==officielepublicaties AND w.publicatienaam==Kamerstuk "
     f"AND dt.type==Kamerstuk AND {CREATOR}"
@@ -39,6 +48,19 @@ EMPTY_TITLES = {
         "Officiële bekendmakingen: Handelingen van de Eerste Kamer. Geen stemming gevonden. "
         "Een stemming van de Eerste Kamer staat hier pas ongeveer zes weken na de vergadering."
     )
+}
+# The Handelingen are the corrected report; eerstekamer.nl's same-day report is not read
+LATE = (
+    "Een vergadering van de Eerste Kamer staat hier pas ongeveer zes weken later; het "
+    "ongecorrigeerde verslag van de dag zelf leest Govbot niet."
+)
+EMPTY_TITLES |= {
+    "Plenair debat": f"Officiële bekendmakingen: Handelingen van de Eerste Kamer. Geen debat "
+    f"gevonden. {LATE}",
+    "Handelingen": f"Officiële bekendmakingen: Handelingen van de Eerste Kamer. Geen "
+    f"spreekbeurt gevonden. {LATE}",
+    "Commissies": "Officiële bekendmakingen: Handelingen van de Eerste Kamer. Van "
+    "commissievergaderingen van de Eerste Kamer bestaat geen woordelijk verslag.",
 }
 SEATS_UNKNOWN = (
     "Seats unknown: a group in this vote split off after the election, so the Kiesraad's "
@@ -788,6 +810,7 @@ class Senate:
         if not votes:
             raise NotFound(f"There is no vote {args['vote_id']}.")
         vote = self._vote(meta, votes[0])
+        vote["debate"] = await self.debate_of(meta["date"], vote["case"])
         sources = Sources()
         main = sources.add(self._source(meta, response))
         election = vote.pop("election")
@@ -827,21 +850,205 @@ class Senate:
             sources.add(kiesraad_source(elections()[0]))
         return {"parties": parties, "seats_note": note, "sources": sources}
 
-    # debates and speeches follow in a later step
+    # debates, reports and speeches: plenary meetings, from the Handelingen
 
-    def no_debates(
-        self, args: dict[str, Any], searched: bool = False
-    ) -> dict[str, Any]:
-        result = {
-            "results": [],
-            "total": 0,
-            "next_offset": None,
-            "sources": [self._searched("Handelingen", None)],
+    async def _handelingen_item(self, report_id: str) -> tuple[dict, Response]:
+        key = report_id.strip().lower()
+        try:
+            meta, response = await self.paper(key)
+        except NotFound:
+            meta = {}
+        if not key.startswith("h-ek-") or not meta.get("url", "").endswith(".xml"):
+            raise NotFound(f"There is no report {report_id}.")
+        return meta, response
+
+    def _debate(self, meta: dict, sources: Sources, response: Response) -> dict:
+        return {
+            "debate_id": meta["identifier"],
+            "title": meta.get("title") or meta["identifier"],
+            "kind": "plenary",
+            "date": meta["date"],
+            "committee": None,
+            "report_id": meta["identifier"],
+            "source": sources.add(self._source(meta, response)),
         }
-        if searched:
-            today = self.config.today().isoformat()
-            result["searched"] = {
-                "date_from": args.get("date_from") or today,
-                "date_to": args.get("date_to") or today,
+
+    async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]:
+        sources = Sources()
+        limit, offset = args.get("limit", 10), args.get("offset", 0)
+        if args.get("kind") == "committee":
+            sources.add(self._searched("Commissies", None))
+            return {"results": [], "total": 0, "next_offset": None, "sources": sources}
+        titles = [f"dt.title={t}" for t in self._terms(args.get("query"))]
+        root, response = await self._sru(
+            " AND ".join([DEBATES, *self._dates(args), *titles])
+            + " sortBy dt.date/sort.descending",
+            offset + 1,
+            limit,
+        )
+        total = int(root.findtext(".//{*}numberOfRecords") or 0)
+        results = [
+            self._debate(m, sources, response)
+            for m in records(root)
+            if m.get("identifier", "").startswith("h-ek-")
+            and m.get("url", "").endswith(".xml")
+        ]
+        if not results:
+            sources.add(self._searched("Plenair debat", response))
+        return {
+            "results": results,
+            "total": total,
+            "next_offset": offset + limit if offset + limit < total else None,
+            "sources": sources,
+        }
+
+    async def debate_of(self, day: str, case: dict) -> dict | None:
+        """The last plenary debate on a vote's dossier, on or before the vote: where its
+        motions were submitted and its groups spoke."""
+        number = case["number"]
+        if case.get("type") == "motion":
+            number = number.rpartition("-")[0] or number
+        root, _ = await self._sru(
+            f'{DEBATES} AND w.behandeldDossier="{number.replace("-", " ")}" '
+            f"AND dt.date<={day} sortBy dt.date/sort.descending",
+            count=1,
+        )
+        found = [m for m in records(root) if m.get("url", "").endswith(".xml")]
+        if not found:
+            return None
+        meta = found[0]
+        return {
+            "debate_id": meta["identifier"],
+            "report_id": meta["identifier"],
+            "title": meta.get("title") or meta["identifier"],
+            "date": meta["date"],
+        }
+
+    async def get_report(self, args: dict[str, Any]) -> dict[str, Any]:
+        meta, response = await self._handelingen_item(args["report_id"])
+        turns = handelingen_turns(await self._item(meta))
+        pages = paginate([t["text"] for t in turns]) or [[]]
+        page = args.get("page", 1)
+        if page > len(pages):
+            raise InvalidInput(
+                f"Page {page} is beyond the {len(pages)} pages of this report."
+            )
+        sources = Sources()
+        main = sources.add(self._source(meta, response))
+        return {
+            "report_id": meta["identifier"],
+            "title": meta.get("title") or meta["identifier"],
+            "date": meta["date"],
+            "status": "final",
+            "turns": [
+                {k: turns[i][k] for k in ("speaker", "party", "role", "text")}
+                for i in pages[page - 1]
+            ],
+            "page": page,
+            "pages": len(pages),
+            "source": main,
+            "sources": sources,
+        }
+
+    def _speeches(self, meta, root, args, sources, response) -> list[dict]:
+        hits = matching(
+            handelingen_turns(root),
+            args.get("query"),
+            args.get("party"),
+            args.get("speaker"),
+        )
+        if not hits:
+            return []
+        source = sources.add(self._source(meta, response))
+        debate = meta.get("subrubriek") == "Plenair debat"
+        return [
+            {
+                "report_id": meta["identifier"],
+                "debate_id": meta["identifier"] if debate else None,
+                "title": meta.get("title") or meta["identifier"],
+                "kind": "plenary",
+                "date": meta["date"],
+                "speaker": t["speaker"],
+                "party": t["party"],
+                "role": t["role"],
+                "passage": t["passage"],
+                "status": "final",
+                "source": source,
             }
-        return result
+            for t in hits
+        ]
+
+    async def search_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
+        limit, offset = args.get("limit", 10), args.get("offset", 0)
+        today = self.config.today()
+        until = min(date.fromisoformat(args.get("date_to") or today.isoformat()), today)
+        since = (
+            date.fromisoformat(args["date_from"])
+            if args.get("date_from")
+            else until - timedelta(days=SPEECH_DAYS)
+        )
+        if since > until:
+            raise InvalidInput("date_from is after date_to.")
+        sources = Sources()
+        found: list[dict] = []
+        response = None
+        covered = since  # the oldest day searched in full
+        if args.get("report_id"):
+            meta, response = await self._handelingen_item(args["report_id"])
+            found = self._speeches(
+                meta, await self._item(meta), args, sources, response
+            )
+            since = until = covered = date.fromisoformat(meta["date"])
+        elif args.get("kind") != "committee":
+            covered = await self._speech_scan(args, since, until, sources, found)
+        page = found[offset : offset + limit]
+        if not page:
+            what = "Commissies" if args.get("kind") == "committee" else "Handelingen"
+            sources.add(self._searched(what, response))
+        return {
+            "results": page,
+            "total": len(found) if args.get("report_id") else None,
+            "next_offset": offset + limit if len(found) > offset + limit else None,
+            "searched": {
+                "date_from": max(covered, since).isoformat(),
+                "date_to": until.isoformat(),
+            },
+            "sources": sources,
+        }
+
+    async def _speech_scan(self, args, since, until, sources, found) -> date:
+        """Matching turns of the Handelingen items in the range, newest first, until enough
+        are found or the time is spent; returns the oldest day searched in full."""
+        wanted = args.get("offset", 0) + args.get("limit", 10) + 1
+        deadline = clock.monotonic() + BUDGET
+        words = [args.get(k) for k in ("query", "party", "speaker")]
+        cql = [
+            HANDELINGEN,
+            f"dt.date>={since.isoformat()}",
+            f"dt.date<={until.isoformat()}",
+            *self._terms(" ".join(w for w in words if w)),
+        ]
+        query = " AND ".join(cql) + " sortBy dt.date/sort.descending"
+        start, covered = 1, until + timedelta(days=1)
+        while True:
+            root, response = await self._sru(query, start)
+            metas = records(root)
+            for meta in metas:
+                if len(found) >= wanted:
+                    return since
+                if clock.monotonic() > deadline:
+                    return covered
+                if not (
+                    meta.get("identifier", "").startswith("h-ek-")
+                    and meta.get("url", "").endswith(".xml")
+                ):
+                    continue
+                root_item = await self._item(meta)
+                found += self._speeches(meta, root_item, args, sources, response)
+                # items of this day may follow; the days after it are done
+                covered = min(
+                    covered, date.fromisoformat(meta["date"]) + timedelta(days=1)
+                )
+            if len(metas) < PAGE:
+                return since
+            start += PAGE

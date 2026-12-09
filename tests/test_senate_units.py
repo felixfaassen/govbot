@@ -294,3 +294,45 @@ def test_parties_after_the_terms_first_split_have_no_seats():
     then = asyncio.run(senate.list_parties({"date": "2024-12-01"}))
     assert then["seats_note"] is None and then["parties"][0]["seats"] == 16
     assert then["sources"][0]["identifier"] == "EK2023"
+
+
+class QueryHttp(FakeHttp):
+    """A FakeHttp that keeps the SRU queries it was asked."""
+
+    def __init__(self, items):
+        super().__init__(items, [0.0])
+        self.queries = []
+
+    async def get(self, url, params=None, **kw):
+        if params:
+            self.queries.append(params["query"])
+        return await super().get(url, params, **kw)
+
+
+def test_a_votes_debate_is_found_by_its_dossier_without_the_motions_letter():
+    import asyncio
+
+    http = QueryHttp(["h-ek-20262027-5-2"])
+    case = {"number": "36800-XVII-G", "type": "motion"}
+    debate = asyncio.run(_senate(http).debate_of("2026-12-09", case))
+    assert 'w.behandeldDossier="36800 XVII"' in http.queries[0]
+    assert "dt.date<=2026-12-09" in http.queries[0]
+    assert debate["debate_id"] == debate["report_id"] == "h-ek-20262027-5-2"
+
+
+def test_senate_speeches_come_from_one_item_or_none_for_committees():
+    import asyncio
+
+    http = QueryHttp(["h-ek-20262027-6-6"])
+    senate = _senate(http)
+    found = asyncio.run(
+        senate.search_speeches({"report_id": "H-EK-20262027-6-6", "party": "PVV"})
+    )
+    (turn,) = found["results"]
+    assert turn["speaker"] == "Ton Van Kesteren" and "stemverklaring" in turn["passage"]
+    assert turn["report_id"] == "h-ek-20262027-6-6" and turn["status"] == "final"
+    assert found["searched"] == {"date_from": "2026-10-27", "date_to": "2026-10-27"}
+    http.queries.clear()
+    none = asyncio.run(senate.search_speeches({"query": "omroep", "kind": "committee"}))
+    assert none["results"] == [] and not http.queries
+    assert "commissievergaderingen" in none["sources"][0]["title"]
