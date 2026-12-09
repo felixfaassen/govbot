@@ -1,0 +1,1233 @@
+# Govbot architecture
+
+How Govbot is built: the two MCP servers and their tool contract, the source format, error
+behaviour, country packs, the full-text index for laws, and the flows that use the servers. The
+laws server and the parliament server can be built from this document alone. Product goals are in
+[prd.md](prd.md); how the `nl` pack reaches each Dutch source is in [sources-nl.md](sources-nl.md).
+
+## Components
+
+```mermaid
+flowchart LR
+  V[Visitor] --> W[Website]
+  W --> A[Agent]
+  A -->|MCP| L[laws server]
+  A -->|MCP| P[parliament server]
+  X[Other MCP client] -->|MCP| L
+  X -->|MCP| P
+  F[Facts agent] -->|MCP| L
+  F -->|MCP| P
+  F --> FS[(facts.sqlite)]
+  W --> FS
+  L --> LA[laws adapter<br/>country pack]
+  P --> PA[parliament adapter<br/>country pack]
+  LA --> IDX[(laws index<br/>SQLite FTS5)]
+  R[Index refresher<br/>daily] --> IDX
+  LA --> SRC1[(Law sources)]
+  PA --> SRC2[(Parliament sources)]
+```
+
+| Component | Process | What it does |
+| --- | --- | --- |
+| `laws` server | `govbot-laws` | MCP server with the laws tools; reads the laws index and fetches law text |
+| `parliament` server | `govbot-parliament` | MCP server with the parliament tools |
+| Index refresher | `govbot-laws-index` | Builds and refreshes the laws full-text index |
+| Agent | library inside the website | Answers a question with a language model and the two servers |
+| Website | `govbot-web` | Chat, facts page and static pages |
+| Facts agent | `govbot-facts` | Periodically turns new decisions and laws into short facts |
+
+Everything is Python 3.12. The servers use the official MCP Python SDK (`mcp`, FastMCP) and `httpx`
+for outbound requests. The core holds no country specifics; every country-specific line lives in a
+country pack.
+
+### Repository layout
+
+```text
+src/govbot/
+  core/            config, sources, errors, HTTP client, logging
+  servers/         laws.py, parliament.py: tool registration, calls the adapter
+  agent/           agent loop, language-model client, prompts loader
+  facts/           facts agent
+  web/             website
+schemas/           normative JSON Schemas, one file per tool: <server>.<tool>.input.json and .output.json
+prompts/           system prompts of the agent and the facts agent, in the open
+countries/
+  nl/              the Dutch country pack (layout under "Country pack")
+tests/
+  contract/        contract tests, run against every country pack
+```
+
+## Server conventions
+
+Both servers follow these rules for every tool.
+
+- **Transports.** Each server runs over stdio (`govbot-laws --country nl`) or over streamable HTTP
+  in stateless mode (`govbot-laws --country nl --http --port 8001`). The website host exposes the
+  HTTP servers publicly at the paths `/mcp/laws` and `/mcp/parliament`, without an account and with
+  a per-client rate limit.
+- **One country per process.** `--country` picks the country pack. A server process serves one
+  country.
+- **Structured output.** Every tool declares an `inputSchema` and an `outputSchema`. A successful
+  result carries `structuredContent` that matches the output schema, and one text content block
+  with the same JSON, as the SDK produces by default.
+- **Normative schemas.** The files in `schemas/` are the contract. They hold the schemas in this
+  document with the shared definitions (`$defs`) inlined, so each file stands alone. The contract
+  tests compare each tool's advertised schemas with these files.
+- **Server instructions.** Both servers set the MCP `instructions` field to: "Every fact you state
+  from these tools must cite the url of a source in the result's `sources`. When a result has
+  `isError` set, tell the user the information could not be retrieved and do not guess."
+- **Identifiers.** Ids such as `law_id`, `document_id` and `vote_id` are strings chosen by the
+  country pack and opaque to the client. A client passes back exactly what a search returned.
+- **Field names and enums in English, content in the source language.** Titles and text stay as the
+  source publishes them.
+- **Dates** are ISO 8601: `YYYY-MM-DD` for dates, UTC `YYYY-MM-DDTHH:MM:SSZ` for timestamps.
+  "Today" means today in the country's time zone from `country.yaml`.
+- **Paging.** Search tools take `limit` (1 to 50, default 10) and `offset` (default 0), and return
+  `total` (the number of hits, or `null` when the source does not say) and `next_offset` (`null` on
+  the last page).
+- **Outbound requests.** Per source host: one request at a time, a 10 s timeout per request, one
+  retry after 1 s on a connection error, a timeout, 429 or a 5xx, and an in-process cache with the
+  TTL from `country.yaml`. A tool call as a whole times out after 30 s.
+
+## Sources
+
+Every successful tool result has a top-level array `sources` with at least one entry. Every item in
+a result list, and the main object of a `get_` result, has a field `source`: the 0-based index of
+its entry in `sources`. The website shows the sources as footnotes under the answer.
+
+```json
+{
+  "$id": "source",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "publisher", "url", "identifier", "date", "retrieved_at", "licence"],
+  "properties": {
+    "title":        { "type": "string", "minLength": 1, "description": "Title a reader recognises, in the source language" },
+    "publisher":    { "type": "string", "minLength": 1, "description": "Organisation that publishes the source" },
+    "url":          { "type": "string", "format": "uri", "pattern": "^https://", "description": "Page a person can open in a browser" },
+    "identifier":   { "type": "string", "minLength": 1, "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key" },
+    "date":         { "type": "string", "format": "date", "description": "Date of the document or the version" },
+    "retrieved_at": { "type": "string", "format": "date-time", "description": "When the server fetched the data, UTC" },
+    "licence":      { "type": "string", "minLength": 1, "description": "Licence of the data, such as CC0 1.0" }
+  }
+}
+```
+
+Rules:
+
+1. A result without a source is never sent. If an adapter returns one, the core turns it into an
+   `internal` error.
+2. A search with no hits still succeeds and carries a source: the collection that was searched,
+   with `date` set to the date of its data (for laws, the last index refresh). "Nothing found" is
+   then verifiable too.
+3. The `url` is for people. When the reader page of an item is unknown, the `url` points to the
+   item's open-data record at the publisher, which a browser also opens.
+4. The same source appears once in `sources`; items that share it point to the same index.
+
+In the shared definitions below, `#/$defs/source` is the schema above and:
+
+```json
+{
+  "$defs": {
+    "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/source" } },
+    "source_ref": { "type": "integer", "minimum": 0, "description": "Index into sources" },
+    "date": { "type": "string", "format": "date" },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 },
+    "offset": { "type": "integer", "minimum": 0, "default": 0 },
+    "total": { "type": ["integer", "null"], "minimum": 0 },
+    "next_offset": { "type": ["integer", "null"], "minimum": 0 },
+    "query": { "type": "string", "minLength": 2, "maxLength": 200 }
+  }
+}
+```
+
+## Errors
+
+A failure reaches the model as an instruction it can follow, and reaches the operator as a log line
+with the detail.
+
+**Result.** The tool returns a `CallToolResult` with `isError: true`, one text content block with
+the instruction, and `structuredContent` with the error object:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "retryable", "request_id"],
+      "properties": {
+        "code":       { "enum": ["invalid_input", "not_found", "source_unavailable", "source_error", "internal"] },
+        "message":    { "type": "string", "description": "One plain sentence, without stack traces or upstream bodies" },
+        "retryable":  { "type": "boolean" },
+        "request_id": { "type": "string", "description": "Also in the log line, so an operator finds the detail" }
+      }
+    }
+  }
+}
+```
+
+The output schemas below describe successful results only; an error result carries this object
+instead. The contract tests check that a client built on the official SDK accepts the error result
+as it is.
+
+| Code | When | Retryable | Instruction text (the text content block) |
+| --- | --- | --- | --- |
+| `invalid_input` | Arguments fail the input schema or a pack rule, such as an unknown chamber | no | `Error in <tool>: <message> Correct the arguments and call the tool again.` |
+| `not_found` | The id does not exist at the source | no | `Error in <tool>: <message> Tell the user this item was not found. Do not guess its content.` |
+| `source_unavailable` | Timeout, connection error, 429 or 5xx after the retry | yes | `Error in <tool>: the source could not be reached. Tell the user this information cannot be retrieved right now. Do not answer from memory and do not guess. Reference: <request_id>.` |
+| `source_error` | The source answered with something the adapter cannot read | no | `Error in <tool>: the source returned data that could not be read. Tell the user this information cannot be retrieved right now. Do not answer from memory and do not guess. Reference: <request_id>.` |
+| `internal` | Any other exception, or a result without a source | no | Same as `source_error`, with "an internal error occurred". |
+
+**Log.** Each failed call writes one JSON log line to stdout with `request_id`, `tool`, `code`,
+the upstream URL and status, the exception type and message, and the duration. Tool arguments are
+logged only at debug level, because they derive from visitors' questions.
+
+**Adapters** raise `InvalidInput`, `NotFound`, `SourceUnavailable` or `SourceError` from
+`govbot.core.errors`; the server layer turns these into the result above. Adapters never build
+error results themselves.
+
+**Clients** treat each of these as a failed call: a protocol-level error, a timeout, a result with
+`isError: true` (even though the protocol call itself succeeded), a success result that does not
+match the output schema, and a success result without `sources`. A failed call never feeds a
+fact into an answer.
+
+## Tool contract: `laws`
+
+The laws server answers from the versions in force today through the full-text index, and from
+any earlier or later version when a `date` is given, fetched from the publisher.
+
+### `search_laws`
+
+Full-text search over the laws in force today. A hit is an article, or the law itself when the
+query matches only its title.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["query"],
+  "properties": {
+    "query":  { "$ref": "#/$defs/query", "description": "Words to find. Words are combined with AND; a phrase goes in double quotes." },
+    "type":   { "enum": ["act", "decree", "ministerial_regulation", "treaty", "other"], "description": "Only laws of this type" },
+    "limit":  { "$ref": "#/$defs/limit" },
+    "offset": { "$ref": "#/$defs/offset" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results", "total", "next_offset", "sources"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["law_id", "law_title", "type", "article", "heading", "snippet", "version_date", "source"],
+        "properties": {
+          "law_id":       { "type": "string" },
+          "law_title":    { "type": "string" },
+          "type":         { "enum": ["act", "decree", "ministerial_regulation", "treaty", "other"] },
+          "article":      { "type": ["string", "null"], "description": "Article label such as \"7:2\"; null for a hit on the law title" },
+          "heading":      { "type": ["string", "null"] },
+          "snippet":      { "type": "string", "maxLength": 300, "description": "Text around the match" },
+          "version_date": { "$ref": "#/$defs/date", "description": "Start of validity of the version in force" },
+          "source":       { "$ref": "#/$defs/source_ref" }
+        }
+      }
+    },
+    "total":       { "$ref": "#/$defs/total" },
+    "next_offset": { "$ref": "#/$defs/next_offset" },
+    "sources":     { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+Errors: `invalid_input` for a query that is empty after removing search operators; `internal` when
+the index is missing.
+
+### `get_law`
+
+A law's metadata and table of contents, for the version in force on `date`.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["law_id"],
+  "properties": {
+    "law_id": { "type": "string", "minLength": 1 },
+    "date":   { "$ref": "#/$defs/date", "description": "Version in force on this date; default today" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["law_id", "title", "short_title", "type", "version_date", "valid_until", "contents", "source", "sources"],
+  "properties": {
+    "law_id":       { "type": "string" },
+    "title":        { "type": "string" },
+    "short_title":  { "type": ["string", "null"] },
+    "type":         { "enum": ["act", "decree", "ministerial_regulation", "treaty", "other"] },
+    "version_date": { "$ref": "#/$defs/date" },
+    "valid_until":  { "type": ["string", "null"], "format": "date", "description": "null while no end date is known" },
+    "contents": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "label", "heading", "depth"],
+        "properties": {
+          "kind":    { "enum": ["part", "chapter", "section", "paragraph", "article", "annex"] },
+          "label":   { "type": "string", "description": "Label to pass to get_article for kind article" },
+          "heading": { "type": ["string", "null"] },
+          "depth":   { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "source":  { "$ref": "#/$defs/source_ref" },
+    "sources": { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+Errors: `not_found` for an unknown `law_id` or when no version is in force on `date`.
+
+### `get_article`
+
+The text of one article, for the version in force on `date`.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["law_id", "article"],
+  "properties": {
+    "law_id":  { "type": "string", "minLength": 1 },
+    "article": { "type": "string", "minLength": 1, "description": "Article label as get_law or search_laws gives it, such as \"7:2\" or \"1\"" },
+    "date":    { "$ref": "#/$defs/date", "description": "Version in force on this date; default today" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["law_id", "law_title", "article", "heading", "path", "text", "version_date", "source", "sources"],
+  "properties": {
+    "law_id":       { "type": "string" },
+    "law_title":    { "type": "string" },
+    "article":      { "type": "string" },
+    "heading":      { "type": ["string", "null"] },
+    "path":         { "type": "array", "items": { "type": "string" }, "description": "Labels of the enclosing parts, outermost first, such as [\"Boek 7\", \"Titel 1\"]" },
+    "text":         { "type": "string", "description": "Plain text; members (leden) on their own lines, numbered as in the source" },
+    "version_date": { "$ref": "#/$defs/date" },
+    "source":       { "$ref": "#/$defs/source_ref" },
+    "sources":      { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+Errors: `not_found` for an unknown law, an unknown article label, or no version in force on `date`.
+
+## Tool contract: `parliament`
+
+Every parliament tool that searches takes an optional `chamber`: one of the chamber codes in
+`country.yaml`, default the first one listed. An unknown code gives `invalid_input`.
+
+Shared definitions for this server:
+
+```json
+{
+  "$defs": {
+    "chamber": { "type": "string", "minLength": 1, "description": "Chamber code from the country pack" },
+    "document_type": { "enum": ["bill", "amendment", "motion", "letter", "written_questions", "answers", "report", "other"] },
+    "outcome": { "enum": ["adopted", "rejected", "withdrawn", "postponed", "other"] },
+    "position": { "enum": ["for", "against", "not_participating"] },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_id", "number", "title", "type"],
+      "properties": {
+        "case_id": { "type": "string" },
+        "number":  { "type": ["string", "null"], "description": "Number used by the chamber, such as 2026Z26415" },
+        "title":   { "type": "string" },
+        "type":    { "$ref": "#/$defs/document_type" }
+      }
+    }
+  }
+}
+```
+
+### `search_documents`
+
+Search parliamentary documents by words in their title and subject.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "query":     { "$ref": "#/$defs/query" },
+    "type":      { "$ref": "#/$defs/document_type" },
+    "dossier":   { "type": "string", "description": "Dossier number, such as \"36200\"" },
+    "date_from": { "$ref": "#/$defs/date" },
+    "date_to":   { "$ref": "#/$defs/date" },
+    "chamber":   { "$ref": "#/$defs/chamber" },
+    "limit":     { "$ref": "#/$defs/limit" },
+    "offset":    { "$ref": "#/$defs/offset" }
+  },
+  "anyOf": [{ "required": ["query"] }, { "required": ["dossier"] }]
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results", "total", "next_offset", "sources"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["document_id", "title", "type", "date", "dossier", "number", "source"],
+        "properties": {
+          "document_id": { "type": "string" },
+          "title":       { "type": "string" },
+          "type":        { "$ref": "#/$defs/document_type" },
+          "date":        { "$ref": "#/$defs/date" },
+          "dossier":     { "type": ["string", "null"] },
+          "number":      { "type": ["string", "null"], "description": "Number within the dossier" },
+          "source":      { "$ref": "#/$defs/source_ref" }
+        }
+      }
+    },
+    "total":       { "$ref": "#/$defs/total" },
+    "next_offset": { "$ref": "#/$defs/next_offset" },
+    "sources":     { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+### `get_document`
+
+One document with its submitters, the case it belongs to and, when published, its text.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["document_id"],
+  "properties": {
+    "document_id": { "type": "string", "minLength": 1 },
+    "page":        { "type": "integer", "minimum": 1, "default": 1, "description": "Page of the text, 20,000 characters each" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["document_id", "title", "type", "date", "dossier", "number", "submitters", "case", "text", "page", "pages", "source", "sources"],
+  "properties": {
+    "document_id": { "type": "string" },
+    "title":       { "type": "string" },
+    "type":        { "$ref": "#/$defs/document_type" },
+    "date":        { "$ref": "#/$defs/date" },
+    "dossier":     { "type": ["string", "null"] },
+    "number":      { "type": ["string", "null"] },
+    "submitters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "party"],
+        "properties": { "name": { "type": "string" }, "party": { "type": ["string", "null"] } }
+      }
+    },
+    "case":  { "oneOf": [{ "$ref": "#/$defs/case" }, { "type": "null" }] },
+    "text":  { "type": ["string", "null"], "description": "Plain text of this page; null when no text is published" },
+    "page":  { "type": "integer", "minimum": 1 },
+    "pages": { "type": "integer", "minimum": 0 },
+    "source":  { "$ref": "#/$defs/source_ref" },
+    "sources": { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`.
+
+### `search_debates`
+
+Search debates (plenary and committee meetings) by words in their subject.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["query"],
+  "properties": {
+    "query":     { "$ref": "#/$defs/query" },
+    "kind":      { "enum": ["plenary", "committee"] },
+    "date_from": { "$ref": "#/$defs/date" },
+    "date_to":   { "$ref": "#/$defs/date" },
+    "chamber":   { "$ref": "#/$defs/chamber" },
+    "limit":     { "$ref": "#/$defs/limit" },
+    "offset":    { "$ref": "#/$defs/offset" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results", "total", "next_offset", "sources"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["debate_id", "title", "kind", "date", "committee", "report_id", "source"],
+        "properties": {
+          "debate_id": { "type": "string" },
+          "title":     { "type": "string" },
+          "kind":      { "enum": ["plenary", "committee"] },
+          "date":      { "$ref": "#/$defs/date" },
+          "committee": { "type": ["string", "null"] },
+          "report_id": { "type": ["string", "null"], "description": "Pass to get_report; null while no report exists" },
+          "source":    { "$ref": "#/$defs/source_ref" }
+        }
+      }
+    },
+    "total":       { "$ref": "#/$defs/total" },
+    "next_offset": { "$ref": "#/$defs/next_offset" },
+    "sources":     { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+### `get_report`
+
+The report (verbatim record) of a debate, as speaker turns, in pages.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report_id"],
+  "properties": {
+    "report_id": { "type": "string", "minLength": 1 },
+    "page":      { "type": "integer", "minimum": 1, "default": 1, "description": "Page of turns, about 20,000 characters each" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report_id", "title", "date", "status", "turns", "page", "pages", "source", "sources"],
+  "properties": {
+    "report_id": { "type": "string" },
+    "title":     { "type": "string" },
+    "date":      { "$ref": "#/$defs/date" },
+    "status":    { "enum": ["draft", "final"] },
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["speaker", "party", "role", "text"],
+        "properties": {
+          "speaker": { "type": "string" },
+          "party":   { "type": ["string", "null"] },
+          "role":    { "type": ["string", "null"], "description": "Such as chair or minister" },
+          "text":    { "type": "string" }
+        }
+      }
+    },
+    "page":    { "type": "integer", "minimum": 1 },
+    "pages":   { "type": "integer", "minimum": 1 },
+    "source":  { "$ref": "#/$defs/source_ref" },
+    "sources": { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`.
+
+### `search_decisions`
+
+Search decisions a chamber took on a case: adopted, rejected, withdrawn, postponed and others.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
+    "case_number": { "type": "string" },
+    "outcome":     { "$ref": "#/$defs/outcome" },
+    "date_from":   { "$ref": "#/$defs/date" },
+    "date_to":     { "$ref": "#/$defs/date" },
+    "chamber":     { "$ref": "#/$defs/chamber" },
+    "limit":       { "$ref": "#/$defs/limit" },
+    "offset":      { "$ref": "#/$defs/offset" }
+  },
+  "anyOf": [{ "required": ["query"] }, { "required": ["case_number"] }, { "required": ["date_from"] }]
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results", "total", "next_offset", "sources"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decision_id", "date", "outcome", "outcome_text", "case", "vote_id", "source"],
+        "properties": {
+          "decision_id":  { "type": "string" },
+          "date":         { "$ref": "#/$defs/date" },
+          "outcome":      { "$ref": "#/$defs/outcome" },
+          "outcome_text": { "type": "string", "description": "Decision as the source words it" },
+          "case":         { "$ref": "#/$defs/case" },
+          "vote_id":      { "type": ["string", "null"], "description": "Pass to get_vote when the decision was voted on" },
+          "source":       { "$ref": "#/$defs/source_ref" }
+        }
+      }
+    },
+    "total":       { "$ref": "#/$defs/total" },
+    "next_offset": { "$ref": "#/$defs/next_offset" },
+    "sources":     { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+### `search_votes`
+
+Search votes, optionally only those in which a given party voted a given way.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
+    "case_number": { "type": "string" },
+    "party":       { "type": "string", "description": "party_id or abbreviation from list_parties" },
+    "position":    { "$ref": "#/$defs/position", "description": "With party: only votes where the party took this position" },
+    "outcome":     { "$ref": "#/$defs/outcome" },
+    "date_from":   { "$ref": "#/$defs/date" },
+    "date_to":     { "$ref": "#/$defs/date" },
+    "chamber":     { "$ref": "#/$defs/chamber" },
+    "limit":       { "$ref": "#/$defs/limit" },
+    "offset":      { "$ref": "#/$defs/offset" }
+  },
+  "anyOf": [{ "required": ["query"] }, { "required": ["case_number"] }, { "required": ["date_from"] }],
+  "dependentRequired": { "position": ["party"] }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results", "total", "next_offset", "sources"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vote_id", "date", "outcome", "method", "for", "against", "case", "source"],
+        "properties": {
+          "vote_id": { "type": "string" },
+          "date":    { "$ref": "#/$defs/date" },
+          "outcome": { "$ref": "#/$defs/outcome" },
+          "method":  { "enum": ["by_party", "by_member"], "description": "Show of hands per party, or roll call per member" },
+          "for":     { "type": "integer", "minimum": 0, "description": "Seats or members for" },
+          "against": { "type": "integer", "minimum": 0 },
+          "case":    { "$ref": "#/$defs/case" },
+          "source":  { "$ref": "#/$defs/source_ref" }
+        }
+      }
+    },
+    "total":       { "$ref": "#/$defs/total" },
+    "next_offset": { "$ref": "#/$defs/next_offset" },
+    "sources":     { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+Errors: `invalid_input` for a party that `list_parties` does not know.
+
+### `get_vote`
+
+One vote with the position of every party and, for a roll call, every member. The totals are
+counted by the server in plain code from the positions it returns.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["vote_id"],
+  "properties": { "vote_id": { "type": "string", "minLength": 1 } }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["vote_id", "date", "outcome", "outcome_text", "method", "case", "totals", "parties", "members", "source", "sources"],
+  "properties": {
+    "vote_id":      { "type": "string" },
+    "date":         { "$ref": "#/$defs/date" },
+    "outcome":      { "$ref": "#/$defs/outcome" },
+    "outcome_text": { "type": "string" },
+    "method":       { "enum": ["by_party", "by_member"] },
+    "case":         { "$ref": "#/$defs/case" },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["for", "against", "not_participating"],
+      "properties": {
+        "for":               { "type": "integer", "minimum": 0 },
+        "against":           { "type": "integer", "minimum": 0 },
+        "not_participating": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "parties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["party", "seats", "position"],
+        "properties": {
+          "party":    { "type": "string", "description": "Abbreviation as list_parties gives it" },
+          "seats":    { "type": "integer", "minimum": 0 },
+          "position": { "oneOf": [{ "$ref": "#/$defs/position" }, { "const": "split" }], "description": "split only for by_member votes" }
+        }
+      }
+    },
+    "members": {
+      "type": "array",
+      "description": "Empty for by_party votes",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "party", "position"],
+        "properties": {
+          "name":     { "type": "string" },
+          "party":    { "type": "string" },
+          "position": { "$ref": "#/$defs/position" }
+        }
+      }
+    },
+    "source":  { "$ref": "#/$defs/source_ref" },
+    "sources": { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+For `by_party`, each total is the sum of `seats` per position; for `by_member`, the count of
+members per position. Errors: `not_found` for an unknown id.
+
+### `list_parties`
+
+The parties (parliamentary groups) seated on a date.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "date":    { "$ref": "#/$defs/date", "description": "Default today" },
+    "chamber": { "$ref": "#/$defs/chamber" }
+  }
+}
+```
+
+Output:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["parties", "sources"],
+  "properties": {
+    "parties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["party_id", "abbreviation", "name", "seats", "seated_from", "seated_until", "source"],
+        "properties": {
+          "party_id":     { "type": "string" },
+          "abbreviation": { "type": "string" },
+          "name":         { "type": "string" },
+          "seats":        { "type": "integer", "minimum": 0 },
+          "seated_from":  { "$ref": "#/$defs/date" },
+          "seated_until": { "type": ["string", "null"], "format": "date" },
+          "source":       { "$ref": "#/$defs/source_ref" }
+        }
+      }
+    },
+    "sources": { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+## Country pack
+
+A country pack is a folder under `countries/` with a configuration file, one adapter per server,
+recorded fixtures and example calls.
+
+```text
+countries/nl/
+  country.yaml
+  __init__.py
+  laws.py            LawsAdapter for nl
+  laws_xml.py        parser for the law XML
+  parliament.py      ParliamentAdapter for nl
+  fixtures/          recorded upstream responses, named <host>/<sha1 of request>.http
+  examples.yaml      example calls with expected results, used by the contract tests
+```
+
+### `country.yaml`
+
+```yaml
+code: nl                      # ISO 3166-1 alpha-2, lower case; also the --country value
+name: Nederland
+languages: [nl, en]           # first one is the language of the sources
+timezone: Europe/Amsterdam    # defines "today"
+
+laws:
+  adapter: countries.nl.laws:Adapter
+  publisher: Overheid.nl
+  licence: CC0 1.0
+  index:
+    path: data/nl/laws.sqlite
+    refresh_at: "05:00"       # local time, daily
+  cache_ttl:                  # seconds, per source host
+    zoekservice.overheid.nl: 3600
+    repository.officiele-overheidspublicaties.nl: 2592000
+
+parliament:
+  adapter: countries.nl.parliament:Adapter
+  chambers:
+    - code: tweede-kamer
+      name: Tweede Kamer der Staten-Generaal
+  publisher: Tweede Kamer der Staten-Generaal
+  licence: CC0 1.0
+  cache_ttl:
+    gegevensmagazijn.tweedekamer.nl: 600
+    repository.overheid.nl: 3600
+
+links:
+  # Hosts whose pages refuse automated requests: the contract tests check these
+  # URLs against the pattern instead of fetching them.
+  pattern_only:
+    wetten.overheid.nl: '^https://wetten\.overheid\.nl/BWBR\d{7}/\d{4}-\d{2}-\d{2}(#.+)?$'
+```
+
+The core validates `country.yaml` at start-up and refuses to start on an unknown key or a missing
+value. Source URLs live in the adapter code, next to the queries that use them.
+
+### Adapter interface
+
+Adapters implement these protocols from `govbot.core.adapters`. Each tool method takes the
+validated input as a dict and returns a dict that matches the tool's output schema. The core adds
+nothing to it except checking it.
+
+```python
+from datetime import date, datetime
+from typing import Any, AsyncIterator, Protocol
+
+from govbot.core.config import CountryConfig
+from govbot.core.http import SourceClient   # rate-limited, cached, retrying httpx wrapper
+
+
+class LawsAdapter(Protocol):
+    def __init__(self, config: CountryConfig, http: SourceClient) -> None: ...
+
+    async def search_laws(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def get_law(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def get_article(self, args: dict[str, Any]) -> dict[str, Any]: ...
+
+    async def refresh_index(self, full: bool = False) -> "IndexReport": ...
+
+
+class ParliamentAdapter(Protocol):
+    def __init__(self, config: CountryConfig, http: SourceClient) -> None: ...
+
+    async def search_documents(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def get_document(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def get_report(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def get_vote(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def list_parties(self, args: dict[str, Any]) -> dict[str, Any]: ...
+
+    def changes(self, cursor: str | None) -> AsyncIterator["Change"]: ...
+
+
+# IndexReport: started_at: datetime, laws_added, laws_updated, laws_removed: list[str] (law ids)
+# Change: kind ("document" | "decision" | "vote" | "debate"), id: str, changed_at: datetime, cursor: str
+```
+
+- The core validates `args` against the input schema before the call, and the return value against
+  the output schema and the source rules after it.
+- Every source entry is built with `govbot.core.sources.make_source(...)`, which fills
+  `retrieved_at` from the `SourceClient` response time.
+- `changes` yields what changed at the source since `cursor`, oldest first; the facts agent stores
+  the last `cursor` it handled. `refresh_index` reports what changed in the laws index.
+
+### `nl` mapping
+
+Endpoints, as verified in [sources-nl.md](sources-nl.md):
+
+| Use | Endpoint |
+| --- | --- |
+| BWB search (`x-connection=BWB`) | `https://zoekservice.overheid.nl/sru/Search` |
+| BWB XML per law and version | `https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001840/` (form) |
+| Law page for readers | `https://wetten.overheid.nl/BWBR0001840/2023-02-22#Hoofdstuk1_Artikel1` (form) |
+| Tweede Kamer open data | `https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0` |
+| Tweede Kamer change feed | `https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed` |
+| Parliamentary papers and transcripts | `https://repository.overheid.nl/sru` |
+| Paper or transcript page for readers | `https://zoek.officielebekendmakingen.nl/<identifier>.html` |
+
+| Tool | Source and entity | `url` in the source entry | `identifier` |
+| --- | --- | --- | --- |
+| `search_laws` | laws index | law page on `wetten.overheid.nl` with the article anchor | juriconnect reference |
+| `get_law`, `get_article` | index for today; otherwise the BWB XML repository manifest and the version folder valid on `date` | law page on `wetten.overheid.nl` for the version date, with the article anchor | juriconnect reference |
+| `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise the OData record of the `Document` | `kst-…` id, or `Document(<guid>)` |
+| `search_debates` | OData `Activiteit` (debates) with `Verslag` | OData record of the `Activiteit` | `Activiteit(<guid>)` |
+| `get_report` | OData `Verslag` XML | `zoek.officielebekendmakingen.nl/<id>.html` for published `h-tk-…` transcripts, otherwise the OData record of the `Verslag` | `h-tk-…` id, or `Verslag(<guid>)` |
+| `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the OData record of the `Besluit` | `Besluit(<guid>)` |
+| `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the OData record of the `Besluit` with its `Stemming` rows | `Besluit(<guid>)` |
+| `list_parties` | OData `Fractie` | OData record of the `Fractie` | `Fractie(<guid>)` |
+| `changes` | Tweede Kamer SyncFeed, categories `Document`, `Besluit`, `Stemming`, `Activiteit` | n/a | n/a |
+
+Mapping of values:
+
+- Law `type`: BWB `wet` → `act`; `AMvB` and `rijksKB` → `decree`; `ministeriele-regeling` →
+  `ministerial_regulation`; `verdrag` → `treaty`; anything else → `other`.
+- `outcome`: `BesluitSoort` "Stemmen - aangenomen" → `adopted`, "Stemmen - verworpen" →
+  `rejected`, a text with "ingetrokken" → `withdrawn`, "aangehouden" or "uitgesteld" → `postponed`,
+  anything else → `other`. `outcome_text` keeps the original.
+- `method`: `StemmingsSoort` "Met handopsteken" → `by_party`, "Hoofdelijk" → `by_member`.
+- `position`: `Stemming.Soort` "Voor" → `for`, "Tegen" → `against`, "Niet deelgenomen" →
+  `not_participating`. `seats` is `FractieGrootte`.
+- `document_type`: `Wetsvoorstel` → `bill`, `Amendement` → `amendment`, `Motie` → `motion`,
+  `Brief regering` and `Brief Kamer` → `letter`, `Schriftelijke vragen` → `written_questions`,
+  `Antwoord schriftelijke vragen` → `answers`, `Verslag` → `report`, anything else → `other`.
+- OData queries skip records with `Verwijderd eq true`.
+- Searches in OData use `contains(...)` on `Titel` and `Onderwerp`, sorted newest first.
+
+Publishers: law sources `Overheid.nl`; House sources `Tweede Kamer der Staten-Generaal`; licence
+`CC0 1.0` for all.
+
+### Contract tests
+
+`tests/contract/` runs the same tests against every pack in `countries/`. A country is ready when
+they pass in both modes.
+
+| Mode | When | Upstream |
+| --- | --- | --- |
+| Offline | Every pull request | Recorded fixtures; a request without a fixture fails the test |
+| Live | Daily, and by hand | The real sources; failures open an issue labelled `source` |
+
+Each pack must pass:
+
+1. **Tools.** Each server lists exactly the tools of this document, and each advertised input and
+   output schema equals the file in `schemas/`.
+2. **Examples.** Every call in `examples.yaml` succeeds and its result matches the output schema.
+   An example names the expected id that must appear in the result, such as:
+
+   ```yaml
+   - server: laws
+     tool: get_article
+     args: { law_id: BWBR0001840, article: "1" }
+     expect: { article: "1" }
+   - server: parliament
+     tool: search_votes
+     args: { case_number: 2026Z26415 }
+     expect_in_results: { case.number: 2026Z26415 }
+   ```
+
+   Each server has at least ten examples, with at least one per tool.
+3. **Sources.** Every success result has `sources` with at least one entry; each entry has all
+   fields, an `https` URL, a UTC `retrieved_at`, and a non-empty licence; every `source` index
+   points into `sources`.
+4. **Links (live only).** Every source URL answers 200 to a GET after redirects, except URLs on a
+   host in `links.pattern_only`, which must match that pattern.
+5. **Errors.** A made-up id gives `isError: true` with `not_found` and the instruction text;
+   arguments outside the schema give `invalid_input`; a fixture that answers 503 gives
+   `source_unavailable` with `retryable: true`; an official-SDK client accepts each error result.
+6. **Empty search.** A query with no hits succeeds with an empty `results` and at least one source.
+7. **Vote totals.** For every `get_vote` result, `totals` equals the sum computed from `parties`
+   or `members`.
+
+## Full-text index for laws
+
+The BWB SRU searches titles and metadata only, so the `nl` laws adapter keeps its own SQLite FTS5
+index over the versions in force today. `search_laws` reads only this index; `get_law` and
+`get_article` read it for today and go to the XML repository for any other date, and for a law
+the index does not hold.
+
+### Schema
+
+```sql
+PRAGMA journal_mode = WAL;            -- the server reads while the refresher writes
+
+CREATE TABLE laws (
+  law_id       TEXT PRIMARY KEY,      -- BWBR id
+  title        TEXT NOT NULL,
+  short_title  TEXT,
+  type         TEXT NOT NULL,         -- act | decree | ministerial_regulation | treaty | other
+  version_date TEXT NOT NULL,         -- start of validity of the indexed version
+  valid_until  TEXT,
+  xml_url      TEXT NOT NULL,
+  modified     TEXT NOT NULL          -- dcterms.modified of the indexed version
+);
+
+CREATE TABLE articles (
+  id          INTEGER PRIMARY KEY,
+  law_id      TEXT NOT NULL REFERENCES laws(law_id) ON DELETE CASCADE,
+  label       TEXT,                   -- NULL for the row that holds the law title
+  heading     TEXT,
+  path        TEXT NOT NULL,          -- JSON array of enclosing labels
+  anchor      TEXT NOT NULL,          -- such as Hoofdstuk1_Artikel1
+  juriconnect TEXT NOT NULL,
+  text        TEXT NOT NULL,
+  position    INTEGER NOT NULL        -- order in the law
+);
+
+CREATE VIRTUAL TABLE articles_fts USING fts5(
+  law_title, heading, text,
+  content = '', contentless_delete = 1,
+  tokenize = 'unicode61 remove_diacritics 2'
+);                                     -- rowid = articles.id
+
+CREATE TABLE scheduled (               -- versions published with a future start date
+  law_id     TEXT NOT NULL,
+  valid_from TEXT NOT NULL,
+  xml_url    TEXT NOT NULL,
+  PRIMARY KEY (law_id, valid_from)
+);
+
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- keys: watermark (last dcterms.modified handled), refreshed_at
+```
+
+### Search
+
+- The query is split into words; each word becomes a quoted FTS5 term, so FTS5 operators in the
+  input have no effect. Text in double quotes becomes one phrase. Terms are combined with AND.
+- Ranking is `bm25(articles_fts, 10.0, 5.0, 1.0)`: a match in the law title weighs most, then
+  the heading, then the text.
+- At most three hits per law appear in one page of results, so one long law does not fill it.
+- The snippet comes from FTS5 `snippet()` over `text`, 30 tokens.
+- Dutch stemming is absent: "huurder" does not match "huurders". Terms of four letters or more
+  are also matched as a prefix (`"huurder"*`), which covers most plurals.
+
+### Build and daily refresh
+
+`govbot-laws-index --country nl build` creates the index once:
+
+1. Page through the BWB SRU for every regulation in force today
+   (`overheidbwb.geldigheidsdatum` = today).
+2. For each law, fetch the manifest from the XML repository, pick the version valid today, fetch
+   its XML, parse it into articles and insert it in one transaction per law.
+3. Set `watermark` to the highest `dcterms.modified` seen.
+
+Requests stay sequential per host, so a full build takes hours; it runs once and after a schema
+change.
+
+`govbot-laws-index --country nl refresh` runs daily at `laws.index.refresh_at`:
+
+1. Query the BWB SRU for records with `dcterms.modified` at or after the `watermark` date (the
+   day itself included, because the index is by date).
+2. For each changed law: if the new version is valid today, re-index it (delete and insert in one
+   transaction); if it starts later, add it to `scheduled`; if the law is no longer in force,
+   delete it.
+3. Index every `scheduled` version whose `valid_from` is today or earlier, and delete it from
+   `scheduled`.
+4. Delete laws whose `valid_until` is before today.
+5. Store the new `watermark` and `refreshed_at`, and return an `IndexReport`.
+
+A failed law is logged and retried on the next run; the watermark only moves past laws that
+succeeded. When `refreshed_at` is older than two days, `search_laws` still answers and the server
+logs a warning on each call. The empty-search source carries `refreshed_at` as its date.
+
+## Flows
+
+### Agent
+
+The agent answers a visitor's question in the website. It is a client of both MCP servers over
+streamable HTTP.
+
+```mermaid
+sequenceDiagram
+  participant W as Website
+  participant A as Agent
+  participant M as Language model
+  participant S as MCP servers
+  W->>A: question, language
+  loop at most 8 tool calls
+    A->>M: system prompt, question, tool results so far
+    M-->>A: tool call or final answer
+    A->>S: call_tool
+    S-->>A: result with sources, or error
+  end
+  A->>A: number sources, check citations
+  A-->>W: answer stream with [n] markers, sources list
+```
+
+1. The system prompt (`prompts/agent.md`) tells the model to answer only from tool results, cite
+   every fact, describe without opinion or voting advice, answer in the visitor's language, say
+   when nothing was found, and on a failed tool call tell the visitor and not guess.
+2. The agent lists the tools of both servers at start-up and offers them to the model.
+3. For each tool result, the agent gives every entry in `sources` a number for the whole answer
+   (the same URL keeps its number) and passes the result to the model with those numbers, so the
+   model cites `[3]`.
+4. A failed call (see Errors) goes to the model as the instruction text only.
+5. After the final answer, the agent removes markers that point to no source. An answer that
+   states facts with no marker left is replaced by a fixed message that no source was found.
+6. The website receives the answer as a stream and the sources in order of first citation.
+
+The agent keeps no state between questions beyond the conversation the website sends with each
+request.
+
+### Website
+
+- `govbot-web` serves server-rendered HTML in Dutch and English. The chat works as a plain form
+  post and streams the answer over server-sent events when JavaScript runs.
+- Each answer shows its footnotes with title, publisher, date and a link per source.
+- Conversations live in the visitor's browser and in the request; the server stores none. Logs
+  hold a request id, tool names, durations and error codes, not the question.
+- A per-visitor limit (hashed IP, in memory) caps questions per hour; the public MCP paths share it.
+- Errors reach the visitor in plain language with the reference id.
+- The facts page and the home page read `facts.sqlite`.
+
+### Facts agent
+
+`govbot-facts --country nl` runs hourly.
+
+1. Read changes since the stored cursor from `ParliamentAdapter.changes`, and the last
+   `IndexReport` of the laws index.
+2. Pick candidates by rule: a law that came into force, a vote on a bill, and a vote decided by
+   ten seats or fewer.
+3. For each candidate, call the MCP tools (`get_vote`, `get_document`, `get_law`) like any client,
+   so a fact carries the same sources as a chat answer.
+4. Let the language model write a headline and at most two sentences in each website language,
+   from the tool result only (`prompts/facts.md`).
+5. Store the fact with its sources in `facts.sqlite` and move the cursor. A candidate whose tool
+   call fails is skipped and retried next run; a fact is never stored without a source.
+6. At most ten facts per day are published.
+
+### Other MCP clients
+
+Any MCP client can use the servers.
+
+- **Local, over stdio**, after `pip install govbot`:
+
+  ```json
+  {
+    "mcpServers": {
+      "govbot-laws":       { "command": "govbot-laws",       "args": ["--country", "nl"] },
+      "govbot-parliament": { "command": "govbot-parliament", "args": ["--country", "nl"] }
+    }
+  }
+  ```
+
+  The laws server needs a built index (`govbot-laws-index --country nl build`); without it,
+  `search_laws` returns `internal` and the other laws tools keep working from the XML repository.
+
+- **Hosted, over streamable HTTP**: the paths `/mcp/laws` and `/mcp/parliament` on the Govbot
+  website, without an account, within the per-client rate limit.
+
+The server `instructions` carry the citation rule, so a client that follows them cites the sources
+the same way the website does.
+
+## Language-model provider
+
+The agent and the facts agent talk to the language model through one client that speaks the
+OpenAI-compatible chat completions API with tool calling, which most providers and local runtimes
+offer. The provider is a setting:
+
+| Setting | Meaning |
+| --- | --- |
+| `GOVBOT_LLM_BASE_URL` | Base URL of the provider's OpenAI-compatible endpoint |
+| `GOVBOT_LLM_MODEL` | Model name at that provider |
+| `GOVBOT_LLM_API_KEY` | API key; read from the environment only |
+| `GOVBOT_LLM_TIMEOUT` | Seconds per model call, default 60 |
+
+Changing provider is a change of these settings. The fixed question set in CI runs against the
+configured provider, so a switch shows its effect on correctness and citation before it goes live.

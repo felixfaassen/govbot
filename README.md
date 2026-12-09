@@ -13,7 +13,8 @@ Govbot has two parts:
 
 ## Status
 
-Design phase. The plan is in [docs/prd.md](docs/prd.md) and the work is tracked in the
+Design phase. The plan is in [docs/prd.md](docs/prd.md), the architecture in
+[docs/architecture.md](docs/architecture.md), and the work is tracked in the
 [milestones](https://github.com/felixfaassen/govbot/milestones).
 
 ## Contributing
