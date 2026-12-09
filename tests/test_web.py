@@ -18,6 +18,7 @@ from govbot.web.app import (
     parse_history,
     plain,
 )
+from govbot.web.text import TEXT
 
 QUESTION = "Wat zegt de Grondwet over mijn geheime vraag?"
 
@@ -539,7 +540,7 @@ def test_chat_about_a_vote_shows_its_chart_and_keeps_it_in_the_history(client):
     again = client.post(
         "/nl/chat", data={"q": "", "history": html_unescape(history)}
     ).text
-    assert again.count('<figure class="chart"') == 1
+    assert again.count('<figure class="chart"') == 2
 
 
 def test_history_votes_are_cleaned():
@@ -552,3 +553,37 @@ def test_history_votes_are_cleaned():
     assert len(votes) == 3
     assert votes[0]["for"] == 0 and votes[0]["against"] == 0
     assert votes[0]["parties"][0]["party"] == "5"
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_a_senate_vote_without_seats_shows_its_groups_and_no_bars(lang):
+    v = json.loads((FILES / "vote-senate-no-seats.json").read_text())
+    calls = [{"tool": "get_vote", "result": json.dumps(v)}]
+    record = v["sources"][v["source"]]
+    [vote] = cited_votes(calls, {v["source"]: record}, [{"n": 1, **record}])
+    assert vote["seats"] is False and vote["for"] is None
+
+    async def agent(messages, language):
+        yield {"type": "text", "text": "Aangenomen.[1]"}
+        yield {"type": "sources", "sources": [{"n": 1, **record}], "votes": [vote]}
+        yield {"type": "done", "request_id": "r"}
+
+    page = TestClient(make_app(agent=agent)).post(f"/{lang}/chat", data={"q": "?"}).text
+    assert '<figure class="chart"' in page and 'class="bar"' not in page
+    assert 'class="legend"' not in page and TEXT[lang]["vote_no_seats"] in page
+    word = {
+        "for": TEXT[lang]["vote_for"],
+        "against": TEXT[lang]["vote_against"],
+        "not_participating": TEXT[lang]["vote_absent"],
+    }
+    for p in v["parties"]:
+        row = (
+            f'<tr><th scope="row">{p["party"]}</th><td>{word[p["position"]]}</td></tr>'
+        )
+        assert row in page
+
+
+def test_the_fake_agent_shows_both_kinds_of_vote_chart(client):
+    page = client.post("/en/chat", data={"q": "How did they vote on the motion?"}).text
+    assert page.count('<figure class="chart"') == 2
+    assert TEXT["en"]["vote_no_seats"] in page

@@ -20,7 +20,7 @@ from typing import Any, Self
 
 from mcp.client import Client
 
-from govbot.agent import default_servers, llm
+from govbot.agent import chart_vote, default_servers, llm
 from govbot.agent.citations import MARKER, Numbering, check, figures
 from govbot.core.config import load
 from govbot.core.log import log
@@ -681,6 +681,8 @@ def vote_fact(vote: dict, subject: dict[str, str | None]) -> dict:
         checked = {"headline": headline, "text": text, "sources": sources}
         checked = with_appreciation(checked, vote, lang)
         fact[lang] = checked | {"question": QUESTION[lang].format(headline)}
+    # what the website's chart draws, for both languages; source 1 is the fact's only source
+    fact["vote"] = chart_vote(vote) | {"source": 1}
     return fact
 
 

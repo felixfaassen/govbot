@@ -1,14 +1,18 @@
-{# One vote's outcome per group: `vote` from clean_votes, `id` unique on the page #}
+{# One vote's outcome per group: `vote` from clean_votes, `id` unique on the page. A vote
+   without seats per group shows the groups on each side, without bars. #}
 {% set c = vote | chart %}
 {% set dutch = ' lang="nl"' | safe if lang != "nl" else "" %}
+{% set word = {"for": t.vote_for, "against": t.vote_against, "not_participating": t.vote_absent} %}
 {% macro names(rows) %}{% if rows %}{% set n = rows | map(attribute="party") | list %}{{ n[:-1] | join(", ") }}{% if n | length > 1 %} {{ t.and }} {% endif %}{{ n[-1] }}{% else %}{{ t.vote_none }}{% endif %}{% endmacro %}
 <figure class="chart" aria-labelledby="{{ id }}">
   <figcaption id="{{ id }}">{{ t.vote_title }}: <span{{ dutch }}>{{ vote.title }}</span></figcaption>
-  <p class="muted"><strong>{{ t.outcomes[vote.outcome] or t.outcomes.other }}</strong>{% if vote.date %} ({{ vote.date | nice_date }}){% endif %}: {{ vote.for }} {{ t.vote_for }}, {{ vote.against }} {{ t.vote_against }}{% if vote.not_participating %}, {{ vote.not_participating }} {{ t.vote_absent }}{% endif %}.
+  <p class="muted"><strong>{{ t.outcomes[vote.outcome] or t.outcomes.other }}</strong>{% if vote.date %} ({{ vote.date | nice_date }}){% endif %}{% if vote.seats %}: {{ vote.for }} {{ t.vote_for }}, {{ vote.against }} {{ t.vote_against }}{% if vote.not_participating %}, {{ vote.not_participating }} {{ t.vote_absent }}{% endif %}{% endif %}.
   {% if vote.parties %}
   {{ t.vote_for | capitalize }}: {{ names(c.for) }}. {{ t.vote_against | capitalize }}: {{ names(c.against) }}.
   {% endif %}
+  {% if not vote.seats %}{{ t.vote_no_seats }}{% endif %}
   </p>
+  {% if vote.seats %}
   <div class="legend" aria-hidden="true"><span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span></div>
   <div class="bars" aria-hidden="true">
     <div class="bar-row"><span>{{ t.vote_total }}</span><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
@@ -19,11 +23,13 @@
     {% endfor %}
     {% endfor %}
   </div>
+  {% endif %}
   {% if vote.parties %}
   <details>
     <summary>{{ t.vote_table }}</summary>
     <div class="table" role="region" tabindex="0" aria-labelledby="{{ id }}">
       <table>
+        {% if vote.seats %}
         <thead><tr><th scope="col">{{ t.vote_party }}</th><th scope="col" class="num">{{ t.vote_for }}</th><th scope="col" class="num">{{ t.vote_against }}</th>{% if c.absent %}<th scope="col" class="num">{{ t.vote_absent }}</th>{% endif %}</tr></thead>
         <tbody>
           {% for g in c.table %}
@@ -31,6 +37,14 @@
           {% endfor %}
         </tbody>
         <tfoot><tr><th scope="row">{{ t.vote_total }}</th><td class="num">{{ vote.for }}</td><td class="num">{{ vote.against }}</td>{% if c.absent %}<td class="num">{{ vote.not_participating }}</td>{% endif %}</tr></tfoot>
+        {% else %}
+        <thead><tr><th scope="col">{{ t.vote_party }}</th><th scope="col">{{ t.vote_position }}</th></tr></thead>
+        <tbody>
+          {% for g in c.table %}
+          <tr><th scope="row">{{ g.party }}</th><td>{{ word[g.position] }}</td></tr>
+          {% endfor %}
+        </tbody>
+        {% endif %}
       </table>
     </div>
   </details>

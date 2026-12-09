@@ -4,6 +4,10 @@
   <span class="label {{ "debate" if fact.kind == "speech" else fact.kind }}">{{ t["kind_" ~ fact.kind] }}</span>
   <h3>{{ f.headline }}</h3>
   {{ f.text | footnoted(f.sources, key, lang) }}
+  {# a vote fact written before the chart existed has no `vote` and shows none #}
+  {% for vote in [fact.vote] | clean_votes if fact.vote %}
+  {% with id = "v" ~ key %}{% include "_vote.html" %}{% endwith %}
+  {% endfor %}
   <ol class="fact-sources" aria-label="{{ t.sources }}">
     {% for s in f.sources %}
     <li id="s{{ key }}-{{ s.n }}" value="{{ s.n }}">

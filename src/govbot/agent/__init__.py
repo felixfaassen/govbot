@@ -160,25 +160,31 @@ def finish(
 def chart_vote(vote: dict) -> dict:
     """A vote from get_vote or search_votes as the website's chart draws it: the totals and,
     from get_vote, the for, against and not participating per group, a roll call counted from
-    the members' votes."""
-    groups: dict[str, dict[str, int]] = {}
+    the members' votes. When the source has no seats per group (a group split off since the
+    election), `seats` is false and each group carries only its position."""
     if vote.get("method") == "by_member":
         counted = [(m["party"], m["position"], 1) for m in vote.get("members", [])]
     else:
         counted = [
             (p["party"], p["position"], p["seats"]) for p in vote.get("parties", [])
         ]
-    for party, position, n in counted:
-        group = groups.setdefault(party, dict.fromkeys(VOTE_POSITIONS, 0))
-        if position in group:
-            group[position] += n
     totals = vote.get("totals") or vote
+    seats = totals.get("for") is not None and all(n is not None for *_, n in counted)
+    groups: dict[str, dict] = {}
+    for party, position, n in counted:
+        if position not in VOTE_POSITIONS:
+            continue
+        if seats:
+            groups.setdefault(party, dict.fromkeys(VOTE_POSITIONS, 0))[position] += n
+        else:
+            groups[party] = {"position": position}
     return {
         "source": vote["source"],
         "title": (vote.get("case") or {}).get("title", "").strip(),
         "date": vote.get("date", ""),
         "outcome": vote.get("outcome", ""),
-        **{p: totals.get(p, 0) for p in VOTE_POSITIONS},
+        "seats": seats,
+        **{p: totals.get(p) if seats else None for p in VOTE_POSITIONS},
         "parties": [{"party": party} | group for party, group in groups.items()],
     }
 

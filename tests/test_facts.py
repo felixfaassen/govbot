@@ -800,3 +800,46 @@ def test_a_candidate_that_fails_to_write_never_blocks_the_next(db, monkeypatch):
         "SELECT reason FROM candidates WHERE id = 'vote:bad'"
     ).fetchone()
     assert "boom" in reason[0]
+
+
+# --- the vote chart -------------------------------------------------------------------------
+
+FILES = Path(__file__).resolve().parent / "files"
+
+
+def recorded(name: str) -> dict:
+    return json.loads((FILES / f"vote-{name}.json").read_text())
+
+
+def publish(path: Path, facts: dict[str, dict]) -> None:
+    with store.connect(path) as db:
+        for i, (fact_id, fact) in enumerate(facts.items()):
+            db.execute(
+                "INSERT INTO facts VALUES (?, 'vote', '2026-12-08', ?, ?)",
+                (fact_id, f"2026-12-09T0{i}:00:00Z", json.dumps(fact)),
+            )
+
+
+def test_a_vote_fact_keeps_what_its_chart_needs():
+    v = recorded("by-party")
+    chart = vote_fact(v, {"nl": None, "en": None})["vote"]
+    assert chart["source"] == 1 and chart["seats"] is True
+    assert (chart["for"], chart["against"]) == (54, 96)
+    pvv = {"party": "PVV", "for": 19, "against": 0, "not_participating": 0}
+    assert pvv in chart["parties"] and len(chart["parties"]) == len(v["parties"])
+
+
+def test_vote_facts_show_their_chart_and_older_facts_none(site):
+    path, client = site
+    old = vote_fact(recorded("by-party"), {"nl": None, "en": None})
+    publish(path, {"vote:new": dict(old), "vote:old": old | {"vote": None}})
+    page = client.get("/nl/facts").text
+    assert page.count('<figure class="chart"') == 1
+    assert (
+        '<tr><th scope="row">PVV</th><td class="num">19</td><td class="num">0</td>'
+        in page
+    )
+    assert "54 voor, 96 tegen." in page and 'class="bar"' in page
+    assert page.count('<figure class="chart"') == client.get("/nl/").text.count(
+        '<figure class="chart"'
+    )

@@ -51,6 +51,20 @@
         "wait for element .chart summary to be visible",
         "click element .chart summary"
       ]
+    },
+    {
+      "url": "http://localhost:8000/nl/facts",
+      "actions": [
+        "click element .fact .chart summary",
+        "wait for element .fact .chart table to be visible"
+      ]
+    },
+    {
+      "url": "http://localhost:8000/en/facts",
+      "actions": [
+        "click element .fact .chart summary",
+        "wait for element .fact .chart table to be visible"
+      ]
     }
   ]
 }

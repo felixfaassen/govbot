@@ -30,9 +30,11 @@ ANSWERS = {
 }
 VOTE_ANSWERS = {
     "nl": "De motie-Goudzwaard over natuurdoelen is op 8 december 2026 verworpen, "
-    "met 54 stemmen voor en 96 tegen.[1]",
+    "met 54 stemmen voor en 96 tegen.[1]\n\n"
+    "De Eerste Kamer nam op 27 oktober 2026 de motie-Roovers over lokale omroepen aan.[2]",
     "en": "The Goudzwaard motion on nature targets was rejected on 8 December 2026, "
-    "54 votes for and 96 against.[1]",
+    "54 votes for and 96 against.[1]\n\n"
+    "The Senate adopted the Roovers motion on local broadcasters on 27 October 2026.[2]",
 }
 TITLE = (
     "Motie van het lid Goudzwaard over bij de Europese Commissie pleiten voor een "
@@ -48,9 +50,29 @@ VOTE_SOURCES = [
         "date": "2026-12-08",
         "retrieved_at": "2026-12-09T20:30:55Z",
         "licence": "CC0 1.0",
-    }
+    },
+    {
+        "n": 2,
+        "title": "Stemmingen moties Wijziging van de Mediawet 2008 in verband met de "
+        "versterking van de uitvoering van de publieke mediaopdracht op lokaal niveau",
+        "publisher": "Eerste Kamer der Staten-Generaal",
+        "url": "https://zoek.officielebekendmakingen.nl/h-ek-20262027-6-6.html",
+        "identifier": "h-ek-20262027-6-6",
+        "date": "2026-10-27",
+        "retrieved_at": "2026-12-09T22:41:55Z",
+        "licence": "CC0 1.0",
+    },
 ]
-# the recorded vote of countries/nl/examples.yaml, as govbot.agent.chart_vote gives it
+# the recorded votes of countries/nl/examples.yaml, as govbot.agent.chart_vote gives them;
+# the Senate vote has no seats per group
+POSITIONS = {
+    "for": ["50PLUS", "BBB", "CDA", "ChristenUnie", "D66", "FVD",
+            "Fractie-Visseren-Hamakers", "OPNL", "PRO", "PvdD", "SGP", "SP", "VVD", "Volt"],
+    "against": ["Fractie-Beukering", "Fractie-Van Gasteren", "Fractie-Walenkamp", "JA21",
+                "PVV"],
+    "not_participating": ["Fractie-Van de Sanden"],
+}  # fmt: skip
+# the House vote's seats per group
 SEATS = {
     "for": {"PVV": 19, "JA21": 9, "FVD": 7, "Groep Markuszower": 7, "ChristenUnie": 3,
             "BBB": 3, "SGP": 3, "50PLUS": 2, "Lid Keijzer": 1},
@@ -71,7 +93,23 @@ VOTES = [
             for side, seats in SEATS.items()
             for party, n in seats.items()
         ],
-    }
+    },
+    {
+        "source": 2,
+        "title": "Motie-Roovers c.s. over de verdeelsleutel voor financiering van lokale "
+        "omroepen",
+        "date": "2026-10-27",
+        "outcome": "adopted",
+        "seats": False,
+        "for": None,
+        "against": None,
+        "not_participating": None,
+        "parties": [
+            {"party": party, "position": position}
+            for position, parties in POSITIONS.items()
+            for party in parties
+        ],
+    },
 ]
 STATUS = {"nl": "Zoeken in de wetten", "en": "Searching the laws"}
 SOURCES = [

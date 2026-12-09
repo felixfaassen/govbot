@@ -1569,6 +1569,9 @@ request.
 - Under an answer that cites a vote, a chart shows its outcome: for and against per political
   group (a roll call counted from the members' votes), with a text summary and a table of the
   same figures. A vote found only by `search_votes` shows its totals; `get_vote` adds the groups.
+  A vote without seats per group (a Senate group that split off since the election) shows the
+  groups on each side without bars. Every vote fact shows the same chart, from the `vote` the
+  facts agent stores in the fact; a fact written before that has none and shows no chart.
 - Conversations live in the visitor's browser and in the request; the server stores none. Logs
   hold a request id, tool names, durations and error codes, not the question.
 - A per-visitor limit (hashed IP, in memory) caps questions per hour, with the visitor's IP taken
