@@ -37,7 +37,7 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 - Type: Maax and Waax (both commercial).
 - Form: colour per theme, strong black type, cards with a label.
 
-**decidim.org** (`vendor/tailwind.css`, added after the first review round asked for this style):
+**decidim.org** (`vendor/tailwind.css`):
 
 - Colours: white, light grey bands (`#f4f4f4`, gray-300), black type, one signal red
   `#e52d2e`.
@@ -45,102 +45,74 @@ Fetched on 9 December 2026 with `curl` from the home pages and their linked styl
 - Form: abstract geometric artwork beside the heading (hatched circles, dot grids, line
   grids, flat colour shapes), heavy 8 px side rules, outlined buttons with an arrow.
 
-## What Govbot does with it
+## The design
 
-Eleven review rounds shaped the design. Round 1 was warm and friendly (paper background, rounded
-cards, pill buttons, amber accents). Round 2 went to a museum and modern-art style after Decidim
-(gallery white, ultramarine, an abstract artwork, wall labels). Round 3, this version, mixes the
-two: friendly to use, with taste.
+Friendly to use, with the taste of a modern-art museum.
 
-From round 1:
-
-- Warm paper background with white rounded cards and pill-shaped buttons, inputs and filters.
-- Sentence-case headings, a chat with question bubbles, amber step numbers and an amber call to
+- **Base.** Warm paper background, white rounded cards, pill-shaped buttons, inputs and filters,
+  sentence-case headings. From the friendly side: amber step numbers and an amber call to
   action.
-
-From round 2:
-
-- Barlow for all text, with Barlow Condensed for the step numbers.
-- Ultramarine `#1f36d6` as the signal colour. All three reference sites lead with red; Govbot
-  leaves red out, so it reads as related and never as a copy.
-- The hero artwork in Decidim's spirit (hatched circle, dot grid, line triangle, blue disc, a
-  document, an amber disc) with a caption like a museum wall label.
-- Room numbers per home section (01, 02), and a shape per kind of fact in a mono label
-  (■ law, ● vote, ▲ debate), so the kind never depends on colour alone.
-
-Round 4, from the third review:
-
-- The hero shows a Govbot avatar in the same geometric style: a blue head with an amber
-  antenna and ears, a body that is a document, and a speech bubble holding footnote 1. A small
-  version of the head marks each answer in the chat.
-- The home page names all that Govbot covers (decisions, debates, who said what, votes per
-  party) and gets a section on the three ways to use it: follow politics, find the source of
-  laws and decisions, and connect the MCP servers to your own AI model.
-
-Round 5, asked by the user through the coordinator:
-
-- **Logo.** The avatar's head is the logo mark, set beside the wordmark gov**bot** in the
-  header of every screen and in the footer. The mark is [favicon.svg](favicon.svg), inlined in
-  the pages as a decorative image (`aria-hidden`); the link text "govbot" is its text
-  alternative. The same file is the favicon and the small avatar by each chat answer, so the
-  logo, the favicon, the chat and the hero avatar form one identity. It stays legible at 16 to
-  32 px: a blue head, two white eyes, an amber antenna.
-
-Round 6, after "black and blue do not work well for contrast":
-
-- Black never touches blue. The avatar and logo mark have a white face with blue eyes and
-  smile, and no black outline. The wordmark "govbot" is one colour (ink).
-- The "against" bars are burnt amber `#b45309` with dark stripes; the "for" bars stay blue. The
-  bars are grouped under "for · 99 seats" and "against · 51 seats", so the vote reads without
-  colour, next to the stripes, the summary sentence and the data table.
-
-Measured contrast of the chart (WCAG 1.4.11 asks 3:1 for graphics, 1.4.3 asks 4.5:1 for text):
-
-| Pair | Ratio |
-| --- | --- |
-| "for" bar `#1f36d6` on bar track `#eeebe3` / chart background `#f7f5f0` | 6.89 / 7.54 |
-| "against" bar `#b45309` on bar track / chart background | 4.22 / 4.61 |
-| White seat count on "for" / "against" bar | 8.21 / 5.02 |
-
-Round 7, after round 6 asked for a sponsors page in the style of omarchy.org:
-
-- A sponsors page in three parts: sponsored and hosted by Rebrave, powered by open data (the three Dutch
-  sources), and supported by, with an open slot and a "become a sponsor" button.
-- Round 9 (after round 8's large teal band read as too much) closes every page with a compact
-  Rebrave line on the grey band `#eeebe3`: "Sponsored and hosted by" in black ink and the official Rebrave
-  wordmark SVG, unchanged, in Rebrave Dark Blue `#303841`. It links to the sponsors page; on the
-  sponsors page the same band is the sponsor section. No payoff, no lockup, no teal. Round 10 renamed "incubated by" to "sponsored by": Rebrave sponsors and hosts Govbot.
-- Round 11 made the chat a conversation: each message sits in a row with an avatar, Govbot
-  (the logo mark) on the left and you on the right ([img/avatar-you.svg](img/avatar-you.svg), an
-  ink person on amber). Round 12 swapped your black bubble for soft amber `#ffeab0` with ink text
-  (15.8:1), so your side matches your avatar and nothing black remains in the conversation). The avatars are decorative; the "Govbot" and "You" labels in the
-  bubbles carry the names.
-- Contrast on the grey band: ink text 15.8:1, wordmark 9.97:1, secondary text 6.49:1.
+- **Type.** Barlow for all text, Barlow Condensed for the step numbers.
+- **Signal colour.** Ultramarine `#1f36d6`. All three reference sites lead with red; Govbot
+  leaves red out, so it reads as related and never as a copy. Black never touches blue.
+- **Artwork.** The hero shows the Govbot avatar in Decidim's geometric style (hatched circle,
+  dot grid, line triangle): a blue head with a white face, amber antenna and ears, a body that
+  is a document, and a speech bubble holding footnote 1. A caption reads like a museum wall
+  label.
+- **Logo.** The avatar's head is the logo mark beside the wordmark gov**bot**. It is one file,
+  [favicon.svg](favicon.svg): the favicon, the logo in header and footer (an `img` with empty
+  alt; the link text "govbot" names it) and Govbot's avatar in the chat. It stays legible at
+  16 to 32 px.
+- **Home.** Room numbers per section (01, 02), the three ways to use Govbot (follow politics,
+  find the source of laws and decisions, connect the MCP servers to your own AI model), and a
+  shape per kind of fact in a mono label (■ law, ● vote, ▲ debate), so the kind never depends on
+  colour alone.
+- **Chat.** A conversation: Govbot on the left with its avatar in a white bubble, you on the
+  right with your avatar ([img/avatar-you.svg](img/avatar-you.svg), an ink person on amber) in a
+  soft amber bubble. The avatars are decorative; the "Govbot" and "You" labels carry the names.
+  Each answer has numbered footnotes and a "view the source" button per source.
+- **Sponsors.** A page in three parts: sponsored and hosted by Rebrave, powered by open data
+  (the three Dutch sources), and supported by, with an open slot and a "become a sponsor"
+  button. Every page closes with a compact Rebrave line on the grey band: "Sponsored and hosted
+  by" and the official Rebrave wordmark SVG, unchanged, in Rebrave Dark Blue `#303841`, linking
+  to the sponsors page.
 
 | Token | Value | Role | Related to |
 | --- | --- | --- | --- |
-| `--gov-paper` | `#f7f5f0` | page | PublicSpaces WildSand `#f4f4f4`, warmer |
-| `--gov-surface` | `#ffffff` | cards, answers | Decidim and Waag white |
-| `--gov-band` | `#eeebe3` | steps and composer bands | Decidim's grey hero, warmer |
-| `--gov-ink` | `#111114` | text, question bubbles, "against" bars | Waag dark `#121216` |
+| `--gov-paper` | `#f7f5f0` | page, chart background | PublicSpaces WildSand `#f4f4f4`, warmer |
+| `--gov-surface` | `#ffffff` | cards, Govbot's answers | Decidim and Waag white |
+| `--gov-band` | `#eeebe3` | steps, composer and Rebrave bands, bar track | Decidim's grey hero, warmer |
+| `--gov-ink` | `#111114` | text, CTA band, active filter | Waag dark `#121216` |
 | `--gov-ink-soft` | `#52525b` | secondary text | |
 | `--gov-accent` | `#1f36d6` | buttons, links, focus, "for" bars, art | own |
 | `--gov-accent-ink` | `#1a2db3` | link text | own |
-| `--gov-highlight` | `#ffc94a` | logo, heading marker, step numbers, call to action | Waag learn `#f6a500`, PublicSpaces `#fcb900` |
+| `--gov-highlight` | `#ffc94a` | logo, heading marker, step numbers, call to action, your avatar | Waag learn `#f6a500`, PublicSpaces `#fcb900` |
+| `--gov-question` | `#ffeab0` | your chat bubble | the amber, softened |
+| `--gov-question-line` | `#f2cf6b` | its border | |
 | `--gov-against` | `#b45309` | "against" bars in charts | burnt version of the amber |
 
 **Type.** Barlow (400, 500, 700) and Barlow Condensed 600, both SIL OFL and self-hosted in
 `fonts/` with their licence. Geomanist, Maax and Waax are commercial and are left out. Mono text
 uses the system monospace.
 
-**Contrast.** Every text colour pair passes WCAG 2.2 AA (4.5:1). The "against" bars carry a
-stripe pattern so the chart does not rely on colour alone.
+**Contrast.** Every text colour pair passes WCAG 2.2 AA (4.5:1). Measured:
+
+| Pair | Ratio |
+| --- | --- |
+| "for" bar `#1f36d6` on bar track `#eeebe3` / chart background `#f7f5f0` (1.4.11, 3:1) | 6.89 / 7.54 |
+| "against" bar `#b45309` on bar track / chart background (1.4.11, 3:1) | 4.22 / 4.61 |
+| Seat count, ink on chart background | 17.3 |
+| Your bubble: ink text / "You" label `#52525b` on `#ffeab0` | 15.8 / 6.5 |
+| Rebrave line on `#eeebe3`: ink text / wordmark / secondary text | 15.8 / 9.97 / 6.49 |
 
 ## Chart example
 
 The chat screen shows the answer to "How did the parties vote on the motion on open data?":
 a summary sentence as the text alternative, the bar chart (hidden from screen readers), a data
-table under "View the figures as a table", and the source footnote.
+table under "View the figures as a table", and the source footnote. The bars are grouped under
+"for · 99 seats" and "against · 51 seats", the "against" bars carry dark stripes, and each
+seat count sits in ink after its bar, so the bar length is exact and the vote reads without
+colour.
 
 ## Accessibility check
 

@@ -17,6 +17,8 @@
   --gov-accent-ink: #1a2db3;   /* link text */
   --gov-accent-soft: #e6e9fc;  /* footnote marks, label pills */
   --gov-highlight: #ffc94a;    /* amber: logo, step numbers, call to action; Waag learn #f6a500 */
+  --gov-question: #ffeab0;     /* your chat bubble: soft amber, ink text 15.8:1 */
+  --gov-question-line: #f2cf6b; /* its border */
   --gov-against: #b45309;      /* "against" bars: burnt amber, 4.2:1 on the bar track (WCAG 1.4.11) */
 
   /* Type */
