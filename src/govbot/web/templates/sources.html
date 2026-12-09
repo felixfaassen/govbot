@@ -28,6 +28,27 @@
         </ul>
       </div>
     </section>
+    <section aria-labelledby="debates">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="debates">Wat er in debatten is gezegd</h2>
+        <p>Govbot zoekt in de tekst van debatten: wie wat zei, namens welke partij en in welk debat. Die tekst komt uit twee bronnen.</p>
+        <ul>
+          <li><strong>Het verslag van de Tweede Kamer.</strong> Twee tot vijf uur na het begin van een vergadering staat het eerste verslag online. Het is nog ongecorrigeerd; Govbot noemt het in een antwoord een concept. Govbot doorzoekt de verslagen van de afgelopen acht weken, van plenaire debatten en commissiedebatten.</li>
+          <li><strong>De Handelingen op officielebekendmakingen.nl.</strong> De definitieve tekst van plenaire debatten, ongeveer acht weken na de vergadering. Govbot zoekt daarin voor oudere debatten en linkt naar de Handelingen.</li>
+        </ul>
+        <p>Commissiedebatten van langer dan acht weken geleden komen niet in de Handelingen. Govbot vindt ze op hun onderwerp en leest dan het verslag.</p>
+        {% else %}
+        <h2 id="debates">What was said in debates</h2>
+        <p>Govbot searches the text of debates: who said what, for which party and in which debate. That text comes from two sources.</p>
+        <ul>
+          <li><strong>The report of the House of Representatives.</strong> The first report is online two to five hours after a meeting starts. It is still uncorrected; Govbot calls it a draft in an answer. Govbot searches the reports of the last eight weeks, of plenary and committee debates.</li>
+          <li><strong>The <span lang="nl">Handelingen</span> on officielebekendmakingen.nl.</strong> The final text of plenary debates, about eight weeks after the meeting. Govbot searches them for older debates and links to them.</li>
+        </ul>
+        <p>Committee debates from more than eight weeks ago are left out of the <span lang="nl">Handelingen</span>. Govbot finds them by their subject and then reads the report.</p>
+        {% endif %}
+      </div>
+    </section>
     <section aria-labelledby="rules">
       <div class="wrap prose">
         {% if lang == "nl" %}

@@ -625,7 +625,7 @@ Search what was said in debates: the speaker turns that hold every word or "quot
 the query, optionally by a party or a speaker, in a date range or in one debate's report. Each
 result is one turn with a passage around the first match. The search runs in a time budget; when
 it runs out, `searched` gives the days it covered, so the client can narrow the range and ask
-again. Without `date_from` the range starts eight weeks before `date_to`.
+again. Without `date_from` the range is the seven days up to `date_to` (default today).
 
 Input:
 

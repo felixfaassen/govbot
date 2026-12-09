@@ -2,6 +2,7 @@
 
 import xml.etree.ElementTree as ET
 
+from countries.nl.parliament import Adapter, same_debate, terms_of
 from countries.nl.parliament_xml import (
     activity_turns,
     handelingen_turns,
@@ -123,3 +124,50 @@ def test_matching_filters_on_terms_party_and_speaker():
         "Ingrid Michon-Derkzen"
     ]
     assert matching(turns, "stikstof boeren")[0]["passage"] == "Stikstof, boeren"
+
+
+def test_same_debate_by_subject_or_dossier():
+    item = {"title": "Opvang Oekraïne", "dossiers": []}
+    assert same_debate(item, "Tweeminutendebat Opvang Oekraïne (CD 2/7)")
+    assert not same_debate(
+        item, "Tweeminutendebat Veiligheid en Integriteit Defensie (CD 10/9)"
+    )
+    budget = {
+        "title": "Begrotingen Defensie en Defensiematerieelbegrotingsfonds 2027",
+        "dossiers": ["37020-X", "37020-K"],
+    }
+    assert same_debate(budget, "Begroting Defensie (37020-X) (1e TK)")
+    assert not same_debate(budget, "Begroting Financiën (37020-IX)")
+
+
+def test_terms_of_adds_party_and_speaker_and_drops_cql_syntax():
+    assert terms_of(
+        {"query": 'stikstof "a=b" (x)', "party": "PVV", "speaker": "Vondeling"}
+    ) == [
+        "stikstof",
+        "a b",
+        "x",
+        "pvv",
+        "vondeling",
+    ]
+
+
+def test_submitted_in_is_the_earliest_debate_of_the_case():
+    def besluit(soort, day):
+        return {"Agendapunt": {"Activiteit": {"Id": day, "Soort": soort, "Datum": day}}}
+
+    zaken = [
+        {
+            "Besluit": [
+                besluit("Stemmingen", "2026-12-01"),
+                besluit("Wetgevingsoverleg", "2026-11-24"),
+                besluit("Plenair debat (tweeminutendebat)", "2026-11-26"),
+                {"Agendapunt": None},
+            ]
+        }
+    ]
+    assert Adapter._submitted_in(zaken)["Id"] == "2026-11-24"
+    assert (
+        Adapter._submitted_in([{"Besluit": [besluit("Stemmingen", "2026-12-01")]}])
+        is None
+    )

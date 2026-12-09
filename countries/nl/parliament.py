@@ -11,7 +11,7 @@ import re
 import time as clock
 import xml.etree.ElementTree as ET
 from collections.abc import AsyncIterator
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from cachetools import LRUCache
@@ -47,6 +47,7 @@ COLLECTION_PAGES = {
     "Zaak": f"{TK}/kamerstukken",
     "Besluit": f"{TK}/kamerstukken/stemmingsuitslagen",
     "Activiteit": f"{TK}/debat_en_vergadering",
+    "Verslag": f"{TK}/debat_en_vergadering",
     "Fractie": PARTIES_PAGE,
 }
 PAPER_KINDS = ("Motie", "Amendement", "Voorstel van wet")
@@ -84,6 +85,9 @@ FEED_END = 2**31 - 1  # largest skiptoken the SyncFeed accepts
 # shortcut: the Handelingen reach the SRU 52 to 61 days after a meeting (measured 2026-12-09),
 # so the uncorrected reports are searched for 8 weeks back; widen it if the delay grows.
 DRAFT_WINDOW = timedelta(weeks=8)
+SPEECH_DAYS = timedelta(
+    days=6
+)  # without date_from: a week up to date_to, about 2 s cold
 SPEECH_BUDGET = (
     20.0  # seconds per search_speeches call; then it reports the days it covered
 )
@@ -517,13 +521,14 @@ class Adapter:
             retrieved_at=paper["retrieved_at"],
         )
 
-    def _collection(self, entity: str, response: Response) -> dict[str, Any]:
+    def _collection(self, entity: str, response: Response | None) -> dict[str, Any]:
+        """The collection searched; response is None when no request was needed."""
         return self._source(
             title=f"Tweede Kamer open data: {entity}",
-            url=COLLECTION_PAGES.get(entity, response.url),
+            url=COLLECTION_PAGES.get(entity) or response.url,
             identifier=entity,
             day=None,
-            retrieved_at=response.retrieved_at,
+            retrieved_at=response.retrieved_at if response else datetime.now(UTC),
         )
 
     def _page(self, results, more, args, sources, entity, response):
@@ -1093,7 +1098,7 @@ class Adapter:
         since = (
             date.fromisoformat(args["date_from"])
             if args.get("date_from")
-            else until - DRAFT_WINDOW
+            else until - SPEECH_DAYS
         )
         if since > until:
             raise InvalidInput("date_from is after date_to.")
@@ -1135,6 +1140,8 @@ class Adapter:
         """Meetings newest first whose text is not yet in the Handelingen: in the draft
         window, plenary without a final report, and every committee meeting."""
         start = max(since, self.config.today() - DRAFT_WINDOW)
+        if start > until:
+            return [], None
         filters = [
             "Verwijderd eq false",
             f"Datum ge {self._start(start)}",
@@ -1157,8 +1164,6 @@ class Adapter:
         while data.get("@odata.nextLink"):
             data, _ = await self._odata(data["@odata.nextLink"])
             rows += data["value"]
-        if start > until:
-            rows = []
         meetings = [
             m
             for m in rows

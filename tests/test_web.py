@@ -42,6 +42,14 @@ def test_pages(client, lang, path):
     assert f'<html lang="{lang}">' in response.text
 
 
+@pytest.mark.parametrize(
+    ("lang", "words"), [("nl", "acht weken"), ("en", "eight weeks")]
+)
+def test_sources_page_says_how_recent_the_debate_text_is(client, lang, words):
+    page = client.get(f"/{lang}/sources").text
+    assert "Handelingen" in page and words in page
+
+
 def test_redirects_and_404(client):
     assert client.get("/", follow_redirects=False).headers["location"] == "/nl/"
     english = client.get(

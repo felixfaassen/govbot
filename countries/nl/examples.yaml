@@ -66,7 +66,7 @@
 - server: parliament
   tool: get_vote
   args: { vote_id: 615100cc-3ca3-46fe-a102-fe420fe1ced5 }
-  expect: { outcome: rejected, method: by_party, case.number: 2026Z26127, totals.for: 54, totals.against: 96 }
+  expect: { outcome: rejected, method: by_party, case.number: 2026Z26127, totals.for: 54, totals.against: 96, debate.debate_id: 5bf93ecf-9399-4c30-8620-1ffd603af32a }
 
 - server: parliament
   tool: get_vote
@@ -122,6 +122,21 @@
   tool: get_report
   args: { report_id: "1c5bbd67-0ecf-4049-bcdb-0c8dac3320e6:2026A02983" }
   expect: { title: "Meerjarenprogramma Infrastructuur, Ruimte en Transport (MIRT)", date: "2026-12-07" }
+
+- server: parliament
+  tool: search_speeches
+  args: { report_id: "1c5bbd67-0ecf-4049-bcdb-0c8dac3320e6:2026A02983", party: VVD }
+  expect_in_results: { speaker: Bart Bikkers, status: draft, debate_id: 37c7946d-2947-4e5a-852b-0d03aa02d5d8 }
+
+- server: parliament
+  tool: search_speeches
+  args: { query: stikstof, party: BBB, kind: plenary, date_from: "2026-12-02", date_to: "2026-12-02" }
+  expect_in_results: { speaker: Caroline Van der Plas, status: draft, report_id: "6898b8ad-5df1-4449-9673-7dbc525fda0e:2026A07452" }
+
+- server: parliament
+  tool: search_speeches
+  args: { query: '"Oekraïense ontheemden"', party: PVV, date_from: "2026-10-01", date_to: "2026-10-10" }
+  expect_in_results: { speaker: Marina Vondeling, status: final, debate_id: 8dfa2f0a-d007-49ad-bbb6-6584c00f68f8 }
 
 - server: parliament
   tool: list_parties
