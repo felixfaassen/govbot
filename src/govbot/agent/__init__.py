@@ -128,8 +128,9 @@ async def _call(
     data = result.structured_content
     if not isinstance(data, dict) or not data.get("sources"):
         return _failed(tool), _failed(tool)
-    numbered = numbering.number(data)
-    seen = {k: v for k, v in numbered.items() if k not in HIDDEN.get(tool, set())}
+    hidden = HIDDEN.get(tool, set())
+    numbered = numbering.number(data, hidden)
+    seen = {k: v for k, v in numbered.items() if k not in hidden}
     return (
         json.dumps(seen, ensure_ascii=False),
         json.dumps(numbered, ensure_ascii=False),

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from contextlib import closing
 from datetime import date
 
 import httpx
@@ -424,3 +425,18 @@ def test_resumed_build_refreshes_from_its_first_start(tmp_path, monkeypatch):
     source.seen.clear()
     asyncio.run(adapter.refresh_index())
     assert f"GewijzigdOp ge {mark}" in source.seen
+
+
+def test_index_without_parties_table_is_filled_on_open(tmp_path):
+    adapter = make_adapter(
+        "nl", httpx.MockTransport(Source()), tmp_path / "votes.sqlite"
+    )
+    asyncio.run(adapter.refresh_index(full=True))
+    with closing(adapter.index.connect()) as db, db:
+        db.execute("DROP TABLE parties")  # as an index built before it had the table
+    adapter = make_adapter(
+        "nl", httpx.MockTransport(Source()), tmp_path / "votes.sqlite"
+    )
+    args = {"date_from": "2026-11-01", "date_to": "2026-11-30", "party": "SP"}
+    result = asyncio.run(adapter.count_votes(args | {"view": "agreement"}))
+    assert [r["party"] for r in result["agreement"]] == ["VVD"]

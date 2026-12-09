@@ -1587,7 +1587,8 @@ in progress holds a random part of the votes.
 
 **Counting** runs in SQL in a thread, off the server's event loop: per vote, the side of each
 party line, then the counts per line. A count over every vote since 2008 reads only its result
-rows into Python.
+rows into Python. The first count fills an empty `parties` table from `positions`, so an
+index built without it needs no rebuild.
 
 ## Flows
 

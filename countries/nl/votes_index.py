@@ -91,6 +91,12 @@ class VotesIndex:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db:
             db.executescript(SCHEMA)
+            if db.execute("SELECT 1 FROM parties LIMIT 1").fetchone() is None:
+                with db:  # an index built before it had the parties table
+                    db.execute(
+                        "INSERT OR IGNORE INTO parties"
+                        " SELECT DISTINCT party_id, party FROM positions"
+                    )
 
     def meta(self, key: str) -> str | None:
         with closing(self.connect()) as db:

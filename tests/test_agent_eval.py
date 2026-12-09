@@ -145,9 +145,8 @@ def test_no_break_spaces_vond_geen_and_cs():
     text = "De motie van Jansen c.s. zegt vier maal per week [1]."
     assert score(q, text, [B], trace(SEARCH))["pass"]
     none = {"id": "n", "kind": "none"}
-    assert score(none, "Ik vond geen motie over Mars [1].", [{"url": "u"}], trace())[
-        "pass"
-    ]
+    for answer in ("Ik vond geen motie over Mars [1].", "Ik vind niets over Mars [1]."):
+        assert score(none, answer, [{"url": "u"}], trace())["pass"]
 
 
 def test_decisions_on_one_case_page_are_told_apart_by_identifier():

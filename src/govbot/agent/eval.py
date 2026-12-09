@@ -44,7 +44,7 @@ OFFER = re.compile(
     re.IGNORECASE,
 )
 NOT_FOUND = re.compile(
-    r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,60}(gevonden|kunnen vinden)|"
+    r"geen .{0,80}(gevonden|vinden)|(vond|vind) (geen|niets)|niet gevonden|niets .{0,60}(gevonden|kunnen vinden)|"
     r"kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
     re.IGNORECASE,

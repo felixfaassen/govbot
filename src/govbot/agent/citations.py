@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Collection
 from typing import Any
 
 # [3], [3, 5], and the 【3】 or 【3†L1-L4】 that gpt-oss writes by habit
@@ -123,8 +124,12 @@ class Numbering:
         )  # files the server can read on request
         self._by_key: dict[tuple[str, str], int] = {}
 
-    def number(self, result: dict[str, Any]) -> dict[str, Any]:
-        """The result with `sources` numbered and every `source` index turned into that number."""
+    def number(
+        self, result: dict[str, Any], hidden: Collection[str] = ()
+    ) -> dict[str, Any]:
+        """The result with `sources` numbered and every `source` index turned into that number.
+        The check text of its sources leaves out the hidden fields, which the model never sees,
+        so a number only they hold supports nothing."""
         numbers = []
         for source in result["sources"]:
             key = (source["url"], source.get("identifier", ""))
@@ -157,7 +162,11 @@ class Numbering:
                 self.unread.discard(
                     file
                 )  # read in this turn: no offer to read it again
-        text = json.dumps(result, ensure_ascii=False, default=str)
+        text = json.dumps(
+            {k: v for k, v in result.items() if k not in hidden},
+            ensure_ascii=False,
+            default=str,
+        )
         for n in set(numbers):
             self.texts[n] = self.texts.get(n, "") + text
         numbered = walk(result)

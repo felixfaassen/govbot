@@ -416,6 +416,7 @@ class Adapter:
         }
         index = section.get("index") or {}
         self.index = counting.VotesIndex(Path(index["path"])) if index else None
+        self._index_open = False
         self.lines = counting.load_lines(config.root / config.code / "party_lines.yaml")
         # turns of a report by (Verslag Id, GewijzigdOp): a report changes rarely once final
         self._turns: LRUCache = LRUCache(maxsize=400)
@@ -1945,6 +1946,11 @@ class Adapter:
     async def count_votes(self, args: dict[str, Any]) -> dict[str, Any]:
         if self.index is None or not self.index.exists():
             raise GovbotError("the votes index is missing")
+        if (
+            not self._index_open
+        ):  # brings an index built by an earlier version up to date
+            await asyncio.to_thread(self.index.create)
+            self._index_open = True
         view = args.get("view", "parties")
         date_to = date.fromisoformat(
             args.get("date_to") or self.config.today().isoformat()

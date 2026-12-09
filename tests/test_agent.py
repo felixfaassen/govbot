@@ -703,7 +703,8 @@ def test_rescore_gives_back_what_the_visitor_saw(
     assert max(len(c["result"]) for c in row["calls"]) > 20_000 or kind == "offer"
 
 
-def test_count_votes_keeps_its_vote_list_from_the_model():
+def count_with_hidden_votes(reply: str):
+    """count_votes with one listed vote (99 for, 51 against), answered with reply."""
     vote = {
         "vote_id": "v1", "date": "2026-11-12", "case_number": "2026Z1",
         "title": "Motie over klimaatbeleid", "type": "motion", "outcome": "adopted",
@@ -720,7 +721,7 @@ def test_count_votes_keeps_its_vote_list_from_the_model():
         }  # fmt: skip
 
     parliament = ToolServer("parliament", {"count_votes": ("Count", count_votes)})
-    model = fake(tool_call("count_votes", {}), {"content": "Er was 1 stemming [1]."})
+    model = fake(tool_call("count_votes", {}), {"content": reply})
 
     async def go():
         trace = {}
@@ -737,11 +738,22 @@ def test_count_votes_keeps_its_vote_list_from_the_model():
         return events, trace
 
     events, trace = asyncio.run(go())
+    return model, events, trace
+
+
+def test_count_votes_keeps_its_vote_list_from_the_model():
+    model, events, trace = count_with_hidden_votes("Er was 1 stemming [1].")
     seen = json.loads(model.seen[1]["messages"][-1]["content"])
     assert "votes" not in seen and seen["counted"] == 1
-    # the trace and the citation check keep the whole result, for scoring and the website
+    # the trace keeps the whole result, for scoring and the website
     whole = json.loads(trace["tool_calls"][0]["result"])
     assert whole["votes"][0]["title"] == "Motie over klimaatbeleid"
     assert whole["votes"][0]["source"] == 1
-    assert "Motie over klimaatbeleid" in trace["texts"][1]
+    # the citation check holds the answer to what the model saw
+    assert "Motie over klimaatbeleid" not in trace["texts"][1]
     assert text(events) == "Er was 1 stemming [1]."
+
+
+def test_a_count_only_the_hidden_votes_hold_is_removed():
+    _, events, _ = count_with_hidden_votes("Er stemden 99 Kamerleden voor [1].")
+    assert "99" not in text(events)
