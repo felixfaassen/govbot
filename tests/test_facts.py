@@ -11,6 +11,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from govbot.agent import llm
+from govbot.agent.citations import Numbering
 from govbot.facts import (
     PER_DAY,
     add,
@@ -139,7 +140,7 @@ def good_text(messages: list[dict]) -> str:
     return json.dumps(
         {
             "nl": {
-                "headline": "Kamer neemt motie over fietsen aan",
+                "headline": "Kamer nam motie over fietsen aan",
                 "text": "De motie is aangenomen met 76 stemmen voor en 74 tegen [1].",
             },
             "en": {
@@ -233,7 +234,7 @@ def test_at_most_five_facts_a_day(db):
     plain = json.dumps(
         {
             "nl": {
-                "headline": "Kamer stemt over fietsen",
+                "headline": "Kamer stemde over fietsen",
                 "text": "De Kamer stemde [1].",
             },
             "en": {
@@ -283,6 +284,9 @@ def test_a_failing_tool_call_skips_the_candidate_and_is_tried_again(db):
         "De Kamer adopteerde de motie met 76 voor [1].",  # an anglicism
         "De Kamer nam het Jansen-c.s. motie aan met 76 voor [1].",  # a garbled submitter
         "De motie is tegen het advies in aangenomen met 76 voor [1].",  # weighs the advice
+        "De Kamer neemt de motie aan met 76 voor [1].",  # present tense
+        "De Kamer verwierpt de motie met 76 voor [1].",  # a misspelt past tense
+        "De Kamer stemde de motie aan met 76 voor [1].",  # not Dutch
     ],
 )
 def test_a_fact_without_its_source_is_never_published(db, text):
@@ -458,15 +462,21 @@ def test_laws_that_came_into_force_from_the_index_reports(db, tmp_path):
     assert "contents" not in json.loads(rows[0][2])[0]
 
 
+def numbered(*items: dict) -> Numbering:
+    """A numbering that has seen one tool result per item, each with a source of its own."""
+    numbering = Numbering()
+    for i, item in enumerate(items, 1):
+        numbering.number(item | {"source": 0, "sources": [source(f"v{i}")]})
+    return numbering
+
+
 def test_written_moves_a_marker_after_the_stop_and_keeps_a_quote_with_its_marker():
-    sources = {1: source("v1") | {"n": 1}, 2: source("v2") | {"n": 2}}
     fact = written(
         {
             "headline": "Jansen (AA) in debat over fietsen",
             "text": "Jansen vroeg: “Kan het sneller?” [1] AA stemde voor de motie. [2]",
         },
-        sources,
-        "{}",
+        numbered({"passage": "Kan het sneller?"}, {"party": "AA", "position": "for"}),
         "nl",
     )
     assert (
@@ -476,9 +486,8 @@ def test_written_moves_a_marker_after_the_stop_and_keeps_a_quote_with_its_marker
 
 
 def test_written_drops_markers_from_the_headline():
-    sources = {1: source("v1") | {"n": 1}}
     fact = written(
-        {"headline": "Kop [1]", "text": "Zin met 76 [1]."}, sources, '{"a": 76}', "nl"
+        {"headline": "Kop [1]", "text": "Zin met 76 [1]."}, numbered({"a": 76}), "nl"
     )
     assert fact["headline"] == "Kop" and fact["sources"][0]["n"] == 1
 
@@ -509,7 +518,7 @@ def test_pages_show_facts(site):
         )
     home = client.get("/nl/").text
     assert home.count('class="card fact"') == 5
-    assert "Kamer neemt motie over fietsen aan" in home
+    assert "Kamer nam motie over fietsen aan" in home
     assert 'href="https://www.tweedekamer.nl/v9"' in home
     assert "/nl/chat?q=Vertel%20me%20meer%20over%3A%20Kamer" in home
 

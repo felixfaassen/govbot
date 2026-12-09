@@ -21,7 +21,7 @@ from typing import Any, Self
 from mcp.client import Client
 
 from govbot.agent import default_servers, llm
-from govbot.agent.citations import MARKER, Numbering, check
+from govbot.agent.citations import MARKER, Numbering, check, figures
 from govbot.core.config import load
 from govbot.core.log import log
 from govbot.facts import store
@@ -333,22 +333,6 @@ def sentences(text: str) -> list[str]:
     ]
 
 
-def numbers(text: str) -> set[int]:
-    plain = MARKER.sub("", text)
-    return {
-        int(n)
-        for n in re.findall(r"\d+", re.sub(r"(?<=\d)[.\s](?=\d{3}\b)", "", plain))
-    }
-
-
-def supported(text: str, held: str) -> bool:
-    """Every number the text states is in the tool results.
-
-    shortcut: one number check over all of a fact's results; switch to citations.figures and
-    check(texts=...) once the agent has them, and delete this."""
-    return numbers(text) <= numbers(held)
-
-
 # words that link a vote to what was said, or that leave English in the Dutch text
 LINKS = re.compile(
     r"\b(omdat|daarom|dat is de reden|dit verklaart|ten grondslag|because|therefore|"
@@ -360,6 +344,10 @@ ENGLISH = re.compile(
     r"adopteerde|adopteren|geadopteerd)\b",
     re.IGNORECASE,
 )
+# present tense, a misspelt past tense and "stemde ... aan" for an outcome
+TENSE = re.compile(
+    r"\b(neemt|verwerpt|verwierpt|stemt)\b|\bstemde\b[^.]*\baan\b", re.IGNORECASE
+)
 # "het Kostić-c.s." for "de motie van Kostić c.s."
 SUBMITTER = re.compile(r"\w-c\.s\.")
 # the outcome weighed against the cabinet's advice, which a fixed sentence reports instead
@@ -369,25 +357,30 @@ ADVICE = re.compile(
 ONE_MEMBER = re.compile(r"\bLid\s+[A-Z]")  # how the source names a one-member group
 
 
-def written(
-    language: dict, sources: dict[int, dict], held: str, lang: str
-) -> dict | str:
+def written(language: dict, numbering: Numbering, lang: str) -> dict | str:
     """One language of a fact, checked: a headline, one or two sentences that each cite a
-    source, and no number the results do not hold. The reason it fails, as text, otherwise."""
+    source, and no number the cited results do not hold. The reason it fails, as text,
+    otherwise."""
     # gpt-oss writes non-breaking hyphens, which some fonts and screen readers stumble on
     headline = MARKER.sub("", str(language.get("headline") or "")).strip()
     headline = headline.replace("\u2011", "-")
     text = str(language.get("text") or "").replace("\u2011", "-")
     text = re.sub(r"\.\s*((?:\[\d+\])+)", r" \1.", text)  # "tegen. [1]" as "tegen [1]."
-    text, cited, dropped = check(text, sources)
+    # the agent's check, with the results each source came with: a claim without its source
+    # or with a number its sources do not hold is removed
+    text, cited, dropped, removed = check(text, numbering.sources, numbering.texts)
+    held = set().union(
+        *(figures(numbering.texts.get(s["n"], ""), words=True) for s in cited)
+    )
     parts = sentences(text)
     both = headline + " " + text
     for failed, reason in [
         (not headline or len(headline) > 120, "headline missing or too long"),
         (not cited or dropped, "no source, or a marker that points to none"),
+        (bool(removed), "a claim without its source or with a number it does not hold"),
         (not 1 <= len(parts) <= 2, "not one or two sentences"),
         (not all(MARKER.search(p) for p in parts), "a sentence without a marker"),
-        (not supported(both, held), "a number the tool results do not hold"),
+        (not figures(headline) <= held, "a number in the headline the sources lack"),
         (bool(LINKS.search(both)), "a causal link"),
         (
             lang == "nl" and bool(ENGLISH.search(both)),
@@ -396,6 +389,10 @@ def written(
         (bool(ONE_MEMBER.search(both)), "a one-member group named as a party"),
         (bool(re.search(r"\b(\w+)\s+\1\b", both)), "a doubled word"),
         (lang == "nl" and bool(SUBMITTER.search(both)), "a garbled submitter name"),
+        (
+            lang == "nl" and bool(TENSE.search(both)),
+            "not the past tense aangenomen/verworpen",
+        ),
         (
             bool(ADVICE.search(both)),
             "the cabinet's appreciation, which Govbot adds itself",
@@ -508,12 +505,11 @@ async def write_fact(candidate: sqlite3.Row, write: Write, today: date) -> dict 
         answer = None
     if not isinstance(answer, dict):
         return "the model's answer is not a JSON object"
-    held = json.dumps(results, ensure_ascii=False)
     fact = {}
     for lang in ("nl", "en"):
         part = answer.get(lang)
         checked = (
-            written(part, numbering.sources, held, lang)
+            written(part, numbering, lang)
             if isinstance(part, dict)
             else f"{lang}: missing"
         )
