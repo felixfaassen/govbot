@@ -216,9 +216,15 @@ MAX_WORDS = 6  # more words exceed the source's 100-node filter limit (HTTP 400)
 
 def words(query: str | None) -> list[str]:
     """The distinctive words of a query: stopwords out, at most MAX_WORDS; the query as typed
-    when it holds nothing else."""
+    when it holds nothing else. The source matches each word as a substring of the title, so a
+    word of more than eight letters loses its last three: `intrekking` then also finds `intrekken`.
+    A word with a digit stays whole."""
     found = (query or "").replace('"', " ").split()
-    return ([w for w in found if w.lower() not in STOPWORDS] or found)[:MAX_WORDS]
+    kept = ([w for w in found if w.lower() not in STOPWORDS] or found)[:MAX_WORDS]
+    # numbers such as 2026Z26127 stay whole: a shortened one matches a thousand cases
+    return [
+        w[:-3] if len(w) > 8 and not any(c.isdigit() for c in w) else w for w in kept
+    ]
 
 
 def any_of(starts: list[str], field: str = "Soort") -> str:
@@ -283,6 +289,11 @@ VERSLAGEN = (
     "Verslag($filter=Verwijderd eq false and Soort ne 'Voorpublicatie';"
     "$select=Id,Soort,GewijzigdOp)"
 )
+
+
+def _report_title(title: str | None, status: str) -> str | None:
+    """A draft report's source says so in its footnote, whatever the answer says."""
+    return f"{title} (ongecorrigeerd verslag)" if title and status == "draft" else title
 
 
 def _newest(verslagen: list[dict]) -> dict:
@@ -1129,12 +1140,13 @@ class Adapter:
             raise InvalidInput(
                 f"Page {page} is beyond the {len(pages)} pages of this report."
             )
+        status = "final" if meta.get("Soort") == "Eindpublicatie" else "draft"
         sources = Sources()
         main = sources.add(
             self._record(
                 "Verslag",
                 key,
-                found["title"],
+                _report_title(found["title"], status),
                 found["date"] or None,
                 response,
                 url=self._report_page(meeting, activity.upper()),
@@ -1144,7 +1156,7 @@ class Adapter:
             "report_id": args["report_id"],
             "title": found["title"] or meta["Id"],
             "date": found["date"] or self.config.today().isoformat(),
-            "status": "final" if meta.get("Soort") == "Eindpublicatie" else "draft",
+            "status": status,
             "turns": [turns[i] for i in pages[page - 1]],
             "page": page,
             "pages": len(pages),
@@ -1199,7 +1211,7 @@ class Adapter:
                 self._record(
                     "Verslag",
                     verslag["Id"],
-                    turn["title"] or meeting.get("Titel"),
+                    _report_title(turn["title"] or meeting.get("Titel"), status),
                     _day(meeting["Datum"]),
                     response,
                     url=self._report_page(meeting, nummer or ""),

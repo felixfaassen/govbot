@@ -77,6 +77,31 @@ SELECT * FROM (
 ) WHERE n <= 3
 """
 
+NAMED = """
+SELECT a.id, a.law_id, a.label, a.heading, a.anchor, a.juriconnect, l.title, l.type,
+       l.version_date, substr(f.text, 1, 300) AS snippet
+FROM articles AS a JOIN laws AS l ON l.law_id = a.law_id
+JOIN articles_fts AS f ON f.rowid = a.id
+"""
+RANKED_IN_LAW = """
+SELECT a.id, a.law_id, a.label, a.heading, a.anchor, a.juriconnect, l.title, l.type,
+       l.version_date, substr(t.text, 1, 300) AS snippet
+FROM (
+  -- shortcut: within the 1000 best matches of the whole index, as SEARCH
+  SELECT rowid, rank FROM articles_fts WHERE articles_fts MATCH :query
+  ORDER BY rank LIMIT 1000
+) AS f
+JOIN articles AS a ON a.id = f.rowid
+JOIN laws AS l ON l.law_id = a.law_id
+JOIN articles_fts AS t ON t.rowid = a.id
+WHERE a.law_id = :law
+ORDER BY f.rank LIMIT 3
+"""
+# "artikel 10", "art. 1.1", "article 6", or a label with a colon such as 6:7
+ARTICLE = re.compile(
+    r"(?:\bartikel|\bart\.?|\barticle)\s*(\d+[a-z]*(?:[.:]\d+[a-z]*)*)|\b(\d+:\d+[a-z]*)",
+    re.IGNORECASE,
+)
 OPERATORS = {"AND", "OR", "NOT", "NEAR"}
 # Words that match nearly every article: with OR they add no ranking signal and make a search
 # score most of the index (2 to 4 s on the full index for "recht op bijstand").
@@ -253,6 +278,46 @@ class Index:
                 ).fetchall()
             )
         return [dict(r) | {"snippet": snippets.get(r["id"]) or ""} for r in rows], total
+
+    def named(
+        self, query: str, match: str, law_type: str | None
+    ) -> list[dict[str, Any]]:
+        """Hits in the laws whose full title the query names: the article it names first
+        ("Grondwet artikel 10", "6:7 Algemene wet bestuursrecht"), then the best matches in those
+        laws. bm25 alone ranks an amending act with the same title words above the law itself."""
+        words = set(re.findall(r"\w+", query.casefold()))
+        labels = [(a or b).lower() for a, b in ARTICLE.findall(query)]
+        with closing(self.connect()) as db:
+            laws = [
+                law_id
+                for law_id, title in db.execute(
+                    "SELECT law_id, title FROM laws WHERE :type IS NULL OR type = :type",
+                    {"type": law_type},
+                )
+                if (named := set(re.findall(r"[^\W\d]\w*", title.casefold())))
+                and named <= words
+            ][:3]
+            if not laws:
+                return []
+            rows = [
+                dict(r)
+                for law_id in laws
+                for label in labels
+                for r in db.execute(
+                    f"{NAMED} WHERE a.law_id = ? AND lower(a.label) = ?",
+                    (law_id, label),
+                )
+            ]
+            for law_id in laws:
+                rows += [
+                    dict(r)
+                    for r in db.execute(
+                        RANKED_IN_LAW,
+                        {"query": match, "law": law_id},
+                    )
+                ]
+        seen: set[int] = set()
+        return [r for r in rows if not (r["id"] in seen or seen.add(r["id"]))]
 
     # scheduled versions and refresh reports
 

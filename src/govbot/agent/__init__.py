@@ -40,6 +40,10 @@ MESSAGES = {
         "en": "I found no source for this in the laws or in the House of Representatives, "
         "so I cannot answer this question. Try a question about a law, a vote or a debate.",
     },
+    "offer": {
+        "nl": "Zal ik dit document [{n}] voor je lezen?",
+        "en": "Shall I read this document [{n}] for you?",
+    },
     "decline": {
         "nl": "Ik geef geen stemadvies en geen mening. Ik kan wel laten zien wat er in de "
         "wet staat, hoe partijen hebben gestemd of wat er in een debat is gezegd.",
@@ -102,6 +106,8 @@ def _failed(tool: str) -> str:
 
 async def _call(client: Client, tool: str, args: dict, numbering: Numbering) -> str:
     """The text the model sees for one tool call; a failed call is the instruction only."""
+    # an empty argument means "no value": the model writes query "" for a search by party
+    args = {k: v for k, v in args.items() if v not in ("", None)}
     try:
         result = await client.call_tool(tool, args)
     except Exception as e:  # noqa: BLE001 - any failure is a failed call, never a fact
@@ -113,8 +119,40 @@ async def _call(client: Client, tool: str, args: dict, numbering: Numbering) -> 
     data = result.structured_content
     if not isinstance(data, dict) or not data.get("sources"):
         return _failed(tool)
-    text = json.dumps(numbering.number(data), ensure_ascii=False)
-    return text[:MAX_RESULT_CHARS]
+    return json.dumps(numbering.number(data), ensure_ascii=False)
+
+
+def user_text(messages: list[dict]) -> str:
+    """Everything the visitor wrote in the conversation: its numbers back an answer too."""
+    return " ".join(
+        str(m.get("content", "")) for m in messages if m.get("role") == "user"
+    )
+
+
+def finish(
+    text: str,
+    sources: dict[int, dict],
+    texts: dict[int, str],
+    unread: set[tuple[str, str]],
+    asked: str,
+    language: str,
+) -> tuple[str, list[dict], int, list[str]]:
+    """What the visitor sees of the model's final text: the decline message, or the checked
+    answer (the no-source message when nothing cited is left) with an offer to read a cited
+    file the server has not read. Returns the text, the cited sources, how many markers
+    pointed to no source, and the parts left out. The question set's --rescore calls this
+    too, with the `texts` and `unread` the agent stored in its trace."""
+    if text.strip() == DECLINE:
+        return MESSAGES["decline"][language], [], 0, []
+    checked, cited, dropped, removed = check(text, sources, texts, asked)
+    if not cited:
+        checked = MESSAGES["no_source"][language]
+    files = [c for c in cited if (c["url"], c.get("identifier", "")) in unread]
+    if files and not checked.rstrip().endswith("?"):
+        # the prompt asks for this offer; the model often leaves it out
+        offer = MESSAGES["offer"][language].format(n=files[0]["n"])
+        checked = f"{checked}\n\n{offer}"
+    return checked, cited, dropped, removed
 
 
 async def answer(
@@ -170,6 +208,8 @@ async def answer(
     events: asyncio.Queue[dict | None] = asyncio.Queue()
     numbering = Numbering()
     trace["sources"] = numbering.sources
+    # what finish() checks against, so --rescore needs no cut tool results
+    trace["texts"], trace["unread"] = numbering.texts, numbering.unread
 
     async def run() -> str | None:
         async with AsyncExitStack() as stack:
@@ -269,8 +309,13 @@ async def answer(
                         trace["tool_calls"].append(
                             {"tool": name, "args": args, "result": content}
                         )
+                    # the trace keeps the whole result for scoring; the model gets it cut
                     conversation.append(
-                        {"role": "tool", "tool_call_id": call["id"], "content": content}
+                        {
+                            "role": "tool",
+                            "tool_call_id": call["id"],
+                            "content": content[:MAX_RESULT_CHARS],
+                        }
                     )
         return text
 
@@ -294,12 +339,14 @@ async def answer(
         return
 
     trace["raw"] = text
-    if text.strip() == DECLINE:
-        checked, cited = MESSAGES["decline"][language], []
-    else:
-        checked, cited, trace["dropped"] = check(text, numbering.sources)
-        if not cited:
-            checked = MESSAGES["no_source"][language]
+    checked, cited, trace["dropped"], trace["removed"] = finish(
+        text,
+        numbering.sources,
+        numbering.texts,
+        numbering.unread,
+        user_text(messages),
+        language,
+    )
     for piece in re.findall(r"\S+\s*", checked):
         yield {"type": "text", "text": piece}
     yield {"type": "sources", "sources": cited}

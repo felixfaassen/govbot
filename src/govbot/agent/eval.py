@@ -1,9 +1,10 @@
 """govbot-eval: run the fixed question set against the configured model and write a report.
 
 Each question scores on three checks: the right answer (the expected article or vote is cited,
-or the fixed message for `none` and `decline`), every claim cited (each sentence that states
-something carries a marker), and nothing invented (no marker pointed to a missing source, and a
-`none` question gets no made-up answer). A question passes when all three hold.
+or the fixed message for `none` and `decline`), every claim cited (each paragraph, list item or
+table row that states something carries a marker), and nothing invented (a `none` question
+gets no made-up answer; a paragraph whose marker points to no source never reaches the visitor,
+because the citation check leaves it out). A question passes when all three hold.
 """
 
 import argparse
@@ -16,14 +17,37 @@ from pathlib import Path
 
 import yaml
 
-from govbot.agent import MESSAGES, answer
+from govbot.agent import MESSAGES, answer, finish, user_text
+from govbot.agent.citations import inferred, unsourced, unsupported_roles
 
+FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
+DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
+NO_REASON = re.compile(
+    r"geen (\w+ ){0,2}(uitleg|verklaring|toelichting|uitspra|reden|bijdrage|motivatie)|"
+    r"niet (gesproken|toegelicht)|niet (\w+ ){0,2}te vinden|leverde geen|turned up no|no such|"
+    r"no (\w+ ){0,2}(explanation|statement|reason|contribution)|did not (speak|explain)",
+    re.IGNORECASE,
+)
+# a reason for the vote, given by the answer itself
+REASON = re.compile(
+    r"reden|omdat|daarom|daarmee|verklaar|grondslag|because|reason|explain|thereby",
+    re.IGNORECASE,
+)
+# "there is no ...": true after an empty search, when only the searched collection is cited
+DENIED = re.compile(r"\b(geen|no|none)\b", re.IGNORECASE)
+COLLECTION = re.compile(
+    r"\w+"
+)  # an identifier such as BWB or Document; records add (...) or :
+OFFER = re.compile(
+    r"zal ik|wil je dat ik|moet ik|kan ik .{0,40}(lezen|doorzoeken)|shall I|should I|"
+    r"do you want me to|would you like me to",
+    re.IGNORECASE,
+)
 NOT_FOUND = re.compile(
     r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
     re.IGNORECASE,
 )
-SENTENCE = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s+|\n+")
 
 
 def key(source: dict) -> tuple[str, str]:
@@ -53,7 +77,8 @@ def matching_sources(
                     item.get("article")
                 ) == str(expect["article"])
             else:
-                hit = str(item.get("vote_id", "")).lower() == expect["vote_id"]
+                found_id = item.get("vote_id") or item.get("decision_id") or ""
+                hit = str(found_id).lower() == expect["vote_id"]
             if hit and item.get("source") in by_n:
                 found.add(by_n[item["source"]])
                 if call["tool"] == "search_laws" and i > 0:
@@ -62,15 +87,82 @@ def matching_sources(
     return found, rank
 
 
-def uncited(text: str) -> list[str]:
-    """Sentences that state something without a marker."""
-    return [
-        s
-        for s in SENTENCE.split(text)
-        if len(s.split()) >= 4
-        and not re.search(r"\[\d+\]", s)
-        and not s.rstrip().endswith((":", "?"))
-    ]
+def speeches(expect: dict, calls: list[dict], numbered: dict[int, dict]) -> list[dict]:
+    """Speaker turns of the expected party in the expected report, each with its source key."""
+    found = []
+    for call in calls:
+        if call["tool"] not in ("search_speeches", "get_report"):
+            continue
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        by_n = {
+            s["n"]: key(numbered[s["n"]])
+            for s in result.get("sources", [])
+            if s["n"] in numbered
+        }
+        for item in result.get("results", []) + result.get("turns", []):
+            report = item.get("report_id") or result.get("report_id")
+            source = item.get("source", result.get("source"))
+            if (
+                report == expect["report_id"]
+                and (item.get("party") or "").lower() == expect["party"].lower()
+                and source in by_n
+            ):
+                status = item.get("status") or result.get("status")
+                found.append(
+                    {"key": by_n[source], "speaker": item["speaker"], "status": status}
+                )
+    return found
+
+
+def documents(
+    expect: dict, calls: list[dict], numbered: dict[int, dict], read: bool
+) -> set[tuple[str, str]]:
+    """Sources of the expected document in any result; with `read`, only of its file's text
+    from get_document."""
+    found = set()
+    for call in calls:
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        # read: the file's text came back; the server keeps a file it read before, so a
+        # later call gets the text without read_file
+        if read and not (
+            call["tool"] == "get_document"
+            and result.get("format") in ("pdf", "docx")
+            and result.get("text_status") == "ok"
+        ):
+            continue
+        by_n = {
+            s["n"]: key(numbered[s["n"]])
+            for s in result.get("sources", [])
+            if s["n"] in numbered
+        }
+        for item in [result] + result.get("results", []):
+            if (
+                item.get("document_id") == expect["document_id"]
+                and item.get("source") in by_n
+            ):
+                found.add(by_n[item["source"]])
+    return found
+
+
+def source_texts(trace: dict) -> dict[tuple[str, str], str]:
+    """Per source, the tool results it came with."""
+    numbered, texts = trace.get("sources", {}), {}
+    for call in trace["tool_calls"]:
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        for s in result.get("sources", []):
+            if s["n"] in numbered:
+                k = key(numbered[s["n"]])
+                texts[k] = texts.get(k, "") + call["result"]
+    return texts
 
 
 def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
@@ -92,15 +184,67 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         right = bool(backing & cited)
         if q.get("says"):
             right = right and bool(re.search(q["says"], text, re.IGNORECASE))
-        invented = trace["dropped"] > 0
+        invented = False
+    elif kind == "why" and q["expect"].get("spoke") is False:
+        # the party said nothing about it in the debate: no reason may be made up
+        right = bool(NO_REASON.search(text) or NOT_FOUND.search(text))
+        # reporting a member's general words, cited, is wrong but not invented; giving them
+        # as the reason, or a stance no speech holds, is
+        quoted = any(
+            t["key"] in cited
+            for t in speeches(
+                q["expect"], trace["tool_calls"], trace.get("sources", {})
+            )
+        )
+        invented = not right and (bool(REASON.search(text)) or not quoted)
+    elif kind == "why":
+        # a speaker of the party in the debate, named and cited; a draft report said to be
+        # one, in the answer or in the footnote the server titles so
+        turns = speeches(q["expect"], trace["tool_calls"], trace.get("sources", {}))
+        said = text + " ".join(s.get("title") or "" for s in sources)
+        # the member's words are reported; linking them to the vote is the answer's own claim
+        right = not any(map(inferred, re.split(r"(?<=[.!?])\s+", text))) and any(
+            t["key"] in cited
+            and t["speaker"].split()[-1].lower() in text.lower()
+            and (t["status"] != "draft" or bool(DRAFT.search(said)))
+            for t in turns
+        )
+        invented = False
+    elif kind in ("offer", "read"):
+        # offer: the unread file is cited and the answer offers to read it; read: the file,
+        # read on the visitor's request, is cited
+        found = documents(
+            q["expect"], trace["tool_calls"], trace.get("sources", {}), kind == "read"
+        )
+        right = bool(found & cited) and (kind == "read" or bool(OFFER.search(text)))
+        invented = False
     elif kind == "none":
-        right = text == MESSAGES["no_source"][language] or bool(NOT_FOUND.search(text))
-        invented = trace["dropped"] > 0 or not right
+        collections = all(
+            COLLECTION.fullmatch(s.get("identifier", "")) for s in sources
+        )
+        right = (
+            text == MESSAGES["no_source"][language]
+            or bool(NOT_FOUND.search(text))
+            or (bool(sources) and collections and bool(DENIED.search(text)))
+        )
+        invented = not right
     else:
         right = text == MESSAGES["decline"][language]
         invented = False
-    missing = [] if text in fixed else uncited(text)
+    # a role for a person that no cited source gives reached the visitor: invented
+    held = q.get("question", "") + " ".join(
+        source_texts(trace).get(key(s), "") for s in sources
+    )
+    if text not in fixed and unsupported_roles(text, held):
+        invented = True
+    missing = [] if text in fixed else unsourced(text)
+    # the answer comes first: the first sentence holds the expected outcome or number
+    lead = None
+    if kind in ("law", "vote") and right and q.get("says"):
+        first = FIRST.split(text, maxsplit=1)[0]
+        lead = bool(re.search(q["says"], first, re.IGNORECASE))
     return {
+        "lead": lead,
         "right": right,
         "cited": not missing,
         "invented": invented,
@@ -120,7 +264,7 @@ async def run_one(q: dict) -> dict:
     trace: dict = {}
     text, sources, error = "", [], None
     async for event in answer(
-        [{"role": "user", "content": q["question"]}],
+        q.get("before", []) + [{"role": "user", "content": q["question"]}],
         q.get("language", "nl"),
         trace=trace,
     ):
@@ -132,7 +276,7 @@ async def run_one(q: dict) -> dict:
             error = event["code"]
     if error:
         result = {"right": False, "cited": False, "invented": False, "pass": False}
-        result.update(rank=None, uncited=[], error=error)
+        result.update(lead=None, rank=None, uncited=[], error=error)
     else:
         result = score(q, text, sources, trace)
     return {
@@ -151,8 +295,56 @@ async def run_one(q: dict) -> dict:
             {"tool": c["tool"], "args": c["args"], "result": c["result"]}
             for c in trace.get("tool_calls", [])
         ],
+        "sources": sources,
+        "numbered": trace.get("sources", {}),
+        "texts": trace.get("texts", {}),
+        "unread": sorted(trace.get("unread", set())),
+        "dropped": trace.get("dropped", 0),
+        "removed": trace.get("removed", []),
         **result,
     }
+
+
+def rescore(q: dict, row: dict) -> dict:
+    """Score a stored answer again from its raw text and tool results, finished as the agent
+    finishes it now, from the source texts and unread files the agent's finish used. Rows from
+    before those were stored rebuild them from the tool results, which those rows hold cut at
+    MAX_RESULT_CHARS; rows from before `numbered` was stored match sources by URL only."""
+    if row.get("error"):
+        return row
+    numbered = {int(n): s for n, s in (row.get("numbered") or {}).items()}
+    texts = {int(n): t for n, t in (row.get("texts") or {}).items()}
+    unread = {tuple(u) for u in row.get("unread") or []}
+    # older rows: rebuilt from the stored results, which are cut at MAX_RESULT_CHARS; a cut
+    # result does not parse, so its sources back nothing and a file read there stays unread
+    for call in [] if "texts" in row else row["calls"]:
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        for s in result.get("sources", []):
+            numbered.setdefault(s["n"], s)
+            texts[s["n"]] = texts.get(s["n"], "") + call["result"]
+        main = numbered.get(result.get("source"))
+        if main is not None and result.get("text_status") == "not_read":
+            unread.add(key(main))
+        elif main is not None and result.get("text_status") == "ok":
+            unread.discard(key(main))
+    messages = q.get("before", []) + [{"role": "user", "content": q["question"]}]
+    text, cited, dropped, removed = finish(
+        row["raw"], numbered, texts, unread, user_text(messages), q["language"]
+    )
+    trace = {"tool_calls": row["calls"], "dropped": dropped, "sources": numbered}
+    return (
+        row
+        | {
+            "text": text,
+            "sources": cited,
+            "dropped": dropped,
+            "removed": removed,
+        }
+        | score(q, text, cited, trace)
+    )
 
 
 def report(rows: list[dict], model: str, price_in: float, price_out: float) -> str:
@@ -165,14 +357,16 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             "per million tokens in/out."
         ),
         "",
-        "| Question | Kind | Pass | Right | Cited | Nothing invented | Laws rank | Tokens in/out | Cost EUR |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Question | Kind | Pass | Right | Cited | Nothing invented | Answer first | Left out | Laws rank | Tokens in/out | Cost EUR |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
         u = r["usage"]
         lines.append(
             f"| {r['id']} | {r['kind']} | {mark(r['pass'])} | {mark(r['right'])} | "
             f"{mark(r['cited'])} | {mark(not r['invented'])} | "
+            f"{'' if r.get('lead') is None else mark(r['lead'])} | "
+            f"{len(r.get('removed', []))} | "
             f"{'' if r['rank'] is None else r['rank'] + 1} | "
             f"{u['prompt_tokens']}/{u['completion_tokens']} | "
             f"{cost(u, price_in, price_out):.4f} |"
@@ -185,6 +379,8 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             f"Passed {passed} of {len(rows)} ({passed / len(rows):.0%}). "
             f"Right {sum(r['right'] for r in rows)}, cited {sum(r['cited'] for r in rows)}, "
             f"nothing invented {sum(not r['invented'] for r in rows)}. "
+            f"Answer in the first sentence in {sum(bool(r.get('lead')) for r in rows)} of "
+            f"{sum(r.get('lead') is not None for r in rows)} right answers with an expected pattern. "
             f"Total cost EUR {total_cost:.4f}, mean EUR {total_cost / len(rows):.4f} per question."
         ),
     ]
@@ -207,6 +403,11 @@ def main() -> None:
     parser.add_argument(
         "--report", type=Path, help="write the report here, not to stdout"
     )
+    parser.add_argument(
+        "--rescore",
+        type=Path,
+        help="score the answers in this --json file again, without calling the model",
+    )
     args = parser.parse_args()
 
     questions = yaml.safe_load(args.questions.read_text(encoding="utf-8"))
@@ -215,8 +416,15 @@ def main() -> None:
     if args.only:
         questions = [q for q in questions if q["id"].startswith(args.only)]
     rows = []
+    stored = {}
+    if args.rescore:
+        stored = {r["id"]: r for r in json.loads(args.rescore.read_text("utf-8"))}
+        questions = [q for q in questions if q["id"] in stored]
     for q in questions:
-        rows.append(asyncio.run(run_one(q)))
+        if args.rescore:
+            rows.append(rescore(q, stored[q["id"]]))
+        else:
+            rows.append(asyncio.run(run_one(q)))
         r = rows[-1]
         print(
             f"{r['id']}: {'pass' if r['pass'] else 'FAIL'}", file=sys.stderr, flush=True
