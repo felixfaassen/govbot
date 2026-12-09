@@ -8,12 +8,15 @@ import httpx
 import pytest
 
 from countries.nl.parliament import (
+    ODATA,
     document_type,
     outcome,
     paper_id,
+    seat_counts,
     vote_totals,
 )
 from countries.nl.parliament_xml import paginate, paper_text, report, text_pages
+from govbot.core.errors import SourceError
 from govbot.servers.parliament import make_adapter
 
 
@@ -160,16 +163,21 @@ FEED_URL = "https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed"
 TK = "http://www.tweedekamer.nl/xsd/tkData/v1-0"
 
 
-def test_changes_merges_categories_oldest_first():
+def test_changes_merges_categories_oldest_first_one_change_per_vote():
     pages = {
         ("Besluit", "100"): _feed(
             "Besluit",
             [(101, "2026-12-09T10:00:00Z")],
             f"{FEED_URL}?skiptoken=101&category=Besluit",
         ),
-        ("Besluit", "101"): _feed("Besluit", [(104, "2026-12-09T10:03:00Z")], None),
-        ("Stemming", "100"): _feed("Stemming", [(102, "2026-12-09T10:01:00Z")], None),
-        ("Document", "100"): _feed("Document", [(103, "2026-12-09T10:02:00Z")], None),
+        ("Besluit", "101"): _feed("Besluit", [(105, "2026-12-09T10:04:00Z")], None),
+        # two Stemming rows of one vote (Besluit B-1)
+        ("Stemming", "100"): _feed(
+            "Stemming",
+            [(102, "2026-12-09T10:01:00Z"), (103, "2026-12-09T10:01:00Z")],
+            None,
+        ),
+        ("Document", "100"): _feed("Document", [(104, "2026-12-09T10:02:00Z")], None),
         ("Activiteit", "100"): _feed("Activiteit", [], None),
     }
 
@@ -185,7 +193,84 @@ def test_changes_merges_categories_oldest_first():
     changes = asyncio.run(collect())
     assert [(c.kind, c.id, c.cursor) for c in changes] == [
         ("decision", "Besluit-101", "101"),
-        ("vote", "B-1", "102"),
-        ("document", "Document-103", "103"),
-        ("decision", "Besluit-104", "104"),
+        ("vote", "B-1", "103"),
+        ("document", "Document-104", "104"),
+        ("decision", "Besluit-105", "105"),
     ]
+
+
+def test_feed_end_finds_the_last_token_with_a_change_after_it():
+    last = 25_046_492  # the newest change has this token
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        token = int(request.url.params["skiptoken"])
+        if token > 1_000_000_000:  # the source refuses a token beyond its range
+            return httpx.Response(400, json={"status": 400})
+        entries = [(last, "2026-12-09T10:00:00Z")] if token < last else []
+        return httpx.Response(200, text=_feed("Besluit", entries, None))
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    assert asyncio.run(adapter._feed_end()) == last - 1
+
+
+def test_next_page_with_unreadable_json_is_a_source_error():
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "$skiptoken" in request.url.params:
+            return httpx.Response(200, text="<html>not json</html>")
+        return httpx.Response(
+            200,
+            json={
+                "value": [{"Id": "a"}],
+                "@odata.nextLink": f"{ODATA}/Fractie?$skiptoken=250",
+            },
+        )
+
+    adapter = make_adapter("nl", httpx.MockTransport(answer))
+    with pytest.raises(SourceError):
+        asyncio.run(adapter._all("Fractie", {"$select": "Id"}))
+
+
+def test_seat_counts_counts_a_seat_once_on_a_handover_day():
+    seats = [
+        {"FractieZetel_Id": "z1", "FractieZetel": {"Fractie_Id": "f1"}},
+        {"FractieZetel_Id": "z1", "FractieZetel": {"Fractie_Id": "f1"}},  # successor
+        {"FractieZetel_Id": "z2", "FractieZetel": {"Fractie_Id": "f1"}},
+        {"FractieZetel_Id": "z3", "FractieZetel": {"Fractie_Id": "f2"}},
+    ]
+    assert seat_counts(seats) == {"f1": 2, "f2": 1}
+
+
+def test_reports_today_only_for_debates_the_report_holds():
+    adapter = make_adapter("nl", httpx.MockTransport(lambda r: answer_reports(r)))
+    today = adapter.config.today().isoformat()
+
+    def answer_reports(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/Vergadering"):
+            meeting = {
+                "Id": "m1",
+                "Soort": "Plenair",
+                "Titel": "35e vergadering",
+                "Datum": f"{today}T00:00:00+01:00",
+                "Verslag": [
+                    {"Id": "v1", "Soort": "Tussenpublicatie", "GewijzigdOp": "1"},
+                    {"Id": "v2", "Soort": "Tussenpublicatie", "GewijzigdOp": "2"},
+                ],
+            }
+            return httpx.Response(200, json={"value": [meeting]})
+        assert request.url.path.endswith("/Verslag(v2)/resource"), request.url
+        return httpx.Response(
+            200,
+            text=f'<vlosCoreDocument xmlns="{VLOS}"><vergadering><activiteit>'
+            "<parlisid>2026A00001</parlisid></activiteit></vergadering></vlosCoreDocument>",
+        )
+
+    held, later = (
+        {
+            "Id": key,
+            "Soort": "Plenair debat",
+            "Nummer": number,
+            "Datum": f"{today}T10:00:00+01:00",
+        }
+        for key, number in (("a1", "2026A00001"), ("a2", "2026A00002"))
+    )
+    assert asyncio.run(adapter._reports([held, later])) == {"a1": "m1:2026A00001"}

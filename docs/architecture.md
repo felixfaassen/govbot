@@ -982,12 +982,12 @@ Endpoints, as verified in [sources-nl.md](sources-nl.md):
 | `search_laws` | laws index | law page on `wetten.overheid.nl` with the article anchor | juriconnect reference |
 | `get_law`, `get_article` | index for today; otherwise the BWB XML repository manifest and the version folder valid on `date` | law page on `wetten.overheid.nl` for the version date, with the article anchor | juriconnect reference |
 | `search_documents`, `get_document` | Tweede Kamer OData `Document`, expanded with `Zaak` and `DocumentActor`; text from the officiële bekendmakingen SRU when the paper is published there | `zoek.officielebekendmakingen.nl/<id>.html` when published, otherwise the OData record of the `Document` | `kst-…` id, or `Document(<guid>)` |
-| `search_debates` | OData `Activiteit` (debates); the report is the newest `Verslag` (final before draft) of the `Vergadering` on the debate's day: the plenary meeting, or the committee meeting with the debate's subject | OData record of the `Activiteit` | `Activiteit(<guid>)` |
-| `get_report` | OData `Verslag` XML; `report_id` is `<Verslag guid>:<Activiteit Nummer>`, and only the turns of the activity whose `parlisid` is that `Nummer` are returned | OData record of the `Verslag` | `Verslag(<guid>)` |
+| `search_debates` | OData `Activiteit` (debates); `report_id` is `<Vergadering guid>:<Activiteit Nummer>` for the `Vergadering` on the debate's day with a `Verslag`: the plenary meeting, or the committee meeting with the debate's subject. For today, only when the newest `Verslag` already holds the debate | OData record of the `Activiteit` | `Activiteit(<guid>)` |
+| `get_report` | XML of the meeting's newest `Verslag` (final before draft; each draft holds the meeting so far), only the turns of the activity whose `parlisid` is that `Nummer` | OData record of the `Verslag` | `Verslag(<guid>)` |
 | `search_decisions` | OData `Besluit` expanded with `Zaak` | paper of the `Zaak` on `zoek.officielebekendmakingen.nl`, otherwise the OData record of the `Besluit` | `Besluit(<guid>)` |
 | `search_votes`, `get_vote` | OData `Besluit` with a `StemmingsSoort`, expanded with `Stemming` and `Zaak`; `vote_id` is the `Besluit` id | two entries: the motion or amendment on `zoek.officielebekendmakingen.nl`, and the OData record of the `Besluit` with its `Stemming` rows | `Besluit(<guid>)` |
 | `list_parties` | OData `Fractie` | OData record of the `Fractie` | `Fractie(<guid>)` |
-| `changes` | Tweede Kamer SyncFeed, categories `Document`, `Besluit`, `Stemming`, `Activiteit` | n/a | n/a |
+| `changes` | Tweede Kamer SyncFeed, categories `Document`, `Besluit`, `Stemming`, `Activiteit`; consecutive `Stemming` rows of one `Besluit` give one `vote` change with the cursor of the last row | n/a | n/a |
 
 Mapping of values:
 
@@ -997,6 +997,9 @@ Mapping of values:
   `rejected`, a text with "ingetrokken" → `withdrawn`, "aangehouden" or "uitgesteld" → `postponed`,
   anything else → `other`. `outcome_text` keeps the original.
 - `method`: `StemmingsSoort` "Met handopsteken" → `by_party`, "Hoofdelijk" → `by_member`.
+- `list_parties` `seats`: the `FractieZetel`s of the party with a `FractieZetelPersoon` seated on
+  the date (`Van` up to and including `TotEnMet`), each seat counted once, so a hand-over day
+  does not count the leaving and the arriving member twice.
 - `position`: `Stemming.Soort` "Voor" → `for`, "Tegen" → `against`, "Niet deelgenomen" →
   `not_participating`. `seats` is `FractieGrootte`. `party` is the `Afkorting` of the
   `Stemming`'s `Fractie`, as `list_parties` gives it; `ActorFractie` can differ.

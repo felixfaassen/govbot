@@ -13,6 +13,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from countries.nl.parliament_xml import (
+    VLOS,
     paginate,
     paper_text,
     report,
@@ -95,6 +96,17 @@ def vote_totals(
     return totals
 
 
+def seat_counts(seats: list[dict]) -> dict[str, int]:
+    """Seats per Fractie_Id, counting each FractieZetel once: on the day one member leaves and
+    the next arrives, both hold the same seat."""
+    found: dict[str, set[str]] = {}
+    for s in seats:
+        fractie = (s.get("FractieZetel") or {}).get("Fractie_Id")
+        if fractie:
+            found.setdefault(fractie, set()).add(s["FractieZetel_Id"])
+    return {fractie: len(zetels) for fractie, zetels in found.items()}
+
+
 def quote(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
@@ -122,6 +134,19 @@ def paper_id(document: dict) -> str | None:
     if not label or number is None or document.get("Soort") == "Bijlage":
         return None
     return f"kst-{label}-{number}"
+
+
+VERSLAGEN = (
+    "Verslag($filter=Verwijderd eq false and Soort ne 'Voorpublicatie';"
+    "$select=Id,Soort,GewijzigdOp)"
+)
+
+
+def _newest(verslagen: list[dict]) -> dict:
+    """The final report, else the newest draft; each draft holds the meeting so far."""
+    return max(
+        verslagen, key=lambda v: (v["Soort"] == "Eindpublicatie", v["GewijzigdOp"])
+    )
 
 
 def _party(stemming: dict) -> str | None:
@@ -160,7 +185,9 @@ class Adapter:
         return found
 
     async def _odata(self, path: str, params: dict[str, str] | None = None):
-        response = await self.http.get(f"{ODATA}/{path}", params)
+        """GET an OData path, or a full URL such as a next-page link, as JSON."""
+        url = path if path.startswith("https://") else f"{ODATA}/{path}"
+        response = await self.http.get(url, params)
         if response.status == 404:
             raise NotFound(f"{path} does not exist.", url=response.url, status=404)
         if response.status != 200:
@@ -210,8 +237,7 @@ class Adapter:
         data, _ = await self._odata(entity, params)
         rows = data["value"]
         while data.get("@odata.nextLink"):  # the source returns at most 250 per page
-            response = await self.http.get(data["@odata.nextLink"])
-            data = json.loads(response.content)
+            data, _ = await self._odata(data["@odata.nextLink"])
             rows += data["value"]
         return rows
 
@@ -434,7 +460,7 @@ class Adapter:
             "Document",
             filters,
             args,
-            "Datum desc,Volgnummer desc",
+            "Datum desc,Volgnummer desc,Id",
             **{
                 "$select": "Id,Soort,Titel,Onderwerp,Datum,Volgnummer",
                 "$expand": "Kamerstukdossier($select=Nummer,Toevoeging)",
@@ -544,7 +570,7 @@ class Adapter:
             "Activiteit",
             filters,
             args,
-            "Datum desc",
+            "Datum desc,Id",
             **{
                 "$select": "Id,Soort,Nummer,Onderwerp,Datum,Voortouwnaam",
             },
@@ -576,8 +602,9 @@ class Adapter:
         return self._page(results, more, args, sources, "Activiteit", response)
 
     async def _reports(self, activities: list[dict]) -> dict[str, str]:
-        """report_id per activity: the newest report of the meeting on its day (plenary, or the
-        committee meeting with its subject), narrowed to the activity by its Nummer."""
+        """report_id per activity: the meeting on its day (plenary, or the committee meeting
+        with its subject) and the activity's Nummer. get_report reads the newest report of the
+        meeting, which holds the whole day so far; for today the activity must be in it."""
         today = self.config.today().isoformat()
         days = sorted(
             {_day(a["Datum"]) for a in activities if _day(a["Datum"]) <= today}
@@ -594,8 +621,7 @@ class Adapter:
             {
                 "$filter": f"Verwijderd eq false and ({' or '.join(spans)})",
                 "$select": "Id,Soort,Titel,Datum",
-                "$expand": "Verslag($filter=Verwijderd eq false and Soort ne 'Voorpublicatie';"
-                "$select=Id,Soort,GewijzigdOp)",
+                "$expand": VERSLAGEN,
             },
         )
         found = {}
@@ -612,29 +638,39 @@ class Adapter:
                     title and (subject.startswith(title) or title.startswith(subject))
                 ):
                     continue
-                newest = max(
-                    m["Verslag"],
-                    key=lambda v: (v["Soort"] == "Eindpublicatie", v["GewijzigdOp"]),
-                )
-                found[a["Id"]] = f"{newest['Id']}:{a['Nummer']}"
+                if _day(a["Datum"]) == today and a["Nummer"] not in await self._held(
+                    _newest(m["Verslag"])["Id"]
+                ):
+                    break  # not debated yet today
+                found[a["Id"]] = f"{m['Id']}:{a['Nummer']}"
                 break
         return found
 
-    async def get_report(self, args: dict[str, Any]) -> dict[str, Any]:
-        key, _, activity = args["report_id"].lower().partition(":")
-        if not GUID.match(key):
-            raise NotFound(f"There is no report {args['report_id']}.")
-        meta, response = await self._odata(
-            f"Verslag({key})", {"$select": "Id,Soort,Verwijderd"}
-        )
-        if meta.get("Verwijderd"):
-            raise NotFound(f"There is no report {args['report_id']}.")
+    async def _report_xml(self, key: str) -> ET.Element:
         content = await self.http.get(f"{ODATA}/Verslag({key})/resource")
         if content.status != 200:
             raise SourceError(
                 f"HTTP {content.status}", url=content.url, status=content.status
             )
-        found = report(xml_root(content.content, content.url), activity.upper() or None)
+        return xml_root(content.content, content.url)
+
+    async def _held(self, key: str) -> set[str]:
+        """The Nummers of the activities a report holds."""
+        root = await self._report_xml(key)
+        return {el.text for el in root.iter(f"{VLOS}parlisid") if el.text}
+
+    async def get_report(self, args: dict[str, Any]) -> dict[str, Any]:
+        key, _, activity = args["report_id"].lower().partition(":")
+        if not GUID.match(key):
+            raise NotFound(f"There is no report {args['report_id']}.")
+        meeting, response = await self._odata(
+            f"Vergadering({key})", {"$select": "Id,Verwijderd", "$expand": VERSLAGEN}
+        )
+        if meeting.get("Verwijderd") or not meeting.get("Verslag"):
+            raise NotFound(f"There is no report {args['report_id']}.")
+        meta = _newest(meeting["Verslag"])
+        key = meta["Id"]
+        found = report(await self._report_xml(key), activity.upper() or None)
         if found is None:
             raise NotFound(f"The report {args['report_id']} does not hold this debate.")
         turns = found["turns"]
@@ -667,7 +703,7 @@ class Adapter:
             "Besluit",
             self._decision_filters(args),
             args,
-            "Agendapunt/Activiteit/Datum desc,GewijzigdOp desc",
+            "Agendapunt/Activiteit/Datum desc,GewijzigdOp desc,Id",
             **{
                 "$select": "Id,BesluitSoort,BesluitTekst,StemmingsSoort,GewijzigdOp",
                 "$expand": f"{self._AGENDA},{self._ZAAK}",
@@ -717,7 +753,7 @@ class Adapter:
             "Besluit",
             filters,
             args,
-            "Agendapunt/Activiteit/Datum desc,GewijzigdOp desc",
+            "Agendapunt/Activiteit/Datum desc,GewijzigdOp desc,Id",
             **{
                 "$select": "Id,BesluitSoort,BesluitTekst,StemmingsSoort,GewijzigdOp",
                 "$expand": f"{self._AGENDA},{self._ZAAK},"
@@ -803,15 +839,11 @@ class Adapter:
             {
                 "$filter": f"Verwijderd eq false and Van le {start} "
                 f"and (TotEnMet eq null or TotEnMet ge {start})",
-                "$select": "Id",
+                "$select": "FractieZetel_Id",
                 "$expand": "FractieZetel($select=Fractie_Id)",
             },
         )
-        counts: dict[str, int] = {}
-        for s in seats:
-            fractie = (s.get("FractieZetel") or {}).get("Fractie_Id")
-            if fractie:
-                counts[fractie] = counts.get(fractie, 0) + 1
+        counts = seat_counts(seats)
         sources = Sources()
         parties = []
         if counts:
@@ -873,12 +905,25 @@ class Adapter:
                     yield own, change
             url, params = _link(root, "next"), None
 
+    async def _distinct(
+        self, category: str, token: int
+    ) -> AsyncIterator[tuple[int, Change]]:
+        """One change for a run of entries with the same id, such as the Stemming rows of one
+        vote, carrying the cursor of the last entry of the run."""
+        held: tuple[int, Change] | None = None
+        async for own, change in self._feed(category, token):
+            if held and held[1].id != change.id:
+                yield held
+            held = (own, change)
+        if held:
+            yield held
+
     async def changes(self, cursor: str | None) -> AsyncIterator[Change]:
         """Changes to documents, decisions, votes and debates after cursor, oldest first. The
         SyncFeed numbers every change across categories, so the number is the cursor. Without a
         cursor the feed starts at its end: the first call only yields what changes after it."""
         token = int(cursor) if cursor else await self._feed_end()
-        feeds = [self._feed(category, token).__aiter__() for category in FEED_KINDS]
+        feeds = [self._distinct(c, token).__aiter__() for c in FEED_KINDS]
         heads: list[tuple[int, Change] | None] = [await anext(f, None) for f in feeds]
         while any(heads):
             i = min((i for i, h in enumerate(heads) if h), key=lambda i: heads[i][0])
@@ -893,8 +938,11 @@ class Adapter:
             response = await self.http.get(
                 FEED, {"category": "Besluit", "skiptoken": str(middle)}, cache=False
             )
-            root = xml_root(response.content, response.url)
-            if response.status == 200 and root.find(f"{ATOM}entry") is not None:
+            # the source answers 400 to a skiptoken beyond its range: no change after it
+            if response.status == 200 and (
+                xml_root(response.content, response.url).find(f"{ATOM}entry")
+                is not None
+            ):
                 low = middle
             else:
                 high = middle

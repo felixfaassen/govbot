@@ -116,11 +116,11 @@
 - server: parliament
   tool: search_debates
   args: { query: Belastingplan, kind: plenary, date_from: "2026-11-12", date_to: "2026-11-12" }
-  expect_in_results: { report_id: "4fd68fd7-a5c1-4d34-bcef-b70ddfa271c3:2026A08376" }
+  expect_in_results: { report_id: "1609f035-ccb4-466f-996c-6de4ceba89a3:2026A08376" }
 
 - server: parliament
   tool: get_report
-  args: { report_id: "10152911-7a6b-461f-b82b-5c2acf9d6173:2026A02983" }
+  args: { report_id: "1c5bbd67-0ecf-4049-bcdb-0c8dac3320e6:2026A02983" }
   expect: { title: "Meerjarenprogramma Infrastructuur, Ruimte en Transport (MIRT)", date: "2026-12-07" }
 
 - server: parliament
