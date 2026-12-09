@@ -115,7 +115,11 @@ Reader link: `https://zoek.officielebekendmakingen.nl/<publication>.html`, which
 the Staatsblad of every year tried (1983 to 2023). Staatscourant numbers before 2010 count issues,
 not publications, so those get no link.
 
-**Count over all 7,459 Dutch measures (2026-12-10):** COUNT_PLACEHOLDER
+**Count over all 7,459 Dutch measures (2026-12-10):** 5,154 name a publication (3,384
+publications); 2,715 measures resolve to at least one BWB id (1,818 laws in all); 2,439 name a
+publication that leads to no law in force today; 2,305 name no publication (mostly
+administrative measures, and a `Besluit` without a journal). A full refresh takes about three
+minutes.
 
 A measure whose publication leads to no law in force (repealed since, or a publication BWB does
 not index) is kept with `law_id` null and its publication link.
