@@ -32,7 +32,7 @@ def vote(n, day, outcome, area=None):
 
 
 # five hand-made votes: a roll call in which B splits, B absent from one and not
-# participating in another, and Old renamed New in June
+# participating in another, a member of A absent while the other votes for, and Old renamed New in June
 VOTES = [  # newest first, as the index gives them
     vote(5, "2026-08-10", "rejected", "FIN"),
     vote(4, "2026-07-10", "adopted", "FIN"),
@@ -51,7 +51,12 @@ POSITIONS = {
     2: rows(("A", "against"), ("B", "against"), ("Old", "against")),
     3: rows(("A", "for"), ("A", "for"), ("B", "for"), ("B", "against"), ("Old", "for")),
     4: rows(("A", "for"), ("New", "for")),
-    5: rows(("A", "for"), ("B", "not_participating"), ("New", "against")),
+    5: rows(
+        ("A", "for"),
+        ("A", "not_participating"),
+        ("B", "not_participating"),
+        ("New", "against"),
+    ),
 }
 
 

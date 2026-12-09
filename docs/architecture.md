@@ -1051,8 +1051,9 @@ The full field definitions are in `schemas/parliament.count_votes.output.json`. 
 
 - A vote is a decision with a voting method and at least one position, as in `search_votes`. Its
   date is the date of the voting session.
-- Each vote counts once per party, whatever its seats. A party's position in a roll call is that
-  of its members when they agree, else `split`.
+- Each vote counts once per party, whatever its seats. A party's position in a roll call is the
+  side its members took; members who did not take part leave it as the others voted, and
+  members on both sides make it `split`. `get_vote` gives each member's position.
 - `parties`: `took_part` counts for, against and split; `for_pct` is for / `took_part`, sorted
   from most to least often for.
 - `agreement` against `party`: of the votes in which both took a side (for or against), the share

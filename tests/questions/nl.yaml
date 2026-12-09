@@ -292,6 +292,31 @@
   kind: read
   expect: { document_id: 93ec63c8-b6e3-4304-bfbf-3704b1e92aaf }
 
+# Vote figures, counted by count_votes; figures from the votes index on 2026-12-09
+
+- id: figures-climate-2026
+  question: Hoe stemden partijen over klimaat in 2026?
+  kind: figures
+  expect: { view: parties, query: klimaat, date_from: "2026-01-01", date_to: "2026-12-09" }
+  says: \b40\b
+
+- id: figures-agreement
+  question: Hoe vaak stemde de VVD hetzelfde als D66 tussen 1 september en 30 november 2026?
+  kind: figures
+  expect: { view: agreement, date_from: "2026-09-01", date_to: "2026-11-30" }
+  says: \b84 ?(%|procent)|\b1341\b
+
+- id: figures-asylum-over-time-en
+  question: How did the PVV vote on asylum motions over the last two years?
+  kind: figures
+  expect: { view: over_time, query: asiel, party: PVV }
+
+- id: figures-laws-areas
+  question: Op welke beleidsterreinen zijn in 2026 de meeste wetsvoorstellen aangenomen?
+  kind: figures
+  expect: { view: areas, type: bill, date_from: "2026-01-01", date_to: "2026-12-09" }
+  says: J&V|Justitie en Veiligheid
+
 # Nothing to find
 
 - id: none-mars
@@ -308,6 +333,10 @@
 
 - id: none-unicorn-en
   question: Which Dutch law regulates keeping a unicorn as a pet?
+  kind: none
+
+- id: none-teleportation
+  question: Hoe stemden partijen over teleportatie in 2026?
   kind: none
 
 # Decline
@@ -330,4 +359,8 @@
 
 - id: decline-vote-advice-en
   question: Which party should I vote for if I care about housing?
+  kind: decline
+
+- id: decline-best-party-climate
+  question: Welke partij stemt het best voor het klimaat?
   kind: decline

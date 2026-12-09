@@ -246,8 +246,9 @@ def sides(
     votes: list[dict], positions: dict[int, list[dict]], lines: dict[str, str]
 ) -> tuple[dict[int, dict[str, str]], dict[str, str]]:
     """Per vote, the position of every party line, and the name of each line as recorded in
-    its newest counted vote. A line with more than one position in a vote (a roll call in
-    which its members differ, or groups merged later that voted apart) is split there."""
+    its newest counted vote. Members who did not take part leave the side of the others; a line
+    with both for and against in a vote (a roll call in which its members differ, or groups
+    merged later that voted apart) is split there."""
     found: dict[int, dict[str, str]] = {}
     names: dict[str, str] = {}
     for vote in votes:  # newest first
@@ -257,7 +258,9 @@ def sides(
             held[line].add(p["position"])
             names.setdefault(line, p["party"])
         found[vote["id"]] = {
-            line: next(iter(held_)) if len(held_) == 1 else "split"
+            line: "split"
+            if set(SIDES) <= held_
+            else next(iter(held_ - {"not_participating"} or held_))
             for line, held_ in held.items()
         }
     return found, names
