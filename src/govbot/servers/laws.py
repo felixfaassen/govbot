@@ -1,0 +1,77 @@
+"""The laws MCP server (govbot-laws) and its index command (govbot-laws-index)."""
+
+import argparse
+import asyncio
+import json
+
+import httpx
+
+from govbot.core import config as country_config
+from govbot.core.http import SourceClient
+from govbot.core.server import ToolServer
+
+DESCRIPTIONS = {
+    "search_laws": (
+        "Full-text search over the laws in force today. A hit is an article, or the law itself "
+        "when the query matches only its title. Words are combined with AND; a phrase goes in "
+        "double quotes. Use the source language of the laws."
+    ),
+    "get_law": "A law's metadata and table of contents, for the version in force on a date.",
+    "get_article": "The text of one article of a law, for the version in force on a date.",
+}
+
+
+def make_adapter(
+    code: str,
+    transport: httpx.AsyncBaseTransport | None = None,
+    index_path: str | None = None,
+):
+    config = country_config.load(code)
+    if index_path:  # the contract tests point each adapter at their own index
+        config.data["laws"]["index"]["path"] = str(index_path)
+    http = SourceClient(config.cache_ttl("laws"), transport=transport)
+    return config.adapter_class("laws")(config, http)
+
+
+def make_server(adapter) -> ToolServer:
+    return ToolServer(
+        "laws",
+        {tool: (text, getattr(adapter, tool)) for tool, text in DESCRIPTIONS.items()},
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="govbot-laws", description=__doc__)
+    parser.add_argument("--country", required=True, help="country pack, such as nl")
+    parser.add_argument(
+        "--http", action="store_true", help="serve streamable HTTP at /mcp"
+    )
+    parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument(
+        "--host", default="127.0.0.1", help="address to bind with --http"
+    )
+    args = parser.parse_args()
+    server = make_server(make_adapter(args.country))
+    if args.http:
+        server.run_http(args.host, args.port)
+    else:
+        server.run_stdio()
+
+
+def index_main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="govbot-laws-index",
+        description="Build or refresh the laws full-text index.",
+    )
+    parser.add_argument("--country", required=True, help="country pack, such as nl")
+    parser.add_argument("command", choices=["build", "refresh"])
+    args = parser.parse_args()
+    adapter = make_adapter(args.country)
+    report = asyncio.run(adapter.refresh_index(full=args.command == "build"))
+    summary = {
+        key: len(value) if isinstance(value, list) else value
+        for key, value in report.as_json().items()
+    }
+    if hasattr(adapter, "index"):  # the nl pack reports its totals too
+        summary["laws"], summary["articles"] = adapter.index.counts()
+    print(json.dumps(summary))

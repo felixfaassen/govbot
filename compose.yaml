@@ -1,0 +1,19 @@
+# Local run of the laws server over HTTP at http://localhost:8001/mcp.
+#   docker compose run --rm laws-index     build the laws index into the volume (about 15 minutes)
+#   docker compose up laws                 start the server
+services:
+  laws:
+    build: .
+    image: govbot:local
+    command: [govbot-laws, --country, nl, --http, --host, 0.0.0.0, --port, "8001"]
+    ports: ["127.0.0.1:8001:8001"]
+    volumes: [laws-index:/data]
+
+  laws-index:
+    image: govbot:local
+    command: [govbot-laws-index, --country, nl, build]
+    volumes: [laws-index:/data]
+    profiles: [index]
+
+volumes:
+  laws-index:

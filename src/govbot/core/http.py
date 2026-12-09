@@ -1,0 +1,91 @@
+"""Outbound requests: one at a time per host, 10 s timeout, one retry, a TTL cache per host.
+
+See "Server conventions" in docs/architecture.md.
+"""
+
+import asyncio
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+import httpx
+from cachetools import TTLCache
+
+from govbot.core.errors import SourceError, SourceUnavailable
+
+TIMEOUT = 10.0
+RETRY_DELAY = 1.0
+CACHE_ENTRIES = 500  # per process, shared out over the hosts
+
+
+@dataclass(frozen=True)
+class Response:
+    url: str
+    status: int
+    content: bytes
+    retrieved_at: datetime
+
+
+def _retryable(status: int) -> bool:
+    return status == 429 or status >= 500
+
+
+class SourceClient:
+    def __init__(
+        self,
+        cache_ttl: dict[str, int],
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        user_agent: str = "Govbot (+https://gov-bot.org)",
+    ):
+        size = max(1, CACHE_ENTRIES // max(1, len(cache_ttl)))
+        self._caches = {
+            host: TTLCache(maxsize=size, ttl=ttl) for host, ttl in cache_ttl.items()
+        }
+        self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._client = httpx.AsyncClient(
+            transport=transport,
+            timeout=TIMEOUT,
+            follow_redirects=True,
+            headers={"User-Agent": user_agent},
+        )
+
+    async def get(
+        self, url: str, params: dict[str, str] | None = None, *, cache: bool = True
+    ) -> Response:
+        """GET a URL. 2xx and 4xx come back as a Response; the adapter decides what a 404
+        means. A connection error, timeout, 429 or 5xx after the retry raises
+        SourceUnavailable."""
+        full = httpx.URL(url, params=params)
+        host = full.host
+        store = self._caches.get(host) if cache else None
+        key = str(full)
+        if store is not None and key in store:
+            return store[key]
+        async with self._locks[host]:
+            if store is not None and key in store:
+                return store[key]
+            response = await self._fetch(full)
+        if store is not None and response.status == 200:
+            store[key] = response
+        return response
+
+    async def _fetch(self, url: httpx.URL) -> Response:
+        status = None
+        for attempt in range(2):
+            if attempt:
+                await asyncio.sleep(RETRY_DELAY)
+            try:
+                r = await self._client.get(url)
+            except httpx.TooManyRedirects as e:  # a fixed fault at the source: no retry
+                raise SourceError(str(e), url=str(url)) from e
+            except httpx.TransportError as e:
+                status, error = None, e
+                continue
+            if not _retryable(r.status_code):
+                return Response(str(r.url), r.status_code, r.content, datetime.now(UTC))
+            status, error = r.status_code, None
+        detail = f"{type(error).__name__}: {error}" if error else f"HTTP {status}"
+        raise SourceUnavailable(
+            f"{url.host} did not answer ({detail})", url=str(url), status=status
+        )

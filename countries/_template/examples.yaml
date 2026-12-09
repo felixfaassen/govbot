@@ -1,0 +1,6 @@
+# Ten or more calls per server, at least one per tool, with expected ids from the live sources.
+# See countries/nl/examples.yaml and "Contract tests" in docs/architecture.md.
+- server: laws
+  tool: get_article
+  args: { law_id: TODO, article: "TODO" }
+  expect: { article: "TODO" }

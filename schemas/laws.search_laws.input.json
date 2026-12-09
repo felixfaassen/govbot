@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "query"
+  ],
+  "properties": {
+    "query": {
+      "$ref": "#/$defs/query",
+      "description": "Words to find. Words are combined with AND; a phrase goes in double quotes."
+    },
+    "type": {
+      "enum": [
+        "act",
+        "decree",
+        "ministerial_regulation",
+        "treaty",
+        "other"
+      ],
+      "description": "Only laws of this type"
+    },
+    "limit": {
+      "$ref": "#/$defs/limit"
+    },
+    "offset": {
+      "$ref": "#/$defs/offset"
+    }
+  },
+  "$defs": {
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "query": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+    }
+  }
+}

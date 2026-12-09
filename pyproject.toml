@@ -5,7 +5,17 @@ description = "Answers questions about laws and parliamentary decisions, with a 
 readme = "README.md"
 license = "EUPL-1.2"
 requires-python = "==3.12.*"
-dependencies = ["pyyaml"]
+dependencies = [
+    "cachetools==8.0.5",
+    "httpx==0.29.0",
+    "jsonschema==4.26.0",
+    "mcp==2.3.0",
+    "pyyaml",
+]
+
+[project.scripts]
+govbot-laws = "govbot.servers.laws:main"
+govbot-laws-index = "govbot.servers.laws:index_main"
 
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
@@ -21,6 +31,7 @@ exclude = ["docs/**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # the country packs under countries/ import as countries.<code>
 
 [dependency-groups]
 dev = [

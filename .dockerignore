@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+data
+design
+docs
+prompts
+tests
+countries/*/fixtures
+node_modules

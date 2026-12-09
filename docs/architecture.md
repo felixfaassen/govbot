@@ -65,7 +65,8 @@ tests/
 Both servers follow these rules for every tool.
 
 - **Transports.** Each server runs over stdio (`govbot-laws --country nl`) or over streamable HTTP
-  in stateless mode (`govbot-laws --country nl --http --port 8001`). The website host exposes the
+  in stateless mode (`govbot-laws --country nl --http --port 8001`), bound to `--host` (default
+  `127.0.0.1`; a container binds `0.0.0.0`). The website host exposes the
   HTTP servers publicly at the paths `/mcp/laws` and `/mcp/parliament`, without an account and with
   a rate limit sized for individual use (see "Public endpoints and self-hosting").
 - **One country per process.** `--country` picks the country pack. A server process serves one
@@ -929,7 +930,8 @@ class LawsAdapter(Protocol):
     async def get_law(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def get_article(self, args: dict[str, Any]) -> dict[str, Any]: ...
 
-    async def refresh_index(self, full: bool = False) -> "IndexReport": ...
+    # only: index just these law ids, as the contract tests do for their sample index
+    async def refresh_index(self, full: bool = False, only: list[str] | None = None) -> "IndexReport": ...
 
 
 class ParliamentAdapter(Protocol):
@@ -1137,7 +1139,7 @@ CREATE TRIGGER articles_ad AFTER DELETE ON articles BEGIN
   DELETE FROM articles_fts WHERE rowid = old.id;
 END;
 
-CREATE TABLE scheduled (               -- versions published with a future start date
+CREATE TABLE scheduled (               -- versions published with a future start date, and laws to retry
   law_id     TEXT NOT NULL,
   valid_from TEXT NOT NULL,
   xml_url    TEXT NOT NULL,
@@ -1193,11 +1195,13 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 1. Page through the BWB SRU for every regulation in force today
    (`overheidbwb.geldigheidsdatum` = today).
-2. For each law, fetch the manifest from the XML repository, pick the version valid today, fetch
-   its XML, parse it into articles and insert it in one transaction per law.
-3. Set `watermark` to the highest `dcterms.modified` seen.
+2. For each law, fetch the XML of the version valid today from the `locatie_toestand` in its SRU
+   record, parse it into articles and insert it in one transaction per law. The repository
+   manifest stays in use for `get_law` and `get_article` with a `date`.
+3. Set `watermark` to the highest `dcterms.modified` seen. A law that failed goes into `scheduled`
+   with today's date, so the first refresh retries it.
 
-Requests stay sequential per host, so a full build takes hours; it runs once and after a schema
+Requests stay sequential per host, so a full build takes about 15 minutes; it runs once and after a schema
 change.
 
 `govbot-laws-index --country nl refresh` runs daily at `laws.index.refresh_at`:
@@ -1209,12 +1213,15 @@ change.
    delete it.
 3. Index every `scheduled` version whose `valid_from` is today or earlier, and delete it from
    `scheduled`.
-4. Delete laws whose `valid_until` is before today.
-5. Store the new `watermark` and `refreshed_at`, write the `IndexReport` to `index_reports`, and
-   return it. Only a refresh writes a report; a build writes none.
+4. For each law whose `valid_until` is before today, index the version in force today, or delete
+   the law when none is in force. A build only schedules laws that failed, so this step also
+   catches a next version published before the build.
+5. Store the new `watermark` (the highest `dcterms.modified` seen) and `refreshed_at`, write the
+   `IndexReport` to `index_reports`, and return it. Only a refresh writes a report; a build writes
+   none.
 
-A failed law is logged and retried on the next run; the watermark only moves past laws that
-succeeded. When `refreshed_at` is older than two days, `search_laws` still answers and the server
+A failed law is logged and added to `scheduled` with today's date, so the next run retries it and
+the watermark never waits for it. When `refreshed_at` is older than two days, `search_laws` still answers and the server
 logs a warning on each call. The empty-search source carries `refreshed_at` as its date.
 
 ## Flows

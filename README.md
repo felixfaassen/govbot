@@ -30,6 +30,73 @@ uv run pytest
 ```
 
 Run the contract tests for one country pack with `uv run pytest tests/contract --country nl`.
+They replay recorded responses from `countries/nl/fixtures/`; add `--live` to call the real
+sources, or `--record` to call them and rewrite the fixtures.
+
+## Run the laws server
+
+The laws server searches the Dutch laws in force today and returns the text of an article as it
+read on any date, each with a link to the law on wetten.overheid.nl.
+
+### With uv
+
+```sh
+uv sync
+uv run govbot-laws-index --country nl build      # once; about 15 minutes, writes data/nl/laws.sqlite
+uv run govbot-laws --country nl                  # over stdio
+uv run govbot-laws --country nl --http --port 8001   # over HTTP at http://localhost:8001/mcp
+```
+
+Run `uv run govbot-laws-index --country nl refresh` once a day to keep the index current. Without
+an index, `search_laws` returns an error and `get_law` and `get_article` still work.
+
+### With Docker Compose
+
+```sh
+docker compose build
+docker compose run --rm laws-index               # once; builds the index into the laws-index volume
+docker compose up laws                           # http://localhost:8001/mcp
+```
+
+For the daily refresh, run
+`docker compose run --rm laws-index govbot-laws-index --country nl refresh` from cron.
+
+### Connect an MCP client
+
+Over HTTP, point the client at `http://localhost:8001/mcp`. For a client that starts the server
+itself over stdio, such as Claude Desktop, use:
+
+```json
+{
+  "mcpServers": {
+    "govbot-laws": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/govbot", "run", "govbot-laws", "--country", "nl"]
+    }
+  }
+}
+```
+
+A call from Python with the official SDK:
+
+```python
+import asyncio
+from mcp.client import Client
+
+
+async def main():
+    async with Client("http://localhost:8001/mcp") as client:
+        result = await client.call_tool(
+            "get_article", {"law_id": "BWBR0001840", "article": "1"}
+        )
+        print(
+            result.structured_content["text"],
+            result.structured_content["sources"][0]["url"],
+        )
+
+
+asyncio.run(main())
+```
 
 ## Contributing
 
