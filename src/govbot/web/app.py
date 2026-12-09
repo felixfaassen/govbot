@@ -160,7 +160,8 @@ def clean_votes(votes: object) -> list[dict]:
 
 def chart(vote: dict) -> dict:
     """A vote's bars: the groups for and the groups against, largest first, each width a
-    percentage of the largest group, and the totals bar as percentages of all votes. Without
+    percentage of the largest group, and the totals bar as percentages of all votes, with the
+    majority line at half of the votes cast. Without
     seats, only the groups on each side, by name."""
     if not vote["seats"]:
         by_name = sorted(vote["parties"], key=lambda g: g["party"])
@@ -170,6 +171,7 @@ def chart(vote: dict) -> dict:
         } | {"table": sorted(by_name, key=lambda g: POSITIONS.index(g["position"]))}
     top = max([g[p] for g in vote["parties"] for p in ("for", "against")] + [1])
     all_votes = max(sum(vote[p] for p in POSITIONS), 1)
+    cast = vote["for"] + vote["against"]
     return {
         side: [
             {"party": g["party"], "n": g[side], "width": round(100 * g[side] / top, 1)}
@@ -180,6 +182,9 @@ def chart(vote: dict) -> dict:
     } | {
         "for_width": round(100 * vote["for"] / all_votes, 1),
         "against_width": round(100 * vote["against"] / all_votes, 1),
+        # a majority is more than half of the votes cast; for whole votes, more than n // 2
+        "majority": cast // 2,
+        "majority_at": round(50 * cast / all_votes, 1),
         "absent": any(g["not_participating"] for g in vote["parties"]),
         "table": sorted(
             vote["parties"], key=lambda g: (-sum(g[p] for p in POSITIONS), g["party"])
