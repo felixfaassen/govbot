@@ -2,7 +2,9 @@
 # http://localhost:8002/mcp.
 #   docker compose run --rm laws-index     build the laws index into the volume (about 15 minutes)
 #   docker compose up laws                 start the laws server
-#   docker compose up parliament           start the parliament server (needs no index)
+#   docker compose run --rm votes-index    build the votes index into its volume (about half an hour)
+#   docker compose up parliament votes-refresh
+#                                          start the parliament server, its votes index refreshed hourly
 #   docker compose up web laws parliament  start the website at http://localhost:8000
 # The website runs the fake agent unless GOVBOT_AGENT=govbot.agent:answer; the model settings
 # (GOVBOT_LLM_*) come from the file GOVBOT_ENV_FILE points to, kept outside the repository.
@@ -33,6 +35,7 @@ services:
     image: govbot:local
     command: [govbot-parliament, --country, nl, --http, --host, 0.0.0.0, --port, "8002"]
     ports: ["127.0.0.1:8002:8002"]
+    volumes: [votes-index:/data]
 
   laws-index:
     image: govbot:local
@@ -40,5 +43,18 @@ services:
     volumes: [laws-index:/data]
     profiles: [index]
 
+  votes-index:
+    image: govbot:local
+    command: [govbot-parliament-index, --country, nl, build]
+    volumes: [votes-index:/data]
+    profiles: [index]
+
+  votes-refresh:
+    image: govbot:local
+    command: [sh, -c, "while true; do govbot-parliament-index --country nl refresh; sleep 3600; done"]
+    volumes: [votes-index:/data]
+    restart: unless-stopped
+
 volumes:
   laws-index:
+  votes-index:

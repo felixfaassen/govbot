@@ -23,6 +23,8 @@ flowchart LR
   P --> PA[parliament adapter<br/>country pack]
   LA --> IDX[(laws index<br/>SQLite FTS5)]
   R[Index refresher<br/>daily] --> IDX
+  PA --> VIDX[(votes index<br/>SQLite)]
+  RV[Votes refresher<br/>hourly] --> VIDX
   LA --> SRC1[(Law sources)]
   PA --> SRC2[(Parliament sources)]
 ```
@@ -32,6 +34,7 @@ flowchart LR
 | `laws` server | `govbot-laws` | MCP server with the laws tools; reads the laws index and fetches law text |
 | `parliament` server | `govbot-parliament` | MCP server with the parliament tools |
 | Index refresher | `govbot-laws-index` | Builds and refreshes the laws full-text index |
+| Votes refresher | `govbot-parliament-index` | Builds and refreshes the votes index that `count_votes` counts over |
 | Agent | library inside the website | Answers a question with a language model and the two servers |
 | Website | `govbot-web` | Chat, facts page and static pages |
 | Facts agent | `govbot-facts` | Periodically turns new decisions and laws into short facts |
@@ -993,6 +996,90 @@ Output:
 }
 ```
 
+### `count_votes`
+
+Counts how parties voted over many votes, in code, over the votes index (see "Votes index"). It
+returns the figures of one view, the votes they were counted from and one source for the whole
+count.
+
+Input:
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "query":     { "$ref": "#/$defs/query", "description": "Words in the subject of the motion, amendment or bill (Dutch); every word must match" },
+    "area":      { "type": "string", "minLength": 2, "maxLength": 100, "description": "Policy area: committee abbreviation or part of its name, such as K&GG or Klimaat" },
+    "type":      { "enum": ["motion", "amendment", "bill"] },
+    "party":     { "type": "string", "minLength": 1, "description": "Abbreviation from list_parties; needed for view agreement" },
+    "view":      { "enum": ["parties", "agreement", "over_time", "areas"], "default": "parties" },
+    "date_from": { "$ref": "#/$defs/date", "description": "Default one year before date_to" },
+    "date_to":   { "$ref": "#/$defs/date", "description": "Default today" },
+    "chamber":   { "$ref": "#/$defs/chamber" }
+  }
+}
+```
+
+Output (one schema for every view; the arrays of the other views are empty):
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["view", "selection", "counted", "by_member", "data_until", "parties", "agreement",
+               "periods", "areas", "changes", "source", "votes", "sources"],
+  "properties": {
+    "view":       { "enum": ["parties", "agreement", "over_time", "areas"] },
+    "selection":  { "type": "object", "description": "The arguments as applied, defaults filled in" },
+    "counted":    { "type": "integer", "minimum": 0, "description": "Votes counted" },
+    "by_member":  { "type": "integer", "minimum": 0, "description": "Roll calls among them" },
+    "data_until": { "$ref": "#/$defs/date", "description": "Date of the last index refresh" },
+    "parties":    { "type": "array", "items": { "required": ["party", "party_id", "took_part", "for", "against", "split", "not_participating", "for_pct"] } },
+    "agreement":  { "type": "array", "items": { "required": ["party", "party_id", "same", "both", "pct"] } },
+    "periods":    { "type": "array", "items": { "required": ["period", "counted", "adopted", "pct"] } },
+    "areas":      { "type": "array", "items": { "required": ["area", "name", "counted", "adopted", "rejected"] } },
+    "changes":    { "type": "array", "items": { "required": ["date", "party", "previous", "source"] } },
+    "source":     { "$ref": "#/$defs/source_ref" },
+    "votes":      { "type": "array", "items": { "required": ["vote_id", "date", "case_number", "title", "type", "outcome", "for", "against", "area", "url", "source"] } },
+    "sources":    { "$ref": "#/$defs/sources" }
+  }
+}
+```
+
+The full field definitions are in `schemas/parliament.count_votes.output.json`. Counting rules:
+
+- A vote is a decision with a voting method and at least one position, as in `search_votes`. Its
+  date is the date of the voting session.
+- Each vote counts once per party, whatever its seats. A party's position in a roll call is that
+  of its members when they agree, else `split`.
+- `parties`: `took_part` counts for, against and split; `for_pct` is for / `took_part`, sorted
+  from most to least often for.
+- `agreement` against `party`: of the votes in which both took a side (for or against), the share
+  with the same side. A split party sits that vote out.
+- `periods`: months for a span up to a year, quarters up to four years, years beyond, every period
+  of the span listed. Without `party`, `pct` is the share adopted; with it, the share of the votes
+  the party took part in that it voted for, and `counted` only those votes.
+- `areas`: per committee, the votes adopted and rejected; `area` `null` when no committee is
+  known.
+- Percentages are whole numbers, halves rounded up, and `null` where nothing was counted, so a
+  quoted figure is one the result holds.
+- A group that renames or merges continues as one line with the groups it follows when the
+  counted votes hold both, under its name in the newest counted vote. The country pack lists
+  these with a source; `changes` gives each one among the counted parties. Before a merger the
+  merged groups can differ: that vote counts as split for the line.
+- `party` matches an abbreviation or party id; every group with that name counts as one line.
+
+`votes` lists the counted votes, newest first, up to 500; `counted` always gives the full number.
+Each vote links its case page, which shows the result per party, and points to the aggregate
+source: the chamber's results page for the period, with an identifier made of the selection, so
+two selections get two footnotes. Its date is `data_until`. Errors: `invalid_input` for an
+unknown area (the message lists the known ones) or party, for view `agreement` without `party` and
+for `date_from` after `date_to`; `internal` when the pack has no votes index.
+
+A pack without a source for votes over time returns `counted` 0 with its votes collection as
+source.
+
 ## Country pack
 
 A country pack is a folder under `countries/` with a configuration file, one adapter per server,
@@ -1045,6 +1132,8 @@ parliament:
     # Hosts get_document may read a document's file from, after redirects; a file
     # served from any other host is refused.
     hosts: [gegevensmagazijn.tweedekamer.nl, repository.overheid.nl]
+  index:                      # optional; without it count_votes answers internal
+    path: data/nl/votes.sqlite
 
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these
@@ -1095,6 +1184,9 @@ class ParliamentAdapter(Protocol):
     async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def get_vote(self, args: dict[str, Any]) -> dict[str, Any]: ...
     async def list_parties(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def count_votes(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    # a pack with a votes index also has
+    #   async def refresh_index(self, full: bool = False) -> dict[str, Any]: ...
 
     def changes(self, cursor: str | None) -> AsyncIterator["Change"]: ...
 
@@ -1225,6 +1317,10 @@ Each pack must pass:
 6. **Empty search.** A query with no hits succeeds with an empty `results` and at least one source.
 7. **Vote totals.** For every `get_vote` result, `totals` equals the sum computed from `parties`
    or `members`.
+8. **Vote figures.** For every `count_votes` result, each `parties` row has `took_part` equal to
+   for, against and split together, at most `counted` votes in all, and `for_pct` equal to the
+   rounded share; `counted` equals the number of `votes` below 500. Live, the first three counted
+   votes agree with `get_vote`.
 
 Commands, for one pack or all:
 
@@ -1432,6 +1528,52 @@ change.
 A failed law is logged and added to `scheduled` with today's date, so the next run retries it and
 the watermark never waits for it. When `refreshed_at` is older than two days, `search_laws` still answers and the server
 logs a warning on each call. The empty-search source carries `refreshed_at` as its date.
+
+## Votes index
+
+`count_votes` counts over a SQLite index of every Tweede Kamer vote since 2008 (about 65,000
+votes and a million positions). Live OData cannot count a year of votes within the tool's time
+budget, so the `nl` pack keeps the votes locally, at `parliament.index.path`. The other
+parliament tools stay live.
+
+```sql
+CREATE TABLE votes (
+  id INTEGER PRIMARY KEY, vote_id TEXT UNIQUE NOT NULL, day TEXT NOT NULL,
+  case_number TEXT, subject TEXT NOT NULL, type TEXT NOT NULL, outcome TEXT NOT NULL,
+  method TEXT NOT NULL, seats_for INTEGER NOT NULL, seats_against INTEGER NOT NULL,
+  area TEXT, area_name TEXT, url TEXT NOT NULL, changed TEXT NOT NULL);
+CREATE TABLE positions (                 -- one row per party, and per member for a roll call
+  vote INTEGER NOT NULL REFERENCES votes(id) ON DELETE CASCADE,
+  party_id TEXT NOT NULL, party TEXT NOT NULL, position TEXT NOT NULL,
+  seats INTEGER NOT NULL, member TEXT);
+CREATE VIRTUAL TABLE votes_fts USING fts5(subject, tokenize = 'unicode61 remove_diacritics 2');
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- watermark, refreshed_at, build_after
+```
+
+**Query words** match the case subject with the word rules of the laws index (stopwords out,
+words of four letters or more also as prefix), every word required. The dossier title stays out:
+it matches budget motions on other subjects.
+
+**Policy area** is the committee of the debate in which the motion or amendment was submitted:
+the debate's own committee, or for a plenary debate the lead committee (`Voortouwcommissie`), else
+the following committee (`Volgcommissie`), among its actors. Without such a debate, the lead
+committee of the case itself, else of the bill or budget case (`Wetgeving`, `Begroting`) in its
+dossier. Otherwise none. Committees are those the source records, so a view across cabinets
+breaks where a committee was renamed.
+
+**Party lines** come from `countries/nl/party_lines.yaml`: per group, the groups it follows, the
+date and a source.
+
+`govbot-parliament-index --country nl build` pages through every `Besluit` with a voting method,
+ordered by `Id`, with its positions, case, debates and dossier expanded, 250 per page and fewer
+when a page passes the request timeout. Each page is stored in one transaction with the last `Id`
+as `build_after`, so an interrupted build continues there. A build takes about half an hour.
+
+`govbot-parliament-index --country nl refresh` runs hourly: it re-indexes the decisions with
+`GewijzigdOp` at or after the `watermark`, and the votes of the `Stemming` rows changed since then,
+and deletes the ones that lost their positions. The new watermark is the start of the run less two
+hours. A change to a case subject or a debate's committee alone reaches the index at the next
+build. `data_until`, the date of the last refresh, says how fresh a count is.
 
 ## Flows
 

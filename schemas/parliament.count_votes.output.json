@@ -1,0 +1,450 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "view",
+    "selection",
+    "counted",
+    "by_member",
+    "data_until",
+    "parties",
+    "agreement",
+    "periods",
+    "areas",
+    "changes",
+    "source",
+    "votes",
+    "sources"
+  ],
+  "properties": {
+    "view": {
+      "enum": [
+        "parties",
+        "agreement",
+        "over_time",
+        "areas"
+      ]
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "view",
+        "date_from",
+        "date_to"
+      ],
+      "description": "The arguments as applied, defaults filled in",
+      "properties": {
+        "view": {
+          "type": "string"
+        },
+        "date_from": {
+          "$ref": "#/$defs/date"
+        },
+        "date_to": {
+          "$ref": "#/$defs/date"
+        },
+        "query": {
+          "type": "string"
+        },
+        "area": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "party": {
+          "type": "string"
+        }
+      }
+    },
+    "counted": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Votes counted"
+    },
+    "by_member": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Roll calls among them"
+    },
+    "data_until": {
+      "$ref": "#/$defs/date",
+      "description": "Date of the last index refresh"
+    },
+    "parties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "party",
+          "party_id",
+          "took_part",
+          "for",
+          "against",
+          "split",
+          "not_participating",
+          "for_pct"
+        ],
+        "properties": {
+          "party": {
+            "type": "string",
+            "description": "Abbreviation in the newest counted vote"
+          },
+          "party_id": {
+            "type": "string"
+          },
+          "took_part": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Votes with a side: for, against or split"
+          },
+          "for": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "against": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "split": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Roll calls in which its members voted apart"
+          },
+          "not_participating": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "for_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "for / took_part, in whole percent"
+          }
+        }
+      },
+      "description": "View parties, sorted by for_pct"
+    },
+    "agreement": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "party",
+          "party_id",
+          "same",
+          "both",
+          "pct"
+        ],
+        "properties": {
+          "party": {
+            "type": "string"
+          },
+          "party_id": {
+            "type": "string"
+          },
+          "same": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Votes with the same side as party"
+          },
+          "both": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Votes in which both took a side"
+          },
+          "pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "same / both, in whole percent"
+          }
+        }
+      },
+      "description": "View agreement, sorted by pct"
+    },
+    "periods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period",
+          "counted",
+          "adopted",
+          "pct"
+        ],
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "Month (2026-03), quarter (2026-Q1) or year"
+          },
+          "counted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "adopted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Share adopted; with party, the share of the votes it took part in that it voted for"
+          }
+        }
+      },
+      "description": "View over_time, oldest first"
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "area",
+          "name",
+          "counted",
+          "adopted",
+          "rejected"
+        ],
+        "properties": {
+          "area": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Committee abbreviation; null when unknown"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "adopted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "description": "View areas, most votes first"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "party",
+          "previous",
+          "source"
+        ],
+        "properties": {
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "party": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "$ref": "#/$defs/source_ref"
+          }
+        }
+      },
+      "description": "Renames and mergers among the counted parties: a group counted as one line with the groups it follows"
+    },
+    "source": {
+      "$ref": "#/$defs/source_ref"
+    },
+    "votes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vote_id",
+          "date",
+          "case_number",
+          "title",
+          "type",
+          "outcome",
+          "for",
+          "against",
+          "area",
+          "url",
+          "source"
+        ],
+        "properties": {
+          "vote_id": {
+            "type": "string"
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "case_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/$defs/document_type"
+          },
+          "outcome": {
+            "$ref": "#/$defs/outcome"
+          },
+          "for": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Seats or members for"
+          },
+          "against": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "area": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https://",
+            "description": "The case page, with the result per party"
+          },
+          "source": {
+            "$ref": "#/$defs/source_ref"
+          }
+        }
+      },
+      "description": "The counted votes, newest first, at most 500"
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "identifier",
+        "date",
+        "retrieved_at",
+        "licence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title a reader recognises, in the source language"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organisation that publishes the source"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Page a person can open in a browser"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the document or the version"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server fetched the data, UTC"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Licence of the data, such as CC0 1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "source_ref": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index into sources"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "document_type": {
+      "enum": [
+        "bill",
+        "amendment",
+        "motion",
+        "letter",
+        "written_questions",
+        "answers",
+        "report",
+        "other"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "adopted",
+        "rejected",
+        "withdrawn",
+        "postponed",
+        "other"
+      ]
+    }
+  }
+}
