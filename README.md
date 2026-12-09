@@ -168,6 +168,11 @@ Compose starts the website with the fake agent. For real answers, put the `GOVBO
 in a file outside the repository and start with
 `GOVBOT_ENV_FILE=/path/to/llm.env GOVBOT_AGENT=govbot.agent:answer docker compose up web laws parliament`.
 
+The parliament server reads the PDF or Word file behind a document only when it runs with
+`GOVBOT_READ_FILES=1` (default off) and the agent asks for it with `read_file`, which the agent
+does only when the visitor asks to read a document or its attachments; reading a file can take
+several seconds.
+
 Other settings: `GOVBOT_WEB_LIMIT_HOUR` (questions per visitor per hour, default 20) and
 `GOVBOT_TRUSTED_PROXIES` (comma-separated addresses or networks of the reverse proxy whose
 `X-Forwarded-For` counts). The About page names the language model and where it runs from

@@ -16,8 +16,9 @@ DESCRIPTIONS = {
         "and answers, reports) by words in their title and subject, or by dossier number."
     ),
     "get_document": (
-        "One parliamentary document with its submitters, the case it belongs to and, when "
-        "published, its text in pages."
+        "One parliamentary document with its submitters, the case it belongs to, its "
+        "attachments and, when published, its text in pages. With read_file, and when the "
+        "server reads files, the text of the document's PDF or Word file instead."
     ),
     "search_debates": "Search debates (plenary and committee meetings) by words in their subject.",
     "search_speeches": (

@@ -5,17 +5,22 @@ Endpoints as verified in docs/sources-nl.md; the value mappings are under "nl ma
 docs/architecture.md.
 """
 
+import asyncio
 import html
 import json
+import os
 import re
 import time as clock
 import xml.etree.ElementTree as ET
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from cachetools import LRUCache
 
+from countries.nl.parliament_files import MAX_BYTES, file_text
 from countries.nl.parliament_xml import (
     VLOS,
     activity_turns,
@@ -51,10 +56,17 @@ COLLECTION_PAGES = {
     "Fractie": PARTIES_PAGE,
 }
 PAPER_KINDS = ("Motie", "Amendement", "Voorstel van wet")
+# DocumentNummer, such as 2026D55799
+DOCUMENT_NUMBER = re.compile(r"^\d{4}D\d{5}$", re.IGNORECASE)
 GUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 ATOM = "{http://www.w3.org/2005/Atom}"
 TKDATA = "{http://www.tweedekamer.nl/xsd/tkData/v1-0}"
 GZD = "{http://standaarden.overheid.nl/sru}"
+FILE_SECONDS = 20  # budget for downloading and reading the file behind a document
+FILE_FORMATS = {
+    "application/pdf": "pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+}
 DCTERMS = "{http://purl.org/dc/terms/}"
 
 # (start of Soort, document_type); the first match wins. Covers Document and Zaak.
@@ -367,8 +379,21 @@ class Adapter:
         section = config.section("parliament")
         self.publisher = section["publisher"]
         self.licence = section["licence"]
+        self.file_hosts = set((section.get("files") or {}).get("hosts") or [])
+        # downloading files slows answers down, so it is off unless the server turns it on
+        self.read_files = os.environ.get("GOVBOT_READ_FILES", "").lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
         # turns of a report by (Verslag Id, GewijzigdOp): a report changes rarely once final
         self._turns: LRUCache = LRUCache(maxsize=400)
+        # text read from files by (Document Id, GewijzigdOp), so later pages need no
+        # second download; at most 20 million characters
+        self._files: LRUCache = LRUCache(
+            maxsize=20_000_000, getsizeof=lambda found: len(found[0]["text"] or "") + 1
+        )
 
     # requests
 
@@ -820,6 +845,18 @@ class Adapter:
 
     async def get_document(self, args: dict[str, Any]) -> dict[str, Any]:
         key = args["document_id"].lower()
+        if DOCUMENT_NUMBER.match(args["document_id"]):
+            found, _ = await self._odata(
+                "Document",
+                {
+                    "$filter": f"DocumentNummer eq {quote(args['document_id'].upper())} "
+                    "and Verwijderd eq false",
+                    "$select": "Id",
+                    "$top": "1",
+                },
+            )
+            if found["value"]:
+                key = found["value"][0]["Id"]
         if not GUID.match(key):
             raise NotFound(f"There is no document {args['document_id']}.")
         r, response = await self._odata(
@@ -827,7 +864,9 @@ class Adapter:
             {
                 "$expand": "DocumentActor($filter=Verwijderd eq false),"
                 "Kamerstukdossier($select=Nummer,Toevoeging),"
-                "Zaak($filter=Verwijderd eq false;$select=Id,Nummer,Soort,Titel,Onderwerp)"
+                "Zaak($filter=Verwijderd eq false;$select=Id,Nummer,Soort,Titel,Onderwerp),"
+                "BijlageDocument($filter=Verwijderd eq false;"
+                "$select=Id,Soort,Titel,Onderwerp,ContentType,ContentLength)"
             },
         )
         if r.get("Verwijderd"):
@@ -836,10 +875,42 @@ class Adapter:
         published = await self._published([kst])
         title = r.get("Onderwerp") or r.get("Titel") or key
         pages: list[str] = []
+        read: dict[str, Any] = {
+            "format": None,
+            "text_status": "no_file",
+            "pages_with_text": None,
+            "pages_total": None,
+        }
         if kst in published:
             paper = await self.http.get(published[kst]["xml"])
             if paper.status == 200:
                 pages = text_pages(paper_text(xml_root(paper.content, paper.url)))
+                read |= {"format": "xml", "text_status": "ok"}
+        file_url = f"{ODATA}/Document({key})/resource"
+        from_file = not pages and bool(r.get("ContentLength"))
+        known = (key, r.get("GewijzigdOp"))
+        reading = self.read_files and args.get("read_file", False)
+        # a file read before serves every later page, asked with read_file or not
+        if (
+            from_file
+            and known not in self._files
+            and not reading
+            and r["ContentLength"] <= MAX_BYTES
+        ):
+            read = {
+                "format": FILE_FORMATS.get(r.get("ContentType")),
+                "text_status": "not_read" if self.read_files else "reading_off",
+                "pages_with_text": None,
+                "pages_total": None,
+            }
+        elif from_file:
+            if known not in self._files:
+                self._files[known] = await self._file(file_url, r)
+            read, file_response = self._files[known]
+            response = file_response or response
+            read = dict(read)
+            text = read.pop("text")
+            pages = text_pages(text) if text else []
         page = args.get("page", 1)
         if page > max(1, len(pages)):
             raise InvalidInput(
@@ -848,14 +919,14 @@ class Adapter:
         sources = Sources()
         main = sources.add(
             self._paper(kst, published)
-            if kst in published
+            if kst in published and not from_file
             else self._record(
                 "Document",
                 key,
                 title,
                 _day(r["Datum"]),
                 response,
-                url=document_page(r.get("DocumentNummer")),
+                url=file_url if from_file else document_page(r.get("DocumentNummer")),
             )
         )
         dossiers = r.get("Kamerstukdossier") or []
@@ -877,9 +948,61 @@ class Adapter:
             "text": pages[page - 1] if pages else None,
             "page": page,
             "pages": len(pages),
+            **read,
+            "size": r.get("ContentLength") or None,
+            "attachments": [
+                {
+                    "document_id": a["Id"],
+                    "title": a.get("Onderwerp") or a.get("Titel") or a["Id"],
+                    "type": document_type(a.get("Soort")),
+                    "format": FILE_FORMATS.get(a.get("ContentType")),
+                    "size": a.get("ContentLength"),
+                }
+                for a in r.get("BijlageDocument") or []
+            ],
             "source": main,
             "sources": sources,
         }
+
+    async def _file(
+        self, url: str, record: dict
+    ) -> tuple[dict[str, Any], Response | None]:
+        """The text of the file behind a document, within the size and time limits; the
+        response is None when the file was too large to fetch."""
+        if record["ContentLength"] > MAX_BYTES:
+            return {
+                "format": FILE_FORMATS.get(record.get("ContentType")),
+                "text": None,
+                "text_status": "too_large",
+                "pages_with_text": None,
+                "pages_total": None,
+            }, None
+        # shortcut: the client follows redirects, so a file from another host is refused
+        # after its body is loaded, and the timeout ends the reply while pypdf may run on
+        # in its thread; fine for a trusted source that serves files directly, upgrade to
+        # checking each Location and a streamed byte cap if a source starts redirecting
+        try:
+            async with asyncio.timeout(FILE_SECONDS):
+                # not cached: the cache holds whole bodies
+                response = await self.http.get(url, cache=False, file=True)
+                if response.status != 200:
+                    raise SourceError(
+                        f"HTTP {response.status}", url=url, status=response.status
+                    )
+                host = urlsplit(response.url).hostname
+                if host not in self.file_hosts:
+                    raise SourceError(
+                        f"the file moved to {host}, which is not a source of this "
+                        "country pack",
+                        url=response.url,
+                    )
+                found = await asyncio.to_thread(file_text, response.content)
+                # the result is cached: keep the text and the retrieval time, not the file
+                return found, replace(response, content=b"")
+        except TimeoutError as e:
+            raise SourceUnavailable(
+                f"reading the file took longer than {FILE_SECONDS} s", url=url
+            ) from e
 
     async def search_debates(self, args: dict[str, Any]) -> dict[str, Any]:
         kinds = {

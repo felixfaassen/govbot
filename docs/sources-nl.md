@@ -70,6 +70,27 @@ Entities: Zaak, Document, Besluit, Stemming, Fractie, Persoon, Activiteit, Agend
 Verslag, Kamerstukdossier, Toezegging and more. Votes per party and per member since
 1 September 2008; debate reports as XML since 25 June 2013.
 
+**Files.** Most documents carry a file at `/Document(<guid>)/resource`, served directly
+(200, no redirect) as Word (`application/vnd.openxmlformats-officedocument.wordprocessingml.document`)
+or PDF. The record gives `ContentType` and `ContentLength` before download; a letter lists its
+attachments in `BijlageDocument`. Ten files from 2026-12-09, fetched one at a time:
+
+| Document | Kind | Format | Size | Text | Read in |
+| --- | --- | --- | --- | --- | --- |
+| `5ad94fee…` | answers to written questions | docx | 32 KB | yes, 14,000 characters | < 0.01 s |
+| `b18737db…` | government letter | docx | 61 KB | yes | < 0.01 s |
+| `5bd572d8…` | government letter | docx | 64 KB | yes | < 0.01 s |
+| `7fd809e0…` | motion | pdf | 272 KB | yes, 1 page | 0.05 s |
+| `6a3d9e63…` | list of speakers | pdf | 123 KB | yes | < 0.01 s |
+| `a8a33161…` | attachment, decision memo | pdf | 832 KB | yes, 2 pages | 0.08 s |
+| `0d81d901…` | attachment, decision memo | pdf | 78 KB | no, images only | |
+| `f467af3f…` | attachment, decision memo | pdf | 1.2 MB | no, images only | |
+| `22c1866d…` | attachment, Kerncijfers mobiliteit 2026 | pdf | 35 MB, 68 pages | 28 of 68 pages | 0.16 s, download 9.5 s |
+| `blg-1038077` | attachment on repository.overheid.nl, PDF only | pdf | 81 KB | no, a scan | |
+
+Many decision memos (beslisnota's) are images without text. Attachments run up to 159 MB
+(Nota Ruimte, `610235a3…`); `get_document` reads files up to 40 MB.
+
 **SyncFeed** at `https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed` (Atom, `category=`
 per entity) for the facts agent.
 
