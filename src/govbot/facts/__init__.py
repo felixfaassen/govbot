@@ -435,6 +435,14 @@ APPRECIATION = {
         "The cabinet had called {} unnecessary.",
     ),
 }
+HOLD_OVER = (
+    "Het kabinet had gevraagd {} aan te houden.",
+    "The cabinet had asked for {} to be held over.",
+)
+APPRECIATION |= {
+    "Verzocht motie aan te houden": HOLD_OVER,
+    "Verzocht aan te houden": HOLD_OVER,
+}
 CASE_WORD = {
     "motion": ("de motie", "the motion"),
     "amendment": ("het amendement", "the amendment"),

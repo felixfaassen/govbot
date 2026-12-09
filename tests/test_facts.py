@@ -598,9 +598,14 @@ def test_a_look_back_whose_publishing_failed_is_finished_by_a_later_run(db):
             "The cabinet had left the motion to the judgement of the House [1].",
         ),
         (
-            "Verzocht aan te houden",
-            "Het oordeel van het kabinet over de motie: “Verzocht aan te houden” [1].",
-            "The cabinet's appreciation of the motion: “Verzocht aan te houden” (in Dutch) [1].",
+            "Verzocht motie aan te houden",
+            "Het kabinet had gevraagd de motie aan te houden [1].",
+            "The cabinet had asked for the motion to be held over [1].",
+        ),
+        (
+            "Zie brief",
+            "Het oordeel van het kabinet over de motie: “Zie brief” [1].",
+            "The cabinet's appreciation of the motion: “Zie brief” (in Dutch) [1].",
         ),
         (None, None, None),
     ],

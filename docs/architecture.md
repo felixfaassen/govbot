@@ -1554,8 +1554,8 @@ index it handled.
    word of the subject) is set aside too.
    For a motion or amendment whose `case.appreciation` the source gives, the agent adds one
    fixed sentence in each language, cited to the vote: "Het kabinet had de motie ontraden." /
-   "The cabinet had advised against the motion." (and so on for Oordeel Kamer, Ontijdig and
-   Overbodig; another value is quoted as the source gives it). The model leaves the
+   "The cabinet had advised against the motion." (and so on for Oordeel Kamer, Ontijdig,
+   Overbodig and Verzocht motie aan te houden; another value is quoted as the source gives it). The model leaves the
    appreciation out, and text that weighs the outcome against it ("tegen het advies in") is
    rejected. Once five are published, the run makes no
    more model calls that day; the other candidates stay stored and unpublished. A fact is never
