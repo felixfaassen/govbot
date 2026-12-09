@@ -90,7 +90,9 @@ Both servers follow these rules for every tool.
   the last page).
 - **Outbound requests.** Per source host: one request at a time, a 10 s timeout per request, one
   retry after 1 s on a connection error, a timeout, 429 or a 5xx, and an in-process cache with the
-  TTL from `country.yaml`. A tool call as a whole times out after 30 s.
+  TTL from `country.yaml` and at most 500 entries per process (a `cachetools.TTLCache` with
+  `maxsize=500`, least recently used out first). The index builder bypasses the cache. A tool call
+  as a whole times out after 30 s.
 
 ## Sources
 
@@ -898,8 +900,9 @@ links:
   # Hosts whose pages refuse automated requests: the contract tests check these
   # URLs against the pattern instead of fetching them. The wetten.overheid.nl
   # form is confirmed in a browser; automated fetches hit its bot check.
+  # The path starts with the BWB id: BWBR for regulations, BWBV for treaties.
   pattern_only:
-    wetten.overheid.nl: '^https://wetten\.overheid\.nl/BWBR\d{7}/\d{4}-\d{2}-\d{2}(#.+)?$'
+    wetten.overheid.nl: '^https://wetten\.overheid\.nl/BWB[RV]\d{7}/\d{4}-\d{2}-\d{2}(#.+)?$'
 ```
 
 The core validates `country.yaml` at start-up and refuses to start on an unknown key or a missing
@@ -944,7 +947,8 @@ class ParliamentAdapter(Protocol):
     def changes(self, cursor: str | None) -> AsyncIterator["Change"]: ...
 
 
-# IndexReport: started_at: datetime, laws_added, laws_updated, laws_removed: list[str] (law ids)
+# IndexReport: refreshed_at: datetime, laws_added, laws_updated, laws_removed: list[str] (law ids);
+#   refresh_index also writes it to the index_reports table of the laws index
 # Change: kind ("document" | "decision" | "vote" | "debate"), id: str, changed_at: datetime, cursor: str
 ```
 
@@ -1118,15 +1122,15 @@ CREATE TABLE articles (
   path        TEXT NOT NULL,          -- JSON array of enclosing labels
   anchor      TEXT NOT NULL,          -- such as Hoofdstuk1_Artikel1
   juriconnect TEXT NOT NULL,
-  text        TEXT NOT NULL,
   position    INTEGER NOT NULL        -- order in the law
 );
 
+-- A normal FTS5 table: it stores the text itself, so snippet() works, and any SQLite with FTS5
+-- can create it. The article text lives here only.
 CREATE VIRTUAL TABLE articles_fts USING fts5(
   law_title, heading, text,
-  content = '', contentless_delete = 1,
   tokenize = 'unicode61 remove_diacritics 2'
-);                                     -- rowid = articles.id
+);                                     -- rowid = articles.id; delete both rows together
 
 CREATE TABLE scheduled (               -- versions published with a future start date
   law_id     TEXT NOT NULL,
@@ -1135,9 +1139,16 @@ CREATE TABLE scheduled (               -- versions published with a future start
   PRIMARY KEY (law_id, valid_from)
 );
 
+CREATE TABLE index_reports (           -- one row per build or refresh run
+  refreshed_at TEXT PRIMARY KEY,       -- UTC timestamp of the run
+  report_json  TEXT NOT NULL           -- the IndexReport as JSON
+);
+
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- keys: watermark (last dcterms.modified handled), refreshed_at
 ```
+
+`get_article` for today reads the text from `articles_fts` by rowid.
 
 ### Search
 
@@ -1145,8 +1156,23 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   input have no effect. Text in double quotes becomes one phrase. Terms are combined with AND.
 - Ranking is `bm25(articles_fts, 10.0, 5.0, 1.0)`: a match in the law title weighs most, then
   the heading, then the text.
-- At most three hits per law appear in one page of results, so one long law does not fill it.
-- The snippet comes from FTS5 `snippet()` over `text`, 30 tokens.
+- At most three hits per law appear in the whole result, so one long law does not fill it. The
+  cap applies before paging, and `total` counts the hits after the cap:
+
+  ```sql
+  SELECT * FROM (
+    SELECT a.*, f.rank, snippet(articles_fts, 2, '', '', '…', 30) AS snippet,
+           ROW_NUMBER() OVER (PARTITION BY a.law_id ORDER BY f.rank) AS n
+    FROM articles_fts AS f JOIN articles AS a ON a.id = f.rowid
+    WHERE articles_fts MATCH :query
+  ) WHERE n <= 3
+  ORDER BY rank
+  LIMIT :limit OFFSET :offset;
+  ```
+
+  `rank` is set to the bm25 weights below with `INSERT INTO articles_fts(articles_fts, rank)
+  VALUES ('rank', 'bm25(10.0, 5.0, 1.0)')`.
+- The snippet comes from FTS5 `snippet()` over `text`, 30 tokens, as in the query above.
 - Dutch stemming is absent: "huurder" does not match "huurders". Terms of four letters or more
   are also matched as a prefix (`"huurder"*`), which covers most plurals.
 
@@ -1173,7 +1199,8 @@ change.
 3. Index every `scheduled` version whose `valid_from` is today or earlier, and delete it from
    `scheduled`.
 4. Delete laws whose `valid_until` is before today.
-5. Store the new `watermark` and `refreshed_at`, and return an `IndexReport`.
+5. Store the new `watermark` and `refreshed_at`, write the `IndexReport` to `index_reports`, and
+   return it. A build writes a report too.
 
 A failed law is logged and retried on the next run; the watermark only moves past laws that
 succeeded. When `refreshed_at` is older than two days, `search_laws` still answers and the server
@@ -1184,7 +1211,7 @@ logs a warning on each call. The empty-search source carries `refreshed_at` as i
 ### Agent
 
 The agent answers a visitor's question in the website. It is a client of both MCP servers over
-streamable HTTP.
+streamable HTTP, on their internal processes (see "Public endpoints and self-hosting").
 
 ```mermaid
 sequenceDiagram
@@ -1233,17 +1260,25 @@ request.
 
 `govbot-facts --country nl` runs hourly.
 
-1. Read changes since the stored cursor from `ParliamentAdapter.changes`, and the last
-   `IndexReport` of the laws index.
+`facts.sqlite` keeps the agent's state next to the facts: the parliament cursor and the last
+`refreshed_at` of the laws index it handled.
+
+1. Read changes since the stored cursor from `ParliamentAdapter.changes`, and every row of
+   `index_reports` in the laws index (read-only, path from `country.yaml`) with a `refreshed_at`
+   after the stored one.
 2. Pick candidates by rule: a law that came into force, a vote on a bill, and a vote decided by
-   ten seats or fewer.
-3. For each candidate, call the MCP tools (`get_vote`, `get_document`, `get_law`) like any client,
-   so a fact carries the same sources as a chat answer.
-4. Let the language model write a headline and at most two sentences in each website language,
-   from the tool result only (`prompts/facts.md`).
-5. Store the fact with its sources in `facts.sqlite` and move the cursor. A candidate whose tool
-   call fails is skipped and retried next run; a fact is never stored without a source.
-6. At most ten facts per day are published.
+   ten seats or fewer. For each candidate, call the MCP tools (`get_vote`, `get_law`) like any
+   client, so the figures and sources come from the same contract as a chat answer.
+3. Store each candidate in `facts.sqlite`, unpublished, with the day it belongs to (country time
+   zone), and move both stored values forward. A candidate whose tool call fails is skipped and
+   picked up again next run.
+4. Rank the unpublished candidates of today: new laws in force first, then votes by the smallest
+   margin (seats for minus seats against, as an absolute number), then the newest.
+5. While fewer than ten facts are published today, take the best-ranked candidate, let the
+   language model write a headline and at most two sentences in each website language from its
+   tool results only (`prompts/facts.md`), and publish it with its sources. Once ten are
+   published, the run makes no more model calls that day; the other candidates stay stored and
+   unpublished. A fact is never published without a source.
 
 ### Other MCP clients
 
@@ -1272,15 +1307,30 @@ public endpoints; a product or service that builds the servers in hosts them its
 The public endpoints serve individual use by citizens and journalists. A product or service that
 builds Govbot in runs its own copy.
 
-**Limit.** Per client (hashed IP, in memory, per process), counted in tool calls:
+**Deployment.** Each server runs as two processes from the same code:
+
+- a public process with `--public`, which the reverse proxy serves at `/mcp/laws` or
+  `/mcp/parliament`;
+- an internal process without `--public`, on a port reachable only inside the host network. The
+  agent in the website and the facts agent call this one, so their calls never count against a
+  visitor's limit.
+
+**Client.** The client is the IP address in `X-Forwarded-For`, taken only when the request comes
+from an address in `GOVBOT_TRUSTED_PROXIES` (the reverse proxy), and then the rightmost entry,
+which that proxy added. From any other address, the socket's peer address counts and the header
+is ignored.
+
+**Limit.** Per client (hashed IP, in memory, per process) and per server, counted in tool calls.
+The laws server and the parliament server each count on their own, so a client gets up to 60 calls
+an hour on each:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `GOVBOT_PUBLIC_LIMIT_HOUR` | 60 | Tool calls per client per hour |
 | `GOVBOT_PUBLIC_LIMIT_DAY` | 300 | Tool calls per client per day |
 
-The limit applies only when a server runs with `--public`, as the Govbot website runs them; a
-self-hosted server has no limit unless it sets these. `tools/list` and `initialize` do not count.
+The limit applies only when a server runs with `--public`; a self-hosted server has no limit
+unless it runs with `--public` too. `tools/list` and `initialize` do not count.
 
 **Over the limit** the HTTP layer answers before MCP handles the request:
 
