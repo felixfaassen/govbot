@@ -509,9 +509,9 @@ MONTHS = {
 }
 # "Gewijzigde motie van de leden A en B ter vervanging van nr. 3 over ... (t.v.v. ...)"
 CASE_TITLE = re.compile(
-    r"^(?P<changed>Gewijzigde? )?(?P<kind>[Mm]otie|[Aa]mendement) van "
-    r"(?:het lid |de leden |het )?(?P<names>.+?)(?: ter vervanging van nr\. \d+)? over "
-    r"(?P<subject>.+?)\s*(?:\(?t\.v\.v\..*)?$"
+    r"^(?P<changed>(?:Nader )?[Gg]ewijzigde? )?(?P<kind>[Mm]otie|[Aa]mendement) van "
+    r"(?:het lid |de leden |het )?(?P<names>.+?)(?: ter vervanging van nr\. \d+)?"
+    r"(?: over (?P<subject>.+?))?\s*(?:\(?t\.v\.v\..*)?$"
 )
 # a bill's short title in brackets at the end, such as "(Belastingplan 2027)"
 SHORT_TITLE = re.compile(r"\((?!Trb\.|Stb\.|t\.v\.v\.)([^()]+)\)\s*$")
@@ -545,7 +545,7 @@ def title_parts(case: dict) -> dict:
             "changed": bool(match["changed"]),
             # the source doubles a word now and then: "Van der Plas Plas"
             "names": re.sub(r"\b(\w+) \1\b", r"\1", match["names"]),
-            "subject": REFERENCE.sub("", match["subject"]),
+            "subject": REFERENCE.sub("", match["subject"] or "") or None,
         }
     short = SHORT_TITLE.search(title)
     plain = REFERENCE.sub("", title)
@@ -628,7 +628,9 @@ def vote_fact(vote: dict, subject: dict[str, str | None]) -> dict:
         nl = lang == "nl"
         # a bill with a short title is named by it, which says what it is about
         about = None if parts.get("short") else subject[lang]
-        title_subject = parts["subject"] if nl else f"“{parts['subject']}”"
+        title_subject = parts["subject"] and (
+            parts["subject"] if nl else f"“{parts['subject']}”"
+        )
         if case["type"] in CASE_WORD:
             word = CASE_WORD[case["type"]][0 if nl else 1]
             if parts.get("changed"):
@@ -638,15 +640,14 @@ def vote_fact(vote: dict, subject: dict[str, str | None]) -> dict:
                     .replace("the ", "the amended ")
                 )
             noun = word.split()[-1]
-            who = names if nl else (names or "").replace(" en ", " and ")
-            named = f"{word} van {who}" if nl else f"{word} by {who}"
-            head = (
-                f"{noun}-{short}"
-                if nl
-                else f"{noun} by {short.replace(' en ', ' and ')}"
-            )
-            if not names:  # a title the pattern does not know
-                named, head = word, noun
+            if names:
+                who = names if nl else names.replace(" en ", " and ")
+                named = f"{word} van {who}" if nl else f"{word} by {who}"
+                head = f"{noun}-{short}" if nl else f"{noun} by {short}"
+            else:  # a title the pattern does not know: name the case by it
+                title = " ".join(str(case.get("title") or "").split())
+                named, head = f"{word} “{title}”", f"{noun} “{shortened(title)}”"
+                title_subject = None
         else:
             bill = "het wetsvoorstel" if nl else "the bill"
             named = f"{bill} {parts['short']}" if parts.get("short") else bill
@@ -775,11 +776,17 @@ async def publish_day(
             return
         candidate = best[0]
         twin = duplicate(db, candidate)
-        fact = (
-            f"same member and subject as {twin}"
-            if twin
-            else await write_fact(candidate, write, today)
-        )
+        try:
+            fact = (
+                f"same member and subject as {twin}"
+                if twin
+                else await write_fact(candidate, write, today)
+            )
+        except llm.ModelError:
+            raise
+        except Exception as e:  # noqa: BLE001 - one bad candidate never blocks the day
+            log("warning", "facts_write_failed", id=candidate["id"], error=repr(e))
+            fact = f"an error while writing: {e!r}"
         if isinstance(fact, str):
             log("info", "facts_rejected", id=candidate["id"], reason=fact)
             db.execute(

@@ -346,6 +346,20 @@ def test_a_vote_subject_that_slips_is_left_for_the_titles_own(db, slip):
     ("title", "kind", "outcome", "nl", "head"),
     [
         (
+            "Nader gewijzigd amendement van het lid Jansen ter vervanging van nr. 23",
+            "amendment",
+            "adopted",
+            "op 8 december 2026 het gewijzigde amendement van Jansen aangenomen",
+            "Kamer nam amendement-Jansen aan",
+        ),
+        (
+            "Motie inzake fietsen",
+            "motion",
+            "rejected",
+            "de motie “Motie inzake fietsen” verworpen",
+            "Kamer verwierp motie “Motie inzake fietsen”",
+        ),
+        (
             "Gewijzigde motie van het Kostić c.s. over geen steun voor BECCS (t.v.v. 37020-XXIII-36)",
             "motion",
             "adopted",
@@ -715,10 +729,9 @@ def test_a_look_back_whose_publishing_failed_is_finished_by_a_later_run(db):
     }
 
     async def broken(messages):
-        raise ValueError("too many values to unpack")
+        raise llm.ModelError("down")
 
-    with pytest.raises(ValueError):
-        go(db, Tools(votes), write=broken)
+    go(db, Tools(votes), write=broken)
     assert db.execute("SELECT count(*) FROM facts").fetchone()[0] == 0
 
     go(db, Tools(votes), today=date(2026, 12, 10))
@@ -765,3 +778,25 @@ def test_a_vote_fact_names_the_cabinets_appreciation(db, appreciation, nl, en):
     assert fact["nl"]["text"] == (f"{written_nl} {nl}" if nl else written_nl)
     assert fact["en"]["text"].endswith(en or "by 76 votes to 74 [1].")
     assert len(fact["nl"]["sources"]) == 1  # the sentence cites the vote's own source
+
+
+def test_a_candidate_that_fails_to_write_never_blocks_the_next(db, monkeypatch):
+    from govbot import facts
+
+    real = facts.vote_fact
+
+    def broken(v, subject):
+        if v["vote_id"] == "bad":
+            raise AttributeError("boom")
+        return real(v, subject)
+
+    monkeypatch.setattr(facts, "vote_fact", broken)
+    bad = vote("bad", yes=77, no=73)
+    bad["case"] = bad["case"] | {"title": "Motie van het lid Smit over treinen"}
+    go(db, Tools([bad, vote("good")]))
+    rows = dict(db.execute("SELECT id, status FROM candidates"))
+    assert rows == {"vote:bad": "rejected", "vote:good": "published"}
+    reason = db.execute(
+        "SELECT reason FROM candidates WHERE id = 'vote:bad'"
+    ).fetchone()
+    assert "boom" in reason[0]

@@ -30,7 +30,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from govbot.core.log import log
-from govbot.facts import store
+from govbot.facts import MONTHS, store
 from govbot.web.text import TEXT
 
 LANGUAGES = ("nl", "en")
@@ -238,36 +238,6 @@ DAYS = {
         "Friday",
         "Saturday",
         "Sunday",
-    ],
-}
-MONTHS = {
-    "nl": [
-        "januari",
-        "februari",
-        "maart",
-        "april",
-        "mei",
-        "juni",
-        "juli",
-        "augustus",
-        "september",
-        "oktober",
-        "november",
-        "december",
-    ],
-    "en": [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
     ],
 }
 
