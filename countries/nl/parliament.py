@@ -128,6 +128,20 @@ def outcome(besluit_soort: str | None) -> str:
     return "other"
 
 
+# Kabinetsappreciatie values that carry no appreciation
+NO_APPRECIATION = {
+    "Nog niet bekend",
+    "Niet beschikbaar bij gewijzigde moties en/of amendementen",
+    "Geen (expliciete) appreciatie",
+}
+
+
+def appreciation(zaak: dict) -> str | None:
+    """The cabinet's appreciation of a motion or amendment, such as "Ontraden"."""
+    value = (zaak.get("Kabinetsappreciatie") or "").strip()
+    return value if value and value not in NO_APPRECIATION else None
+
+
 def vote_totals(
     method: str, parties: list[dict], members: list[dict]
 ) -> dict[str, int]:
@@ -601,7 +615,7 @@ class Adapter:
             or zaak.get("Nummer")
             or "",
             "type": document_type(zaak.get("Soort")),
-        }
+        } | ({"appreciation": a} if (a := appreciation(zaak)) else {})
 
     @staticmethod
     def _case_paper(zaken: list[dict]) -> str | None:
@@ -625,7 +639,7 @@ class Adapter:
     # the case with its decisions per agenda item: one of them sits in the debate in which
     # the motion or amendment was submitted ("Moties ingediend tijdens het debat")
     _ZAAK_DEBATE = (
-        _ZAAK[:-1]
+        _ZAAK[:-1].replace("Onderwerp;", "Onderwerp,Kabinetsappreciatie;", 1)
         + ",Besluit($filter=Verwijderd eq false;$select=Id;$expand=Agendapunt("
         "$select=Id;$expand=Activiteit($select=Id,Nummer,Soort,Onderwerp,Datum))))"
     )
