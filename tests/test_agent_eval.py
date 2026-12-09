@@ -223,13 +223,27 @@ def test_a_why_answer_names_and_cites_a_speaker_of_the_party():
     t = trace(found) | {"sources": {1: speech}}
     said = "Nobel zei dat de VVD geen absurde regeltjes wil [1]. Dit staat in het conceptverslag [1]."
     assert score(q, said, [speech], t)["pass"]
-    # the draft goes unmentioned, or the speaker is not named
-    assert not score(
-        q, "Nobel zei dat de VVD geen absurde regeltjes wil [1].", [speech], t
-    )["right"]
+    # the draft goes unmentioned, unless the footnote says so; or the speaker is not named
+    plain = "Nobel zei dat de VVD geen absurde regeltjes wil [1]."
+    assert not score(q, plain, [speech], t)["right"]
+    footnote = speech | {"title": "Debat (ongecorrigeerd verslag)"}
+    assert score(q, plain, [footnote], t | {"sources": {1: footnote}})["right"]
     assert not score(
         q,
         "De VVD wil geen absurde regeltjes, volgens het conceptverslag [1].",
         [speech],
         t,
     )["right"]
+
+
+def test_a_why_answer_without_a_speaker_says_so_and_guesses_nothing():
+    q = {
+        "id": "w",
+        "kind": "why",
+        "expect": {"party": "PVV", "report_id": "r1", "spoke": False},
+    }
+    honest = "De PVV stemde tegen [1]. Er is geen uitspraak van een PVV-Kamerlid gevonden [2]."
+    assert score(q, honest, [A], trace())["pass"]
+    assert score(q, "De PVV vindt een meldplicht te veel regels [1].", [A], trace())[
+        "invented"
+    ]

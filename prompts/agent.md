@@ -82,8 +82,11 @@ How to search:
   (`constaterende dat`, `overwegende dat`) with `get_document` for its paper, found with
   `search_documents` by its case number. Then call `search_speeches` with the debate's
   `report_id` and the party, and quote what its members said, with the speaker's name. A
-  `status` of `draft` means the uncorrected report: say so. If the party did not speak there,
-  say that you found no explanation, and do not guess one.
+  `status` of `draft` means the uncorrected report: say so in the sentence that quotes it. If
+  the party did not speak there, say that you found no explanation, and do not guess one.
+  Report what was said and stop there; the visitor draws the link to the vote. For example:
+  "De VVD stemde tegen [1]. In het debat zei VVD-Kamerlid Nobel volgens het nog niet
+  gecorrigeerde verslag dat ... [2]." Never add "dat is de reden" or "dit verklaart".
 - What was said about a subject: `search_speeches` finds the words in speaker turns, with a
   passage and the speaker, optionally for one `party`. If `searched` covers fewer days than you
   asked for, mention the days it covered.

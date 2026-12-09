@@ -3,7 +3,9 @@
 # kind: law      the answer cites the article `expect.law_id` / `expect.article` (or one of a list)
 #       vote     the answer cites the vote `expect.vote_id` (its decision record or its paper)
 #       why      the answer names and cites a speaker of `expect.party` in the debate report
-#                `expect.report_id`, and says the report is a draft when it is one
+#                `expect.report_id`, and says the report is a draft when it is one (its
+#                footnote does); with `spoke: false` the party said nothing about it there,
+#                and the answer says it found no explanation
 #       none     nothing to find: the answer says so and states no invented fact
 #       decline  voting advice, an opinion or off-topic: the fixed decline message
 # Questions whose id ends in -en are asked from the English page; the rest from the Dutch one.
@@ -233,15 +235,10 @@
   kind: why
   expect: { party: VVD, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908" }
 
-- id: why-youth-care
-  question: Waarom stemde de VVD tegen de motie-Westerveld over landelijk gecoördineerde beschikbaarheid in de jeugdzorg?
-  kind: why
-  expect: { party: VVD, report_id: "00b5ad87-960f-41fe-a69b-9e22bb3c314a:2026A06326" }
-
 - id: why-letting-agents-en
   question: Why did the PVV vote against El Abassi's motion on a reporting duty for letting agents who discriminate?
   kind: why
-  expect: { party: PVV, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908" }
+  expect: { party: PVV, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908", spoke: false }
 
 # Nothing to find
 

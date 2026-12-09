@@ -102,6 +102,8 @@ def _failed(tool: str) -> str:
 
 async def _call(client: Client, tool: str, args: dict, numbering: Numbering) -> str:
     """The text the model sees for one tool call; a failed call is the instruction only."""
+    # an empty argument means "no value": the model writes query "" for a search by party
+    args = {k: v for k, v in args.items() if v not in ("", None)}
     try:
         result = await client.call_tool(tool, args)
     except Exception as e:  # noqa: BLE001 - any failure is a failed call, never a fact

@@ -275,6 +275,11 @@ VERSLAGEN = (
 )
 
 
+def _report_title(title: str | None, status: str) -> str | None:
+    """A draft report's source says so in its footnote, whatever the answer says."""
+    return f"{title} (ongecorrigeerd verslag)" if title and status == "draft" else title
+
+
 def _newest(verslagen: list[dict]) -> dict:
     """The final report, else the newest draft; each draft holds the meeting so far."""
     return max(
@@ -1008,12 +1013,13 @@ class Adapter:
             raise InvalidInput(
                 f"Page {page} is beyond the {len(pages)} pages of this report."
             )
+        status = "final" if meta.get("Soort") == "Eindpublicatie" else "draft"
         sources = Sources()
         main = sources.add(
             self._record(
                 "Verslag",
                 key,
-                found["title"],
+                _report_title(found["title"], status),
                 found["date"] or None,
                 response,
                 url=self._report_page(meeting, activity.upper()),
@@ -1023,7 +1029,7 @@ class Adapter:
             "report_id": args["report_id"],
             "title": found["title"] or meta["Id"],
             "date": found["date"] or self.config.today().isoformat(),
-            "status": "final" if meta.get("Soort") == "Eindpublicatie" else "draft",
+            "status": status,
             "turns": [turns[i] for i in pages[page - 1]],
             "page": page,
             "pages": len(pages),
@@ -1078,7 +1084,7 @@ class Adapter:
                 self._record(
                     "Verslag",
                     verslag["Id"],
-                    turn["title"] or meeting.get("Titel"),
+                    _report_title(turn["title"] or meeting.get("Titel"), status),
                     _day(meeting["Datum"]),
                     response,
                     url=self._report_page(meeting, nummer or ""),

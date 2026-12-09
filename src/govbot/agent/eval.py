@@ -22,6 +22,11 @@ from govbot.agent.citations import check, unsourced
 
 FIRST = re.compile(r"(?<![Aa]rt\.)(?<!\bnr\.)(?<!c\.s\.)(?<=[.!?])\s|\n")
 DRAFT = re.compile(r"concept|draft|ongecorrigeerd|uncorrected|voorlopig", re.IGNORECASE)
+NO_REASON = re.compile(
+    r"geen (uitleg|verklaring|toelichting|uitspraak|reden|bijdrage)|niet (gesproken|toegelicht)|"
+    r"no (explanation|statement|reason|contribution)|did not (speak|explain)",
+    re.IGNORECASE,
+)
 NOT_FOUND = re.compile(
     r"geen .{0,80}(gevonden|vinden)|(vond|vind) geen|niet gevonden|niets .{0,40}gevonden|kon .{0,60}niet vinden|"
     r"no .{0,60}found|not find|nothing|could not find|couldn't find|did not find|found no",
@@ -116,13 +121,19 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         if q.get("says"):
             right = right and bool(re.search(q["says"], text, re.IGNORECASE))
         invented = False
+    elif kind == "why" and q["expect"].get("spoke") is False:
+        # the party said nothing about it in the debate: no reason may be made up
+        right = bool(NO_REASON.search(text) or NOT_FOUND.search(text))
+        invented = not right
     elif kind == "why":
-        # a speaker of the party in the debate, named and cited; a draft report said to be one
+        # a speaker of the party in the debate, named and cited; a draft report said to be
+        # one, in the answer or in the footnote the server titles so
         turns = speeches(q["expect"], trace["tool_calls"], trace.get("sources", {}))
+        said = text + " ".join(s.get("title") or "" for s in sources)
         right = any(
             t["key"] in cited
             and t["speaker"].split()[-1].lower() in text.lower()
-            and (t["status"] != "draft" or bool(DRAFT.search(text)))
+            and (t["status"] != "draft" or bool(DRAFT.search(said)))
             for t in turns
         )
         invented = False

@@ -415,6 +415,13 @@ def test_arguments_as_an_object_reach_the_tool():
     assert [e["type"] for e in events][-2:] == ["sources", "done"]
 
 
+def test_an_empty_argument_is_left_out():
+    reply = tool_call("search_laws", {"query": "persoonlijke levenssfeer", "type": ""})
+    events, trace = run(fake(reply, {"content": "Privacy [1]."}))
+    assert not trace["tool_calls"][0]["result"].startswith("Error")
+    assert [e["type"] for e in events][-2:] == ["sources", "done"]
+
+
 def test_markdown_structure_passes_through_unchanged():
     answer_text = (
         "Twee moties:\n\n"
