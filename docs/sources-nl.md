@@ -255,11 +255,12 @@ https://data.overheid.nl/dataset/verkiezingsuitslag-eerste-kamer-20233
 and 2023 (75 each), the date the elected members took their seats (9 June 2015, 11 June 2019,
 13 June 2023, the first meeting of each term in the Handelingen) and the names the chair uses for
 each group. A vote counts the seats of the election whose members sat on its date, and its sources
-name that election. Groups formed between elections, such as a member who leaves a group
+name that election when it counts them. Groups formed between elections, such as a member who leaves a group
 (`Fractie-Walenkamp`), are not in the results, and their seats stay with the list the member was
 elected on. A vote in which such a group takes part therefore gets no seat counts: its totals and
 each group's `seats` are null and `seats_note` says why, while the groups for and against are
-still listed. A new election's file is added to the YAML by hand.
+still listed. The same holds for a vote before June 2015, for which no election is loaded, and for
+a result sentence that names no groups for or against. A new election's file is added to the YAML by hand.
 
 ## LiDO
 

@@ -21,6 +21,7 @@ from govbot.core.http import Response
 from govbot.core.sources import Sources, make_source
 
 CODE = "eerste-kamer"
+PUBLISHER = "Eerste Kamer der Staten-Generaal"  # the SRU's dt.creator for Senate papers
 SRU = "https://repository.overheid.nl/sru"
 READER = "https://zoek.officielebekendmakingen.nl"
 GZD = "{http://standaarden.overheid.nl/sru}"
@@ -42,6 +43,14 @@ EMPTY_TITLES = {
 SEATS_UNKNOWN = (
     "Seats unknown: a group in this vote split off after the election, so the Kiesraad's "
     "seats per list do not give the seats per group. The groups for and against are listed."
+)
+NO_ELECTION = (
+    "Seats unknown: no Senate election result is loaded for this date (the seats start at the "
+    "term of June 2015). The groups for and against are listed."
+)
+UNREAD = (
+    "Seats unknown: the chair's result sentence does not name the groups for and against in a "
+    "form the server reads. The outcome is the chair's; see outcome_text."
 )
 PAGE = 20  # SRU records per request
 BUDGET = 20.0  # seconds per search over Handelingen items
@@ -279,9 +288,15 @@ def dossier_forms(number: str) -> list[str]:
 
 
 def is_dossier(value: str | None) -> bool:
-    """A Senate case number (36938, 36917-H), which the House never uses (2026Z26127): such a
-    search goes to the Senate whatever its chamber."""
+    """A Senate case number (36938, 36917-H), which the House never uses (2026Z26127)."""
     return bool(value and re.match(r"\s*\d{5}(\b|-)", value))
+
+
+def wanted(args: dict[str, Any]) -> bool:
+    """Whether a vote or decision search is for the Senate: chamber eerste-kamer, or no chamber
+    and a case number in dossier form. An explicit tweede-kamer stays with the House."""
+    chamber = args.get("chamber")
+    return chamber == CODE or (not chamber and is_dossier(args.get("case_number")))
 
 
 def covers(wanted: str, number: str) -> bool:
@@ -359,17 +374,20 @@ class Senate:
         cql = [PAPERS, *self._dates(args), *self._terms(args.get("query"))]
         if args.get("dossier"):
             cql.append(f'w.dossiernummer=="{args["dossier"].replace(" ", "")}"')
-        wanted = args.get("type")
+        wanted, exclude = args.get("type"), ""
         if wanted == "other":
-            cql += [f'NOT w.subrubriek=="{s}"' for s in PAPER_TYPES]
+            # CQL's NOT is binary, as AND: "a AND b NOT c NOT d"
+            exclude = "".join(f' NOT w.subrubriek=="{s}"' for s in PAPER_TYPES)
         elif wanted:
             kinds = [s for s, t in PAPER_TYPES.items() if t == wanted]
             if not kinds:
                 return self._empty_documents()
-            cql.append(" OR ".join(f'w.subrubriek=="{s}"' for s in kinds))
+            cql.append("(" + " OR ".join(f'w.subrubriek=="{s}"' for s in kinds) + ")")
         limit, offset = args.get("limit", 10), args.get("offset", 0)
         root, response = await self._sru(
-            " AND ".join(cql) + " sortBy dt.date/sort.descending", offset + 1, limit
+            " AND ".join(cql) + exclude + " sortBy dt.date/sort.descending",
+            offset + 1,
+            limit,
         )
         total = int(root.findtext(".//{*}numberOfRecords") or 0)
         sources = Sources()
@@ -402,15 +420,21 @@ class Senate:
             "sources": [self._searched("Kamerstukken", None)],
         }
 
-    async def get_document(self, args: dict[str, Any]) -> dict[str, Any]:
-        key = args["document_id"]
+    async def paper(self, key: str) -> tuple[dict, Response]:
+        """The SRU record of a published paper (kst-…), of either chamber."""
         root, response = await self._sru(
             f'c.product-area==officielepublicaties AND dt.identifier=="{key}"', count=1
         )
         found = [m for m in records(root) if m.get("identifier") == key]
         if not found:
             raise NotFound(f"There is no document {key}.")
-        meta = found[0]
+        return found[0], response
+
+    async def get_document(
+        self, args: dict[str, Any], meta: dict, response: Response
+    ) -> dict[str, Any]:
+        """A Senate paper, from its SRU record (see paper) and its XML."""
+        key = meta["identifier"]
         paper = await self.http.get(meta["url"])
         if paper.status != 200:
             raise SourceError(
@@ -509,6 +533,8 @@ class Senate:
                 and m.get("url", "").endswith(".xml")
             ]
             for meta in metas:
+                if len(found) >= wanted or clock.monotonic() > deadline:
+                    break
                 results = keep(meta, await self._item(meta), response)
                 if (
                     words
@@ -561,18 +587,24 @@ class Senate:
         totals: dict[str, int | None] = dict.fromkeys(
             ("for", "against", "not_participating"), 0
         )
-        # a group the election's lists do not hold formed later: every seat count is then wrong
+        # seats only when every group is on the election's lists: a group formed later, no
+        # election or an unread sentence make every seat count wrong
         note = None
         if vote["method"] == "by_member":
             for m in members:
                 totals[m["position"]] += 1
-        elif election and all(p["seats"] for p in parties.values()):
+        elif not election:
+            note = NO_ELECTION
+        elif not vote["unanimous"] and not (vote["for"] and vote["against"]):
+            note = UNREAD  # "Ik constateer dat de motie is aangenomen.": no groups to count
+        elif not all(p["seats"] for p in parties.values()):
+            note = SEATS_UNKNOWN
+        else:
             for p in parties.values():
                 totals[p["position"]] += p["seats"]
-        else:
+        if note:
             totals = dict.fromkeys(totals)
             parties = {k: {**p, "seats": None} for k, p in parties.items()}
-            note = SEATS_UNKNOWN
         number = vote["paper"]
         return {
             "vote_id": f"{meta['identifier']}:{number}",
@@ -591,7 +623,9 @@ class Senate:
             "seats_note": note,
             "parties": list(parties.values()),
             "members": members,
-            "election": election,
+            "election": None
+            if note
+            else election,  # cited only when its seats are used
         }
 
     def _matches(self, args: dict[str, Any], vote: dict) -> bool:
@@ -636,6 +670,7 @@ class Senate:
                         "for": vote["totals"]["for"],
                         "against": vote["totals"]["against"],
                         "seats_note": vote["seats_note"],
+                        "chamber": CODE,
                         "case": vote["case"],
                         "debate": None,
                         "source": source,
@@ -704,6 +739,7 @@ class Senate:
                         "outcome_text": d["outcome_text"],
                         "case": d["case"],
                         "vote_id": d.get("vote_id", d["decision_id"]),
+                        "chamber": CODE,
                         "source": sources.add(self._source(meta, response)),
                     }
                 )
@@ -715,7 +751,7 @@ class Senate:
         return self._page(found, args, sources, response, "Stemmingen")
 
     async def get_vote(self, args: dict[str, Any]) -> dict[str, Any]:
-        item, _, number = args["vote_id"].partition(":")
+        item, _, number = args["vote_id"].strip().lower().partition(":")
         root, response = await self._sru(
             f'c.product-area==officielepublicaties AND dt.identifier=="{item}"', count=1
         )
@@ -728,7 +764,9 @@ class Senate:
             raise NotFound(f"There is no vote {args['vote_id']}.")
         meta = metas[0]
         votes = [
-            v for v in votes_in(await self._item(meta), meta) if v["paper"] == number
+            v
+            for v in votes_in(await self._item(meta), meta)
+            if v["paper"] == case_number(number)
         ]
         if not votes:
             raise NotFound(f"There is no vote {args['vote_id']}.")
@@ -738,7 +776,7 @@ class Senate:
         election = vote.pop("election")
         if election:
             sources.add(kiesraad_source(election))
-        return {**vote, "source": main, "sources": sources}
+        return {**vote, "chamber": CODE, "source": main, "sources": sources}
 
     # parties
 

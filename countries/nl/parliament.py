@@ -42,6 +42,7 @@ from govbot.core.log import log
 from govbot.core.sources import Sources, make_source
 
 ODATA = "https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0"
+HOUSE = "tweede-kamer"  # the chamber code of results from the Tweede Kamer open data
 FEED = "https://gegevensmagazijn.tweedekamer.nl/SyncFeed/2.0/Feed"
 SRU = "https://repository.overheid.nl/sru"
 READER = "https://zoek.officielebekendmakingen.nl"
@@ -852,11 +853,36 @@ class Adapter:
             )
         return self._page(results, more, args, sources, "Document", response)
 
+    async def _house_paper(self, meta: dict) -> str:
+        """The Document id of a House paper from its SRU record: dossier, suffix and number."""
+        number, _, extra = (meta.get("dossiernummer") or "").partition("-")
+        volgnummer = meta.get("ondernummer") or ""
+        if not number.isdigit() or not volgnummer.isdigit():
+            raise NotFound(f"There is no document {meta['identifier']}.")
+        dossier = f"k/Nummer eq {int(number)} and k/Toevoeging eq " + (
+            quote(extra) if extra else "null"
+        )
+        found, _ = await self._odata(
+            "Document",
+            {
+                "$filter": f"Verwijderd eq false and Soort ne 'Bijlage' and "
+                f"Volgnummer eq {int(volgnummer)} and Kamerstukdossier/any(k:{dossier})",
+                "$select": "Id",
+                "$top": "1",
+            },
+        )
+        if not found["value"]:
+            raise NotFound(f"There is no document {meta['identifier']}.")
+        return found["value"][0]["Id"]
+
     async def get_document(self, args: dict[str, Any]) -> dict[str, Any]:
-        if args["document_id"].startswith(
-            "kst-"
-        ):  # a published paper, of either chamber
-            return await self.senate.get_document(args)
+        if args["document_id"].startswith("kst-"):
+            # a published paper: the Senate's is read from its record, the House's is the
+            # House document with the same dossier and number
+            meta, response = await self.senate.paper(args["document_id"])
+            if meta.get("creator") == senate.PUBLISHER:
+                return await self.senate.get_document(args, meta, response)
+            args = {**args, "document_id": await self._house_paper(meta)}
         key = args["document_id"].lower()
         if DOCUMENT_NUMBER.match(args["document_id"]):
             found, _ = await self._odata(
@@ -1518,9 +1544,7 @@ class Adapter:
         return activity_page(plenary, activity)
 
     async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]:
-        if args.get("chamber") == senate.CODE or senate.is_dossier(
-            args.get("case_number")
-        ):
+        if senate.wanted(args):
             return await self.senate.search_decisions(args)
         filters = self._decision_filters(args)
         if args.get("query"):
@@ -1548,6 +1572,7 @@ class Adapter:
             results.append(
                 {
                     "decision_id": r["Id"],
+                    "chamber": HOUSE,
                     "date": day,
                     "outcome": outcome(r.get("BesluitSoort")),
                     "outcome_text": r.get("BesluitTekst")
@@ -1572,9 +1597,7 @@ class Adapter:
         return self._page(results, more, args, sources, "Besluit", response)
 
     async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]:
-        if args.get("chamber") == senate.CODE or senate.is_dossier(
-            args.get("case_number")
-        ):
+        if senate.wanted(args):
             return await self.senate.search_votes(args)
         filters = self._decision_filters(args) + [
             "StemmingsSoort ne null",
@@ -1618,6 +1641,7 @@ class Adapter:
             results.append(
                 {
                     "vote_id": r["Id"],
+                    "chamber": HOUSE,
                     "date": day,
                     "outcome": outcome(r.get("BesluitSoort")),
                     "method": method,
@@ -1674,6 +1698,7 @@ class Adapter:
             sources.add(self._paper(kst, published))
         return {
             "vote_id": r["Id"],
+            "chamber": HOUSE,
             "date": day,
             "outcome": outcome(r.get("BesluitSoort")),
             "outcome_text": r.get("BesluitTekst") or r.get("BesluitSoort") or "",

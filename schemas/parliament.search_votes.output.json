@@ -72,6 +72,10 @@
               "null"
             ],
             "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election"
+          },
+          "chamber": {
+            "type": "string",
+            "description": "Chamber code of the vote, such as tweede-kamer or eerste-kamer"
           }
         }
       }

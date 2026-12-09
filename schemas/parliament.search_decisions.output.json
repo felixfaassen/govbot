@@ -49,6 +49,10 @@
           },
           "source": {
             "$ref": "#/$defs/source_ref"
+          },
+          "chamber": {
+            "type": "string",
+            "description": "Chamber code of the decision, such as tweede-kamer or eerste-kamer"
           }
         }
       }

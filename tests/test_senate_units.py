@@ -128,3 +128,113 @@ def test_a_dossier_covers_its_motions():
 def test_a_dossier_number_is_a_senate_case_number():
     assert is_dossier("36938") and is_dossier("36917-H") and is_dossier("36800-XVII-G")
     assert not is_dossier("2026Z26127") and not is_dossier(None)
+
+
+# A fake client for the Senate: SRU answers built from records, items from tests/files.
+
+SRU_RECORD = (
+    "<gzd:gzd><dcterms:identifier>{id}</dcterms:identifier>"
+    "<dcterms:title>{id}</dcterms:title><w:datumVergadering>2026-10-27</w:datumVergadering>"
+    "<gzd:url>https://repository.overheid.nl/{id}.xml</gzd:url></gzd:gzd>"
+)
+
+
+def _sru(ids: list[str]) -> bytes:
+    body = "".join(SRU_RECORD.format(id=i) for i in ids)
+    return (
+        '<r xmlns:gzd="http://standaarden.overheid.nl/sru" xmlns:dcterms="http://purl.org/dc/'
+        f'terms/" xmlns:w="http://standaarden.overheid.nl/wetgeving/">{body}</r>'
+    ).encode()
+
+
+class FakeHttp:
+    """Answers every SRU query with the given items; each item fetch takes `seconds` of the
+    fake clock."""
+
+    def __init__(self, items: list[str], clock: list[float], seconds: float = 0.0):
+        self.items, self.clock, self.seconds, self.fetched = items, clock, seconds, []
+
+    async def get(self, url, params=None, **_):
+        from datetime import UTC, datetime
+
+        from govbot.core.http import Response
+
+        if url.endswith(".xml"):
+            name = url.rsplit("/", 1)[-1]
+            self.fetched.append(name)
+            self.clock[0] += self.seconds
+            content = (FILES / name).read_bytes()
+        else:
+            content = _sru(self.items)
+        return Response(url, 200, content, datetime.now(UTC))
+
+
+def _senate(http):
+    from countries.nl.senate import Senate
+
+    return Senate(make_adapter("nl").config, http, "Eerste Kamer der Staten-Generaal")
+
+
+def test_a_search_goes_to_the_senate_only_for_it():
+    from countries.nl.senate import wanted
+
+    assert wanted({"chamber": "eerste-kamer"})
+    assert wanted({"case_number": "36938"})  # no chamber: a dossier is the Senate's
+    assert not wanted({"case_number": "36938", "chamber": "tweede-kamer"})
+    assert not wanted({"case_number": "2026Z26127"})
+
+
+def test_get_vote_takes_the_paper_in_any_case_and_names_the_chamber():
+    import asyncio
+
+    senate = _senate(FakeHttp(["h-ek-20262027-6-6"], [0.0]))
+    for vote_id in ("h-ek-20262027-6-6:36917-h", "H-EK-20262027-6-6:36917 H"):
+        vote = asyncio.run(senate.get_vote({"vote_id": vote_id}))
+        assert vote["case"]["number"] == "36917-H" and vote["chamber"] == "eerste-kamer"
+        # the seats are null, so the Kiesraad's seats are no source of this answer
+        assert [x["publisher"] for x in vote["sources"]] == [
+            "Eerste Kamer der Staten-Generaal"
+        ]
+
+
+def test_a_search_stops_at_its_time_budget_and_when_it_has_enough(monkeypatch):
+    import asyncio
+
+    from countries.nl import senate as module
+
+    now = [0.0]
+    monkeypatch.setattr(module.clock, "monotonic", lambda: now[0])
+    items = ["h-ek-20262027-6-6", "h-ek-20262027-6-9", "h-ek-20252026-34-14"]
+    slow = FakeHttp(items, now, seconds=15.0)  # two fetches pass the 20 s budget
+    asyncio.run(_senate(slow).search_votes({"chamber": "eerste-kamer", "limit": 50}))
+    assert slow.fetched == ["h-ek-20262027-6-6.xml", "h-ek-20262027-6-9.xml"]
+    now[0] = 0.0
+    fast = FakeHttp(items, now)
+    asyncio.run(_senate(fast).search_votes({"chamber": "eerste-kamer", "limit": 2}))
+    assert fast.fetched == ["h-ek-20262027-6-6.xml"]  # five votes: enough for 2 + 1
+
+
+def test_a_sentence_without_groups_and_a_vote_before_2015_get_no_seat_counts():
+    from countries.nl.senate import NO_ELECTION, UNREAD
+
+    adapter = make_adapter("nl")
+    base = {"paper": "36917-H", "title": "", "kind": "motion", "outcome": "adopted"}
+    base |= {"method": "by_party", "absent": [], "members": [], "unanimous": False}
+    for text, groups in (
+        ("Ik constateer dat de motie is aangenomen.", ([], [])),
+        (
+            (
+                "Ik constateer dat de leden van de fracties van de VVD en het CDA voor deze "
+                "motie hebben gestemd en de leden van de overige fracties ertegen, zodat zij is "
+                "aanvaard."
+            ),
+            (["de VVD", "het CDA"], []),
+        ),
+    ):
+        vote = {**base, "text": text, "for": groups[0], "against": groups[1]}
+        meta = {"identifier": "h-ek-20262027-6-6", "date": "2026-10-27"}
+        result = adapter.senate._vote(meta, vote)
+        assert result["totals"]["for"] is None and result["seats_note"] == UNREAD
+    old = {**base, "text": "", "for": ["de VVD"], "against": ["het CDA"]}
+    result = adapter.senate._vote({"identifier": "h-ek-x", "date": "2014-01-01"}, old)
+    assert result["totals"]["for"] is None and result["seats_note"] == NO_ELECTION

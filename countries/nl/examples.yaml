@@ -237,6 +237,21 @@
   expect: { type: motion, dossier: "36947", number: K, case.number: 36947-K, text_status: ok }
 
 - server: parliament
+  tool: search_documents
+  args: { dossier: "36947", type: other, chamber: eerste-kamer }
+  expect_in_results: { document_id: kst-1282531, type: other }
+
+- server: parliament
+  tool: get_document
+  args: { document_id: kst-36200-1 }
+  expect: { document_id: c1079fff-a933-49fe-811e-0f77b9886b91, case.number: 2022Z16130 }
+
+- server: parliament
+  tool: get_vote
+  args: { vote_id: "h-ek-20262027-6-6:36917 h" }
+  expect: { case.number: 36917-H, chamber: eerste-kamer }
+
+- server: parliament
   tool: list_parties
   args: { chamber: eerste-kamer, date: "2026-12-01" }
   expect: { parties.0.abbreviation: BBB, parties.0.seats: 16, parties.1.abbreviation: PRO }
