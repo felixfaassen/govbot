@@ -209,6 +209,30 @@ def day(value: str, lang: str) -> str:
         return value
 
 
+SHORT = {
+    "nl": ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
+    "en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+}  # fmt: skip
+
+
+def split_period(period: str) -> tuple[str, int, int]:
+    """2026-06 as ("month", 2026, 6), 2026-Q2 as ("quarter", 2026, 2), 2026 as ("year", 2026,
+    0); anything else as ("", 0, 0)."""
+    if m := re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", period):
+        return "month", int(m[1]), int(m[2])
+    if m := re.fullmatch(r"(\d{4})-Q([1-4])", period):
+        return "quarter", int(m[1]), int(m[2])
+    return ("year", int(period), 0) if re.fullmatch(r"\d{4}", period) else ("", 0, 0)
+
+
+def period_words(period: str, lang: str) -> str:
+    """2026-06 as "juni 2026" or "June 2026", 2026-Q2 as "Q2 2026"."""
+    unit, year, n = split_period(period)
+    if unit == "month":
+        return f"{MONTHS[lang][n - 1]} {year}"
+    return f"Q{n} {year}" if unit == "quarter" else period
+
+
 def unit_of(period: str) -> str:
     return "quarter" if "Q" in period else "month" if len(period) == 7 else "year"
 
@@ -298,12 +322,28 @@ def figure(c: dict, lang: str) -> dict:
                     party=ch["party"], previous=joined(ch["previous"], w)
                 )
             )
-        columns = [
-            {"label": r["period"], "height": r[field] or 0, "value": r[field],
-             "change": marks.get(r["period"], [])}
+        columns, year_before = [], 0
+        for r in rows:
+            kind, year, n = split_period(r["period"])
+            label = (
+                SHORT[lang][n - 1] if kind == "month" else f"Q{n}" if kind == "quarter"
+                else r["period"]
+            )  # fmt: skip
+            # a column names its year at the start and where the year changes
+            columns.append(
+                {"period": r["period"], "label": label,
+                 "year": year if kind in ("month", "quarter") and year != year_before
+                 else "",
+                 "words": period_words(r["period"], lang),
+                 "height": r[field] or 0, "value": r[field],
+                 "change": marks.get(r["period"], [])}
+            )  # fmt: skip
+            year_before = year
+        shown = [
+            (period_words(r["period"], lang), r[field])
             for r in rows
-        ]  # fmt: skip
-        shown = [(r["period"], r[field]) for r in rows if r[field] is not None]
+            if r[field] is not None
+        ]
         summary = summarise(w, key, shown, party)
     else:
         top = max([r["adopted"] + r["rejected"] for r in rows] + [1])
