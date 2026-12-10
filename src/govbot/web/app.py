@@ -10,6 +10,7 @@ import hashlib
 import importlib
 import ipaddress
 import json
+import math
 import os
 import re
 import secrets
@@ -20,6 +21,7 @@ from collections.abc import AsyncIterator, Callable
 from datetime import date, timedelta
 from pathlib import Path
 
+import httpx
 import uvicorn
 import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -27,7 +29,12 @@ from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from starlette.responses import (
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    StreamingResponse,
+)
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -73,25 +80,74 @@ def client_ip(request: Request, trusted: list) -> str:
 
 
 class Limit:
-    """Questions per visitor per hour, keyed by a salted hash of the IP, in memory."""
+    """Uses per visitor per window (seconds), keyed by a salted hash of the IP, in memory."""
 
-    def __init__(self, per_hour: int):
-        self.per_hour = per_hour
+    def __init__(self, per: int, window: int = 3600):
+        self.per, self.window = per, window
         self.salt = secrets.token_bytes(16)
         self.seen: dict[str, deque] = {}
 
-    def allow(self, ip: str, now: float | None = None) -> bool:
-        now = time.monotonic() if now is None else now
+    def _times(self, ip: str, now: float) -> deque:
         if len(self.seen) > 10_000:
-            self.seen = {k: v for k, v in self.seen.items() if v and v[-1] > now - 3600}
+            self.seen = {
+                k: v for k, v in self.seen.items() if v and v[-1] > now - self.window
+            }
         key = hashlib.sha256(self.salt + ip.encode()).hexdigest()
         times = self.seen.setdefault(key, deque())
-        while times and times[0] <= now - 3600:
+        while times and times[0] <= now - self.window:
             times.popleft()
-        if len(times) >= self.per_hour:
+        return times
+
+    def wait(self, ip: str, n: int = 1, now: float | None = None) -> float:
+        """Seconds until n more uses fit, 0 when they fit now."""
+        now = time.monotonic() if now is None else now
+        times = self._times(ip, now)
+        over = len(times) + n - self.per
+        if over <= 0:
+            return 0
+        if n > self.per:
+            return self.window
+        return times[over - 1] + self.window - now
+
+    def allow(self, ip: str, now: float | None = None) -> bool:
+        now = time.monotonic() if now is None else now
+        times = self._times(ip, now)
+        if len(times) >= self.per:
             return False
         times.append(now)
         return True
+
+
+# --- the public MCP endpoints ----------------------------------------------------------------
+
+MAX_MCP_BODY = 1_000_000
+MCP_REQUEST_HEADERS = (
+    "content-type",
+    "accept",
+    "mcp-session-id",
+    "mcp-protocol-version",
+    "last-event-id",
+)
+MCP_RESPONSE_HEADERS = ("content-type", "mcp-session-id", "cache-control")
+OVER_LIMIT = {
+    "error": "rate_limited",
+    "message": "The public Govbot endpoints are for individual use. To build Govbot into a "
+    "product or service, host the servers yourself.",
+    "self_hosting": "/developers/self-hosting",
+}
+
+
+def tool_calls(body: bytes) -> int:
+    """The tools/call messages in a JSON-RPC body, a single message or a batch; the only
+    messages the public limit counts."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return 0
+    messages = data if isinstance(data, list) else [data]
+    return sum(
+        isinstance(m, dict) and m.get("method") == "tools/call" for m in messages
+    )
 
 
 # --- the conversation ------------------------------------------------------------------------
@@ -550,11 +606,23 @@ def pick_language(request: Request) -> str:
     return "en" if accept.startswith("en") else "nl"
 
 
-def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
+def make_app(
+    agent=None,
+    limit_per_hour: int | None = None,
+    mcp_transport: httpx.AsyncBaseTransport | None = None,
+) -> Starlette:
     agent = agent or load_agent()
     trusted = trusted_proxies()
     limit = Limit(limit_per_hour or int(os.environ.get("GOVBOT_WEB_LIMIT_HOUR", "20")))
     news = load_news()
+    # the country's own servers, public at /mcp/<name>, each with its own hour and day limit
+    upstreams = default_servers(unions=False)
+    per_hour = int(os.environ.get("GOVBOT_PUBLIC_LIMIT_HOUR", "60"))
+    per_day = int(os.environ.get("GOVBOT_PUBLIC_LIMIT_DAY", "300"))
+    mcp_limits = {name: (Limit(per_hour), Limit(per_day, 86400)) for name in upstreams}
+    mcp_http = httpx.AsyncClient(
+        transport=mcp_transport, timeout=httpx.Timeout(10, read=120)
+    )
     env = Environment(
         loader=FileSystemLoader(HERE / "templates"),
         autoescape=select_autoescape(),
@@ -727,8 +795,69 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    async def mcp_proxy(request: Request):
+        name = request.path_params["server"]
+        if name not in upstreams:
+            return not_found(request)
+        body = bytearray()
+        async for (
+            chunk
+        ) in request.stream():  # stop at the cap, before it is all in memory
+            body += chunk
+            if len(body) > MAX_MCP_BODY:
+                return JSONResponse({"error": "invalid_input"}, status_code=413)
+        body = bytes(body)
+        calls = tool_calls(body)
+        if calls:
+            ip = client_ip(request, trusted)
+            wait = max(lim.wait(ip, calls) for lim in mcp_limits[name])
+            if wait:
+                log("info", "mcp_rate_limited", server=name)
+                return JSONResponse(
+                    OVER_LIMIT,
+                    status_code=429,
+                    headers={"Retry-After": str(math.ceil(wait))},
+                )
+            for _ in range(calls):
+                for lim in mcp_limits[name]:
+                    lim.allow(ip)
+        headers = {k: v for k, v in request.headers.items() if k in MCP_REQUEST_HEADERS}
+        try:
+            upstream = await mcp_http.send(
+                mcp_http.build_request(
+                    request.method, upstreams[name], content=body, headers=headers
+                ),
+                stream=True,
+            )
+        except httpx.HTTPError as exc:
+            log(
+                "error",
+                "mcp_upstream_failed",
+                server=name,
+                exception=type(exc).__name__,
+            )
+            return JSONResponse({"error": "source_unavailable"}, status_code=502)
+
+        async def relay():
+            # finally also runs when the visitor hangs up, so the pooled connection comes back
+            try:
+                async for chunk in upstream.aiter_bytes():
+                    yield chunk
+            finally:
+                await upstream.aclose()
+
+        return StreamingResponse(
+            relay(),
+            status_code=upstream.status_code,
+            headers={
+                k: v for k, v in upstream.headers.items() if k in MCP_RESPONSE_HEADERS
+            }
+            | {"X-Accel-Buffering": "no"},
+        )
+
     routes = [
         Route("/", root),
+        Route("/mcp/{server}", mcp_proxy, methods=["GET", "POST", "DELETE"]),
         Route("/developers/self-hosting", self_hosting),
         # a relative redirect, so the browser keeps https behind the proxy
         Route(
