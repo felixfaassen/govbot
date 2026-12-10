@@ -3,6 +3,7 @@ code: TODO                    # ISO 3166-1 alpha-2, lower case; also the --count
 name: TODO                    # the country's name in its own language
 languages: [TODO]             # first one is the language of the sources
 timezone: TODO                # IANA name, such as Europe/Amsterdam; defines "today"
+# member_of: [eu]             # optional: union packs the country belongs to; then add eu.py
 
 laws:
   adapter: countries.TODO.laws:Adapter
@@ -10,9 +11,10 @@ laws:
   licence: TODO
   index:
     path: data/TODO/laws.sqlite
-    refresh_at: "05:00"       # local time, daily; keep the quotes, unquoted 05:00 reads as the number 300
+    refresh_at: "05:00"       # local time; required, not read by any program yet; keep the quotes
   cache_ttl:                  # seconds, per source host
     TODO.example: 3600
+  # extra_tools: [search_transpositions]   # optional: tools only some packs serve
 
 parliament:
   adapter: countries.TODO.parliament:Adapter
@@ -23,6 +25,10 @@ parliament:
   licence: TODO
   cache_ttl:
     TODO.example: 600
+  # files:                    # optional: hosts get_document may read a file from
+  #   hosts: [TODO.example]
+  # index:                    # optional: a votes index for count_votes
+  #   path: data/TODO/votes.sqlite
 
 links:                        # optional
   # Hosts whose pages refuse automated requests: the contract tests check these

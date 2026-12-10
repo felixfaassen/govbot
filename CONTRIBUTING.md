@@ -36,13 +36,13 @@ npx --yes pa11y-ci@5.0.0 --config tests/a11y/pa11yci.json
 
 ## Run the site locally
 
-The fake agent gives one fixed answer with two footnotes, so you need no language model:
+The fake agent gives fixed answers with footnotes, steps and charts, so you need no language model:
 
 ```sh
 GOVBOT_AGENT=govbot.web.fake_agent:answer uv run govbot-web   # http://localhost:8000
 ```
 
-The [README](README.md#run-the-website) has the settings for real answers and for Docker Compose.
+[docs/running.md](docs/running.md#the-website) has the settings for real answers and for Docker Compose.
 
 ## Branches and pull requests
 
