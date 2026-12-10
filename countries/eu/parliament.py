@@ -52,6 +52,10 @@ MARKS = re.compile(r"\s*\*+I*\s*$")  # the procedure stars after a title: ***I
 BATCH = 100  # ids per members or bodies request, well under the URL limit
 PARALLEL = 6
 UNKNOWN_GROUP = "fractie onbekend"
+CUT_NOTE = (
+    "The search stopped before it had read every sitting in the range: narrow date_from and "
+    "date_to to search the rest."
+)
 DEADLINE = 20  # seconds a search spends before it answers with what it has
 READ_DEADLINE = 12  # of which reading the sittings' vote items, newest first
 
@@ -71,6 +75,19 @@ def _number(docs: str) -> str | None:
     A10-0272/2025."""
     found = DOC.search(docs or "")
     return f"{found[1]}{found[2]}-{found[4]}/{found[3]}" if found else None
+
+
+def _outcome_text(decision: dict) -> str:
+    """The outcome in words, with the counts where the vote has them."""
+    status = _last(decision.get("decision_outcome"))
+    text = OUTCOME_WORDS.get(status, status.lower())
+    if decision.get("number_of_votes_favor") is not None:
+        text += (
+            f" ({decision['number_of_votes_favor']} voor, "
+            f"{decision.get('number_of_votes_against', 0)} tegen, "
+            f"{decision.get('number_of_votes_abstention', 0)} onthoudingen)"
+        )
+    return text
 
 
 def _final(decision: dict) -> bool:
@@ -213,19 +230,12 @@ class Adapter:
     def _decision(self, decision: dict, item: dict | None, sources: Sources) -> dict:
         case = self._case(decision, item)
         status = _last(decision.get("decision_outcome"))
-        text = OUTCOME_WORDS.get(status, status.lower())
-        if decision.get("number_of_votes_favor") is not None:
-            text += (
-                f" ({decision['number_of_votes_favor']} voor, "
-                f"{decision.get('number_of_votes_against', 0)} tegen, "
-                f"{decision.get('number_of_votes_abstention', 0)} onthoudingen)"
-            )
         roll_call = _last(decision.get("decision_method")) == ROLL_CALL
         return {
             "decision_id": decision["activity_id"],
             "date": decision["activity_date"],
             "outcome": OUTCOMES.get(status, "other"),
-            "outcome_text": text,
+            "outcome_text": _outcome_text(decision),
             "case": case,
             "vote_id": decision["activity_id"] if roll_call else None,
             "source": self._source(decision, case["title"], sources),
@@ -318,10 +328,10 @@ class Adapter:
             raise InvalidInput("date_from is after date_to.")
         return date_from, date_to
 
-    async def _walk(self, args: dict[str, Any], roll_calls: bool):
+    async def _walk(self, args: dict[str, Any], roll_calls: bool, cut: list[bool]):
         """(decision, item) pairs for a search, best match first: items by the number of
         query words in their Dutch and English title, then newest first; within an item the
-        final vote before the amendments. Stops at the deadline."""
+        final vote before the amendments. Stops at the deadline, and then appends to `cut`."""
         started = time.monotonic()
         sittings = await self._sittings(*self._range(args))
         # newest first, one at a time: the client asks a host one request at a time anyway
@@ -329,6 +339,7 @@ class Adapter:
         for sitting in sittings:
             if time.monotonic() - started > READ_DEADLINE:
                 sittings = sittings[: len(all_items)]
+                cut.append(True)
                 break
             all_items.append(await self._items(sitting))
         words = _words(args.get("query") or "")
@@ -353,6 +364,7 @@ class Adapter:
         decisions: dict[str, dict[str, dict]] = {}
         for _, sitting, item in ranked:
             if time.monotonic() - started > DEADLINE:
+                cut.append(True)
                 return
             if sitting not in decisions:
                 decisions[sitting] = await self._decisions(sitting)
@@ -372,25 +384,31 @@ class Adapter:
                 yield d, item
 
     def _page(
-        self, results: list[dict], offset: int, more: bool, sources: Sources
+        self,
+        results: list[dict],
+        offset: int,
+        more: bool,
+        cut: list[bool],
+        sources: Sources,
     ) -> dict[str, Any]:
         """The page asked for, with only its own sources; the total is unknown when more
-        follow, as the API has no search that counts."""
+        follow or the search stopped early, as the API has no search that counts."""
         page, kept = results[offset:], Sources()
         for r in page:
             r["source"] = kept.add(sources[r["source"]])
         return {
             "results": page,
-            "total": None if more else offset + len(page),
+            "total": None if more or cut else len(results),
             "next_offset": offset + len(page) if more else None,
+            "note": CUT_NOTE if cut else None,
             "sources": list(kept) or self._collection(),
         }
 
     async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]:
         offset, limit = args.get("offset", 0), args.get("limit", 10)
         party, position = args.get("party"), args.get("position")
-        sources, results, more = Sources(), [], False
-        async for decision, item in self._walk(args, roll_calls=True):
+        sources, results, more, cut = Sources(), [], False, []
+        async for decision, item in self._walk(args, roll_calls=True, cut=cut):
             vote = self._vote(decision, item, sources)
             if args.get("outcome") and vote["outcome"] != args["outcome"]:
                 continue
@@ -398,18 +416,22 @@ class Adapter:
                 mine = [
                     m for m in await self._members(decision) if self._matches(m, party)
                 ]
-                if not mine or (position and mine[0]["position"] != position):
+                took = {m["position"] for m in mine}
+                # the party's position as get_vote gives it: its one position, else split
+                if not mine or (
+                    position and (took.pop() if len(took) == 1 else "split") != position
+                ):
                     continue
             if len(results) == offset + limit:
                 more = True
                 break
             results.append(vote)
-        return self._page(results, offset, more, sources)
+        return self._page(results, offset, more, cut, sources)
 
     async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]:
         offset, limit = args.get("offset", 0), args.get("limit", 10)
-        sources, results, more = Sources(), [], False
-        async for decision, item in self._walk(args, roll_calls=False):
+        sources, results, more, cut = Sources(), [], False, []
+        async for decision, item in self._walk(args, roll_calls=False, cut=cut):
             found = self._decision(decision, item, sources)
             if args.get("outcome") and found["outcome"] != args["outcome"]:
                 continue
@@ -417,7 +439,7 @@ class Adapter:
                 more = True
                 break
             results.append(found)
-        return self._page(results, offset, more, sources)
+        return self._page(results, offset, more, cut, sources)
 
     async def get_vote(self, args: dict[str, Any]) -> dict[str, Any]:
         vote_id = args["vote_id"]
@@ -445,7 +467,7 @@ class Adapter:
             "vote_id": vote_id,
             "date": vote["date"],
             "outcome": vote["outcome"],
-            "outcome_text": self._decision(decision, item, Sources())["outcome_text"],
+            "outcome_text": _outcome_text(decision),
             "method": "by_member",
             "case": vote["case"],
             "totals": {

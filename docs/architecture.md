@@ -875,6 +875,7 @@ Output:
     },
     "total":       { "$ref": "#/$defs/total" },
     "next_offset": { "$ref": "#/$defs/next_offset" },
+    "note":        { "type": ["string", "null"], "description": "Why the results may be incomplete, such as a search that stopped before reading its whole range; absent or null when complete" },
     "sources":     { "$ref": "#/$defs/sources" }
   }
 }
@@ -938,6 +939,7 @@ Output:
     },
     "total":       { "$ref": "#/$defs/total" },
     "next_offset": { "$ref": "#/$defs/next_offset" },
+    "note":        { "type": ["string", "null"], "description": "Why the results may be incomplete, such as a search that stopped before reading its whole range; absent or null when complete" },
     "sources":     { "$ref": "#/$defs/sources" }
   }
 }
