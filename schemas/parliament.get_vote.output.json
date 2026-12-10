@@ -135,6 +135,10 @@
           },
           "position": {
             "$ref": "#/$defs/position"
+          },
+          "national_party": {
+            "type": "string",
+            "description": "The member's national party, where the chamber's members belong to one, such as in the European Parliament"
           }
         }
       }

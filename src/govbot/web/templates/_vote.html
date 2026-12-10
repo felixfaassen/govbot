@@ -3,11 +3,11 @@
    card) shows the outcome and the totals bar, with the groups behind one disclosure. #}
 {% set c = vote | chart %}
 {% set dutch = ' lang="nl"' | safe if lang != "nl" else "" %}
-{% set word = {"for": t.vote_for, "against": t.vote_against, "not_participating": t.vote_absent} %}
+{% set word = {"for": t.vote_for, "against": t.vote_against, "abstain": t.vote_abstain, "not_participating": t.vote_absent} %}
 {% macro names(rows) %}{% if rows %}{% set n = rows | map(attribute="party") | list %}{{ n[:-1] | join(", ") }}{% if n | length > 1 %} {{ t.and }} {% endif %}{{ n[-1] }}{% else %}{{ t.vote_none }}{% endif %}{% endmacro %}
 {% macro group_bars() %}
   <div class="bars" aria-hidden="true">
-    {% for side in ("for", "against") if c[side] %}
+    {% for side in ("for", "against", "abstain") if c[side] %}
     <p class="bar-group">{{ t["vote_" ~ side] }} · {{ vote[side] }} {{ t.vote_votes }}</p>
     {% for row in c[side] %}
     <div class="bar-row"><span>{{ row.party }}</span><div class="bar"><span class="{{ side }}" style="width:{{ row.width }}%"></span></div><span class="count">{{ row.n }}</span></div>
@@ -19,13 +19,13 @@
     <div class="table" role="region" tabindex="0" aria-labelledby="{{ id }}">
       <table>
         {% if vote.seats %}
-        <thead><tr><th scope="col">{{ t.vote_party }}</th><th scope="col" class="num">{{ t.vote_for }}</th><th scope="col" class="num">{{ t.vote_against }}</th>{% if c.absent %}<th scope="col" class="num">{{ t.vote_absent }}</th>{% endif %}</tr></thead>
+        <thead><tr><th scope="col">{{ t.vote_party }}</th><th scope="col" class="num">{{ t.vote_for }}</th><th scope="col" class="num">{{ t.vote_against }}</th>{% if c.abstained %}<th scope="col" class="num">{{ t.vote_abstain }}</th>{% endif %}{% if c.absent %}<th scope="col" class="num">{{ t.vote_absent }}</th>{% endif %}</tr></thead>
         <tbody>
           {% for g in c.table %}
-          <tr><th scope="row">{{ g.party }}</th><td class="num">{{ g.for }}</td><td class="num">{{ g.against }}</td>{% if c.absent %}<td class="num">{{ g.not_participating }}</td>{% endif %}</tr>
+          <tr><th scope="row">{{ g.party }}</th><td class="num">{{ g.for }}</td><td class="num">{{ g.against }}</td>{% if c.abstained %}<td class="num">{{ g.abstain }}</td>{% endif %}{% if c.absent %}<td class="num">{{ g.not_participating }}</td>{% endif %}</tr>
           {% endfor %}
         </tbody>
-        <tfoot><tr><th scope="row">{{ t.vote_total }}</th><td class="num">{{ vote.for }}</td><td class="num">{{ vote.against }}</td>{% if c.absent %}<td class="num">{{ vote.not_participating }}</td>{% endif %}</tr></tfoot>
+        <tfoot><tr><th scope="row">{{ t.vote_total }}</th><td class="num">{{ vote.for }}</td><td class="num">{{ vote.against }}</td>{% if c.abstained %}<td class="num">{{ vote.abstain }}</td>{% endif %}{% if c.absent %}<td class="num">{{ vote.not_participating }}</td>{% endif %}</tr></tfoot>
         {% else %}
         <thead><tr><th scope="col">{{ t.vote_party }}</th><th scope="col">{{ t.vote_position }}</th></tr></thead>
         <tbody>
@@ -40,7 +40,7 @@
 {# a fact names the motion in its headline, so its chart has no caption #}
 <figure class="chart{% if compact %} compact{% endif %}" {% if compact %}aria-label="{{ t.vote_title }}"{% else %}aria-labelledby="{{ id }}"{% endif %}>
   {% if not compact %}<figcaption id="{{ id }}">{{ t.vote_title }}: <span{{ dutch }}>{{ vote.title }}</span></figcaption>{% endif %}
-  <p class="muted"><strong>{{ t.outcomes[vote.outcome] or t.outcomes.other }}</strong>{% if vote.date %} ({{ vote.date | nice_date }}){% endif %}{% if vote.seats %}: {{ vote.for }} {{ t.vote_for }}, {{ vote.against }} {{ t.vote_against }}{% if vote.not_participating %}, {{ vote.not_participating }} {{ t.vote_absent }}{% endif %}{% endif %}.
+  <p class="muted"><strong>{{ t.outcomes[vote.outcome] or t.outcomes.other }}</strong>{% if vote.date %} ({{ vote.date | nice_date }}){% endif %}{% if vote.seats %}: {{ vote.for }} {{ t.vote_for }}, {{ vote.against }} {{ t.vote_against }}{% if vote.abstain %}, {{ vote.abstain }} {{ t.vote_abstain }}{% endif %}{% if vote.not_participating %}, {{ vote.not_participating }} {{ t.vote_absent }}{% endif %}{% endif %}.
   {% if vote.parties %}
   {{ t.vote_for | capitalize }}: {{ names(c.for) }}. {{ t.vote_against | capitalize }}: {{ names(c.against) }}.
   {% endif %}
@@ -48,9 +48,9 @@
   {% if not vote.seats %}{{ t.vote_no_seats }}{% endif %}
   </p>
   {% if vote.seats %}
-  <div class="legend" aria-hidden="true"><span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span><span class="majority">{{ t.vote_majority }}</span></div>
+  <div class="legend" aria-hidden="true"><span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span>{% if vote.abstain %}<span class="abstain">{{ t.vote_abstain }}</span>{% endif %}<span class="majority">{{ t.vote_majority }}</span></div>
   <div class="bars" aria-hidden="true">
-    <div class="bar-row"><span>{{ t.vote_total }}</span><div class="total"><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span></div><span class="majority" style="left:{{ c.majority_at }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
+    <div class="bar-row"><span>{{ t.vote_total }}</span><div class="total"><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span>{% if vote.abstain %}<span class="abstain" style="width:{{ c.abstain_width }}%"></span>{% endif %}</div><span class="majority" style="left:{{ c.majority_at }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
   </div>
   {% endif %}
   {% if vote.parties %}
