@@ -5,6 +5,8 @@
 .tries button:hover span { text-decoration-thickness: 2px; }
 /* the separator sits inside the button box, so it never wraps onto a line of its own */
 .tries button:not(:last-child)::after { content: "\00a0·" / ""; }
+/* "Ask more" under a fact is a form too: the design's .more link look sits on the form, the button only resets */
+.card form.more button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .empty { border: 2px dashed var(--gov-line-strong); border-radius: var(--radius); padding: var(--space-5); max-width: var(--measure); }
 .prose { display: grid; gap: var(--space-4); max-width: var(--measure); }
 .prose h2 { margin-top: var(--space-4); }

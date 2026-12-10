@@ -796,7 +796,7 @@ def make_app(
         lang = request.path_params["lang"]
         if lang not in LANGUAGES:
             return not_found(request)
-        # "Ask more" on a fact fills in the question; the visitor sends it
+        # a link with ?q= only fills in the question; the visitor sends it
         question = request.query_params.get("q", "")[:MAX_QUESTION]
         return page("chat", lang, turns=[], history_json="[]", question=question)
 

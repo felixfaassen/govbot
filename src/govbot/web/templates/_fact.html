@@ -16,5 +16,8 @@
     </li>
     {% endfor %}
   </ol>
-  <a class="more" href="/{{ lang }}/chat?q={{ f.question | urlencode }}">{{ t.ask_on }} →<span class="visually-hidden">: {{ f.headline }}</span></a>
+  {# asks right away, like the home page's sample questions (chat.js reads data-home) #}
+  <form class="more" action="/{{ lang }}/chat" method="post" data-home>
+    <button type="submit" name="try" value="{{ f.question }}">{{ t.ask_on }} →<span class="visually-hidden">: {{ f.headline }}</span></button>
+  </form>
 </li>
