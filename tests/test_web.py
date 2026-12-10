@@ -106,7 +106,9 @@ def test_developers_page_shows_default_ports_not_the_deployments(client, monkeyp
         (None, "", "http://testserver"),
     ],
 )
-def test_developers_page_shows_the_public_origin(monkeypatch, public_url, trusted, origin):
+def test_developers_page_shows_the_public_origin(
+    monkeypatch, public_url, trusted, origin
+):
     # TLS ends at the proxy: only a trusted one's X-Forwarded-Proto counts
     if public_url:
         monkeypatch.setenv("GOVBOT_PUBLIC_URL", public_url)
