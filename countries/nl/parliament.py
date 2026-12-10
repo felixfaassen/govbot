@@ -128,7 +128,7 @@ def document_type(soort: str | None) -> str:
 
 def outcome(besluit_soort: str | None) -> str:
     text = (besluit_soort or "").lower()
-    if text == "stemmen - aangenomen":
+    if text in ("stemmen - aangenomen", "stemmen - zonder stemming aannemen"):
         return "adopted"
     if text == "stemmen - verworpen":
         return "rejected"
@@ -703,11 +703,17 @@ class Adapter:
             for key, a in activities.items()
         }
 
-    async def _case_ids(self, query: str) -> tuple[list[str], Response]:
-        """Ids of the cases whose title or subject holds every query word, newest first.
+    async def _case_ids(
+        self, query: str, since: str | None = None
+    ) -> tuple[list[str], Response]:
+        """Ids of the cases whose title or subject holds every query word, newest first; with
+        since, only cases changed on or after that day.
 
         A word search on Besluit takes 15 to 30 s at the source for two words or more; on Zaak
-        it takes a few seconds, and Besluit filtered by these ids answers at once."""
+        it takes a few seconds, and Besluit filtered by these ids answers at once. Most of
+        those seconds go to sorting every match by GewijzigdOp: a date bound cuts the matches
+        to sort (5.1 s to 0.6 s, 2026-12-10). A case's GewijzigdOp is never before its
+        decisions (200 of 200 checked), so since = date_from loses no decision."""
         # shortcut: only the CASE_LIMIT most recently changed cases count; page through Zaak
         # when a search needs older ones
         data, response = await self._odata(
@@ -715,6 +721,7 @@ class Adapter:
             {
                 "$filter": " and ".join(
                     ["Verwijderd eq false"]
+                    + self._dates("GewijzigdOp", {"date_from": since})
                     + [
                         f"(contains(Titel,{quote(w)}) or contains(Onderwerp,{quote(w)}))"
                         for w in words(query)
@@ -729,7 +736,7 @@ class Adapter:
 
     async def _query_filter(self, args: dict[str, Any]):
         """The filter for args["query"] on Besluit, or the Zaak response when no case matches."""
-        ids, response = await self._case_ids(args["query"])
+        ids, response = await self._case_ids(args["query"], args.get("date_from"))
         if not ids:
             return None, response
         return f"Zaak/any(z:z/Id in ({','.join(ids)}))", response
@@ -741,7 +748,11 @@ class Adapter:
         wanted = args.get("outcome")
         if wanted:
             adopted, rejected = (
-                "BesluitSoort eq 'Stemmen - aangenomen'",
+                # a bill passed as hamerstuk is adopted without a vote
+                (
+                    "(BesluitSoort eq 'Stemmen - aangenomen' or "
+                    "BesluitSoort eq 'Stemmen - zonder stemming aannemen')"
+                ),
                 "BesluitSoort eq 'Stemmen - verworpen'",
             )
             withdrawn = "contains(BesluitSoort,'ingetrokken')"
@@ -755,6 +766,9 @@ class Adapter:
                     "other": f"not ({adopted} or {rejected} or {withdrawn} or {postponed})",
                 }[wanted]
             )
+        if args.get("type"):
+            starts = [s for s, t in DOCUMENT_TYPES if t == args["type"]]
+            filters.append(f"Zaak/any(z:{any_of(starts, 'z/Soort')})")
         return filters + self._dates("Agendapunt/Activiteit/Datum", args)
 
     @staticmethod

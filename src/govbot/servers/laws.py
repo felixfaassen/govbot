@@ -16,9 +16,14 @@ DESCRIPTIONS = {
     "search_laws": (
         "Full-text search over the laws in force today. A hit is an article, or the law itself "
         "when the query matches only its title. Words are combined with AND; a phrase goes in "
-        "double quotes. Use the source language of the laws."
+        "double quotes. Use the source language of the laws. A result's version_date is the "
+        "day its current consolidated text took effect, after its latest change, never the "
+        "day the law was adopted: for recently adopted laws, search parliament's decisions."
     ),
-    "get_law": "A law's metadata and table of contents, for the version in force on a date.",
+    "get_law": (
+        "A law's metadata and table of contents, for the version in force on a date; its "
+        "version_date is when that version took effect."
+    ),
     "get_article": "The text of one article of a law, for the version in force on a date.",
 }
 # Tools a pack serves only when its country.yaml lists them under laws.extra_tools.

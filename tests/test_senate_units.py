@@ -391,3 +391,10 @@ def test_a_failed_debate_lookup_keeps_the_vote():
     vote = asyncio.run(senate.get_vote({"vote_id": "h-ek-20262027-6-6:36917-H"}))
     assert vote["outcome"] == "adopted" and vote["debate"] is None
     assert vote["debate_note"] == DEBATE_UNKNOWN
+
+
+def test_a_type_keeps_only_votes_on_cases_of_that_type():
+    senate = _senate(None)
+    bill = {"outcome": "adopted", "case": {"number": "36938", "type": "bill"}}
+    assert senate._matches({"type": "bill"}, bill)
+    assert not senate._matches({"type": "motion"}, bill)

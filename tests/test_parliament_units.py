@@ -52,6 +52,7 @@ def test_document_type(soort, expected):
     ("soort", "expected"),
     [
         ("Stemmen - aangenomen", "adopted"),
+        ("Stemmen - zonder stemming aannemen", "adopted"),
         ("Stemmen - verworpen", "rejected"),
         ("Stemmen - ingetrokken", "withdrawn"),
         ("Stemmen - aangehouden (al tijdens debat)", "postponed"),
@@ -499,3 +500,26 @@ def test_search_votes_abstain_matches_no_house_vote():
     assert any("s/Soort eq ''" in f for f in filters), filters
     assert page["results"] == [] and page["next_offset"] is None
     assert len(page["sources"]) == 1
+
+
+def test_a_bill_search_filters_on_the_case_type_and_bounds_the_word_search_by_date():
+    """type bill keeps decisions on bill cases; date_from also bounds the Zaak word search,
+    whose sort over every match is what makes it slow."""
+    requests = []
+
+    def respond(request):
+        requests.append(request.url.params["$filter"])
+        return httpx.Response(200, json={"value": []})
+
+    adapter = make_adapter("nl", httpx.MockTransport(respond))
+    filters = []
+
+    async def search(entity, given, args, orderby, **detail):
+        filters.extend(given)
+        return [], False, None
+
+    adapter._search = search
+    asyncio.run(adapter.search_decisions({"type": "bill", "date_from": "2026-06-01"}))
+    assert "Zaak/any(z:(startswith(z/Soort,'Wetsvoorstel') or " in " ".join(filters)
+    asyncio.run(adapter.search_decisions({"query": "zorg", "date_from": "2026-06-01"}))
+    assert "GewijzigdOp ge 2026-06-01T00:00:00+02:00" in requests[0]

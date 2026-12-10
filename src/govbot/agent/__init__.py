@@ -24,6 +24,7 @@ from govbot.agent import llm
 from govbot.agent.citations import Numbering, check, strip_markers
 from govbot.agent.language import language as language_of
 from govbot.core import config as country_config
+from govbot.core.errors import UNREACHABLE
 from govbot.core.log import log
 
 MAX_TOOL_CALLS = 8
@@ -263,9 +264,11 @@ def finish(
     unread: set[tuple[str, str]],
     asked: str,
     language: str,
+    calls: list[dict] = (),
 ) -> tuple[str, list[dict], int, list[str]]:
     """What the visitor sees of the model's final text: the decline message, or the checked
-    answer (the no-source message when nothing cited is left) with an offer to read a cited
+    answer (when nothing cited is left, the no-source message, or the sources-unavailable
+    message when one of the tool `calls` could not reach its source) with an offer to read a cited
     file the server has not read. Returns the text, the cited sources, how many markers
     pointed to no source, and the parts left out. The question set's --rescore calls this
     too, with the `texts` and `unread` the agent stored in its trace."""
@@ -273,7 +276,8 @@ def finish(
         return MESSAGES["decline"][language], [], 0, []
     checked, cited, dropped, removed = check(text, sources, texts, asked)
     if not cited:
-        checked = MESSAGES["no_source"][language]
+        down = any(UNREACHABLE in c.get("result", "") for c in calls)
+        checked = MESSAGES["tools_unavailable" if down else "no_source"][language]
     files = [c for c in cited if (c["url"], c.get("identifier", "")) in unread]
     if files and not checked.rstrip().endswith("?"):
         # the prompt asks for this offer; the model often leaves it out
@@ -725,6 +729,7 @@ async def answer(
                     numbering.unread,
                     user_text(messages),
                     language,
+                    trace["tool_calls"],
                 )
 
             finished = await in_language(model, text, checked_answer, language, trace)

@@ -39,7 +39,8 @@
       ]
     },
     "version_date": {
-      "$ref": "#/$defs/date"
+      "$ref": "#/$defs/date",
+      "description": "Date the consolidated text in force took effect: the latest change to the law, never the date it was adopted"
     },
     "valid_until": {
       "type": [

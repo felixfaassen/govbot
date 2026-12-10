@@ -412,6 +412,8 @@ class Adapter:
             vote = self._vote(decision, item, sources)
             if args.get("outcome") and vote["outcome"] != args["outcome"]:
                 continue
+            if args.get("type") and vote["case"]["type"] != args["type"]:
+                continue
             if party:
                 mine = [
                     m for m in await self._members(decision) if self._matches(m, party)
@@ -434,6 +436,8 @@ class Adapter:
         async for decision, item in self._walk(args, roll_calls=False, cut=cut):
             found = self._decision(decision, item, sources)
             if args.get("outcome") and found["outcome"] != args["outcome"]:
+                continue
+            if args.get("type") and found["case"]["type"] != args["type"]:
                 continue
             if len(results) == offset + limit:
                 more = True

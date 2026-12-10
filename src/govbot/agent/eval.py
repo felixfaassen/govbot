@@ -213,7 +213,9 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     kind, language = q["kind"], q.get("language", "nl")
     # the note on an answer left in the other language is scored by its own column
     text = text.removesuffix("\n\n" + MESSAGES["foreign"][language])
-    fixed = {MESSAGES["no_source"][language], MESSAGES["decline"][language]}
+    fixed = {
+        MESSAGES[m][language] for m in ("no_source", "tools_unavailable", "decline")
+    }
     cited = {key(s) for s in sources}
     rank = None
     if kind in ("law", "vote"):
@@ -397,7 +399,13 @@ def rescore(q: dict, row: dict) -> dict:
             unread.discard(key(main))
     messages = q.get("before", []) + [{"role": "user", "content": q["question"]}]
     text, cited, dropped, removed = finish(
-        row["raw"], numbered, texts, unread, user_text(messages), q["language"]
+        row["raw"],
+        numbered,
+        texts,
+        unread,
+        user_text(messages),
+        q["language"],
+        row["calls"],
     )
     trace = {
         "tool_calls": row["calls"],
