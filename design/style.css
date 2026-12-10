@@ -85,6 +85,19 @@ section[aria-labelledby]:not(.cta):not(.rebrave-band) h2:first-of-type::before {
 .artwork svg { display: block; width: 100%; height: auto; }
 .artwork figcaption { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--gov-line-strong); font-size: var(--text-sm); color: var(--gov-ink-soft); }
 .artwork figcaption strong { color: var(--gov-ink); font-weight: 500; }
+/* The hero robot, the avatar's head and face, comes alive now and then: a blink, a glance aside,
+   a happy squint. One calm 14 s cycle, mostly at rest; with reduced motion it stays still. */
+@media (prefers-reduced-motion: no-preference) {
+  .artwork .bot-eye, .artwork .bot-smile { transform-box: fill-box; transform-origin: center; }
+  .artwork .bot-eye { animation: bot-eye 14s ease-in-out 2s infinite; }
+  .artwork .bot-look { animation: bot-look 14s ease-in-out 2s infinite; }
+  .artwork .bot-squint { animation: bot-squint 14s ease-in-out 2s infinite; }
+  .artwork .bot-smile { animation: bot-smile 14s ease-in-out 2s infinite; }
+}
+@keyframes bot-eye { 0%, 12%, 14%, 72%, 88%, 100% { transform: scaleY(1); } 13% { transform: scaleY(0.1); } 74%, 86% { transform: scaleY(0); } }
+@keyframes bot-look { 0%, 38%, 53%, 100% { transform: translateX(0); } 41%, 50% { transform: translateX(1.4px); } }
+@keyframes bot-squint { 0%, 72%, 88%, 100% { opacity: 0; } 74%, 86% { opacity: 1; } }
+@keyframes bot-smile { 0%, 72%, 88%, 100% { transform: scale(1); } 74%, 86% { transform: scale(1.18, 1.1); } }
 @media (min-width: 64rem) { .hero .wrap { grid-template-columns: 1.35fr 1fr; } }
 
 /* Cards */

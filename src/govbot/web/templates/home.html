@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% set s = {
   "nl": {
-    "title": "Govbot – Wat besluit de politiek? Vraag het na.",
-    "h1": "Wat besluit de politiek?", "mark": "Vraag het na.",
-    "lead": "Govbot zoekt het voor je op in de Nederlandse en Europese wetten en in de Kamer: besluiten, debatten en stemmingen. Met de bron erbij.",
+    "title": "Govbot – De democratie is openbaar. Govbot maakt haar leesbaar.",
+    "h1": "De democratie is openbaar. Govbot maakt haar", "mark": "leesbaar.",
+    "lead": "Wie wil weten wat de politiek doet, moet spitten in wetteksten, moties, stemuitslagen en debatverslagen. Govbot zoekt het voor je op in de Nederlandse en Europese bronnen: wat de wet zegt, hoe partijen stemmen over een thema en wat politici zeggen in debatten. Met de bron bij elk antwoord.",
     "placeholder": "Stel je vraag over een wet of een besluit…", "button": "Stel je vraag",
     "try": "Probeer:",
     "tries": ["Hoe stemden de partijen over open data?", "Wat zegt de Grondwet over privacy?", "Wat zei de minister over de huurgrens?", "Welke Nederlandse wet voert de Europese drinkwaterrichtlijn uit?"],
@@ -23,9 +23,9 @@
     "cta_text": "Govbot is open, eerlijk en controleerbaar. De code is van iedereen. Voeg je land toe of maak het beter.",
     "build": "Bouw mee", "country": "Voeg je land toe"},
   "en": {
-    "title": "Govbot – What does politics decide? Check it.",
-    "h1": "What does politics decide?", "mark": "Check it.",
-    "lead": "Govbot looks it up for you in Dutch and EU law and in parliament: decisions, debates and votes. With the source attached.",
+    "title": "Govbot – Democracy is public. Govbot makes it readable.",
+    "h1": "Democracy is public. Govbot makes it", "mark": "readable.",
+    "lead": "To know what politics does, you dig through legal texts, motions, vote counts and debate records. Govbot looks it up for you in the Dutch and European sources: what the law says, how parties vote on a theme and what politicians say in debates. With the source in every answer.",
     "placeholder": "Ask about a law or a decision…", "button": "Ask your question",
     "try": "Try:",
     "tries": ["How did the parties vote on open data?", "What does the Constitution say about privacy?", "What did the minister say about the rent limit?", "Which Dutch law implements the EU drinking water directive?"],
@@ -46,7 +46,7 @@
     "build": "Build with us", "country": "Add your country"}
 }[lang] %}
 {% block title %}{{ s.title }}{% endblock %}
-{% block head %}<script src="/assets/chat.js" defer></script>{% endblock %}
+{% block head %}<script src="/assets/chat.js?v={{ v }}" defer></script>{% endblock %}
 {% block main %}
   <main id="content">
     <section class="hero">
