@@ -302,3 +302,17 @@ def test_an_ep_total_counts_the_results_past_the_offset(monkeypatch):
         )
     )
     assert (found["results"], found["total"], found["next_offset"]) == ([], 3, None)
+
+
+def test_a_bill_search_in_the_european_parliament_is_refused():
+    import asyncio
+
+    import httpx
+
+    from govbot.core.errors import InvalidInput
+    from govbot.servers.parliament import make_adapter
+
+    adapter = make_adapter("eu", httpx.MockTransport(lambda r: httpx.Response(500)))
+    for search in (adapter.search_decisions, adapter.search_votes):
+        with pytest.raises(InvalidInput, match="no bills"):
+            asyncio.run(search({"type": "bill", "date_from": "2026-11-01"}))

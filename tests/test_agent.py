@@ -15,7 +15,7 @@ from mcp.client import Client
 import govbot.agent
 from govbot.agent import LAST_TURN, MAX_TOOL_CALLS, MESSAGES, answer, finish, llm
 from govbot.agent.citations import Numbering, check
-from govbot.core.errors import NotFound
+from govbot.core.errors import NotFound, SourceUnavailable
 from govbot.core.server import ToolServer
 from govbot.web import fake_agent
 
@@ -167,6 +167,34 @@ def test_failed_tool_call_reaches_model_as_instruction_only():
     sent = model.seen[1]["messages"][-1]["content"]
     assert sent.startswith("Error in get_law: There is no law x.")
     assert text(events) == MESSAGES["no_source"]["nl"]
+
+
+def test_an_unreachable_source_with_nothing_cited_is_an_outage():
+    async def search_decisions(args):
+        raise SourceUnavailable("ReadTimeout")
+
+    parliament = ToolServer(
+        "parliament", {"search_decisions": ("Decisions", search_decisions)}
+    )
+    model = fake(
+        tool_call("search_laws", {"query": "zorg"}, 0),
+        tool_call("search_decisions", {"query": "zorg"}, 1),
+        {"content": "Dit kan nu niet opgehaald worden."},
+    )
+    events, trace = run(model, servers=servers() | {"parliament": parliament.server})
+    assert text(events) == MESSAGES["tools_unavailable"]["nl"]
+    rescored, *_ = finish(trace["raw"], {}, {}, set(), "", "nl", trace["tool_calls"])
+    assert rescored == MESSAGES["tools_unavailable"]["nl"]
+
+
+def test_a_call_that_failed_in_the_agent_with_nothing_cited_is_an_outage():
+    from govbot.agent import _failed
+
+    calls = [{"tool": "search_votes", "args": {}, "result": _failed("search_votes")}]
+    shown, *_ = finish("Dit kan nu niet.", {}, {}, set(), "", "nl", calls)
+    assert shown == MESSAGES["tools_unavailable"]["nl"]
+    shown, *_ = finish("Dit kan nu niet.", {}, {}, set(), "", "nl", [])
+    assert shown == MESSAGES["no_source"]["nl"]
 
 
 def test_tool_calls_are_capped():
@@ -1190,6 +1218,23 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
     assert (
         text(events) == f"The memo advises to agree with the proposal [1].\n\n{offer}"
     )
+
+
+def test_nudge_asks_for_the_senate_after_a_bill_search_in_the_house_only():
+    from govbot.agent import SENATE_BILLS, nudge
+
+    adopted = {"type": "bill", "outcome": "adopted", "query": "zorg"}
+    house = {"tool": "search_decisions", "args": adopted}
+    senate = {**house, "args": {**house["args"], "chamber": "eerste-kamer"}}
+    assert nudge("Welke zorgwetten zijn aangenomen?", [house], set()) == SENATE_BILLS
+    assert nudge("Welke zorgwetten zijn aangenomen?", [house], {SENATE_BILLS}) is None
+    assert nudge("Welke zorgwetten zijn aangenomen?", [house, senate], set()) is None
+    papers = {"tool": "search_documents", "args": {"type": "bill", "query": "zorg"}}
+    assert nudge("Welke zorgwetten zijn aangenomen?", [papers], set()) is None
+    votes = {"tool": "search_votes", "args": {"type": "bill", "query": "zorg"}}
+    assert nudge("Hoe stemde de Kamer over zorgwetten?", [votes], set()) is None
+    eu = {**house, "tool": "eu_search_decisions"}
+    assert nudge("Welke zorgwetten zijn aangenomen?", [eu], set()) is None
 
 
 def test_nudge_asks_once_for_a_skipped_step():

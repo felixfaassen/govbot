@@ -128,7 +128,7 @@ def document_type(soort: str | None) -> str:
 
 def outcome(besluit_soort: str | None) -> str:
     text = (besluit_soort or "").lower()
-    if text == "stemmen - aangenomen":
+    if text in ("stemmen - aangenomen", "stemmen - zonder stemming aannemen"):
         return "adopted"
     if text == "stemmen - verworpen":
         return "rejected"
@@ -236,7 +236,9 @@ STOPWORDS = {
     "motion",
 }
 CASE_LIMIT = 100  # an Id in (...) list of 100 stays within the source's limits
-MAX_WORDS = 6  # more words exceed the source's 100-node filter limit (HTTP 400)
+# more words exceed the source's 100-node filter limit (HTTP 400); six fit with type and
+# date_from (2026-12-10)
+MAX_WORDS = 6
 
 
 def words(query: str | None) -> list[str]:
@@ -703,11 +705,23 @@ class Adapter:
             for key, a in activities.items()
         }
 
-    async def _case_ids(self, query: str) -> tuple[list[str], Response]:
-        """Ids of the cases whose title or subject holds every query word, newest first.
+    @staticmethod
+    def _case_type(args: dict[str, Any], field: str) -> list[str]:
+        """The filter on the start of a Zaak's Soort for args["type"], as in document_type."""
+        if not args.get("type"):
+            return []
+        return [any_of([s for s, t in DOCUMENT_TYPES if t == args["type"]], field)]
+
+    async def _case_ids(self, args: dict[str, Any]) -> tuple[list[str], Response]:
+        """Ids of the cases whose title or subject holds every query word, newest first; with
+        date_from, only cases changed on or after that day; with type, only of that type.
 
         A word search on Besluit takes 15 to 30 s at the source for two words or more; on Zaak
-        it takes a few seconds, and Besluit filtered by these ids answers at once."""
+        it takes a few seconds, and Besluit filtered by these ids answers at once. Most of
+        those seconds go to sorting every match by GewijzigdOp: a date bound cuts the matches
+        to sort (5.1 s to 0.6 s, 2026-12-10). A case's GewijzigdOp is never before its
+        decisions (200 of 200 checked), so the bound loses no decision. The type keeps a
+        bill among the CASE_LIMIT when motions on the subject outnumber it."""
         # shortcut: only the CASE_LIMIT most recently changed cases count; page through Zaak
         # when a search needs older ones
         data, response = await self._odata(
@@ -715,9 +729,11 @@ class Adapter:
             {
                 "$filter": " and ".join(
                     ["Verwijderd eq false"]
+                    + self._dates("GewijzigdOp", {"date_from": args.get("date_from")})
+                    + self._case_type(args, "Soort")
                     + [
                         f"(contains(Titel,{quote(w)}) or contains(Onderwerp,{quote(w)}))"
-                        for w in words(query)
+                        for w in words(args["query"])
                     ]
                 ),
                 "$top": str(CASE_LIMIT),
@@ -729,7 +745,7 @@ class Adapter:
 
     async def _query_filter(self, args: dict[str, Any]):
         """The filter for args["query"] on Besluit, or the Zaak response when no case matches."""
-        ids, response = await self._case_ids(args["query"])
+        ids, response = await self._case_ids(args)
         if not ids:
             return None, response
         return f"Zaak/any(z:z/Id in ({','.join(ids)}))", response
@@ -741,7 +757,11 @@ class Adapter:
         wanted = args.get("outcome")
         if wanted:
             adopted, rejected = (
-                "BesluitSoort eq 'Stemmen - aangenomen'",
+                # a bill passed as hamerstuk is adopted without a vote
+                (
+                    "(BesluitSoort eq 'Stemmen - aangenomen' or "
+                    "BesluitSoort eq 'Stemmen - zonder stemming aannemen')"
+                ),
                 "BesluitSoort eq 'Stemmen - verworpen'",
             )
             withdrawn = "contains(BesluitSoort,'ingetrokken')"
@@ -755,6 +775,7 @@ class Adapter:
                     "other": f"not ({adopted} or {rejected} or {withdrawn} or {postponed})",
                 }[wanted]
             )
+        filters += [f"Zaak/any(z:{f})" for f in self._case_type(args, "z/Soort")]
         return filters + self._dates("Agendapunt/Activiteit/Datum", args)
 
     @staticmethod

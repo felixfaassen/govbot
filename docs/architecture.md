@@ -260,7 +260,7 @@ Output:
           "article":      { "type": ["string", "null"], "description": "Article label such as \"7:2\"; null for a hit on the law title" },
           "heading":      { "type": ["string", "null"] },
           "snippet":      { "type": "string", "maxLength": 300, "description": "Text around the match" },
-          "version_date": { "$ref": "#/$defs/date", "description": "Start of validity of the version in force" },
+          "version_date": { "$ref": "#/$defs/date", "description": "Date the consolidated text in force took effect: the latest change to the law, never the date it was adopted" },
           "source":       { "$ref": "#/$defs/source_ref" }
         }
       }
@@ -846,6 +846,7 @@ Input:
     "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
     "case_number": { "type": "string", "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H; a Senate dossier also finds the votes on its motions" },
     "outcome":     { "$ref": "#/$defs/outcome" },
+    "type":        { "enum": ["motion", "amendment", "bill"], "description": "Only cases of this type: a bill is a proposed law" },
     "date_from":   { "$ref": "#/$defs/date" },
     "date_to":     { "$ref": "#/$defs/date" },
     "chamber":     { "$ref": "#/$defs/chamber" },
@@ -905,6 +906,7 @@ Input:
     "party":       { "type": "string", "description": "party_id or abbreviation from list_parties" },
     "position":    { "$ref": "#/$defs/position", "description": "With party: only votes where the party took this position" },
     "outcome":     { "$ref": "#/$defs/outcome" },
+    "type":        { "enum": ["motion", "amendment", "bill"], "description": "Only cases of this type: a bill is a proposed law" },
     "date_from":   { "$ref": "#/$defs/date" },
     "date_to":     { "$ref": "#/$defs/date" },
     "chamber":     { "$ref": "#/$defs/chamber" },
@@ -1350,7 +1352,8 @@ Mapping of values:
 
 - Law `type`: BWB `wet` → `act`; `AMvB` and `rijksKB` → `decree`; `ministeriele-regeling` →
   `ministerial_regulation`; `verdrag` → `treaty`; anything else → `other`.
-- `outcome`: `BesluitSoort` "Stemmen - aangenomen" → `adopted`, "Stemmen - verworpen" →
+- `outcome`: `BesluitSoort` "Stemmen - aangenomen" and "Stemmen - zonder stemming aannemen" (a
+  hamerstuk) → `adopted`, "Stemmen - verworpen" →
   `rejected`, a text with "ingetrokken" → `withdrawn`, "aangehouden" or "uitgesteld" → `postponed`,
   anything else → `other`. `outcome_text` keeps the original.
 - `method`: `StemmingsSoort` "Met handopsteken" → `by_party`, "Hoofdelijk" → `by_member`.
@@ -1374,7 +1377,9 @@ Mapping of values:
   whole. `search_decisions` and
   `search_votes` look the words up in `Zaak` first (the 100 most recently changed cases that
   hold every word), then filter `Besluit` by those case ids: a word search on `Besluit` takes
-  15 to 30 s at the source for two words or more. An HTTP 400 from the source becomes
+  15 to 30 s at the source for two words or more. With `date_from`, the `Zaak` search keeps only
+  cases changed since that day, which spares the source a sort over every match. `type` filters
+  `Besluit` on the start of `Soort` of its `Zaak`, as in `document_type`. An HTTP 400 from the source becomes
   `invalid_input` with the advice to search with fewer words.
 - A search with no hits cites the tweedekamer.nl page of the collection: `kamerstukken`,
   `kamerstukken/stemmingsuitslagen`, `debat_en_vergadering` or `kamerleden_en_commissies/fracties`.

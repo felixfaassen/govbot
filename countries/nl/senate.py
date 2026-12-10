@@ -685,6 +685,8 @@ class Senate:
             return False
         if args.get("outcome") and vote["outcome"] != args["outcome"]:
             return False
+        if args.get("type") and vote["case"]["type"] != args["type"]:
+            return False
         if args.get("party"):
             party = args["party"].lower()
             positions = [
@@ -780,6 +782,8 @@ class Senate:
                 if wanted_number and not covers(wanted_number, d["case"]["number"]):
                     continue
                 if args.get("outcome") and d["outcome"] != args["outcome"]:
+                    continue
+                if args.get("type") and d["case"]["type"] != args["type"]:
                     continue
                 found.append(
                     {

@@ -42,8 +42,10 @@ DESCRIPTIONS = {
     ),
     "search_decisions": (
         "Search decisions the chamber took on a case: adopted, rejected, withdrawn, postponed "
-        "and others. Senate decisions (chamber eerste-kamer), bills passed without a vote "
-        "included, come from the Handelingen, about six weeks after the meeting."
+        "and others. type bill with outcome adopted and date_from lists the bills a chamber "
+        "adopted in that period, also those passed without a vote. Senate "
+        "decisions (chamber eerste-kamer), bills passed without a vote included, come from "
+        "the Handelingen, about six weeks after the meeting."
     ),
     "search_votes": (
         "Search votes, optionally only those in which a given party voted a given way. Senate "

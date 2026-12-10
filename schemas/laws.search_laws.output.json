@@ -63,7 +63,7 @@
           },
           "version_date": {
             "$ref": "#/$defs/date",
-            "description": "Start of validity of the version in force"
+            "description": "Date the consolidated text in force took effect: the latest change to the law, never the date it was adopted"
           },
           "source": {
             "$ref": "#/$defs/source_ref"
