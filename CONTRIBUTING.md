@@ -64,7 +64,7 @@ release notes from the pull request titles, so they read as a list of features a
 - **The summary** is imperative, lowercase after the colon, and has no full stop.
 - **The body** says why.
 - **A breaking change** to a tool contract gets a `!` before the colon, or a `BREAKING CHANGE:`
-  footer.
+  footer, and the pull request title gets the `!`.
 
 For example:
 
