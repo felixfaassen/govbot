@@ -40,7 +40,8 @@ LAST_TURN = (
 
 # a question about why someone acted or what they said
 WHY_OR_SAID = re.compile(
-    r"\b(waarom|why|wat (zei|zeiden)|what did\b.{0,80}\bsay)\b",
+    r"\b(waarom|why|wat (zei|zeiden|vindt|vinden)|wat (heeft|hebben)\b.{0,80}\bgezegd|"
+    r"what (did|has|have)\b.{0,80}\b(say|said))\b",
     re.IGNORECASE,
 )
 SPEECHES = (
@@ -54,9 +55,20 @@ EU_ACT = (
 )
 
 
+def _names_act(call: dict) -> bool:
+    """A transposition search whose results name an EU act; an empty or failed one does not."""
+    if call["tool"] != "eu_search_transpositions":
+        return False
+    try:
+        result = json.loads(call["result"])
+    except ValueError:
+        return False  # a failed call: instruction text
+    return any(isinstance(r, dict) and r.get("act") for r in result.get("results", []))
+
+
 def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
     """One extra turn for a step the model skipped, each at most once: speeches for a why or
-    said question about parliament, the EU act itself after a transposition search."""
+    said question about parliament, the EU act itself after a transposition search found one."""
     tools = {c["tool"] for c in calls}
     parliament = {"search_votes", "get_vote", "search_documents", "get_document"}
     if (
@@ -68,7 +80,7 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         return SPEECHES
     if (
         EU_ACT not in given
-        and "eu_search_transpositions" in tools
+        and any(map(_names_act, calls))
         and "eu_get_law" not in tools
     ):
         return EU_ACT

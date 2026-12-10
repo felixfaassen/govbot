@@ -1198,7 +1198,13 @@ def test_nudge_asks_once_for_a_skipped_step():
     votes = [{"tool": "get_vote"}]
     assert nudge("Waarom stemde de VVD tegen?", votes, set()) == SPEECHES
     assert nudge("Waarom stemde de VVD tegen?", votes, {SPEECHES}) is None
-    assert nudge("What did the SP say about rent?", votes, set()) == SPEECHES
+    for asked in (
+        "What did the SP say about rent?",
+        "Wat heeft de SP gezegd over leegstand?",
+        "Wat vindt de PVV van de motie?",
+        "What has D66 said about housing?",
+    ):
+        assert nudge(asked, votes, set()) == SPEECHES, asked
     # speeches searched, a law question, or a vote question: nothing to add
     said = votes + [{"tool": "search_speeches"}]
     assert nudge("Waarom stemde de VVD tegen?", said, set()) is None
@@ -1206,9 +1212,20 @@ def test_nudge_asks_once_for_a_skipped_step():
         nudge("Waarom is diefstal strafbaar?", [{"tool": "search_laws"}], set()) is None
     )
     assert nudge("Is de motie aangenomen?", votes, set()) is None
-    eu = [{"tool": "search_laws"}, {"tool": "eu_search_transpositions"}]
+    found = {"results": [{"act": {"law_id": "32019L1937"}, "law_id": "BWBR1"}]}
+    eu = [
+        {"tool": "search_laws", "result": "{}"},
+        {"tool": "eu_search_transpositions", "result": json.dumps(found)},
+    ]
     assert nudge("Welke richtlijn?", eu, set()) == EU_ACT
     assert nudge("Welke richtlijn?", eu + [{"tool": "eu_get_law"}], set()) is None
+    # no act found, or the search failed: nothing to fetch
+    for result in (
+        json.dumps({"results": []}),
+        "Error in eu_search_transpositions: ...",
+    ):
+        none = [{"tool": "eu_search_transpositions", "result": result}]
+        assert nudge("Welke richtlijn?", none, set()) is None
 
 
 def test_a_nudge_gets_one_more_turn(monkeypatch):
