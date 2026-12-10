@@ -629,7 +629,7 @@ def make_app(
         trim_blocks=True,
         lstrip_blocks=True,
     )
-    # the header's megaphone counts the entries newer than the visitor's last visit (news.js)
+    # the header's megaphone counts the entries added since the visitor's last visit to /new (news.js)
     env.globals["news_dates"] = [e["date"].isoformat() for e in news]
     env.globals["news_days"] = NEWS_DAYS
     env.filters["footnoted"] = footnoted
