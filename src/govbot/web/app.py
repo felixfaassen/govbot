@@ -18,6 +18,7 @@ from collections import deque
 from collections.abc import AsyncIterator, Callable
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import uvicorn
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -29,6 +30,7 @@ from starlette.responses import HTMLResponse, RedirectResponse, StreamingRespons
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from govbot.agent import default_servers, pack_of
 from govbot.core.log import log
 from govbot.facts import MONTHS, store
 from govbot.web.counts import clean_counts, figure
@@ -345,6 +347,22 @@ def long_date(value: str, lang: str) -> str:
 # --- answering -------------------------------------------------------------------------------
 
 
+def mcp_servers() -> list[dict]:
+    """The MCP servers the agent uses, as the developers page lists them. Only the country's own
+    servers have a public path."""
+    country = os.environ.get("GOVBOT_COUNTRY", "nl")
+    return [
+        {
+            "name": name,
+            "program": "govbot-" + name.rpartition("-")[2],
+            "country": pack_of(name) or country,
+            "port": urlsplit(url).port,
+            "public": not pack_of(name),
+        }
+        for name, url in default_servers().items()
+    ]
+
+
 def load_agent() -> Callable[..., AsyncIterator[dict]]:
     module, _, attr = os.environ.get("GOVBOT_AGENT", "govbot.agent:answer").partition(
         ":"
@@ -549,6 +567,8 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
             days = store.by_day(before)
             earlier = days[-1][0] if days and store.by_day(days[-1][0], 1) else None
             return page(name, lang, days=days, earlier=earlier)
+        if name == "developers":
+            return page(name, lang, servers=mcp_servers())
         return page(name, lang)
 
     async def chat_get(request: Request):

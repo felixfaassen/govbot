@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from govbot.agent import cited_counts, cited_votes
+from govbot.agent import cited_counts, cited_votes, default_servers, pack_of
 from govbot.web import fake_agent
 from govbot.web.app import (
     MAX_HISTORY_BYTES,
@@ -56,6 +56,20 @@ def test_pages(client, lang, path):
 def test_sources_page_says_how_recent_the_debate_text_is(client, lang, words):
     page = client.get(f"/{lang}/sources").text
     assert "Handelingen" in page and words in page
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_developers_page_lists_every_server(client, lang):
+    page = html_unescape(client.get(f"/{lang}/developers").text)
+    for name in default_servers():
+        program = "govbot-" + name.rpartition("-")[2]
+        country = pack_of(name) or "nl"
+        assert f"<code>{program} --country {country}</code>" in page, name
+        assert (
+            f'"govbot-{name}": {{ "command": "{program}", '
+            f'"args": ["--country", "{country}"] }}'
+        ) in page, name
+        assert (f"<code>/mcp/{name}</code>" in page) == (not pack_of(name)), name
 
 
 def test_redirects_and_404(client):
