@@ -27,6 +27,19 @@ def settings(component: str) -> dict[str, str]:
     return found
 
 
+def one_system(messages: list[dict]) -> list[dict]:
+    """The leading system messages joined into one; a later one becomes a user message,
+    because strict chat templates take a single system message, at the start."""
+    lead = 0
+    while lead < len(messages) and messages[lead].get("role") == "system":
+        lead += 1
+    joined = "\n\n".join(m["content"] for m in messages[:lead])
+    return ([{"role": "system", "content": joined}] if lead else []) + [
+        {"role": "user", "content": m["content"]} if m.get("role") == "system" else m
+        for m in messages[lead:]
+    ]
+
+
 async def chat(
     config: dict[str, str],
     messages: list[dict],
@@ -34,7 +47,7 @@ async def chat(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> tuple[dict[str, Any], dict[str, int]]:
     """One chat completion; returns the assistant message and the token usage."""
-    body: dict[str, Any] = {"model": config["model"], "messages": messages}
+    body: dict[str, Any] = {"model": config["model"], "messages": one_system(messages)}
     if tools:
         body["tools"] = tools
     try:
@@ -49,7 +62,10 @@ async def chat(
     except httpx.HTTPError as e:
         raise ModelError(f"{type(e).__name__}: {e}") from e
     if response.status_code != 200:
-        raise ModelError(f"model answered HTTP {response.status_code}")
+        # the provider's reason only, never the request
+        raise ModelError(
+            f"model answered HTTP {response.status_code}: {response.text[:300]}"
+        )
     try:
         data = response.json()
         message = data["choices"][0]["message"]

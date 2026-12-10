@@ -378,6 +378,41 @@ def test_chat_sends_tools_and_reads_usage():
         asyncio.run(llm.chat(config, [], None, transport=bad))
 
 
+CONFIG = {"base_url": "https://a.test/v1", "model": "m", "api_key": "k", "timeout": "5"}
+
+
+def test_the_model_gets_one_system_message_at_the_start():
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content)["messages"])
+        return httpx.Response(
+            200, json={"choices": [{"message": {"role": "assistant", "content": "x"}}]}
+        )
+
+    messages = [
+        {"role": "system", "content": "a"},
+        {"role": "system", "content": "b"},
+        {"role": "user", "content": "q"},
+        {"role": "system", "content": "nudge"},
+    ]
+    asyncio.run(llm.chat(CONFIG, messages, None, httpx.MockTransport(handler)))
+    roles = [m["role"] for m in sent[0]]
+    assert roles == ["system", "user", "user"] and sent[0][0]["content"] == "a\n\nb"
+    assert sent[0][2]["content"] == "nudge"
+    assert messages[3]["role"] == "system"  # the caller's list is left as it was
+
+
+def test_the_error_log_holds_the_providers_reason(capsys):
+    reason = "System message must be at the beginning."
+    bad = httpx.MockTransport(
+        lambda r: httpx.Response(400, json={"detail": reason}, request=r)
+    )
+    events, _ = run(lambda m, t: llm.chat(CONFIG, m, t, bad), language="en")
+    out = capsys.readouterr().out
+    assert events[-1]["type"] == "error" and reason in out and "Bearer" not in out
+
+
 def test_today_is_dutch_today():
     from datetime import UTC, date, datetime
 
