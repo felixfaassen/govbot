@@ -27,6 +27,20 @@
       }
     },
     {
+      "url": "http://localhost:8000/nl/developers",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      }
+    },
+    {
+      "url": "http://localhost:8000/en/developers",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      }
+    },
+    {
       "url": "http://localhost:8000/en/",
       "viewport": {
         "width": 320,

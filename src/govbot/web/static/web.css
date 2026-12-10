@@ -89,5 +89,51 @@
 /* What's new: the megaphone in the header, with a badge of the unseen entries (news.js) */
 .news-link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; min-height: 2.25rem; color: var(--gov-ink); border-radius: var(--radius-pill); }
 .news-link:hover, .news-link[aria-current="page"] { color: var(--gov-accent-ink); }
-.news-badge { position: absolute; top: -0.2rem; right: -0.35rem; min-width: 1.15rem; padding: 0 0.3rem; border: 2px solid var(--gov-paper); border-radius: var(--radius-pill); background: var(--gov-accent); color: #fff; font: 700 0.75rem / 1.05rem var(--font-mono); text-align: center; }
+.news-badge { position: absolute; top: -0.2rem; left: 1.4rem; min-width: 1.15rem; padding: 0 0.3rem; border: 2px solid var(--gov-paper); border-radius: var(--radius-pill); background: var(--gov-accent); color: #fff; font: 700 0.75rem / 1.05rem var(--font-mono); text-align: center; }
 .news-line .megaphone { width: 1.15em; height: 1.15em; vertical-align: -0.2em; color: var(--gov-accent); }
+/* The developers page: a hero, then the sections beside a sticky "On this page" list on a wide
+   screen; on a narrow one that list sits above them */
+.dev-hero { padding-block: var(--space-6); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+.docs { display: grid; gap: var(--space-5); padding-block: var(--space-5) var(--space-6); }
+.toc h2 { font: 400 var(--text-sm) / 1 var(--font-mono); color: var(--gov-ink-soft); margin-bottom: var(--space-3); }
+.toc ol { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-2); }
+.toc li::marker { font-family: var(--font-mono); color: var(--gov-accent-ink); }
+.toc a { color: var(--gov-ink); }
+@media (min-width: 64rem) {
+  .docs { grid-template-columns: 14rem minmax(0, 1fr); }
+  .toc { position: sticky; top: var(--space-4); align-self: start; }
+}
+.docs-body, .docs-body section > *, .diagram > *, .server > * { min-width: 0; }
+.docs-body section { padding-block: var(--space-5); border-top: 1px solid var(--gov-line); display: grid; gap: var(--space-4); }
+.docs-body section:first-child { padding-top: 0; border-top: 0; }
+.docs-body p, .docs-body section > ul, .docs-body section > ol:not(.steps) { max-width: var(--measure); }
+.docs-body section > ul, .docs-body section > ol:not(.steps) { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-2); }
+.docs-body :not(pre) > code { overflow-wrap: anywhere; }
+.docs-body pre { margin: 0; background: var(--gov-surface); border: 1px solid var(--gov-line); border-radius: var(--radius-sm); padding: var(--space-3); overflow-x: auto; font-size: var(--text-sm); }
+.steps.quick { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.steps.quick li { gap: var(--space-3); }
+.steps.quick li > * { min-width: 0; }
+.features .card { gap: var(--space-2); }
+.server { display: grid; gap: var(--space-2); }
+.server + .server { margin-top: var(--space-3); }
+.server-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--text-sm); }
+.server-meta dt { color: var(--gov-ink-soft); }
+.server-meta dd { margin: 0; overflow-wrap: anywhere; }
+.server .table { overflow-x: auto; }
+.server td:first-child { white-space: nowrap; }
+/* The architecture diagram: flat token colours and Barlow; below 36rem it scrolls sideways */
+.diagram { display: grid; gap: var(--space-3); }
+.diagram-scroll { overflow-x: auto; }
+.features { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.diagram svg { display: block; width: 100%; min-width: 36rem; height: auto; font-family: var(--font-sans); }
+.diagram text { text-anchor: middle; font-size: 17px; font-weight: 500; fill: var(--gov-ink); }
+.diagram text.small { font: 400 13px var(--font-mono); }
+.diagram .d-lines { stroke: var(--gov-ink); stroke-width: 2; fill: none; }
+.diagram marker path { fill: var(--gov-ink); }
+.d-client rect { fill: var(--gov-surface); stroke: var(--gov-ink); stroke-width: 2; }
+.d-server rect { fill: var(--gov-accent); }
+.d-server text { fill: #fff; font-weight: 700; }
+.d-index rect { fill: var(--gov-accent-soft); stroke: var(--gov-accent); stroke-width: 2; stroke-dasharray: 6 4; }
+.d-source rect { fill: var(--gov-highlight); }
+.diagram figcaption { font-size: var(--text-sm); color: var(--gov-ink-soft); max-width: var(--measure); }
