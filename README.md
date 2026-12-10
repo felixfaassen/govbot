@@ -158,8 +158,11 @@ The website serves the chat and the other pages in Dutch and English at
 `http://localhost:8000`. It answers with the agent in `govbot.agent`, which needs a language model
 (`GOVBOT_LLM_BASE_URL`, `GOVBOT_LLM_MODEL`, `GOVBOT_LLM_API_KEY`) and the two servers
 (`GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL`, defaults `http://localhost:8001/mcp` and
-`http://localhost:8002/mcp`). To work on the website without a model, use the fake agent, which
-gives one fixed answer with two footnotes.
+`http://localhost:8002/mcp`). The agent also uses the EU servers (`GOVBOT_EU_LAWS_URL`,
+`GOVBOT_EU_PARLIAMENT_URL`, defaults ports 8003 and 8004, started with `--country eu`) and
+answers from the Dutch ones alone when those cannot be reached; see
+[docs/sources-eu.md](docs/sources-eu.md). To work on the website without a model, use the fake
+agent, which gives one fixed answer with two footnotes.
 
 ### With uv
 
@@ -170,7 +173,7 @@ GOVBOT_AGENT=govbot.web.fake_agent:answer uv run govbot-web   # http://localhost
 ### With Docker Compose
 
 ```sh
-docker compose up web laws parliament            # http://localhost:8000
+docker compose up web laws parliament eu-laws eu-parliament   # http://localhost:8000
 ```
 
 Compose starts the website with the fake agent. For real answers, put the `GOVBOT_LLM_*` settings

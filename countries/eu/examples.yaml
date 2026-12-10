@@ -1,0 +1,91 @@
+# Example calls for the contract tests; the law ids they name make up the test index.
+- server: laws
+  tool: search_laws
+  args: { query: gegevensbescherming }
+  expect_in_results: { law_id: 32016R0679 }
+- server: laws
+  tool: search_laws
+  args: { query: "richtlijn 2019/1937" }
+  expect: { results.0.law_id: 32019L1937 }
+- server: laws
+  tool: search_laws
+  args: { query: digitale diensten }
+  expect_in_results: { law_id: 32022R2065 }
+- server: laws
+  tool: search_laws
+  args: { query: artificiële intelligentie, type: regulation }
+  expect_in_results: { law_id: 32024R1689 }
+- server: laws
+  tool: get_law
+  args: { law_id: 32019L1937 }
+  expect: { type: directive, contents.0.label: Hoofdstuk I }
+- server: laws
+  tool: get_law
+  args: { law_id: 32016R0679, language: en }
+  expect: { law_id: 32016R0679, type: regulation }
+- server: laws
+  tool: get_law
+  args: { law_id: 32019L1937, date: "2022-01-01" }
+  expect: { version_date: "2019-10-23" }
+- server: laws
+  tool: get_article
+  args: { law_id: 32016R0679, article: "17" }
+  expect: { article: "17", path.0: Hoofdstuk III }
+- server: laws
+  tool: get_article
+  args: { law_id: 32019L1937, article: "5", language: en }
+  expect: { article: "5", heading: Definitions }
+- server: laws
+  tool: get_article
+  args: { law_id: 32024R1689, article: "5" }
+  expect: { article: "5" }
+- server: laws
+  tool: search_transpositions
+  args: { country: nl, act: 32019L1937, limit: 50 }
+  expect_in_results: { law_id: BWBR0037852 }
+- server: laws
+  tool: search_transpositions
+  args: { country: nl, law_id: BWBR0037852 }
+  expect_in_results: { act.law_id: 32019L1937, publication: stb-2023-29 }
+
+# The European Parliament is not served yet: searches find nothing, ids are not found.
+- server: parliament
+  tool: search_documents
+  args: { query: gegevensbescherming }
+  expect: { results: [] }
+- server: parliament
+  tool: get_document
+  args: { document_id: A10-0001/2026 }
+  expect_error: not_found
+- server: parliament
+  tool: search_debates
+  args: { query: klimaat }
+  expect: { results: [] }
+- server: parliament
+  tool: search_speeches
+  args: { query: klimaat }
+  expect: { results: [] }
+- server: parliament
+  tool: get_report
+  args: { report_id: CRE-10-2026-01-20 }
+  expect_error: not_found
+- server: parliament
+  tool: search_decisions
+  args: { query: geneesmiddelen }
+  expect: { results: [] }
+- server: parliament
+  tool: search_votes
+  args: { query: geneesmiddelen }
+  expect: { results: [] }
+- server: parliament
+  tool: get_vote
+  args: { vote_id: MTG-PL-2026-01-20-DEC-183272 }
+  expect_error: not_found
+- server: parliament
+  tool: list_parties
+  args: {}
+  expect: { parties: [] }
+- server: parliament
+  tool: count_votes
+  args: { query: klimaat }
+  expect: { counted: 0 }

@@ -5,7 +5,12 @@
 #   docker compose run --rm votes-index    build the votes index into its volume (about an hour)
 #   docker compose up parliament votes-refresh
 #                                          start the parliament server, its votes index refreshed hourly
-#   docker compose up web laws parliament  start the website at http://localhost:8000
+#   docker compose run --rm eu-laws-index  build the EU laws index: titles and transpositions (about three minutes)
+#   docker compose up eu-laws eu-parliament eu-laws-refresh
+#                                          start the EU servers (ports 8003 and 8004), the index refreshed daily
+#   docker compose up web laws parliament eu-laws eu-parliament
+#                                          start the website at http://localhost:8000; without the
+#                                          EU servers it answers from the Dutch ones only
 #   docker compose up facts                write facts every hour into the facts volume, which
 #                                          the website reads (needs the GOVBOT_LLM_* settings)
 #   docker compose run --rm facts govbot-facts --country nl --dry-run --days 7
@@ -22,6 +27,8 @@ services:
       GOVBOT_AGENT: ${GOVBOT_AGENT:-govbot.web.fake_agent:answer}
       GOVBOT_LAWS_URL: http://laws:8001/mcp
       GOVBOT_PARLIAMENT_URL: http://parliament:8002/mcp
+      GOVBOT_EU_LAWS_URL: http://eu-laws:8003/mcp
+      GOVBOT_EU_PARLIAMENT_URL: http://eu-parliament:8004/mcp
       GOVBOT_FACTS_DB: /facts/facts.sqlite
     env_file:
       - path: ${GOVBOT_ENV_FILE:-.env.llm}
@@ -86,7 +93,38 @@ services:
     volumes: [votes-index:/data]
     restart: unless-stopped
 
+  eu-laws:
+    image: govbot:local
+    command: [govbot-laws, --country, eu, --http, --host, 0.0.0.0, --port, "8003"]
+    ports: ["127.0.0.1:8003:8003"]
+    volumes: [eu-index:/data]
+    healthcheck:
+      <<: *listening
+      test: [CMD, python, -c, "import socket, sys; socket.create_connection(('localhost', int(sys.argv[1])), 2)", "8003"]
+
+  eu-parliament:
+    image: govbot:local
+    command: [govbot-parliament, --country, eu, --http, --host, 0.0.0.0, --port, "8004"]
+    ports: ["127.0.0.1:8004:8004"]
+    healthcheck:
+      <<: *listening
+      test: [CMD, python, -c, "import socket, sys; socket.create_connection(('localhost', int(sys.argv[1])), 2)", "8004"]
+
+  eu-laws-index:
+    image: govbot:local
+    command: [govbot-laws-index, --country, eu, build]
+    volumes: [eu-index:/data]
+    profiles: [index]
+
+  eu-laws-refresh:
+    image: govbot:local
+    # a refresh rebuilds titles and transpositions in one run, then swaps the file
+    command: [sh, -c, "while true; do govbot-laws-index --country eu refresh; sleep 86400; done"]
+    volumes: [eu-index:/data]
+    restart: unless-stopped
+
 volumes:
   laws-index:
   votes-index:
   facts:
+  eu-index:

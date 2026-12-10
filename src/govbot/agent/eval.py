@@ -76,9 +76,11 @@ def matching_sources(
         items = [result] + result.get("results", [])
         for i, item in enumerate(items):
             if kind == "law":
-                hit = item.get("law_id") == expect["law_id"] and str(
-                    item.get("article")
-                ) == str(expect["article"])
+                # an EU act is expected without an article; a transposition names it as act
+                ids = (item.get("law_id"), (item.get("act") or {}).get("law_id"))
+                hit = expect["law_id"] in ids and str(item.get("article")) == str(
+                    expect.get("article")
+                )
             else:
                 found_id = item.get("vote_id") or item.get("decision_id") or ""
                 hit = str(found_id).lower() == expect["vote_id"]

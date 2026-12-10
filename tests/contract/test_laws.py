@@ -125,6 +125,9 @@ def test_rule2_3_4_examples(pack, example, laws_server, frozen_today):
     assert not fixtures.misses, (
         f"{label}: no fixtures for {fixtures.misses}; run with --record"
     )
+    if "expect_error" in example:  # a tool the pack has no source for
+        check_error(result, tool, example["expect_error"], label)
+        return
     assert not result.is_error, f"{label}: {result.content[0].text}"
     data = result.structured_content
     for key, value in example.get("expect", {}).items():
@@ -152,9 +155,13 @@ def test_rule2_3_4_examples(pack, example, laws_server, frozen_today):
             )
 
 
-def _get_examples(pack):
+def _get_examples(pack, with_errors=True):
+    """The first example of each get_ tool; with_errors=False leaves out those that expect an
+    error, as a tool without a source never reaches one."""
     seen = {}
     for e in examples(pack, "laws"):
+        if not with_errors and "expect_error" in e:
+            continue
         if e["tool"].startswith("get_") and e["tool"] not in seen:
             seen[e["tool"]] = e.get("args", {})
     return seen
@@ -185,7 +192,7 @@ def test_rule5_source_unavailable(pack, laws_server, tmp_path):
     server, _ = laws_server(
         pack, transport=Unavailable(), empty_index=True, tmp=tmp_path
     )
-    for tool, args in _get_examples(pack).items():
+    for tool, args in _get_examples(pack, with_errors=False).items():
         check_error(
             call(server, tool, args),
             tool,
