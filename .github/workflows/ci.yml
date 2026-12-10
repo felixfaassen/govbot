@@ -47,3 +47,38 @@ jobs:
       - run: GOVBOT_AGENT=govbot.web.fake_agent:answer uv run --no-sync govbot-web --port 8000 &
       - run: timeout 30 sh -c 'until curl -sf http://localhost:8000/nl/ > /dev/null; do sleep 1; done'
       - run: npx --yes pa11y-ci@5.0.0 --config tests/a11y/pa11yci.json
+
+  # on main only: the image every Sliplane service runs, tagged with the commit
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [python, image, accessibility]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: docker build --tag ghcr.io/felixfaassen/govbot:${{ github.sha }} --tag ghcr.io/felixfaassen/govbot:latest .
+      - run: docker push --all-tags ghcr.io/felixfaassen/govbot
+
+  # each line of SLIPLANE_DEPLOY_HOOKS is one service's deploy hook URL (see docs/deploy.md)
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    env:
+      HOOKS: ${{ secrets.SLIPLANE_DEPLOY_HOOKS }}
+    steps:
+      - name: Deploy the new image to every Sliplane service
+        run: |
+          if [ -z "$HOOKS" ]; then echo "SLIPLANE_DEPLOY_HOOKS is not set; nothing to deploy"; exit 0; fi
+          n=0
+          while IFS= read -r hook; do
+            [ -z "$hook" ] && continue
+            n=$((n + 1))
+            # -s keeps the hook URL out of the log, even when curl fails
+            curl -fsS -o /dev/null --get --data-urlencode "tag=${{ github.sha }}" "$hook" \
+              || { echo "deploy hook $n failed"; exit 1; }
+          done <<< "$HOOKS"
+          echo "deployed ${{ github.sha }} to $n services"

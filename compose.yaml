@@ -1,7 +1,8 @@
 # Local run of the servers over HTTP: laws at http://localhost:8001/mcp, parliament at
 # http://localhost:8002/mcp.
 #   docker compose run --rm laws-index     build the laws index into the volume (about 15 minutes)
-#   docker compose up laws                 start the laws server
+#   docker compose up laws laws-refresh    start the laws server, its index refreshed daily
+#                                          (a refresh builds an empty index too)
 #   docker compose run --rm votes-index    build the votes index into its volume (about an hour)
 #   docker compose up parliament votes-refresh
 #                                          start the parliament server, its votes index refreshed hourly
@@ -80,6 +81,14 @@ services:
     command: [govbot-laws-index, --country, nl, build]
     volumes: [laws-index:/data]
     profiles: [index]
+
+  laws-refresh:
+    image: govbot:local
+    # a refresh on an empty index builds it and resumes an interrupted build, so this also does
+    # the first build; the same holds for votes-refresh and eu-laws-refresh
+    command: [sh, -c, "while true; do govbot-laws-index --country nl refresh; sleep 86400; done"]
+    volumes: [laws-index:/data]
+    restart: unless-stopped
 
   votes-index:
     image: govbot:local

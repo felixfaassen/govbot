@@ -3,6 +3,7 @@ import re
 from html import unescape as html_unescape
 from pathlib import Path
 
+import httpx
 import pytest
 from starlette.testclient import TestClient
 
@@ -206,7 +207,7 @@ def test_history_rejects_bad_input():
 
 
 def test_limit_window():
-    limit = Limit(per_hour=2)
+    limit = Limit(2)
     assert limit.allow("1.2.3.4", now=0)
     assert limit.allow("1.2.3.4", now=1)
     assert not limit.allow("1.2.3.4", now=2)
@@ -968,3 +969,83 @@ def test_a_vote_with_abstentions_shows_them_in_its_text_and_table():
     )
     # a majority is of the votes for and against
     assert chart(clean_votes([vote])[0])["majority"] == (592 + 35) // 2
+
+
+# --- the public MCP endpoints ----------------------------------------------------------------
+
+TOOLS_CALL = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {"name": "x"},
+}
+TOOLS_LIST = {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+SSE_REPLY = b'event: message\ndata: {"jsonrpc": "2.0", "id": 1, "result": {}}\n\n'
+
+
+@pytest.fixture
+def upstream(monkeypatch):
+    """The internal MCP servers as a fake transport; records each request it gets."""
+    monkeypatch.setenv("GOVBOT_LAWS_URL", "http://laws.internal:8001/mcp")
+    monkeypatch.setenv("GOVBOT_PUBLIC_LIMIT_HOUR", "2")
+    seen = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            content=SSE_REPLY,
+            headers={"content-type": "text/event-stream", "mcp-session-id": "s1"},
+        )
+
+    app = make_app(agent=fake_agent.answer, mcp_transport=httpx.MockTransport(handle))
+    return TestClient(app), seen
+
+
+def test_mcp_forwards_and_streams_sse(upstream):
+    client, seen = upstream
+    response = client.post(
+        "/mcp/laws",
+        json=TOOLS_CALL,
+        headers={"accept": "application/json, text/event-stream", "cookie": "a=b"},
+    )
+    assert response.status_code == 200
+    assert response.content == SSE_REPLY
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["mcp-session-id"] == "s1"
+    assert str(seen[0].url) == "http://laws.internal:8001/mcp"
+    assert json.loads(seen[0].content) == TOOLS_CALL
+    assert "cookie" not in seen[0].headers
+
+
+def test_mcp_limit_counts_only_tool_calls(upstream):
+    client, seen = upstream
+    for _ in range(5):
+        assert client.post("/mcp/laws", json=TOOLS_LIST).status_code == 200
+    assert client.post("/mcp/laws", json=TOOLS_CALL).status_code == 200
+    assert client.post("/mcp/laws", json=TOOLS_CALL).status_code == 200
+    over = client.post("/mcp/laws", json=TOOLS_CALL)
+    assert over.status_code == 429
+    assert over.json()["error"] == "rate_limited"
+    assert over.json()["self_hosting"] == "/developers/self-hosting"
+    assert 0 < int(over.headers["retry-after"]) <= 3600
+    assert len(seen) == 7  # the call over the limit never reaches the server
+    # each server counts on its own, and a list call still passes
+    assert client.post("/mcp/parliament", json=TOOLS_CALL).status_code == 200
+    assert client.post("/mcp/laws", json=TOOLS_LIST).status_code == 200
+
+
+def test_mcp_unknown_server_and_batch(upstream):
+    client, _ = upstream
+    assert client.post("/mcp/eu-laws", json=TOOLS_CALL).status_code == 404
+    assert client.post("/mcp/laws", json=[TOOLS_CALL] * 3).status_code == 429
+
+
+def test_limit_wait():
+    limit = Limit(2, window=100)
+    assert limit.wait("ip", now=0) == 0
+    limit.allow("ip", now=0)
+    limit.allow("ip", now=10)
+    assert limit.wait("ip", now=20) == 80
+    assert limit.wait("ip", n=2, now=20) == 90
+    assert limit.wait("ip", n=3, now=20) == 100

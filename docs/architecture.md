@@ -69,9 +69,9 @@ Both servers follow these rules for every tool.
 
 - **Transports.** Each server runs over stdio (`govbot-laws --country nl`) or over streamable HTTP
   in stateless mode (`govbot-laws --country nl --http --port 8001`), bound to `--host` (default
-  `127.0.0.1`; a container binds `0.0.0.0`). The website host exposes the
-  HTTP servers publicly at the paths `/mcp/laws` and `/mcp/parliament`, without an account and with
-  a rate limit sized for individual use (see "Public endpoints and self-hosting").
+  `127.0.0.1`; a container binds `0.0.0.0`). The website passes the paths `/mcp/laws` and
+  `/mcp/parliament` through to these HTTP servers, without an account and with a rate limit sized
+  for individual use (see "Public endpoints and self-hosting").
 - **One country per process.** `--country` picks the country pack. A server process serves one
   country.
 - **Structured output.** Every tool declares an `inputSchema` and an `outputSchema`. A successful
@@ -1750,7 +1750,7 @@ index built without it needs no rebuild.
 ### Agent
 
 The agent answers a visitor's question in the website. It is a client of both MCP servers over
-streamable HTTP, on their internal processes (see "Public endpoints and self-hosting").
+streamable HTTP, at their internal addresses (see "Public endpoints and self-hosting").
 
 ```mermaid
 sequenceDiagram
@@ -2005,20 +2005,21 @@ has its description, command and client settings there in both languages.
 The public endpoints serve individual use by citizens and journalists. A product or service that
 builds Govbot in runs its own copy.
 
-**Deployment.** Each server runs as two processes from the same code:
-
-- a public process with `--public`, which the reverse proxy serves at `/mcp/laws` or
-  `/mcp/parliament`;
-- an internal process without `--public`, on a port reachable only inside the host network. The
-  agent in the website and the facts agent call this one, so their calls never count against a
-  visitor's limit.
+**Deployment.** Each server runs as one process, on a port reachable only inside the host
+network. The website (`govbot-web`) serves `/mcp/laws` and `/mcp/parliament`: it applies the limit
+below and streams each request through to `GOVBOT_LAWS_URL` or `GOVBOT_PARLIAMENT_URL`, the same
+addresses its agent uses, with the MCP headers (`Content-Type`, `Accept`, `Mcp-Session-Id`,
+`Mcp-Protocol-Version`, `Last-Event-ID`) and nothing else, such as cookies. The agent in the website
+and the facts agent call the servers directly, so their calls never count against a visitor's
+limit. The public deployment on Sliplane is in [deploy.md](deploy.md).
 
 **Client.** The client is the IP address in `X-Forwarded-For`, taken only when the request comes
 from an address in `GOVBOT_TRUSTED_PROXIES` (the reverse proxy), and then the rightmost entry,
 which that proxy added. From any other address, the socket's peer address counts and the header
 is ignored.
 
-**Limit.** Per client (hashed IP, in memory, per process) and per server, counted in tool calls.
+**Limit.** Per client (hashed IP, in memory, in the website process) and per server, counted in
+tool calls (JSON-RPC `tools/call`; each one in a batch counts).
 The laws server and the parliament server each count on their own, so a client gets up to 60 calls
 an hour on each:
 
@@ -2027,8 +2028,8 @@ an hour on each:
 | `GOVBOT_PUBLIC_LIMIT_HOUR` | 60 | Tool calls per client per hour |
 | `GOVBOT_PUBLIC_LIMIT_DAY` | 300 | Tool calls per client per day |
 
-The limit applies only when a server runs with `--public`; a self-hosted server has no limit
-unless it runs with `--public` too. `tools/list` and `initialize` do not count.
+The limit applies only to the website's `/mcp/*` paths; a self-hosted server has no limit.
+`tools/list`, `initialize` and other messages do not count.
 
 **Over the limit** the HTTP layer answers before MCP handles the request:
 
@@ -2079,8 +2080,9 @@ Each component reads its own setting first and falls back to the `GOVBOT_LLM_*` 
 setting. This lets a deployment run the chat on a fast model and the facts on a cheaper one, or put
 both on one provider with four settings.
 
-The default deployment uses `gpt-oss-120b` on Scaleway Generative APIs
-(`GOVBOT_LLM_BASE_URL=https://api.scaleway.ai/v1`), which supports tool calling.
+The public deployment uses `mistral-medium-3.5-128b` on Scaleway Generative APIs
+(`GOVBOT_LLM_BASE_URL=https://api.scaleway.ai/v1`), which supports tool calling, set in its
+service settings ([deploy.md](deploy.md)).
 
 Changing provider is a change of these settings. The fixed question set (`govbot-eval`) runs
 against the configured provider, so a switch shows its effect on correctness and citation before
