@@ -152,16 +152,18 @@ class Numbering:
                 return [walk(v) for v in value]
             return value
 
-        main = result.get("source")
-        if isinstance(main, int) and 0 <= main < len(result["sources"]):
-            s = result["sources"][main]
+        # a document, or a search result, with a file the server reads only on request; one
+        # read in this turn gets no offer to read it again
+        for item in [result, *result.get("results", [])]:
+            i = item.get("source") if isinstance(item, dict) else None
+            if not (isinstance(i, int) and 0 <= i < len(result["sources"])):
+                continue
+            s = result["sources"][i]
             file = (s["url"], s.get("identifier", ""))
-            if result.get("text_status") == "not_read":
+            if item.get("text_status") == "not_read":
                 self.unread.add(file)
-            elif result.get("text_status") == "ok":
-                self.unread.discard(
-                    file
-                )  # read in this turn: no offer to read it again
+            elif item is result and item.get("text_status") == "ok":
+                self.unread.discard(file)
         text = json.dumps(
             {k: v for k, v in result.items() if k not in hidden},
             ensure_ascii=False,

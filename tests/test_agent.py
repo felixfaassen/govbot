@@ -1158,3 +1158,47 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
     assert (
         text(events) == f"The memo advises to agree with the proposal [1].\n\n{offer}"
     )
+
+
+@pytest.mark.parametrize(
+    "status, offered", [("not_read", True), ("reading_off", False)]
+)
+def test_a_found_document_with_only_a_file_comes_with_an_offer_when_files_are_read(
+    status, offered
+):
+    """search_documents says per item whether its file can be read on request (not_read,
+    with GOVBOT_READ_FILES on) or not (reading_off); only the first gets the offer."""
+
+    async def search_documents(args):
+        return {
+            "results": [
+                {
+                    "document_id": "d1",
+                    "title": "Beslisnota",
+                    "type": "other",
+                    "date": "2026-12-09",
+                    "dossier": None,
+                    "number": None,
+                    "text_status": status,
+                    "format": "pdf",
+                    "size": 673446,
+                    "source": 0,
+                }
+            ],
+            "total": 1,
+            "next_offset": None,
+            "sources": [source(5)],
+        }
+
+    parliament = ToolServer(
+        "parliament", {"search_documents": ("Documents", search_documents)}
+    )
+    model = fake(
+        tool_call("search_documents", {"query": "beslisnota"}),
+        {"content": "Er is een beslisnota bij de Kamerbrief [1]."},
+    )
+    events, _ = run(model, servers={"parliament": parliament.server})
+    offer = "\n\nZal ik dit document [1] voor je lezen?"
+    assert text(events) == "Er is een beslisnota bij de Kamerbrief [1]." + (
+        offer if offered else ""
+    )

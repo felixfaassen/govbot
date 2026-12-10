@@ -49,6 +49,34 @@
             ],
             "description": "Number within the dossier"
           },
+          "text_status": {
+            "enum": [
+              "ok",
+              "not_read",
+              "reading_off",
+              "no_file",
+              "too_large",
+              "unsupported_format"
+            ],
+            "description": "As get_document would give it without read_file, read from the document's record without a download. not_read: the document has a file that was not read; get_document with read_file reads it. reading_off: it has a file and this server does not read files"
+          },
+          "format": {
+            "enum": [
+              "xml",
+              "pdf",
+              "docx",
+              null
+            ],
+            "description": "xml for published text, else the file's format; null when there is neither"
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Bytes of the document's file; null when unknown or none"
+          },
           "source": {
             "$ref": "#/$defs/source_ref"
           }

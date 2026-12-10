@@ -96,12 +96,18 @@
 - server: parliament
   tool: search_documents
   args: { dossier: 37020-J, type: motion, limit: 50 }
-  expect_in_results: { document_id: f33ef5b4-42a5-4d8c-a9c0-c5f5a6f6759f }
+  expect_in_results: { document_id: f33ef5b4-42a5-4d8c-a9c0-c5f5a6f6759f, text_status: ok, format: xml }
 
 - server: parliament
   tool: search_documents
   args: { query: natuurdoelen, date_from: "2026-11-24", date_to: "2026-11-24" }
   expect_in_results: { dossier: 37020-J, number: "11" }
+
+# a note with only a file: its format and size from the record, without a download
+- server: parliament
+  tool: search_documents
+  args: { query: beslisnota jaarbegroting 2027, date_from: "2026-12-09", date_to: "2026-12-09" }
+  expect_in_results: { document_id: 93ec63c8-b6e3-4304-bfbf-3704b1e92aaf, text_status: not_read, format: pdf, size: 673446 }
 
 - server: parliament
   tool: get_document
@@ -251,7 +257,7 @@
 - server: parliament
   tool: search_documents
   args: { dossier: "36947", type: motion, chamber: eerste-kamer }
-  expect_in_results: { document_id: kst-36947-K }
+  expect_in_results: { document_id: kst-36947-K, text_status: ok }
 
 - server: parliament
   tool: get_document
