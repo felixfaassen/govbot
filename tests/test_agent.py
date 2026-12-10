@@ -1257,3 +1257,77 @@ def test_vote_tool_knows_the_prefixed_names():
     assert govbot.agent.vote_tool("eu_search_votes") == "search_votes"
     assert govbot.agent.vote_tool("search_decisions") is None
     assert govbot.agent.vote_tool("a_b_get_vote") is None
+
+
+@pytest.mark.parametrize(
+    "status, read, offered",
+    [
+        ("not_read", None, True),
+        ("reading_off", None, False),
+        # read in the same turn, after or before the search: no offer
+        ("not_read", "after", False),
+        ("not_read", "before", False),
+        # read, but a scan without text: no offer to read it again
+        ("not_read", "scan", False),
+    ],
+)
+def test_a_found_document_with_only_a_file_comes_with_an_offer_when_files_are_read(
+    status, read, offered
+):
+    """search_documents says per item whether its file can be read on request (not_read,
+    with GOVBOT_READ_FILES on) or not (reading_off); only the first gets the offer, unless
+    get_document read the file in the same turn, under its own url."""
+
+    async def search_documents(args):
+        return {
+            "results": [
+                {
+                    "document_id": "d1",
+                    "title": "Beslisnota",
+                    "type": "other",
+                    "date": "2026-12-09",
+                    "dossier": None,
+                    "number": None,
+                    "text_status": status,
+                    "format": "pdf",
+                    "size": 673446,
+                    "source": 0,
+                }
+            ],
+            "total": 1,
+            "next_offset": None,
+            # the document's page; get_document gives its file, with the same identifier
+            "sources": [source(5) | {"url": "https://www.tweedekamer.nl/detail"}],
+        }
+
+    async def read_document(args):
+        if read == "scan":
+            return await get_document({"document_id": "d1"}) | {
+                "text_status": "no_text_layer"
+            }
+        return await get_document(args)
+
+    parliament = ToolServer(
+        "parliament",
+        {
+            "search_documents": ("Documents", search_documents),
+            "get_document": ("Document", read_document),
+        },
+    )
+    search = tool_call("search_documents", {"query": "beslisnota"})
+    reading = tool_call("get_document", {"document_id": "d1", "read_file": True}, 1)
+    calls = {
+        None: [search],
+        "after": [search, reading],
+        "before": [reading, search],
+        "scan": [search, reading],
+    }
+    answer_text = "Er is een beslisnota bij de Kamerbrief [1]." + (
+        " Zij adviseert in te stemmen [2]." if read else ""
+    )
+    model = fake(*calls[read], {"content": answer_text})
+    events, _ = run(model, servers={"parliament": parliament.server})
+    cited = [s["url"] for s in events[-2]["sources"]]
+    offer = "\n\nZal ik dit document [1] voor je lezen?"
+    assert text(events) == answer_text + (offer if offered else "")
+    assert len(cited) == (2 if read else 1)

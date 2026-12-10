@@ -1,0 +1,4 @@
+200
+application/json; odata.metadata=minimal; odata.streaming=true; charset=utf-8
+
+{"@odata.context":"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/$metadata#Document(Id,Soort,DocumentNummer,Titel,Onderwerp,Datum,Volgnummer,ContentType,ContentLength,Kamerstukdossier(Nummer,Toevoeging))","value":[{"Id":"93ec63c8-b6e3-4304-bfbf-3704b1e92aaf","Soort":"Bijlage","DocumentNummer":"2026D64904","Titel":null,"Onderwerp":"Beslisnota bij Kamerbrief over akkoord Europese jaarbegroting 2027 en goedkeuring derde aanvullende Europese jaarbegroting 2026","Datum":"2026-12-09T00:00:00+01:00","Volgnummer":-1,"ContentType":"application/pdf","ContentLength":673446,"Kamerstukdossier":[]}]}

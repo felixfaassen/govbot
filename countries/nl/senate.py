@@ -445,6 +445,8 @@ class Senate:
                 "date": m["date"],
                 "dossier": m.get("dossiernummer"),
                 "number": m.get("ondernummer"),
+                "text_status": "ok",  # a paper in the SRU has its published text
+                "format": "xml",
                 "source": sources.add(self._source(m, response)),
             }
             for m in records(root)
