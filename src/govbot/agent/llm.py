@@ -49,7 +49,7 @@ def reason(response: httpx.Response) -> str:
         return ""
     if not isinstance(data, dict):
         return ""
-    error, detail = data.get("error"), data.get("detail")
+    error, detail = data.get("error", data), data.get("detail")  # vLLM: message on top
     if isinstance(error, dict) and isinstance(error.get("message"), str):
         text = error["message"]
     elif isinstance(error, str):

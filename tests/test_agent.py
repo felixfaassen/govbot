@@ -415,15 +415,18 @@ def test_the_error_leaves_out_the_question_a_reply_echoes():
     }
     bad = httpx.MockTransport(lambda r: httpx.Response(422, json=echo, request=r))
     plain = httpx.MockTransport(lambda r: httpx.Response(500, text=question))
+    top = {"object": "error", "message": "System message must be at the beginning."}
+    flat = httpx.MockTransport(lambda r: httpx.Response(400, json=top, request=r))
     sent = [{"role": "user", "content": question}]
     errors = []
-    for transport in (bad, plain):
+    for transport in (bad, plain, flat):
         with pytest.raises(llm.ModelError) as e:
             asyncio.run(llm.chat(CONFIG, sent, None, transport))
         errors.append(str(e.value))
     assert errors == [
         "model answered HTTP 422: ['body', 'messages']: bad role",
         "model answered HTTP 500",
+        "model answered HTTP 400: System message must be at the beginning.",
     ]
 
 
