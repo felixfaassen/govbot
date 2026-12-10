@@ -53,6 +53,24 @@
       ]
     },
     {
+      "url": "http://localhost:8000/nl/chat",
+      "actions": [
+        "set field #question to Hoe stemde PRO per maand over milieu?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart summary to be visible",
+        "click element .chart summary"
+      ]
+    },
+    {
+      "url": "http://localhost:8000/en/chat",
+      "actions": [
+        "set field #question to How did PRO vote by month on the environment?",
+        "click element .composer button[type=submit]",
+        "wait for element .chart summary to be visible",
+        "click element .chart summary"
+      ]
+    },
+    {
       "url": "http://localhost:8000/nl/facts",
       "actions": [
         "click element .fact .chart summary",
