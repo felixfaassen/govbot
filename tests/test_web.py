@@ -1276,7 +1276,7 @@ def test_mcp_closes_the_upstream_when_the_visitor_hangs_up(monkeypatch):
 
 def test_the_steps_fold_under_the_answer_and_stay_in_the_history(client):
     first = client.post("/nl/chat", data={"q": QUESTION})
-    folded = re.search(r'<details class="steps">.*?</details>', first.text, re.DOTALL)[
+    folded = re.search(r'<details class="trail">.*?</details>', first.text, re.DOTALL)[
         0
     ]
     assert "<summary>Zo zocht Govbot (2 stappen)</summary>" in folded
@@ -1294,7 +1294,7 @@ def test_the_steps_fold_under_the_answer_and_stay_in_the_history(client):
     assert "Zo zocht Govbot (2 stappen)" in final["html"]
     # a reload of the conversation renders the steps on the server
     again = client.post("/nl/chat", data={"history": final["history"]})
-    assert again.text.count('<details class="steps">') == 1
+    assert again.text.count('<details class="trail">') == 1
 
 
 def test_one_step_is_one_step_in_the_summary():

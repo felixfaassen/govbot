@@ -45,7 +45,7 @@
     const status = el("p", "meta", form.dataset.busy);
     const steps = el("ol");
     steps.setAttribute("role", "list");
-    const stepsBox = el("div", "steps");
+    const stepsBox = el("div", "trail");
     stepsBox.append(steps);
     const text = el("div");
     answer.append(el("p", "who", "Govbot"), status, stepsBox, text);

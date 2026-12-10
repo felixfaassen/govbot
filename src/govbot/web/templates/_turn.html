@@ -40,7 +40,7 @@
       {% endif %}
       {% endif %}
       {% if turn.steps %}
-      <details class="steps">
+      <details class="trail">
         <summary>{{ (t.steps_one if turn.steps | length == 1 else t.steps_many).format(n=turn.steps | length) }}</summary>
         <ol role="list">
           {% for step in turn.steps %}

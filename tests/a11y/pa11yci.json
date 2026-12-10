@@ -188,7 +188,7 @@
       "actions": [
         "set field #question to Wat zegt de Grondwet over privacy?",
         "click element .composer button[type=submit]",
-        "wait for element .steps li.done to be visible"
+        "wait for element .trail li.done to be visible"
       ]
     },
     {
@@ -200,9 +200,9 @@
       "actions": [
         "set field #question to What does the Constitution say about privacy?",
         "click element .composer button[type=submit]",
-        "wait for element details.steps summary to be visible",
-        "click element details.steps summary",
-        "wait for element details.steps li to be visible"
+        "wait for element details.trail summary to be visible",
+        "click element details.trail summary",
+        "wait for element details.trail li to be visible"
       ]
     },
     {
@@ -210,9 +210,9 @@
       "actions": [
         "set field #question to Hoe is er gestemd over de motie over natuurdoelen?",
         "click element .composer button[type=submit]",
-        "wait for element details.steps summary to be visible",
-        "click element details.steps summary",
-        "wait for element details.steps li to be visible"
+        "wait for element details.trail summary to be visible",
+        "click element details.trail summary",
+        "wait for element details.trail li to be visible"
       ]
     }
   ]
