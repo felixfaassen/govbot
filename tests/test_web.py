@@ -26,7 +26,7 @@ from govbot.web.app import (
     parse_history,
     plain,
 )
-from govbot.web.counts import clean_counts, figure
+from govbot.web.counts import clean_counts, figure, period_words
 from govbot.web.text import TEXT
 
 QUESTION = "Wat zegt de Grondwet over mijn geheime vraag?"
@@ -765,7 +765,10 @@ def test_over_time_marks_the_periods_with_a_change_of_group():
     result, html, _ = count_page("over-time")
     assert "Hoe vaak PRO voor stemde, per jaar" in html
     marked = re.findall(
-        r'<div class="column change">.*?<span class="period">◆ (\d+)', html, re.DOTALL
+        r'<div class="column change">\s*<span class="flag">◆</span>.*?'
+        r'<span class="period">(\d+)',
+        html,
+        re.DOTALL,
     )
     assert marked == ["2023", "2026"]
     rows = number_rows(html)
@@ -908,7 +911,7 @@ def test_monthly_over_time_scrolls_in_a_focusable_region(client):
         "/nl/chat", data={"q": "Hoe stemde de PVV per maand over asiel?"}
     ).text
     assert "Hoe vaak PVV voor stemde, per maand" in page
-    assert len(re.findall(r'<div class="column( change)?">', page)) == 11
+    assert len(re.findall(r'<div class="column[ a-z-]*">', page)) == 11
     # every columns row is a labelled region a keyboard can reach and scroll
     assert (
         '<div class="columns-wrap" role="region" tabindex="0" '
@@ -930,7 +933,7 @@ def test_a_chart_of_one_party_notes_only_its_own_line_changes(client):
     count["selection"]["party"] = "PRO"
     shown = figure(count, "nl")
     assert len(shown["notes"]) == 1 and "PRO volgt GroenLinks-PvdA" in shown["notes"][0]
-    assert [c["label"] for c in shown["columns"] if c["change"]] == ["2026-06"]
+    assert [c["period"] for c in shown["columns"] if c["change"]] == ["2026-06"]
     # the server takes any case and counts an older name under its newest line
     for asked in ("pro", "GroenLinks-PvdA"):
         count["selection"]["party"] = asked
@@ -939,6 +942,41 @@ def test_a_chart_of_one_party_notes_only_its_own_line_changes(client):
     [years] = clean_counts(fake_agent.count_event("over_time")["counts"])
     years["selection"]["party"] = "gl"
     assert len(figure(years, "nl")["notes"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("lang", "summary", "labels"),
+    [
+        ("nl", ("PRO stemde voor in 100% van de stemmingen in december 2025 en in 50% in "
+         "december 2026."), ["dec", "jan", "feb", "mrt"]),
+        ("en", ("PRO voted for in 100% of the votes in December 2025 and in 50% in "
+         "December 2026."), ["Dec", "Jan", "Feb", "Mar"]),
+    ],
+)  # fmt: skip
+def test_a_year_of_months_is_named_in_words(lang, summary, labels):
+    [count] = clean_counts(fake_agent.count_event("over_time_year")["counts"])
+    shown = figure(count, lang)
+    assert shown["summary"] == summary
+    columns = shown["columns"]
+    assert len(columns) == 13 and [c["label"] for c in columns[:4]] == labels
+    # the year at the start and where it changes
+    assert [c["year"] for c in columns[:3]] == [2025, 2026, ""]
+    assert columns[0]["words"] == ("december 2025" if lang == "nl" else "December 2025")
+    assert period_words("2026-Q2", lang) == "Q2 2026" and period_words("x", lang) == "x"
+
+
+def test_a_month_without_votes_differs_from_a_month_of_zero_percent():
+    _result, html, _ = count_page("over-time-year")
+    july, august = re.findall(
+        r'<div class="column[^"]*">.*?</div>', html[html.index('class="columns"') :],
+        re.DOTALL,
+    )[7:9]  # fmt: skip
+    assert 'class="column"' in july and '<span class="value">0%</span>' in july
+    assert "no-votes" in august and '<span class="value">–</span>' in august
+    assert "– geen stemmingen" in html
+    rows = number_rows(html)
+    assert rows["juli 2026"] == ["1", "0", "0", "0", "0"]
+    assert rows["augustus 2026"] == ["0", "0", "–", "0", "–"]
 
 
 def test_a_vote_with_abstentions_shows_them_in_its_text_and_table():

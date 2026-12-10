@@ -38,17 +38,32 @@
 .fact-sources { margin: 0; padding: var(--space-2) 0 0 1.5rem; border-top: 1px solid var(--gov-line); display: grid; gap: var(--space-2); font-size: var(--text-sm); }
 .fact-sources li::marker { font-family: var(--font-mono); font-weight: 700; color: var(--gov-accent-ink); }
 .fact-sources a { color: var(--gov-ink); display: block; }
-/* A count over time: a column per period, its height the share in percent, the value above and
-   the period below; a row wider than the screen scrolls inside its own focusable region.
-   ◆ marks a period with a change of group, which the table names. */
+/* A count over time: a column per period, its height the share in percent, ◆ above a period
+   with a change of group, the value below it and the period under the column, with its year at
+   the start and where the year changes. A period without votes has a dashed baseline and no
+   track, so it differs from 0%. A row wider than the content scrolls inside its own region. */
 .columns-wrap { overflow-x: auto; }
-.columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3rem, 1fr); gap: var(--space-2); height: 11rem; }
-.column { display: grid; grid-template-rows: auto 1fr auto; gap: 0.25rem; text-align: center; font: 400 0.8125rem / 1.2 var(--font-mono); color: var(--gov-ink); }
+.columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(2.25rem, 1fr); gap: 0.25rem; height: 13rem; }
+.column { display: grid; grid-template-rows: 1.2em auto 1fr 2.4em; gap: 0.25rem; text-align: center; font: 400 0.8125rem / 1.2 var(--font-mono); color: var(--gov-ink); }
 .column .track { display: flex; align-items: flex-end; background: var(--gov-band); border-radius: 0.3rem 0.3rem 0 0; overflow: hidden; }
-.column .fill { width: 100%; background: var(--gov-accent); }
-.column.change .track { box-shadow: inset 2px 0 0 var(--gov-ink); }
+.column .fill { width: 100%; height: var(--share); background: var(--gov-accent); }
+.column.no-votes .track { background: none; border-bottom: 2px dashed var(--gov-ink-soft); border-radius: 0; }
 .column .period { white-space: nowrap; }
+.column .year { display: block; color: var(--gov-ink-soft); }
+/* On a narrow screen each period is a line, as a group in the bar charts: ◆, the period and the
+   value above a bar of the whole width */
+@media (max-width: 45rem) {
+  .columns { grid-auto-flow: row; height: auto; gap: var(--space-2); }
+  .column { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto 0.75rem; column-gap: 0.25rem; row-gap: 0.2rem; text-align: start; }
+  .column .flag { grid-area: 1 / 1; }
+  .column .period { grid-area: 1 / 2; }
+  .column .value { grid-area: 1 / 3; }
+  .column .track { grid-area: 2 / 1 / 3 / -1; border-radius: 0 0.3rem 0.3rem 0; }
+  .column .fill { width: var(--share); height: 100%; }
+  .column .year { display: inline; }
+}
 .legend .marker::before { display: none; }
+.chart .legend .marker { white-space: normal; }
 .chart.count .muted { overflow-wrap: anywhere; }
 /* The majority line on the totals bar, at half of the votes cast; it sits beside the bar,
    which clips its children to its rounded corners, so it can stand out above and below */

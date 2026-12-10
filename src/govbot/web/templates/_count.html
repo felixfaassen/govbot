@@ -10,16 +10,19 @@
   <div class="columns-wrap" role="region" tabindex="0" aria-label="{{ f.title }}">
     <div class="columns" aria-hidden="true">
       {% for col in f.columns %}
-      <div class="column{% if col.change %} change{% endif %}">
+      <div class="column{% if col.change %} change{% endif %}{% if col.value is none %} no-votes{% endif %}">
+        <span class="flag">{% if col.change %}◆{% endif %}</span>
         <span class="value">{{ col.value if col.value is not none else "–" }}{% if col.value is not none %}%{% endif %}</span>
-        <span class="track"><span class="fill" style="height:{{ col.height }}%"></span></span>
-        <span class="period">{% if col.change %}◆ {% endif %}{{ col.label }}</span>
+        <span class="track"><span class="fill" style="--share:{{ col.height }}%"></span></span>
+        <span class="period">{{ col.label }}{% if col.year %} <span class="year">{{ col.year }}</span>{% endif %}</span>
       </div>
       {% endfor %}
     </div>
   </div>
-  {% if f.columns | selectattr("change") | list %}
-  <p class="legend" aria-hidden="true"><span class="marker">◆ {{ t.count_change }}</span></p>
+  {% set changed = f.columns | selectattr("change") | list %}
+  {% set empty = f.columns | selectattr("value", "none") | list %}
+  {% if changed or empty %}
+  <p class="legend" aria-hidden="true">{% if changed %}<span class="marker">◆ {{ t.count_change }}</span>{% endif %}{% if empty %}<span class="marker">– {{ t.count_none }}</span>{% endif %}</p>
   {% endif %}
   {% else %}
   {% if count.view in ("parties", "areas") %}
@@ -55,7 +58,7 @@
         <tbody>
           {% for r in rows %}
           {% set col = f.columns[loop.index0] %}
-          <tr><th scope="row">{{ r.period }}{% for c in col.change %}<br><span class="muted">{{ c }}</span>{% endfor %}</th><td class="num">{{ r.counted }}</td><td class="num">{{ r.adopted }}</td><td class="num">{{ r.adopted_pct if r.adopted_pct is not none else "–" }}</td>{% if count.selection.party %}<td class="num">{{ r.for if r.for is not none else "–" }}</td><td class="num">{{ r.for_pct if r.for_pct is not none else "–" }}</td>{% endif %}</tr>
+          <tr><th scope="row">{{ col.words }}{% for c in col.change %}<br><span class="muted">{{ c }}</span>{% endfor %}</th><td class="num">{{ r.counted }}</td><td class="num">{{ r.adopted }}</td><td class="num">{{ r.adopted_pct if r.adopted_pct is not none else "–" }}</td>{% if count.selection.party %}<td class="num">{{ r.for if r.for is not none else "–" }}</td><td class="num">{{ r.for_pct if r.for_pct is not none else "–" }}</td>{% endif %}</tr>
           {% endfor %}
         </tbody>
         {% else %}
