@@ -18,8 +18,8 @@ repository on the free plan.
 
 ## The maintainer's tasks
 
-- A forward from `conduct@gov-bot.org` to the maintainer at TransIP, as
-  [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) names it.
+- Done: mail to any address @gov-bot.org reaches the maintainer, so `conduct@gov-bot.org`, as
+  [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) names it, works.
 - The package `ghcr.io/felixfaassen/govbot` public (Package settings, Change visibility), so
   anyone can pull the image.
 - The Sliplane steps in [docs/deploy.md](deploy.md): Setup by hand and After the first deploy.
