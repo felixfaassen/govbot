@@ -62,3 +62,7 @@
 /* With abstentions the legend has four entries: on a narrow screen they wrap, each on one line */
 .chart .legend { flex-wrap: wrap; column-gap: var(--space-4); row-gap: var(--space-1); }
 .chart .legend span { white-space: nowrap; }
+/* The maker's photo on the About page: round, above the text on a narrow screen, beside it on a wide one */
+.maker { display: grid; gap: var(--space-4); }
+.maker-photo { border-radius: 50%; }
+@media (min-width: 40rem) { .maker { grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-5); align-items: start; } }

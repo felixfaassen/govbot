@@ -400,26 +400,29 @@ def test_chat_holds_the_avatar_that_blinks_while_busy(client):
 
 
 @pytest.mark.parametrize(
-    ("lang", "heading", "made"),
+    ("lang", "heading", "made", "bio"),
     [
         (
             "nl",
             "Wie maakt Govbot",
             "Govbot is bedacht door Felix Faassen. Felix werkt bij",
+            "Govbot begon met een ergernis.",
         ),
         (
             "en",
             "Who makes Govbot",
             "Govbot was conceived by Felix Faassen. Felix works at",
+            "Govbot started with an annoyance.",
         ),
     ],
 )
-def test_about_says_who_makes_govbot(client, lang, heading, made):
+def test_about_says_who_makes_govbot(client, lang, heading, made, bio):
     text = client.get(f"/{lang}/about").text
     maker = text.split(f'<h2 id="maker">{heading}</h2>')[1].split("</section>")[0]
     assert made in maker and 'href="https://rebrave.nl"' in maker
-    # until there is a bio, the section holds this one paragraph and nothing in its place
-    assert maker.count("<p>") == 1
+    assert bio in maker and 'href="https://www.thequestionmark.org/"' in maker
+    assert 'src="/assets/felix-faassen.jpg" alt="Felix Faassen"' in maker
+    assert client.get("/assets/felix-faassen.jpg").status_code == 200
     assert (
         'href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md"'
         in text
