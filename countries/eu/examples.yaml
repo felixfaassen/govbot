@@ -71,20 +71,40 @@
   expect_error: not_found
 - server: parliament
   tool: search_decisions
-  args: { query: geneesmiddelen }
-  expect: { results: [] }
+  args: { query: kritieke geneesmiddelen, limit: 3 }
+  expect_in_results: { decision_id: MTG-PL-2026-11-25-DEC-200563, outcome: adopted }
+- server: parliament
+  tool: search_decisions
+  args: { case_number: A10-0272/2025, date_from: "2026-01-20", date_to: "2026-01-20", limit: 50 }
+  expect_in_results: { decision_id: MTG-PL-2026-01-20-DEC-183259, vote_id: null }
 - server: parliament
   tool: search_votes
-  args: { query: geneesmiddelen }
-  expect: { results: [] }
+  args: { query: kritieke geneesmiddelen, limit: 3 }
+  expect_in_results: { vote_id: MTG-PL-2026-11-25-DEC-200563, for: 592, against: 35, abstain: 30 }
+- server: parliament
+  tool: search_votes
+  args: { query: kritieke geneesmiddelen, party: PVV, limit: 1 }
+  expect_in_results: { vote_id: MTG-PL-2026-11-25-DEC-200563 }
+- server: parliament
+  tool: search_votes
+  args: { case_number: A10-0272/2025, date_from: "2026-01-01", date_to: "2026-01-31", limit: 1 }
+  expect_in_results: { vote_id: MTG-PL-2026-01-20-DEC-183050, case.type: report }
 - server: parliament
   tool: get_vote
   args: { vote_id: MTG-PL-2026-01-20-DEC-183272 }
+  expect: { outcome: rejected, totals.for: 224, totals.against: 424, totals.abstain: 20, case.type: amendment }
+- server: parliament
+  tool: get_vote
+  args: { vote_id: MTG-PL-2026-11-25-DEC-200563 }
+  expect: { outcome: adopted, totals.for: 592, case.number: A10-0272/2025 }
+- server: parliament
+  tool: get_vote
+  args: { vote_id: MTG-PL-2026-01-20-DEC-183259 }
   expect_error: not_found
 - server: parliament
   tool: list_parties
   args: {}
-  expect: { parties: [] }
+  expect: { parties.0.abbreviation: EPP }
 - server: parliament
   tool: count_votes
   args: { query: klimaat }

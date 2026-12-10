@@ -28,7 +28,9 @@ parliament:
     data.europarl.europa.eu: 3600
 
 links:
-  # EUR-Lex refuses automated requests (a CloudFront challenge): the contract tests check
-  # its links against the pattern: the form EUR-Lex uses in its own links.
+  # EUR-Lex and the Parliament's site refuse automated requests (a CloudFront challenge, a
+  # 403): the contract tests check their links against the pattern. The EUR-Lex forms are
+  # confirmed in a browser.
   pattern_only:
+    www.europarl.europa.eu: '^https://www\.europarl\.europa\.eu/(doceo/document/PV-[0-9]+-[0-9]{4}-[0-9]{2}-[0-9]{2}-(RCV|VOT)_NL\.html|plenary/nl/votes\.html|meps/nl/full-list/all)$'
     eur-lex.europa.eu: '^https://eur-lex\.europa\.eu/(legal-content/(NL|EN)/(TXT|NIM)/\?uri=CELEX:[0-9A-Z()_-]+(#[a-z0-9_.]+)?|homepage\.html)$'

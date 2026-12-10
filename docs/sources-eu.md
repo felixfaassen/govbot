@@ -12,7 +12,7 @@ name and no account.
 | EU act: text per date and language | CELLAR SPARQL for the version, the XHTML item for the text | EUR-Lex `legal-content/<NL\|EN>/TXT/?uri=CELEX:<id>#art_<n>` |
 | National transposition measures | CELLAR SPARQL (`measure_national_implementing`) | EUR-Lex `legal-content/NL/NIM/?uri=CELEX:<id>` |
 | Dutch law a measure made or amended | BWB SRU, index `overheidbwb.bekendmaking` (`countries/nl/eu.py`) | `zoek.officielebekendmakingen.nl/<publication>.html` |
-| European Parliament | Open Data Portal API v2 | not served yet |
+| European Parliament: votes, decisions, groups | Open Data Portal API v2 | roll-call minutes `www.europarl.europa.eu/doceo/document/PV-…-RCV_NL.html` (pattern only) |
 
 ## Licences
 
@@ -127,15 +127,61 @@ not index) is kept with `law_id` null and its publication link.
 
 ## European Parliament
 
-The Open Data Portal API v2 (`https://data.europarl.europa.eu/api/v2`) serves sittings, votes
-with per-member positions, members and documents without an account. The parliament server does
-not use it yet: its searches return no results with the portal as the searched source, and
-`get_document`, `get_report` and `get_vote` answer `not_found`. The reader pages on
-`www.europarl.europa.eu` answer 403 to a script.
+The Open Data Portal API v2, `https://data.europarl.europa.eu/api/v2`, every request a GET with
+`format=application/ld+json`, no account. Labels come in all 24 languages; the pack uses the
+Dutch one, else the English.
+
+| Need | Request | What came back (2026-12-10) |
+| --- | --- | --- |
+| Sittings of a year | `/meetings?year=2026` | 54 sittings, ids `MTG-PL-2026-01-20` |
+| Vote items of a sitting | `/meetings/MTG-PL-2026-01-20/vote-results` | 56 items, a title per language, the report (`eli/dl/doc/A-10-2025-0272`), the decisions in `consists_of`; 0.8 MB |
+| Decisions of a sitting | `/meetings/MTG-PL-2026-01-20/decisions` | 181 decisions: roll call 67, show of hands 97, electronic 17; a roll call with `number_of_votes_favor/against/abstention` and the person ids in `had_voter_favor/against/abstention`; 1.3 MB |
+| Members, in batches | `/meps/101039,257028,…` | each member's memberships with dates, among them `EU_POLITICAL_GROUP` and `NATIONAL_POLITICAL_GROUP` |
+| Groups and parties, in batches | `/corporate-bodies/7018,6852,…` | `label` (`PPE`, the national party's abbreviation or Danish ballot letter) and `prefLabel` per language |
+| Members today | `/meps/show-current` | 696 members, each with `api:political-group` |
+
+**Votes.** `search_votes` reads the vote items of every sitting in the range (default the last
+three months), ranks them by the query words found in their Dutch and English titles, then
+newest first, and gives each item's roll calls: the deciding vote first (`Voorlopig akkoord`,
+`Voorstel van de Commissie`, `Ontwerpresolutie (gehele tekst)`), then the amendments. Only roll
+calls name each member; a show of hands has an outcome only, and `search_decisions` gives it
+with `vote_id` null. The API has no word search and no count, so a search answers `total` null
+when more results follow. It reads the sittings newest first for at most 12 s and stops after
+20 s with what it has, as a tool call has 30 s and an uncached sitting takes about a second;
+such a search answers `total` null and a `note` to narrow `date_from` and `date_to`. `party` takes a group
+(`Renew`) or a national party (`PVV`, `Partij voor de Vrijheid`); a search with `party` looks up
+the members of each vote it checks.
+
+**Members.** `get_vote` gives every member who voted, with the group and national party whose
+membership covers the day of the vote, from the member batches. `PPE` is given as `EPP`, the
+name the Parliament's own pages use. A few members have no group in the source on some days
+(nine of today's members, among them group chairs); they show as `fractie onbekend`.
+`had_voter_intended_*`, the corrections members file after a vote, do not change the official
+result and are left out. `not_participating` is 0: the API lists the members who voted only.
+Members and bodies are kept for a day in the server's memory.
+
+**Groups.** `list_parties` gives the nine groups of the current term, with their seats today
+from `/meps/show-current`; for another day the seats are null, and before the term (2024-07-16)
+it gives no groups.
+
+**Freshness.** The roll calls of a sitting appeared 14 days after it, the one time this was
+seen.
+
+**Rate limit.** The API answers 429 with `retry-after: 60` after a burst of requests (about a
+hundred in a minute, during a fixture recording) and kept doing so for several minutes.
+`get_vote` makes about twelve requests, a search one or two per sitting; the server's cache
+(an hour for this host) keeps a repeated question to none. A busy hour, with many different
+votes asked, can still reach the limit; a call then answers `source_unavailable`.
+
+Documents and debates are not served yet: those searches return no results with the portal as
+the searched source, and `get_document` and `get_report` answer `not_found`.
 
 ## Reader links
 
-`eur-lex.europa.eu` answers a script with a CloudFront challenge (HTTP 202, empty body), so the
-contract tests check its links against the pattern in `country.yaml`. The forms
+`eur-lex.europa.eu` answers a script with a CloudFront challenge (HTTP 202, empty body) and
+`www.europarl.europa.eu` with 403, so the contract tests check their links against the patterns
+in `country.yaml`. The forms
 `legal-content/<NL|EN>/TXT/?uri=CELEX:<id>#art_<n>` and `legal-content/NL/NIM/?uri=CELEX:<id>`
-are the ones EUR-Lex uses in its own pages; they still need one check in a browser.
+are the ones EUR-Lex uses in its own pages, and both open the right page in a browser. The
+roll-call minutes `doceo/document/PV-10-<date>-RCV_NL.html`, the vote minutes `…-VOT_NL.html`
+and the member list `meps/nl/full-list/all` are the forms the Parliament's pages link to.
