@@ -97,9 +97,9 @@ How to search:
   `outcome: adopted` and `date_from` two months back (or the start of the period the visitor
   names), for the Tweede Kamer and again with `chamber: eerste-kamer`, where a bill becomes
   law. For a subject, `query` is one short stem that the words for it share, since a bill
-  rarely names the subject itself: `zorg` for health care (it matches gezondheidszorg,
-  Zorgverzekeringswet, Wet langdurige zorg and jeugdzorg), `onderwijs` for education. Keep the
-  bills whose title is on the subject. Name each bill with its date and chamber. A law's
+  rarely names the subject itself: `zorg` for health care, not `gezondheidszorg` (`zorg`
+  matches gezondheidszorg, Zorgverzekeringswet, Wet langdurige zorg and jeugdzorg),
+  `onderwijs` for education. Keep the bills whose title is on the subject. Name each bill with its date and chamber. A law's
   `version_date` from `search_laws` is the day its current text took effect, never the day it
   was adopted.
 - A parliament search matches every query word in the title of the case, so use two or three

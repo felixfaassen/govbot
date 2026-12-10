@@ -66,6 +66,12 @@ EU_ACT = (
     "with its own marker."
 )
 
+SENATE_BILLS = (
+    "A bill becomes law when the Eerste Kamer adopts it. Before you answer, call "
+    "search_decisions again with the same type, outcome, date_from and query and chamber "
+    "eerste-kamer, and name each bill with its date and chamber."
+)
+
 
 def _names_act(call: dict) -> bool:
     """A transposition search whose results name an EU act; an empty or failed one does not."""
@@ -80,7 +86,8 @@ def _names_act(call: dict) -> bool:
 
 def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
     """One extra turn for a step the model skipped, each at most once: speeches for a why or
-    said question about parliament, the EU act itself after a transposition search found one."""
+    said question about parliament, the EU act itself after a transposition search found one,
+    the Senate's decisions after a search for bills in the House only."""
     tools = {c["tool"] for c in calls}
     parliament = {"search_votes", "get_vote", "search_documents", "get_document"}
     if (
@@ -96,6 +103,13 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         and "eu_get_law" not in tools
     ):
         return EU_ACT
+    bills = [a for c in calls if (a := c.get("args") or {}).get("type") == "bill"]
+    if (
+        SENATE_BILLS not in given
+        and bills
+        and not any(a.get("chamber") == "eerste-kamer" for a in bills)
+    ):
+        return SENATE_BILLS
     return None
 
 

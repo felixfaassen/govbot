@@ -1210,6 +1210,16 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
     )
 
 
+def test_nudge_asks_for_the_senate_after_a_bill_search_in_the_house_only():
+    from govbot.agent import SENATE_BILLS, nudge
+
+    house = {"tool": "search_decisions", "args": {"type": "bill", "query": "zorg"}}
+    senate = {**house, "args": {**house["args"], "chamber": "eerste-kamer"}}
+    assert nudge("Welke zorgwetten zijn aangenomen?", [house], set()) == SENATE_BILLS
+    assert nudge("Welke zorgwetten zijn aangenomen?", [house], {SENATE_BILLS}) is None
+    assert nudge("Welke zorgwetten zijn aangenomen?", [house, senate], set()) is None
+
+
 def test_nudge_asks_once_for_a_skipped_step():
     from govbot.agent import EU_ACT, SPEECHES, nudge
 
