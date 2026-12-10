@@ -86,7 +86,7 @@ services:
     image: govbot:local
     # a refresh on an empty index builds it and resumes an interrupted build, so this also does
     # the first build; the same holds for votes-refresh and eu-laws-refresh
-    command: [sh, -c, "while true; do govbot-laws-index --country nl refresh; sleep 86400; done"]
+    command: [sh, -c, "while true; do govbot-laws-index --country nl refresh && sleep 86400 || sleep 600; done"]
     volumes: [laws-index:/data]
     restart: unless-stopped
 
@@ -98,7 +98,7 @@ services:
 
   votes-refresh:
     image: govbot:local
-    command: [sh, -c, "while true; do govbot-parliament-index --country nl refresh; sleep 3600; done"]
+    command: [sh, -c, "while true; do govbot-parliament-index --country nl refresh && sleep 3600 || sleep 600; done"]
     volumes: [votes-index:/data]
     restart: unless-stopped
 
@@ -128,7 +128,7 @@ services:
   eu-laws-refresh:
     image: govbot:local
     # a refresh rebuilds titles and transpositions in one run, then swaps the file
-    command: [sh, -c, "while true; do govbot-laws-index --country eu refresh; sleep 86400; done"]
+    command: [sh, -c, "while true; do govbot-laws-index --country eu refresh && sleep 86400 || sleep 600; done"]
     volumes: [eu-index:/data]
     restart: unless-stopped
 

@@ -72,6 +72,9 @@ jobs:
     steps:
       - name: Deploy the new image to every Sliplane service
         run: |
+          # deploy jobs run in the order their publish jobs finish; an older commit never deploys
+          [ "$(git ls-remote https://github.com/${{ github.repository }} refs/heads/main | cut -f1)" = "${{ github.sha }}" ] \
+            || { echo "main has moved on; skip"; exit 0; }
           if [ -z "$HOOKS" ]; then echo "SLIPLANE_DEPLOY_HOOKS is not set; nothing to deploy"; exit 0; fi
           n=0
           while IFS= read -r hook; do

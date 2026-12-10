@@ -20,9 +20,9 @@ Every service runs `ghcr.io/felixfaassen/govbot:<commit sha>` with the command b
 | eu-laws | private | `govbot-laws --country eu --http --host 0.0.0.0 --port 8003` | eu-index:/data |
 | eu-parliament | private | `govbot-parliament --country eu --http --host 0.0.0.0 --port 8004` | |
 | facts | private | `govbot-facts --country nl --every 3600` | laws-index:/data, facts:/facts |
-| laws-refresh | private | `sh -c "while true; do govbot-laws-index --country nl refresh; sleep 86400; done"` | laws-index:/data |
-| votes-refresh | private | `sh -c "while true; do govbot-parliament-index --country nl refresh; sleep 3600; done"` | votes-index:/data |
-| eu-laws-refresh | private | `sh -c "while true; do govbot-laws-index --country eu refresh; sleep 86400; done"` | eu-index:/data |
+| laws-refresh | private | `sh -c "while true; do govbot-laws-index --country nl refresh && sleep 86400 || sleep 600; done"` | laws-index:/data |
+| votes-refresh | private | `sh -c "while true; do govbot-parliament-index --country nl refresh && sleep 3600 || sleep 600; done"` | votes-index:/data |
+| eu-laws-refresh | private | `sh -c "while true; do govbot-laws-index --country eu refresh && sleep 86400 || sleep 600; done"` | eu-index:/data |
 
 The four volumes are laws-index, votes-index, eu-index and facts. A refresh on an empty index
 builds it and resumes an interrupted build, so the refreshers do the first builds (laws about 15

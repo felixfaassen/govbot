@@ -27,7 +27,6 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 from starlette.applications import Starlette
-from starlette.background import BackgroundTask
 from starlette.requests import Request
 from starlette.responses import (
     HTMLResponse,
@@ -763,9 +762,14 @@ def make_app(
         name = request.path_params["server"]
         if name not in upstreams:
             return not_found(request)
-        body = await request.body()
-        if len(body) > MAX_MCP_BODY:
-            return JSONResponse({"error": "invalid_input"}, status_code=413)
+        body = bytearray()
+        async for (
+            chunk
+        ) in request.stream():  # stop at the cap, before it is all in memory
+            body += chunk
+            if len(body) > MAX_MCP_BODY:
+                return JSONResponse({"error": "invalid_input"}, status_code=413)
+        body = bytes(body)
         calls = tool_calls(body)
         if calls:
             ip = client_ip(request, trusted)
@@ -796,14 +800,22 @@ def make_app(
                 exception=type(exc).__name__,
             )
             return JSONResponse({"error": "source_unavailable"}, status_code=502)
+
+        async def relay():
+            # finally also runs when the visitor hangs up, so the pooled connection comes back
+            try:
+                async for chunk in upstream.aiter_bytes():
+                    yield chunk
+            finally:
+                await upstream.aclose()
+
         return StreamingResponse(
-            upstream.aiter_bytes(),
+            relay(),
             status_code=upstream.status_code,
             headers={
                 k: v for k, v in upstream.headers.items() if k in MCP_RESPONSE_HEADERS
             }
             | {"X-Accel-Buffering": "no"},
-            background=BackgroundTask(upstream.aclose),
         )
 
     routes = [
