@@ -43,12 +43,16 @@
     botAvatar.append(document.getElementById("avatar-busy").content.cloneNode(true));
     const answer = el("div", "answer");
     const status = el("p", "meta", form.dataset.busy);
+    const steps = el("ol");
+    steps.setAttribute("role", "list");
+    const stepsBox = el("div", "trail");
+    stepsBox.append(steps);
     const text = el("div");
-    answer.append(el("p", "who", "Govbot"), status, text);
+    answer.append(el("p", "who", "Govbot"), status, stepsBox, text);
     bot.append(botAvatar, answer);
     article.append(h2, you, bot);
     main.append(article);
-    return { article, status, text, avatar: botAvatar };
+    return { article, status, steps, text, avatar: botAvatar };
   }
 
   async function ask(q) {
@@ -77,9 +81,18 @@
           buffer = buffer.slice(cut + 2);
           const kind = (block.match(/^event: (.*)$/m) || [])[1];
           const data = JSON.parse((block.match(/^data: (.*)$/m) || [])[1] || "{}");
-          if (kind === "status") {
-            view.status.textContent = data.text;
-            announce.textContent = data.text;
+          if (kind === "step") {
+            // one line per tool call, appended; the live region says each new step once
+            const li = el("li", "", data.label);
+            li.dataset.id = data.id;
+            view.steps.append(li);
+            announce.textContent = data.label;
+          } else if (kind === "step_done") {
+            const li = view.steps.querySelector(`li[data-id="${Number(data.id)}"]`);
+            if (li) {
+              li.classList.add("done");
+              if (data.outcome) li.append(" ", el("span", "meta", "· " + data.outcome));
+            }
           } else if (kind === "text") {
             // the server's escaped HTML of the blocks that are complete so far
             view.text.innerHTML = data.html;

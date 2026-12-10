@@ -162,15 +162,226 @@ RETELL = (
     "Keep quotes, the titles of laws, motions and documents, and numbers as they are. Reply "
     "with the rewritten answer only."
 )
-STATUS = {
-    "laws": {"nl": "Wetten doorzoeken", "en": "Searching laws"},
-    "parliament": {"nl": "Parlement doorzoeken", "en": "Searching parliament"},
-    "eu-laws": {"nl": "EU-wetgeving doorzoeken", "en": "Searching EU law"},
-    "eu-parliament": {
-        "nl": "Europees Parlement doorzoeken",
-        "en": "Searching the European Parliament",
+# The visitor's view of a tool call: per tool on its server, templates in order of preference;
+# the first whose arguments the call has wins, so the last one takes none.
+STEPS = {
+    "search_laws": {
+        "nl": ["Zoekt in de wetten naar “{query}”", "Zoekt in de wetten"],
+        "en": ["Searches the laws for “{query}”", "Searches the laws"],
+    },
+    "get_law": {
+        "nl": ["Leest de {law}", "Leest een wet"],
+        "en": ["Reads “{law}”", "Reads a law"],
+    },
+    "get_article": {
+        "nl": [
+            "Leest artikel {article} van de {law}",
+            "Leest artikel {article} van een wet",
+            "Leest een artikel",
+        ],
+        "en": [
+            "Reads article {article} of “{law}”",
+            "Reads article {article} of a law",
+            "Reads an article",
+        ],
+    },
+    "search_transpositions": {
+        "nl": [
+            "Zoekt welke EU-regels de {law} omzet",
+            "Zoekt hoe EU-regels zijn omgezet",
+        ],
+        "en": [
+            "Searches which EU acts “{law}” transposes",
+            "Searches how EU acts were transposed",
+        ],
+    },
+    "search_documents": {
+        "nl": ["Zoekt Kamerstukken over “{query}”", "Zoekt Kamerstukken"],
+        "en": [
+            "Searches parliamentary papers for “{query}”",
+            "Searches parliamentary papers",
+        ],
+    },
+    "get_document": {
+        "nl": ["Leest “{document}”", "Leest een document"],
+        "en": ["Reads “{document}”", "Reads a document"],
+    },
+    "search_debates": {
+        "nl": ["Zoekt debatten over “{query}”", "Zoekt debatten"],
+        "en": ["Searches debates on “{query}”", "Searches debates"],
+    },
+    "search_speeches": {
+        "nl": [
+            "Zoekt in debatten wat {speaker} zei over “{query}”",
+            "Zoekt in debatten wat {party} zei over “{query}”",
+            "Zoekt in debatten wat {speaker} zei",
+            "Zoekt in debatten wat {party} zei",
+            "Zoekt in debatten naar “{query}”",
+            "Zoekt in debatten wat er gezegd is",
+        ],
+        "en": [
+            "Searches debates for what {speaker} said on “{query}”",
+            "Searches debates for what {party} said on “{query}”",
+            "Searches debates for what {speaker} said",
+            "Searches debates for what {party} said",
+            "Searches debates for “{query}”",
+            "Searches debates for what was said",
+        ],
+    },
+    "get_report": {
+        "nl": ["Leest het verslag van “{report}”", "Leest het verslag van een debat"],
+        "en": ["Reads the report of “{report}”", "Reads the report of a debate"],
+    },
+    "search_decisions": {
+        "nl": ["Zoekt besluiten over “{query}”", "Zoekt besluiten"],
+        "en": ["Searches decisions on “{query}”", "Searches decisions"],
+    },
+    "search_votes": {
+        "nl": [
+            "Zoekt stemmingen van {party} over “{query}”",
+            "Zoekt stemmingen over “{query}”",
+            "Zoekt stemmingen van {party}",
+            "Zoekt stemmingen",
+        ],
+        "en": [
+            "Searches votes of {party} on “{query}”",
+            "Searches votes on “{query}”",
+            "Searches votes of {party}",
+            "Searches votes",
+        ],
+    },
+    "get_vote": {
+        "nl": [
+            "Leest de uitslag van de stemming over “{vote}”",
+            "Leest de uitslag van een stemming",
+        ],
+        "en": [
+            "Reads the result of the vote on “{vote}”",
+            "Reads the result of a vote",
+        ],
+    },
+    "list_parties": {
+        "nl": ["Zoekt de fracties op {date}", "Zoekt de fracties"],
+        "en": [
+            "Looks up the parliamentary groups on {date}",
+            "Looks up the parliamentary groups",
+        ],
+    },
+    "count_votes": {
+        "nl": [
+            "Telt de stemmen van {party} over “{query}”",
+            "Telt de stemmen over “{query}”",
+            "Telt de stemmen van {party}",
+            "Telt de stemmen per partij",
+        ],
+        "en": [
+            "Counts the votes of {party} on “{query}”",
+            "Counts the votes on “{query}”",
+            "Counts the votes of {party}",
+            "Counts the votes per party",
+        ],
     },
 }
+UNKNOWN_STEP = {"nl": "Gebruikt {tool}", "en": "Uses {tool}"}
+OUTCOMES = {
+    "nl": {
+        "found": "{n} gevonden",
+        "none": "geen resultaten",
+        "counted": "{n} stemmingen geteld",
+        "counted_one": "1 stemming geteld",
+        "down": "bron niet bereikbaar",
+    },
+    "en": {
+        "found": "{n} found",
+        "none": "no results",
+        "counted": "{n} votes counted",
+        "counted_one": "1 vote counted",
+        "down": "source not reachable",
+    },
+}
+MAX_STEP_VALUE = 60
+# an id argument a label shows as the title an earlier result gave it, never as the id itself
+TITLED = {
+    "law_id": "law",
+    "document_id": "document",
+    "vote_id": "vote",
+    "report_id": "report",
+}
+
+
+def learn_titles(whole: str, titles: dict[tuple[str, str], str]) -> None:
+    """Adds the titles a tool result gives its laws, documents, votes and debate reports to
+    `titles`, keyed by (argument, id), for the labels of later steps."""
+    try:
+        result = json.loads(whole)
+    except ValueError:
+        return  # a failed call
+    if not isinstance(result, dict):
+        return
+    for item in [result, *result.get("results", []), *result.get("votes", [])]:
+        if not isinstance(item, dict):
+            continue
+        title = item.get("title") or (item.get("case") or {}).get("title")
+        for key in TITLED:
+            # a transposition's own title is the measure's; its law has law_title
+            named = item.get("law_title") or title if key == "law_id" else title
+            if (
+                isinstance(item.get(key), str)
+                and isinstance(named, str)
+                and named.strip()
+            ):
+                titles[(key, item[key])] = named.strip()
+
+
+def step_label(
+    tool: str,
+    args: dict,
+    language: str,
+    pack: str = "",
+    titles: dict[tuple[str, str], str] | None = None,
+) -> str:
+    """A tool call in plain words, from the tool's template and at most two of its arguments,
+    each cut to MAX_STEP_VALUE characters; an added pack's call ends in its code ("(EU)").
+    An id argument shows as its title from `titles`, or not at all."""
+    named = {
+        TITLED[k]: (titles or {}).get((k, str(v)), "")
+        for k, v in args.items()
+        if k in TITLED
+    }
+    values = {
+        k: v if len(v) <= MAX_STEP_VALUE else v[: MAX_STEP_VALUE - 1] + "…"
+        for k, v in ((k, str(v).strip()) for k, v in (args | named).items())
+        if v and k not in TITLED
+    }
+    templates = STEPS.get(tool, {}).get(language, [UNKNOWN_STEP[language]])
+    values.setdefault("tool", tool)
+    label = next(
+        t.format_map(values)
+        for t in templates
+        if all(f in values for f in re.findall(r"{(\w+)}", t))
+    )
+    return f"{label} ({pack.upper()})" if pack else label
+
+
+def step_outcome(tool: str, whole: str, language: str) -> str:
+    """What a call found, from the result the trace keeps: a count, or that the source could
+    not be reached; "" when the result has no count."""
+    words = OUTCOMES[language]
+    if UNREACHABLE in whole or whole == _failed(tool):
+        return words["down"]
+    try:
+        result = json.loads(whole)
+    except ValueError:
+        return ""  # another error message: the model corrects its call
+    if tool == "count_votes" and isinstance(result.get("counted"), int):
+        n = result["counted"]
+        return words["counted_one" if n == 1 else "counted"].format(n=n)
+    if isinstance(result.get("results"), list):
+        n = result.get("total")
+        n = n if isinstance(n, int) else len(result["results"])
+        return words["found"].format(n=n) if n else words["none"]
+    return ""
+
 
 Model = Callable[[list[dict], list[dict] | None], Awaitable[tuple[dict, dict]]]
 
@@ -673,7 +884,8 @@ async def answer(
                 for m in messages
                 if m.get("role") in ("user", "assistant")
             ]
-            calls = 0
+            calls = steps = 0
+            titles: dict[tuple[str, str], str] = {}  # for the step labels
             text = ""
             nudged: set[str] = set()
             while True:
@@ -739,16 +951,30 @@ async def answer(
                             name in fills_language
                         ):  # an added pack's text in the page language
                             args.setdefault("language", language)
+                        steps += 1
                         events.put_nowait(
                             {
-                                "type": "status",
-                                "text": STATUS.get(server_of[name], {}).get(
-                                    language, name
+                                "type": "step",
+                                "id": steps,
+                                "label": step_label(
+                                    remote[name],
+                                    args,
+                                    language,
+                                    pack_of(server_of[name]),
+                                    titles,
                                 ),
                             }
                         )
                         content, whole = await _call(
                             clients[name], name, args, numbering, remote[name]
+                        )
+                        learn_titles(whole, titles)
+                        events.put_nowait(
+                            {
+                                "type": "step_done",
+                                "id": steps,
+                                "outcome": step_outcome(remote[name], whole, language),
+                            }
                         )
                         trace["tool_calls"].append(
                             {"tool": name, "args": args, "result": whole}

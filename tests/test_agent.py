@@ -5,6 +5,7 @@ import copy
 import functools
 import gc
 import json
+import re
 import warnings
 from pathlib import Path
 
@@ -13,9 +14,21 @@ import pytest
 from mcp.client import Client
 
 import govbot.agent
-from govbot.agent import LAST_TURN, MAX_TOOL_CALLS, MESSAGES, answer, finish, llm
+from govbot.agent import (
+    LAST_TURN,
+    MAX_TOOL_CALLS,
+    MESSAGES,
+    STEPS,
+    _failed,
+    answer,
+    finish,
+    learn_titles,
+    llm,
+    step_label,
+    step_outcome,
+)
 from govbot.agent.citations import Numbering, check
-from govbot.core.errors import NotFound, SourceUnavailable
+from govbot.core.errors import UNREACHABLE, NotFound, SourceUnavailable
 from govbot.core.server import ToolServer
 from govbot.web import fake_agent
 
@@ -129,7 +142,14 @@ def test_answer_cites_numbered_sources():
     )
     events, trace = run(model)
     kinds = [e["type"] for e in events]
-    assert kinds[0] == "status" and events[0]["text"] == "Wetten doorzoeken"
+    # a step before the call, its outcome after it, then the answer
+    assert kinds[:2] == ["step", "step_done"] and "step" not in kinds[2:]
+    assert events[0] == {
+        "type": "step",
+        "id": 1,
+        "label": "Zoekt in de wetten naar “persoonlijke levenssfeer”",
+    }
+    assert events[1] == {"type": "step_done", "id": 1, "outcome": "2 gevonden"}
     assert kinds[-2:] == ["sources", "done"]
     # renumbered by first citation; the paragraph citing [7], no source, is left out
     assert (
@@ -183,6 +203,8 @@ def test_an_unreachable_source_with_nothing_cited_is_an_outage():
     )
     events, trace = run(model, servers=servers() | {"parliament": parliament.server})
     assert text(events) == MESSAGES["tools_unavailable"]["nl"]
+    done = [e["outcome"] for e in events if e["type"] == "step_done"]
+    assert done == ["2 gevonden", "bron niet bereikbaar"]
     rescored, *_ = finish(trace["raw"], {}, {}, set(), "", "nl", trace["tool_calls"])
     assert rescored == MESSAGES["tools_unavailable"]["nl"]
 
@@ -473,7 +495,7 @@ def test_stopping_midway_closes_the_sessions(monkeypatch, stop):
             servers={"laws": laws.server},
             model=model,
         )
-        assert (await anext(stream))["type"] == "status"
+        assert (await anext(stream))["type"] == "step"
         if stop == "aclose":
             await stream.aclose()
         else:
@@ -499,7 +521,7 @@ def test_an_unexpected_error_in_the_run_ends_with_an_internal_error():
     reply = tool_call("search_laws", {"query": "persoonlijke levenssfeer"})
     del reply["tool_calls"][0]["id"]  # the run raises a KeyError
     events, _ = run(fake(reply, {"content": "x"}))
-    assert [e["type"] for e in events] == ["status", "error"]
+    assert [e["type"] for e in events] == ["step", "step_done", "error"]
     assert events[-1]["code"] == "internal" and events[-1]["request_id"]
 
 
@@ -1552,3 +1574,134 @@ def test_a_found_document_with_only_a_file_comes_with_an_offer_when_files_are_re
     offer = "\n\nZal ik dit document [1] voor je lezen?"
     assert text(events) == answer_text + (offer if offered else "")
     assert len(cited) == (2 if read else 1)
+
+
+def test_every_tool_has_a_step_label_in_both_languages():
+    from govbot.servers import laws, parliament
+
+    tools = {
+        *laws.DESCRIPTIONS,
+        *laws.EXTRA_DESCRIPTIONS,
+        *parliament.DESCRIPTIONS,
+        *getattr(parliament, "EXTRA_DESCRIPTIONS", {}),
+    }
+    without = sorted(t for t in tools if set(STEPS.get(t, {})) != {"nl", "en"})
+    assert without == [], f"tools without a step label: {without}"
+    # each template reads only arguments its tool's schema has
+    for tool, by_language in STEPS.items():
+        names = {"law", "document", "vote", "report"}  # the titles of id arguments
+        for path in Path("schemas").glob(f"*.{tool}.input.json"):
+            names |= set(json.loads(path.read_text())["properties"])
+        for templates in by_language.values():
+            assert not re.findall(r"{(\w+)}", templates[-1])
+            for t in templates:
+                fields = set(re.findall(r"{(\w+)}", t))
+                assert fields <= names and not any(f.endswith("_id") for f in fields)
+
+
+@pytest.mark.parametrize(
+    "tool, args, language, label",
+    [
+        ("search_votes", {"query": "open data", "language": "nl"}, "nl", "Zoekt stemmingen over “open data”"),
+        ("search_speeches", {"query": "huurgrens", "party": "VVD", "limit": 5}, "en", "Searches debates for what VVD said on “huurgrens”"),
+        ("count_votes", {"view": "parties"}, "nl", "Telt de stemmen per partij"),
+        ("get_article", {"article": "10", "law_id": "BWBR0001840"}, "nl", "Leest artikel 10 van een wet"),
+        ("get_document", {"document_id": "2026D60592"}, "nl", "Leest een document"),
+        ("get_vote", {"vote_id": "615100cc"}, "en", "Reads the result of a vote"),
+        ("search_laws", {"query": "x" * 80}, "nl", f"Zoekt in de wetten naar “{'x' * 59}…”"),
+        ("new_tool", {"query": "y"}, "nl", "Gebruikt new_tool"),
+        ("get_law", {"law_id": "32019L1024"}, "en", "Reads a law"),
+    ],
+)  # fmt: skip
+def test_step_labels(tool, args, language, label):
+    assert step_label(tool, args, language) == label
+
+
+def test_a_packs_step_names_the_pack():
+    assert step_label("search_laws", {"query": "AI"}, "en", "eu") == (
+        "Searches the laws for “AI” (EU)"
+    )
+
+
+@pytest.mark.parametrize(
+    "tool, result, outcome",
+    [
+        ("search_votes", json.dumps({"results": [{}] * 3, "total": 12}), "12 found"),
+        ("search_votes", json.dumps({"results": [], "total": 0}), "no results"),
+        ("count_votes", json.dumps({"counted": 40, "parties": []}), "40 votes counted"),
+        ("count_votes", json.dumps({"counted": 1, "parties": []}), "1 vote counted"),
+        ("get_vote", json.dumps({"vote_id": "x"}), ""),
+        ("search_votes", f"Error in search_votes: {UNREACHABLE}", "source not reachable"),
+        ("search_votes", _failed("search_votes"), "source not reachable"),
+        ("search_votes", "Error in search_votes: date_from is not a date.", ""),
+    ],
+)  # fmt: skip
+def test_step_outcomes(tool, result, outcome):
+    assert step_outcome(tool, result, "en") == outcome
+
+
+def test_a_step_names_what_an_earlier_result_called_an_id():
+    titles = {}
+    learn_titles(
+        json.dumps(
+            {
+                "results": [
+                    hit("BWBR0001840", "10", 0),
+                    {"vote_id": "v1", "case": {"title": "Motie over open data"}},
+                    {"document_id": "d1", "title": "Brief over " + "huur" * 30},
+                    {
+                        "act": "32019L1024",
+                        "title": "Maatregel",
+                        "law_id": "w1",
+                        "law_title": "Wet hergebruik",
+                    },
+                ],
+                "votes": [{"vote_id": "v2", "title": "Amendement"}],
+            }
+        ),
+        titles,
+    )
+    learn_titles(_failed("get_law"), titles)  # a failed call teaches nothing
+    assert (
+        step_label(
+            "get_article",
+            {"article": "10", "law_id": "BWBR0001840"},
+            "nl",
+            titles=titles,
+        )
+        == "Leest artikel 10 van de Grondwet"
+    )
+    assert (
+        step_label("get_law", {"law_id": "w1"}, "nl", titles=titles)
+        == "Leest de Wet hergebruik"
+    )
+    assert (
+        step_label("get_vote", {"vote_id": "v1"}, "nl", titles=titles)
+        == "Leest de uitslag van de stemming over “Motie over open data”"
+    )
+    assert (
+        step_label("get_vote", {"vote_id": "v2"}, "en", titles=titles)
+        == "Reads the result of the vote on “Amendement”"
+    )
+    label = step_label("get_document", {"document_id": "d1"}, "en", titles=titles)
+    assert label == f"Reads “Brief over {'huur' * 12}…”"
+    assert (
+        step_label("get_document", {"document_id": "d9"}, "nl", titles=titles)
+        == "Leest een document"
+    )
+
+
+def test_the_agent_labels_a_law_by_the_title_its_search_gave():
+    model = fake(
+        tool_call("get_law", {"law_id": "BWBR0001840"}, 0),
+        tool_call("search_laws", {"query": "privacy"}, 1),
+        tool_call("get_law", {"law_id": "BWBR0001840"}, 2),
+        {"content": "Niets."},
+    )
+    events, _ = run(model)
+    labels = [e["label"] for e in events if e["type"] == "step"]
+    assert labels == [
+        "Leest een wet",
+        "Zoekt in de wetten naar “privacy”",
+        "Leest de Grondwet",
+    ]
