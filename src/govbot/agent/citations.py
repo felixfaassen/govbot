@@ -5,8 +5,13 @@ import re
 from collections.abc import Collection
 from typing import Any
 
-# [3], [3, 5], and the 【3】, 【3†L1-L4】 or full-width ［3］ that gpt-oss writes by habit
-MARKER = re.compile(r"[\[【［]\s*(\d+(?:\s*,\s*\d+)*)(?:†[^\]】］]*)?\s*[\]】］]")
+# [3], [3, 5], and the 【3】, 【3†L1-L4】 or full-width ［3］ that gpt-oss writes by habit; in its
+# 【2†source-3】 the first number counts the tool results and the source is 3
+MARKER = re.compile(
+    r"[\[【［]\s*(?:\d+†source-)?(\d+(?:\s*,\s*\d+)*)(?:†[^\]】］]*)?\s*[\]】］]"
+)
+# markers side by side back the same words
+RUN = re.compile(rf"{MARKER.pattern}(?:\s*{MARKER.pattern})*")
 # 1.000 or 1 000 as one number
 GROUPED = re.compile(r"(?<=\d)[.\s\u00a0\u202f](?=\d{3}(?!\d))")
 
@@ -186,7 +191,8 @@ def check(
     """Keep the paragraphs a visitor may see, and renumber their markers by first citation.
 
     A paragraph, list item or table row that states something needs a marker; one without a
-    marker, or with a marker that points to no source, is left out, so no claim reaches the
+    marker, or with a marker that points to no source, is left out (a number without a source
+    next to one with a source only loses that number), so no claim reaches the
     visitor without its source; so is a claim after a paragraph's last marker. A lead-in,
     heading or table header with nothing left under it goes too. Returns the text, the cited
     sources with their new `n`, how many markers pointed to no source, and the paragraphs left
@@ -226,10 +232,22 @@ def check(
             if states_something(rest) and not rest.lstrip().startswith("|"):
                 found[i] = (block, p[: last.end()] + close.group().rstrip())
                 removed.append(rest.strip())
-    for i, (_, p) in enumerate(found):
+
+    def known_only(run: re.Match) -> str:
+        cites = [
+            int(n) for m in MARKER.finditer(run.group()) for n in m.group(1).split(",")
+        ]
+        known = [n for n in cites if n in sources]
+        return "".join(f"[{n}]" for n in known) if known else run.group()
+
+    for i, (block, p) in enumerate(found):
+        numbers = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
+        dropped += sum(n not in sources for n in numbers)
+        # a number without a source beside one with a source goes; the words keep theirs
+        p = RUN.sub(known_only, p)
+        found[i] = (block, p)
         numbers = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
         unknown = sum(n not in sources for n in numbers)
-        dropped += unknown
         # a paragraph the sentence rules emptied is no content
         ok = (
             bool(p.strip())

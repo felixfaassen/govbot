@@ -251,6 +251,11 @@ def test_numbering_tells_records_on_one_page_apart():
         # a marker without a source takes its paragraph with it
         ("Het is zo [1].\n\nDat staat er ook [9].", "Het is zo [1].", 1),
         ("Het is zo [1] en ook zo [9].", "", 1),
+        # beside a marker with a source, one without loses only its number
+        ("Het is zo [1][9].", "Het is zo [1].", 1),
+        ("Het is zo [9, 2].", "Het is zo [1].", 1),
+        # gpt-oss: tool result 4, source 2
+        ("Het is zo 【4†source-2】.", "Het is zo [1].", 0),
         # a paragraph that states something without a marker is left out
         (
             "Het is zo [2]. Dat geldt voor iedereen.\n\nKortom, zo regelt de wet het.",

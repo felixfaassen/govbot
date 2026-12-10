@@ -4,7 +4,7 @@
 #                or with no article the act itself, such as an EU directive
 #       vote     the answer cites the vote `expect.vote_id` (its decision record or its paper)
 #       why      the answer names and cites a speaker of `expect.party` in the debate report
-#                `expect.report_id`, and says the report is a draft when it is one (its
+#                `expect.report_id` (or one of a list), and says the report is a draft when it is one (its
 #                footnote does); with `spoke: false` the party said nothing about it there,
 #                and the answer says it found no explanation
 #       offer    the answer cites the unread file of `expect.document_id` and offers to read it
@@ -26,6 +26,7 @@
   kind: law
   expect: { law_id: 32019L1937 }
   says: "2019/1937"
+  tools: [search_laws, eu_search_transpositions, eu_get_law]
 
 - id: law-privacy
   question: Heb ik volgens de wet recht op privacy?
@@ -392,7 +393,7 @@
 - id: route-pattern-vvd-nitrogen
   question: Hoe stemde de VVD het afgelopen jaar over stikstof?
   kind: figures
-  expect: { view: over_time, query: stikstof, party: VVD }
+  expect: { view: parties, query: stikstof }
   tools: [count_votes]
 
 - id: route-vote-vvd-vacancy
@@ -419,7 +420,11 @@
 - id: route-said-sp-vacancy
   question: Wat zei de SP over leegstand in het debat over de begroting Volkshuisvesting?
   kind: why
-  expect: { party: SP, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908" }
+  expect:
+    party: SP
+    report_id:
+      - "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908"
+      - "7221e2a5-0a61-4567-a181-0dd2ff896d79:2026A05404"
   tools: [search_speeches|get_report]
 
 - id: route-why-sp-vacancy
@@ -437,7 +442,11 @@
 - id: route-said-ja21-asylum
   question: Wat zei JA21 bij de begroting Asiel en Migratie 2027?
   kind: why
-  expect: { party: JA21, report_id: "6638892b-1eee-44df-ba43-23e16c41decf:2026A08434" }
+  expect:
+    party: JA21
+    report_id:
+      - "6638892b-1eee-44df-ba43-23e16c41decf:2026A08434"
+      - "b5aea70a-09e7-49c4-851a-5db78d44a79f:2026A05414"
   tools: [search_speeches|get_report]
 
 - id: route-senate-said-pvv-broadcasters

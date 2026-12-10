@@ -94,7 +94,8 @@ def matching_sources(
 
 def speeches(expect: dict, calls: list[dict], numbered: dict[int, dict]) -> list[dict]:
     """Speaker turns of the expected party in the expected report, each with its source key."""
-    found = []
+    found, ids = [], expect["report_id"]
+    ids = ids if isinstance(ids, list) else [ids]  # a debate can span several reports
     for call in calls:
         if call["tool"] not in ("search_speeches", "get_report"):
             continue
@@ -111,7 +112,7 @@ def speeches(expect: dict, calls: list[dict], numbered: dict[int, dict]) -> list
             report = item.get("report_id") or result.get("report_id")
             source = item.get("source", result.get("source"))
             if (
-                report == expect["report_id"]
+                report in ids
                 and (item.get("party") or "").lower() == expect["party"].lower()
                 and source in by_n
             ):
