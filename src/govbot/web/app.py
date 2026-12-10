@@ -440,6 +440,7 @@ def long_date(value: str, lang: str) -> str:
 # --- what's new -----------------------------------------------------------------------------
 
 NEWS_DAYS = 14
+NEWS_KINDS = ("new", "improved", "fixed")
 
 
 def load_news(path: Path = HERE / "news.yaml") -> list[dict]:
@@ -455,6 +456,15 @@ def load_news(path: Path = HERE / "news.yaml") -> list[dict]:
                 raise country_config.ConfigError(
                     f"news.yaml entry {i + 1}: no {lang} text"
                 )
+        if e.get("kind") not in NEWS_KINDS:
+            raise country_config.ConfigError(
+                f"news.yaml entry {i + 1}: kind is not one of {', '.join(NEWS_KINDS)}"
+            )
+        pr = e.get("pr")
+        if pr is not None and (type(pr) is not int or pr < 1):
+            raise country_config.ConfigError(
+                f"news.yaml entry {i + 1}: pr is no positive whole number"
+            )
     return sorted(entries, key=lambda e: e["date"], reverse=True)
 
 

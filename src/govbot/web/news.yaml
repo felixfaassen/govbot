@@ -1,58 +1,92 @@
 # What's new on Govbot: the page /nl/new and /en/new, and for 14 days a line on the home page.
 #
 # Rule: every PR that changes something a visitor notices adds one entry here, at the top,
-# in Dutch and in English. Give it the date the change goes live (the merge date).
+# in Dutch and in English. Give it the date the change goes live (the merge date),
+# its kind (new, improved or fixed) and its pull request number (pr; leave it out when there is none).
 # Write for visitors, in plain language: what they see or can do now, with no technical words.
-# tests/test_web.py fails when an entry lacks a language or a valid date.
+# tests/test_web.py fails when an entry lacks a language, a valid date or a valid kind, or has a pr
+# that is no positive whole number.
 
 - date: 2026-12-10
+  kind: new
+  pr: 94
+  nl: '"Wat is nieuw" zegt nu bij elk bericht of het iets nieuws, een verbetering of een oplossing is, en linkt naar de wijziging in de code.'
+  en: '"What''s new" now says for each item whether it is something new, an improvement or a fix, and links to the change in the code.'
+
+- date: 2026-12-10
+  kind: improved
+  pr: 91
   nl: Op de pagina voor ontwikkelaars staat nu een installatie die vandaag werkt, vanuit een kopie van de code op GitHub.
   en: The developers page now gives an install that works today, from a copy of the code on GitHub.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 90
   nl: '"Vraag door" onder een weetje stelt de vraag nu meteen. De chat opent en Govbot begint te antwoorden.'
   en: '"Ask more" under a fact now asks the question right away. The chat opens and Govbot starts answering.'
 
 - date: 2026-12-10
+  kind: new
+  pr: 88
   nl: Terwijl Govbot een antwoord zoekt, zie je nu stap voor stap wat het opzoekt en wat het vindt. Na het antwoord staan die stappen ingeklapt onder "Zo zocht Govbot".
   en: While Govbot looks up an answer, you now see step by step what it searches for and what it finds. After the answer, the steps are folded away under "How Govbot searched".
 
 - date: 2026-12-10
+  kind: new
+  pr: 85
   nl: Rechtsboven op elke pagina staat nu een megafoon. Een getal erop telt de berichten op "Wat is nieuw" die je nog niet gezien hebt.
   en: Every page now has a megaphone at the top right. A number on it counts the "What's new" items you have not seen yet.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 86
   nl: De pagina voor ontwikkelaars begint nu met drie stappen om Govbot aan te sluiten, met een plaat van hoe het samenhangt en een overzicht van alle tools.
   en: The developers page now starts with three steps to connect Govbot, with a picture of how it fits together and an overview of every tool.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 83
   nl: De homepage heeft een nieuwe tekst over wat Govbot doet. De robot ernaast heeft nu hetzelfde gezicht als Govbot in de chat, en knippert, kijkt opzij of lacht af en toe.
   en: The home page has new text about what Govbot does. The robot beside it now has the same face as Govbot in the chat, and now and then it blinks, glances aside or smiles.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 80
   nl: De pagina voor ontwikkelaars legt nu uit hoe je Govbot uitbreidt met je eigen land en hoe je het met een ander taalmodel draait, met links naar de code.
   en: The developers page now explains how to extend Govbot with your own country and how to run it with another language model, with links to the code.
 
 - date: 2026-12-10
+  kind: new
+  pr: 78
   nl: Onderaan elke pagina staat nu "Wat is nieuw", met wat er op Govbot veranderd is, het nieuwste eerst.
   en: Every page now has "What's new" at the bottom, with what changed on Govbot, newest first.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 73
   nl: De grafiek per maand toont nu een heel jaar in één oogopslag, ook op je telefoon, met de maanden in woorden.
   en: The month-by-month chart now shows a whole year at a glance, on your phone too, with the months in words.
 
 - date: 2026-12-10
+  kind: new
+  pr: 71
   nl: Onder de chat staat nu dat Govbot AI is en fouten kan maken, en welk taalmodel de antwoorden schrijft.
   en: The chat now says that Govbot is AI and can make mistakes, and which language model writes the answers.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 67
   nl: Gaat een telling over één stemming, dan zie je nu die stemming zelf, met welke partijen voor en tegen stemden.
   en: When a count covers a single vote, you now see that vote itself, with the parties that voted for and against.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 66
   nl: De pagina voor ontwikkelaars noemt nu elke bron waar Govbot uit put, ook de Europese wetten en het Europees Parlement.
   en: The developers page now names every source Govbot draws on, EU law and the European Parliament included.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 64
   nl: Vraag je naar wetten die net zijn aangenomen, dan krijg je nu de besluiten van de Tweede én de Eerste Kamer. Zijn de bronnen even onbereikbaar, dan zegt Govbot dat ook.
   en: Ask about laws that were just adopted and you now get the decisions of both chambers of parliament. When the sources cannot be reached, Govbot says so.

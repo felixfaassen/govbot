@@ -556,6 +556,13 @@ def test_news_file_has_both_languages_and_a_date_per_entry():
         ("- date: 2026-12-10\n  nl: Nieuw.\n", "no en text"),
         ("- date: 10-12-2026\n  nl: Nieuw.\n  en: New.\n", "no valid date"),
         ("- nl: Nieuw.\n  en: New.\n", "no valid date"),
+        ("- date: 2026-12-10\n  nl: Nieuw.\n  en: New.\n", "kind is not one of"),
+        ("- date: 2026-12-10\n  kind: added\n  nl: N.\n  en: N.\n", "kind is not"),
+        ("- date: 2026-12-10\n  kind: new\n  pr: 0\n  nl: N.\n  en: N.\n", "pr is no"),
+        (
+            "- date: 2026-12-10\n  kind: new\n  pr: '88'\n  nl: N.\n  en: N.\n",
+            "pr is no",
+        ),
     ],
 )
 def test_news_file_fails_without_a_language_or_a_valid_date(tmp_path, entry, problem):
@@ -576,9 +583,16 @@ def test_home_shows_the_newest_entry_for_fourteen_days():
 def test_whats_new_page_footer_link_and_home_line(monkeypatch, lang):
     today = date.today()
     news = [
-        {"date": today, "nl": "Nieuwste wijziging.", "en": "Newest change."},
+        {
+            "date": today,
+            "kind": "fixed",
+            "pr": 88,
+            "nl": "Nieuwste wijziging.",
+            "en": "Newest change.",
+        },
         {
             "date": today - timedelta(days=30),
+            "kind": "new",
             "nl": "Oude wijziging.",
             "en": "Old change.",
         },
@@ -590,6 +604,13 @@ def test_whats_new_page_footer_link_and_home_line(monkeypatch, lang):
     body = page.text
     assert f"<h1>{TEXT[lang]['new']}</h1>" in html_unescape(body)
     assert body.index(news[0][lang]) < body.index(news[1][lang])
+    # each entry carries its kind as text, and a link to its pull request when it has one
+    entry = html_unescape(body.split(news[0][lang])[0].rsplit("<li>", 1)[1])
+    assert f'<span class="label">{TEXT[lang]["change_fixed"]}</span>' in entry
+    link = body.split(news[0][lang])[1].split("</li>")[0]
+    assert 'href="https://github.com/felixfaassen/govbot/pull/88"' in link
+    assert f'aria-label="{TEXT[lang]["change_pr"].format(n=88)}"' in link
+    assert "/pull/" not in body.split(news[1][lang])[1].split("</li>")[0]
     footer = client.get(f"/{lang}/about").text.split('<footer class="site-footer">')[1]
     assert f'href="/{lang}/new"' in footer
     home = client.get(f"/{lang}/").text

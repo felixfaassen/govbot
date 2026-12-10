@@ -7,10 +7,13 @@
         <h1>{{ t.new }}</h1>
         <p class="lead">{{ t.new_lead }}</p>
         {% for day, entries in news | groupby("date") | reverse %}
-        <div class="day">
+        <div class="day changelog">
           <h2><time datetime="{{ day }}">{{ day | string | long_date(lang) }}</time></h2>
           <ul class="news">
-            {% for entry in entries %}<li>{{ entry[lang] }}</li>{% endfor %}
+            {% for entry in entries %}
+            <li><span class="label">{{ t["change_" ~ entry.kind] }}</span> {{ entry[lang] }}
+              {%- if entry.pr %} <a class="pr" href="https://github.com/felixfaassen/govbot/pull/{{ entry.pr }}" aria-label="{{ t.change_pr.format(n=entry.pr) }}">#{{ entry.pr }}</a>{% endif %}</li>
+            {% endfor %}
           </ul>
         </div>
         {% endfor %}
