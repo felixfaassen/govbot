@@ -60,13 +60,23 @@
               {% else %}
               <p>Install the package and put this in your client's settings (more in the <a href="{{ gh }}/blob/main/README.md#connect-an-mcp-client">README</a>):</p>
               {% endif %}
-              <pre><code>pip install "git+https://github.com/felixfaassen/govbot"</code></pre>
-              <p>{{ "Een pakket op PyPI volgt later." if nl else "A package on PyPI comes later." }}</p>
+              <pre><code>git clone https://github.com/felixfaassen/govbot
+pip install -e ./govbot</code></pre>
+              {% if nl %}
+              <p>Dit vraagt Python 3.12, in een virtuele omgeving. Een pakket op PyPI volgt later.</p>
+              {% else %}
+              <p>This needs Python 3.12, in a virtual environment. A package on PyPI comes later.</p>
+              {% endif %}
               <pre><code>{
   "mcpServers": {
 {% for s in servers %}    "govbot-{{ s.name }}": { "command": "{{ s.program }}", "args": ["--country", "{{ s.country }}"] }{{ "," if not loop.last }}
 {% endfor %}  }
 }</code></pre>
+              {% if nl %}
+              <p>Je client moet de commando's vinden: zet de map <code>bin</code> van de virtuele omgeving in je <code>PATH</code>, of geef in <code>command</code> het volledige pad, zoals <code>/pad/naar/venv/bin/govbot-laws</code>.</p>
+              {% else %}
+              <p>Your client must find the commands: put the virtual environment's <code>bin</code> folder on your <code>PATH</code>, or give the full path in <code>command</code>, such as <code>/path/to/venv/bin/govbot-laws</code>.</p>
+              {% endif %}
             </li>
             <li>
               <h3>{{ "Roep een eerste tool aan" if nl else "Call a first tool" }}</h3>
@@ -209,7 +219,7 @@
           {% if nl %}
           <h2 id="self-hosting-title">Zelf hosten</h2>
           <ol>
-            <li>Installeer met <code>pip install "git+https://github.com/felixfaassen/govbot"</code> (een pakket op PyPI volgt later), of gebruik de container <code>ghcr.io/felixfaassen/govbot</code> met een volume op <code>/data</code>.</li>
+            <li>Kloon de repository en installeer met <code>pip install -e ./govbot</code> in een virtuele omgeving met Python 3.12 (een pakket op PyPI volgt later), of gebruik de container <code>ghcr.io/felixfaassen/govbot</code> met een volume op <code>/data</code>.</li>
             <li>Bouw voor de eerste start de indexen: {{ commands(indexed, build) }}.</li>
             <li>Start de servers: {{ commands(servers, start) }}.</li>
             <li>Ververs de indexen met {{ commands(indexed, refresh) }}: de wetten elke dag, de stemmen elk uur, met cron of een geplande container.</li>
@@ -218,7 +228,7 @@
           {% else %}
           <h2 id="self-hosting-title">Self-hosting</h2>
           <ol>
-            <li>Install with <code>pip install "git+https://github.com/felixfaassen/govbot"</code> (a package on PyPI comes later), or use the container <code>ghcr.io/felixfaassen/govbot</code> with a volume on <code>/data</code>.</li>
+            <li>Clone the repository and install it with <code>pip install -e ./govbot</code> in a virtual environment with Python 3.12 (a package on PyPI comes later), or use the container <code>ghcr.io/felixfaassen/govbot</code> with a volume on <code>/data</code>.</li>
             <li>Before the first start, build the indexes: {{ commands(indexed, build) }}.</li>
             <li>Start the servers: {{ commands(servers, start) }}.</li>
             <li>Refresh the indexes with {{ commands(indexed, refresh) }}: the laws daily, the votes hourly, using cron or a scheduled container.</li>

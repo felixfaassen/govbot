@@ -19,12 +19,17 @@ Design phase. The plan is in [docs/prd.md](docs/prd.md), the architecture in
 
 ## Install
 
-Install the servers and the website from the repository, or pull the container image:
+Install the servers and the website from a clone of the repository, in a virtual environment
+with Python 3.12, or pull the container image:
 
 ```sh
-pip install "git+https://github.com/felixfaassen/govbot"
+git clone https://github.com/felixfaassen/govbot
+pip install -e ./govbot
 docker pull ghcr.io/felixfaassen/govbot
 ```
+
+The install reads `countries/`, `schemas/`, `prompts/` and `design/` from the clone, so keep it.
+For development, run `uv sync` in the clone instead (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 A package on PyPI comes later.
 
