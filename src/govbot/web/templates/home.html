@@ -46,7 +46,7 @@
     "build": "Build with us", "country": "Add your country"}
 }[lang] %}
 {% block title %}{{ s.title }}{% endblock %}
-{% block head %}<script src="/assets/chat.js" defer></script>{% endblock %}
+{% block head %}<script src="/assets/chat.js?v={{ v }}" defer></script>{% endblock %}
 {% block main %}
   <main id="content">
     <section class="hero">

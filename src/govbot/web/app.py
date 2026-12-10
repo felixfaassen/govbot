@@ -657,6 +657,18 @@ def make_app(
             (design_dir() / "favicon.svg").read_text(encoding="utf-8"),
         )
     )
+    # the asset URLs carry a hash of their content, so after a deploy no browser keeps a stale copy
+    env.globals["v"] = hashlib.sha256(
+        b"".join(
+            p.read_bytes()
+            for p in (
+                design_dir() / "style.css",
+                design_dir() / "tokens.css",
+                HERE / "static" / "web.css",
+                HERE / "static" / "chat.js",
+            )
+        )
+    ).hexdigest()[:10]
     design_home = (design_dir() / "nl" / "home.html").read_text(encoding="utf-8")
     env.globals["artwork"] = Markup(
         re.search(r"<svg.*?</svg>", design_home, re.DOTALL)[0]
