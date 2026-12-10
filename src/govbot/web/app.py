@@ -116,7 +116,7 @@ def clean_sources(sources: object) -> list[dict]:
 
 
 MAX_CHARTS = 3
-POSITIONS = ("for", "against", "not_participating")
+POSITIONS = ("for", "against", "abstain", "not_participating")
 
 
 def count(value: object) -> int:
@@ -170,7 +170,7 @@ def chart(vote: dict) -> dict:
             for side in ("for", "against")
         } | {"table": sorted(by_name, key=lambda g: POSITIONS.index(g["position"]))}
     top = max([g[p] for g in vote["parties"] for p in ("for", "against")] + [1])
-    all_votes = max(sum(vote[p] for p in POSITIONS), 1)
+    all_votes = max(sum(vote.get(p, 0) for p in POSITIONS), 1)
     cast = vote["for"] + vote["against"]
     return {
         side: [
@@ -186,8 +186,10 @@ def chart(vote: dict) -> dict:
         "majority": cast // 2,
         "majority_at": round(50 * cast / all_votes, 1),
         "absent": any(g["not_participating"] for g in vote["parties"]),
+        "abstained": any(g.get("abstain") for g in vote["parties"]),
         "table": sorted(
-            vote["parties"], key=lambda g: (-sum(g[p] for p in POSITIONS), g["party"])
+            vote["parties"],
+            key=lambda g: (-sum(g.get(p, 0) for p in POSITIONS), g["party"]),
         ),
     }
 

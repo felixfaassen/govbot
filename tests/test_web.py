@@ -13,6 +13,7 @@ from govbot.web.app import (
     MAX_HISTORY_MESSAGES,
     Limit,
     chart,
+    clean_votes,
     client_ip,
     extended,
     footnoted,
@@ -880,3 +881,26 @@ def test_a_chart_of_one_party_notes_only_its_own_line_changes(client):
     [years] = clean_counts(fake_agent.count_event("over_time")["counts"])
     years["selection"]["party"] = "gl"
     assert len(figure(years, "nl")["notes"]) == 2
+
+
+def test_a_vote_with_abstentions_shows_them_in_its_text_and_table():
+    vote = {
+        "title": "Kritieke geneesmiddelen", "date": "2026-11-25", "outcome": "adopted",
+        "seats": True, "for": 592, "against": 35, "abstain": 30, "not_participating": 0,
+        "parties": [
+            {"party": "Renew", "for": 70, "against": 0, "abstain": 5, "not_participating": 0},
+            {"party": "PfE", "for": 40, "against": 30, "abstain": 10, "not_participating": 0},
+        ],
+    }  # fmt: skip
+
+    async def agent(messages, language):
+        yield {"type": "text", "text": "Aangenomen.[1]"}
+        yield {"type": "sources", "sources": fake_agent.VOTE_SOURCES, "votes": [vote]}
+        yield {"type": "done", "request_id": "r"}
+
+    html = TestClient(make_app(agent=agent)).post("/nl/chat", data={"q": "?"}).text
+    assert "592 voor, 35 tegen, 30 onthouden." in html
+    assert '<th scope="col" class="num">onthouden</th>' in html
+    assert '<td class="num">5</td>' in html
+    # a majority is of the votes for and against
+    assert chart(clean_votes([vote])[0])["majority"] == (592 + 35) // 2

@@ -1185,3 +1185,75 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
     assert (
         text(events) == f"The memo advises to agree with the proposal [1].\n\n{offer}"
     )
+
+
+def test_an_eu_vote_found_by_search_gets_its_groups_from_the_eu_server():
+    """A vote of an added pack is fetched with that pack's get_vote, and its chart counts
+    the abstentions the European Parliament records."""
+    asked = []
+    case = {
+        "case_id": "c",
+        "number": None,
+        "title": "Kritieke geneesmiddelen",
+        "type": "report",
+    }
+    found = {
+        "vote_id": "MTG-PL-2026-11-25-DEC-200563", "date": "2026-11-25",
+        "outcome": "adopted", "method": "by_member", "case": case, "debate": None,
+    }  # fmt: skip
+    source = {
+        "title": "Stemming", "publisher": "European Parliament",
+        "url": "https://www.europarl.europa.eu/doceo/document/PV-10-2026-11-25-RCV_NL.html",
+        "identifier": found["vote_id"], "date": "2026-11-25",
+        "retrieved_at": "2026-12-10T00:00:00Z", "licence": "© European Union",
+    }  # fmt: skip
+    members = [
+        {"name": "A", "party": "Renew", "national_party": "D66", "position": "for"},
+        {"name": "B", "party": "Renew", "national_party": "VVD", "position": "abstain"},
+        {"name": "C", "party": "PfE", "national_party": "PVV", "position": "against"},
+    ]
+
+    async def search_votes(args):
+        return {
+            "results": [found | {"for": 1, "against": 1, "abstain": 1, "source": 0}],
+            "total": 1, "next_offset": None, "sources": [source],
+        }  # fmt: skip
+
+    async def get_vote(args):
+        asked.append(args["vote_id"])
+        return found | {
+            "outcome_text": "aangenomen", "members": members, "parties": [],
+            "totals": {"for": 1, "against": 1, "abstain": 1, "not_participating": 0},
+            "source": 0, "sources": [source],
+        }  # fmt: skip
+
+    eu = ToolServer(
+        "parliament",
+        {"search_votes": ("Votes", search_votes), "get_vote": ("Vote", get_vote)},
+    )
+    model = fake(
+        tool_call("eu_search_votes", {"query": "geneesmiddelen"}, 0),
+        {"content": "Het voorstel is aangenomen [1]."},
+    )
+    events, _ = run(model, servers=servers() | {"eu-parliament": eu.server})
+    [shown] = next(e for e in events if e["type"] == "sources")["votes"]
+    assert asked == [found["vote_id"]]
+    assert (shown["for"], shown["against"], shown["abstain"]) == (1, 1, 1)
+    assert {"party": "Renew", "for": 1, "against": 0, "abstain": 1,
+            "not_participating": 0} in shown["parties"]  # fmt: skip
+    assert "_get" not in shown
+
+    model = fake(
+        tool_call("eu_search_votes", {"query": "geneesmiddelen", "party": "PVV"}, 0),
+        {"content": "De PVV stemde tegen [1]."},
+    )
+    events, _ = run(model, servers=servers() | {"eu-parliament": eu.server})
+    assert next(e for e in events if e["type"] == "sources")["votes"] == []
+
+
+def test_vote_tool_knows_the_prefixed_names():
+    assert govbot.agent.vote_tool("get_vote") == "get_vote"
+    assert govbot.agent.vote_tool("eu_get_vote") == "get_vote"
+    assert govbot.agent.vote_tool("eu_search_votes") == "search_votes"
+    assert govbot.agent.vote_tool("search_decisions") is None
+    assert govbot.agent.vote_tool("a_b_get_vote") is None

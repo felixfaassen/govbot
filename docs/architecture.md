@@ -1013,7 +1013,8 @@ Output:
         "properties": {
           "name":     { "type": "string" },
           "party":    { "type": "string" },
-          "position": { "$ref": "#/$defs/position" }
+          "position": { "$ref": "#/$defs/position" },
+          "national_party": { "type": "string", "description": "The member's national party, where the chamber's members belong to one, such as in the European Parliament" }
         }
       }
     },
@@ -1241,8 +1242,8 @@ A pack without the key gets its own two servers only. `laws.extra_tools` lists t
 "Tool contract: `laws`" that only some packs serve, such as `search_transpositions`.
 
 The `eu` pack is such a union pack: its laws server serves EU law from CELLAR and
-`search_transpositions`, its parliament server finds nothing yet (see
-[sources-eu.md](sources-eu.md)). Its index refresh reads the national transposition measures of
+`search_transpositions`, its parliament server the plenary votes and decisions of the
+European Parliament (see [sources-eu.md](sources-eu.md)). Its index refresh reads the national transposition measures of
 every pack whose `member_of` names `eu` and that has a module `countries/<code>/eu.py` with
 `AUTHORITY` (the country in the EU authority tables, `NLD`), `PUBLISHER`,
 `publication(journal, number, date, title, kind)` (the publication id a measure names, or None),

@@ -183,3 +183,24 @@ def test_a_first_build_writes_despite_failed_lookups(monkeypatch, tmp_path):
 
     asyncio.run(_stubbed(monkeypatch, path, down).refresh_index(full=True))
     assert path.is_file()
+
+
+def test_ep_document_numbers_and_deciding_votes():
+    from countries.eu.parliament import _final, _number
+
+    assert _number("eli/dl/doc/A-10-2025-0272") == "A10-0272/2025"
+    assert _number("eli/dl/doc/A-10-2025-0272-AM-261") == "A10-0272/2025"
+    assert _number("eli/dl/doc/RC-B-10-2026-0012") == "RC-B10-0012/2026"
+    assert _number("eli/dl/doc/MTG-PL-2026-11-25-VOT-ITM-1-SPLIT-3-2") is None
+    assert _final({"referenceText": {"nl": "Voorlopig akkoord"}})
+    assert _final({"referenceText": {"nl": "Ontwerpresolutie (gehele tekst)"}})
+    assert not _final({"referenceText": {"nl": "Na overweging 22"}})
+
+
+def test_ep_party_matches_group_or_national_party():
+    from countries.eu.parliament import Adapter
+
+    member = {"party": "PfE", "national_party": "Partij voor de Vrijheid (PVV)"}
+    for party in ("PfE", "pvv", "Partij voor de Vrijheid"):
+        assert Adapter._matches(member, party)
+    assert not Adapter._matches(member, "VVD")
