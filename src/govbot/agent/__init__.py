@@ -390,11 +390,9 @@ def _cited_votes(
         except ValueError:  # a failed call is a plain message
             continue
         if tool == "count_votes":
-            # a count of one vote is charted as that vote, under the count's source; not
-            # for one party's count, as the chart shows all parties
+            # a count of one vote is charted as that vote, under the count's source
             listed = result.get("votes", [])
-            party = (result.get("selection") or {}).get("party")
-            if result.get("counted") != 1 or len(listed) != 1 or party:
+            if result.get("counted") != 1 or len(listed) != 1:
                 continue
             one = listed[0]
             result = {
@@ -749,7 +747,8 @@ async def answer(
             finished = await in_language(model, text, checked_answer, language, trace)
             # a question about one party's vote gets no charts: they show all parties
             by_party = any(
-                vote_tool(c["tool"]) == "search_votes" and c["args"].get("party")
+                vote_tool(c["tool"]) in ("search_votes", "count_votes")
+                and c["args"].get("party")
                 for c in trace["tool_calls"]
             )
             votes = (

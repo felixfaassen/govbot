@@ -932,14 +932,10 @@ def test_no_chart_for_an_uncited_count_or_a_count_of_nothing():
     assert count_answer("Er waren 0 stemmingen [1].", empty)["counts"] == []
 
 
-@pytest.mark.parametrize("party", [None, "SP"])
-def test_a_count_of_one_vote_draws_that_votes_chart(party):
-    """One party's count of one vote gets no chart: the vote's chart shows all parties."""
+def test_a_count_of_one_vote_draws_that_votes_chart():
     vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
     result = recorded_count()
     result |= {"counted": 1, "votes": result["votes"][:1]}
-    if party:
-        result["selection"]["party"] = party
     result["votes"][0]["vote_id"] = vote["vote_id"]
     asked = []
 
@@ -962,14 +958,39 @@ def test_a_count_of_one_vote_draws_that_votes_chart(party):
     sources = next(e for e in events if e["type"] == "sources")
     # no share chart, where each party sits at 0% or 100%
     assert sources["counts"] == []
-    if party:
-        assert sources["votes"] == [] and asked == []
-        return
     # the vote's own chart, its groups fetched outside the model's view
     [chart] = sources["votes"]
     assert asked == [vote["vote_id"]]
     assert chart["source"] == 1 and chart["for"] == 54 and chart["against"] == 96
     assert len(chart["parties"]) == len(vote["parties"])
+
+
+def test_one_partys_count_and_vote_draw_no_vote_chart():
+    """A question about one party's voting gets no vote chart: it shows all parties."""
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    result = recorded_count()
+    result |= {"counted": 1, "votes": result["votes"][:1]}
+    result["selection"]["party"] = "SP"
+    result["votes"][0]["vote_id"] = vote["vote_id"]
+
+    async def count_votes(args):
+        return result
+
+    async def get_vote(args):
+        return vote
+
+    parliament = ToolServer(
+        "parliament",
+        {"count_votes": ("Count", count_votes), "get_vote": ("Vote", get_vote)},
+    )
+    model = fake(
+        tool_call("count_votes", {"query": "open data", "party": "SP"}, 0),
+        tool_call("get_vote", {"vote_id": vote["vote_id"]}, 1),
+        {"content": "De SP stemde voor [1][2]."},
+    )
+    events, _ = run(model, servers={"parliament": parliament.server})
+    sources = next(e for e in events if e["type"] == "sources")
+    assert sources["sources"] and sources["votes"] == []
 
 
 def test_tools_of_an_added_pack_stay_apart(tmp_path, monkeypatch):
