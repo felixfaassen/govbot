@@ -38,6 +38,8 @@ TEXT = {
         "answers_from": "Antwoorden komen van",
         "reference": "Referentie",
         "busy": "Govbot zoekt…",
+        "steps_one": "Zo zocht Govbot (1 stap)",
+        "steps_many": "Zo zocht Govbot ({n} stappen)",
         "err_limit": "Je hebt het afgelopen uur veel vragen gesteld. "
         "Probeer het over een tijdje opnieuw.",
         "err_internal": "Er ging iets mis bij het maken van het antwoord. "
@@ -131,6 +133,8 @@ TEXT = {
         "answers_from": "Answers come from",
         "reference": "Reference",
         "busy": "Govbot is searching…",
+        "steps_one": "How Govbot searched (1 step)",
+        "steps_many": "How Govbot searched ({n} steps)",
         "err_limit": "You asked many questions in the past hour. "
         "Please try again in a while.",
         "err_internal": "Something went wrong while making the answer. "

@@ -137,3 +137,10 @@
 .d-index rect { fill: var(--gov-accent-soft); stroke: var(--gov-accent); stroke-width: 2; stroke-dasharray: 6 4; }
 .d-source rect { fill: var(--gov-highlight); }
 .diagram figcaption { font-size: var(--text-sm); color: var(--gov-ink-soft); max-width: var(--measure); }
+/* The steps Govbot takes for an answer: appended one per tool call while it works (○ busy,
+   ✓ done), then folded under the answer. Nothing moves; role="list" keeps the list a list
+   without its numbers in Safari. */
+.trail ol { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+.trail li { overflow-wrap: anywhere; }
+.trail li::before { content: "○\00a0" / ""; font-family: var(--font-mono); color: var(--gov-ink-soft); }
+.trail li.done::before { content: "✓\00a0" / ""; color: var(--gov-accent-ink); }

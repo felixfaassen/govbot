@@ -6,6 +6,10 @@
 # tests/test_web.py fails when an entry lacks a language or a valid date.
 
 - date: 2026-12-10
+  nl: Terwijl Govbot een antwoord zoekt, zie je nu stap voor stap wat het opzoekt en wat het vindt. Na het antwoord staan die stappen ingeklapt onder "Zo zocht Govbot".
+  en: While Govbot looks up an answer, you now see step by step what it searches for and what it finds. After the answer, the steps are folded away under "How Govbot searched".
+
+- date: 2026-12-10
   nl: Rechtsboven op elke pagina staat nu een megafoon. Een getal erop telt de berichten op "Wat is nieuw" die je nog niet gezien hebt.
   en: Every page now has a megaphone at the top right. A number on it counts the "What's new" items you have not seen yet.
 
