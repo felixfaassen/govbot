@@ -4,6 +4,7 @@ Closes #
 
 AI assistance: none / tool and how
 
+- [ ] The title is `type(scope): summary`, as in CONTRIBUTING.md, for example `fix(web): …`.
 - [ ] I have tested this change, read the diff, and can explain what it does and why.
 - [ ] The checks pass: `ruff check`, `ruff format --check`, `pytest` and pa11y.
 - [ ] Screenshots for a visible change, at desktop width and at 320 px.

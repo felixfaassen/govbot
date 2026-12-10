@@ -1,0 +1,24 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  # CONTRIBUTING.md has the format; GitHub builds the release notes from the titles
+  pr-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title against Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|test|refactor|perf|build|ci|chore)(\([a-z0-9-]+\))?!?: [^A-Z ](.*[^.])?$'
+          if printf '%s\n' "$TITLE" | grep -Eq "$pattern"; then
+            echo "ok: $TITLE"
+          else
+            echo "::error::The title \"$TITLE\" is not type(scope): summary. See \"Commit messages and pull request titles\" in CONTRIBUTING.md."
+            exit 1
+          fi

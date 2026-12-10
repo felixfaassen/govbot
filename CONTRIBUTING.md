@@ -47,9 +47,36 @@ GOVBOT_AGENT=govbot.web.fake_agent:answer uv run govbot-web   # http://localhost
 ## Branches and pull requests
 
 1. Make a branch from `main`.
-2. Open a pull request against `main` and fill in the template.
-3. CI must be green: the checks `python`, `image` and `accessibility`.
+2. Open a pull request against `main`, fill in the template and give it a title in the
+   [format below](#commit-messages-and-pull-request-titles).
+3. CI must be green: the checks `python`, `image`, `accessibility` and `pr-title`.
 4. A maintainer reviews it. Resolve every conversation before it is merged.
+
+## Commit messages and pull request titles
+
+Commit messages and pull request titles follow
+[Conventional Commits 1.0](https://www.conventionalcommits.org/en/v1.0.0/). GitHub builds the
+release notes from the pull request titles, so they read as a list of features and fixes.
+
+- **The format** is `type(scope): summary`.
+- **The types:** `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci` and `chore`.
+- **The scope** is optional: `web`, `agent`, `facts`, `laws`, `parliament`, `nl`, `eu` or `deps`.
+- **The summary** is imperative, lowercase after the colon, and has no full stop.
+- **The body** says why.
+- **A breaking change** to a tool contract gets a `!` before the colon, or a `BREAKING CHANGE:`
+  footer, and the pull request title gets the `!`.
+
+For example:
+
+```text
+feat(web): show each tool call as a step under the answer
+fix(nl): count one vote as "1 stemming geteld"
+docs: link the AI section to the checks and rules
+```
+
+The CI check `pr-title` checks the pull request title. Individual commits are not checked: the
+project never rewrites pushed history, so fix a wrong commit message in the next commit and the
+pull request title.
 
 ## Add a country pack
 

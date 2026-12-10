@@ -7,7 +7,7 @@ repository on the free plan.
 
 - **Branch protection on `main`:**
   - a pull request before merging;
-  - the status checks `python`, `image` and `accessibility` must pass;
+  - the status checks `python`, `image`, `accessibility` and `pr-title` must pass;
   - every conversation resolved;
   - no force push and no deletion.
 - **Private vulnerability reporting** on (Settings, Code security), as [SECURITY.md](../SECURITY.md)
