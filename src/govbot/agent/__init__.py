@@ -103,7 +103,12 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         and "eu_get_law" not in tools
     ):
         return EU_ACT
-    bills = [a for c in calls if (a := c.get("args") or {}).get("type") == "bill"]
+    bills = [
+        a
+        for c in calls
+        if c["tool"] in ("search_decisions", "search_votes")
+        and (a := c.get("args") or {}).get("type") == "bill"
+    ]
     if (
         SENATE_BILLS not in given
         and bills
@@ -282,7 +287,8 @@ def finish(
 ) -> tuple[str, list[dict], int, list[str]]:
     """What the visitor sees of the model's final text: the decline message, or the checked
     answer (when nothing cited is left, the no-source message, or the sources-unavailable
-    message when one of the tool `calls` could not reach its source) with an offer to read a cited
+    message when one of the tool `calls` could not reach its source or failed in the agent)
+    with an offer to read a cited
     file the server has not read. Returns the text, the cited sources, how many markers
     pointed to no source, and the parts left out. The question set's --rescore calls this
     too, with the `texts` and `unread` the agent stored in its trace."""
@@ -290,7 +296,10 @@ def finish(
         return MESSAGES["decline"][language], [], 0, []
     checked, cited, dropped, removed = check(text, sources, texts, asked)
     if not cited:
-        down = any(UNREACHABLE in c.get("result", "") for c in calls)
+        down = any(
+            UNREACHABLE in (r := c.get("result", "")) or r == _failed(c["tool"])
+            for c in calls
+        )
         checked = MESSAGES["tools_unavailable" if down else "no_source"][language]
     files = [c for c in cited if (c["url"], c.get("identifier", "")) in unread]
     if files and not checked.rstrip().endswith("?"):

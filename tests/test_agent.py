@@ -187,6 +187,16 @@ def test_an_unreachable_source_with_nothing_cited_is_an_outage():
     assert rescored == MESSAGES["tools_unavailable"]["nl"]
 
 
+def test_a_call_that_failed_in_the_agent_with_nothing_cited_is_an_outage():
+    from govbot.agent import _failed
+
+    calls = [{"tool": "search_votes", "args": {}, "result": _failed("search_votes")}]
+    shown, *_ = finish("Dit kan nu niet.", {}, {}, set(), "", "nl", calls)
+    assert shown == MESSAGES["tools_unavailable"]["nl"]
+    shown, *_ = finish("Dit kan nu niet.", {}, {}, set(), "", "nl", [])
+    assert shown == MESSAGES["no_source"]["nl"]
+
+
 def test_tool_calls_are_capped():
     model = fake(*[tool_call("search_laws", {"query": "leeg"}, i) for i in range(20)])
     events, trace = run(model)
@@ -1218,6 +1228,10 @@ def test_nudge_asks_for_the_senate_after_a_bill_search_in_the_house_only():
     assert nudge("Welke zorgwetten zijn aangenomen?", [house], set()) == SENATE_BILLS
     assert nudge("Welke zorgwetten zijn aangenomen?", [house], {SENATE_BILLS}) is None
     assert nudge("Welke zorgwetten zijn aangenomen?", [house, senate], set()) is None
+    papers = {"tool": "search_documents", "args": {"type": "bill", "query": "zorg"}}
+    assert nudge("Welke zorgwetten zijn aangenomen?", [papers], set()) is None
+    eu = {**house, "tool": "eu_search_decisions"}
+    assert nudge("Welke zorgwetten zijn aangenomen?", [eu], set()) is None
 
 
 def test_nudge_asks_once_for_a_skipped_step():

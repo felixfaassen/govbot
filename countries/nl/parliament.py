@@ -236,7 +236,9 @@ STOPWORDS = {
     "motion",
 }
 CASE_LIMIT = 100  # an Id in (...) list of 100 stays within the source's limits
-MAX_WORDS = 6  # more words exceed the source's 100-node filter limit (HTTP 400)
+# more words exceed the source's 100-node filter limit (HTTP 400); six fit with type and
+# date_from (2026-12-10)
+MAX_WORDS = 6
 
 
 def words(query: str | None) -> list[str]:

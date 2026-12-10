@@ -98,6 +98,11 @@ def _words(text: str) -> list[str]:
     return [w for w in re.findall(r"\w+", text.casefold()) if len(w) > 1]
 
 
+def _no_bills(args: dict[str, Any]) -> None:
+    if args.get("type") == "bill":
+        raise InvalidInput("The European Parliament has no bills; search without type.")
+
+
 class Adapter:
     def __init__(self, config: CountryConfig, http: SourceClient):
         self.config = config
@@ -405,6 +410,7 @@ class Adapter:
         }
 
     async def search_votes(self, args: dict[str, Any]) -> dict[str, Any]:
+        _no_bills(args)
         offset, limit = args.get("offset", 0), args.get("limit", 10)
         party, position = args.get("party"), args.get("position")
         sources, results, more, cut = Sources(), [], False, []
@@ -431,6 +437,7 @@ class Adapter:
         return self._page(results, offset, more, cut, sources)
 
     async def search_decisions(self, args: dict[str, Any]) -> dict[str, Any]:
+        _no_bills(args)
         offset, limit = args.get("offset", 0), args.get("limit", 10)
         sources, results, more, cut = Sources(), [], False, []
         async for decision, item in self._walk(args, roll_calls=False, cut=cut):
