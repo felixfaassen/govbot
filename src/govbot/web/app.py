@@ -454,6 +454,15 @@ SERVES = {
 }
 
 
+def server_tools(kind: str, config) -> list[tuple[str, str]]:
+    """A server's tools as its make_server registers them, each with the first sentence of its
+    description (without a pack's own wording, which needs the adapter)."""
+    module = importlib.import_module(f"govbot.servers.{kind}")
+    extra = getattr(module, "EXTRA_DESCRIPTIONS", {})
+    texts = module.DESCRIPTIONS | {t: extra[t] for t in config.extra_tools(kind)}
+    return [(tool, re.split(r"(?<=\.)\s", text)[0]) for tool, text in texts.items()]
+
+
 @functools.cache
 def mcp_servers() -> list[dict]:
     """The MCP servers the agent uses, as the developers page lists them, with the default ports
@@ -464,6 +473,7 @@ def mcp_servers() -> list[dict]:
     servers = []
     for port, name in enumerate(default_servers(), 8001):
         kind, code = name.rpartition("-")[2], pack_of(name) or country
+        config = country_config.load(code)
         servers.append(
             {
                 "name": name,
@@ -473,8 +483,9 @@ def mcp_servers() -> list[dict]:
                 "public": not pack_of(name),
                 "serves": SERVES[name],
                 "index": f"govbot-{kind}-index"
-                if country_config.load(code).data[kind].get("index")
+                if config.data[kind].get("index")
                 else None,
+                "tools": server_tools(kind, config),
             }
         )
     return servers
@@ -705,7 +716,13 @@ def make_app(
             earlier = days[-1][0] if days and store.by_day(days[-1][0], 1) else None
             return page(name, lang, days=days, earlier=earlier)
         if name == "developers":
-            return page(name, lang, servers=mcp_servers())
+            return page(
+                name,
+                lang,
+                servers=mcp_servers(),
+                origin=str(request.base_url).rstrip("/"),
+                limits=(per_hour, per_day),
+            )
         if name == "new":
             return page(name, lang, news=news)
         return page(name, lang)

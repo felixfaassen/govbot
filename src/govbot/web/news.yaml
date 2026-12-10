@@ -6,6 +6,10 @@
 # tests/test_web.py fails when an entry lacks a language or a valid date.
 
 - date: 2026-12-10
+  nl: De pagina voor ontwikkelaars begint nu met drie stappen om Govbot aan te sluiten, met een plaat van hoe het samenhangt en een overzicht van alle tools.
+  en: The developers page now starts with three steps to connect Govbot, with a picture of how it fits together and an overview of every tool.
+
+- date: 2026-12-10
   nl: De pagina voor ontwikkelaars legt nu uit hoe je Govbot uitbreidt met je eigen land en hoe je het met een ander taalmodel draait, met links naar de code.
   en: The developers page now explains how to extend Govbot with your own country and how to run it with another language model, with links to the code.
 

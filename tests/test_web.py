@@ -77,7 +77,13 @@ def test_developers_page_lists_every_server(client, lang):
             f'"args": ["--country", "{country}"] }}'
         ) in page, name
         assert (f"<code>/mcp/{name}</code>" in page) == (not pack_of(name)), name
-        assert f"{SERVES[name][lang]}." in page, name
+        assert f"{SERVES[name][lang][1:]}." in page, name
+        # its table lists every tool make_server registers, each with a line
+        tools = page.split(f'id="server-{name}"')[1].split("</table>")[0]
+        for tool, line in mcp_servers()[list(default_servers()).index(name)]["tools"]:
+            assert f"<code>{tool}</code>" in tools and line in tools, (name, tool)
+    for schema in (Path(__file__).parents[1] / "schemas").glob("*.input.json"):
+        assert f"<code>{schema.name.split('.')[1]}</code>" in page, schema.name
     assert "<code>govbot-parliament-index --country nl build</code>" in page
     assert "govbot-parliament-index --country eu" not in page
     assert 'id="language-model"' in page
