@@ -749,6 +749,8 @@ async def answer(
             by_party = any(
                 vote_tool(c["tool"]) in ("search_votes", "count_votes")
                 and c["args"].get("party")
+                # agreement compares parties with that party: all parties are the answer
+                and c["args"].get("view") != "agreement"
                 for c in trace["tool_calls"]
             )
             votes = (

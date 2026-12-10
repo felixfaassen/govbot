@@ -965,12 +965,14 @@ def test_a_count_of_one_vote_draws_that_votes_chart():
     assert len(chart["parties"]) == len(vote["parties"])
 
 
-def test_one_partys_count_and_vote_draw_no_vote_chart():
-    """A question about one party's voting gets no vote chart: it shows all parties."""
+@pytest.mark.parametrize("view", ["parties", "agreement"])
+def test_one_partys_count_and_vote_draw_no_vote_chart(view):
+    """A question about one party's voting gets no vote chart: it shows all parties. An
+    agreement count compares all parties with that party, so its vote keeps the chart."""
     vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
     result = recorded_count()
     result |= {"counted": 1, "votes": result["votes"][:1]}
-    result["selection"]["party"] = "SP"
+    result["selection"] |= {"party": "SP", "view": view}
     result["votes"][0]["vote_id"] = vote["vote_id"]
 
     async def count_votes(args):
@@ -984,13 +986,16 @@ def test_one_partys_count_and_vote_draw_no_vote_chart():
         {"count_votes": ("Count", count_votes), "get_vote": ("Vote", get_vote)},
     )
     model = fake(
-        tool_call("count_votes", {"query": "open data", "party": "SP"}, 0),
+        tool_call(
+            "count_votes", {"query": "open data", "party": "SP", "view": view}, 0
+        ),
         tool_call("get_vote", {"vote_id": vote["vote_id"]}, 1),
         {"content": "De SP stemde voor [1][2]."},
     )
     events, _ = run(model, servers={"parliament": parliament.server})
     sources = next(e for e in events if e["type"] == "sources")
-    assert sources["sources"] and sources["votes"] == []
+    assert sources["sources"]
+    assert len(sources["votes"]) == (view == "agreement")
 
 
 def test_tools_of_an_added_pack_stay_apart(tmp_path, monkeypatch):
