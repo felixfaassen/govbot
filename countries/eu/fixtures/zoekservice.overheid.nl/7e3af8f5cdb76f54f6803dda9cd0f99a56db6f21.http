@@ -1,0 +1,103 @@
+200
+application/xml;charset=UTF-8
+
+<?xml version="1.0" encoding="UTF-8"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"
+                        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                        xsi:schemaLocation="http://www.loc.gov/zing/srw/ http://www.loc.gov/standards/sru/xmlFiles/srw-types.xsd">
+   <version>1.2</version>
+   <numberOfRecords>2</numberOfRecords>
+   <records>
+      <record>
+         <recordSchema>http://standaarden.overheid.nl/sru/</recordSchema>
+         <recordPacking>xml</recordPacking>
+         <recordData>
+            <gzd xmlns="http://standaarden.overheid.nl/sru"
+                 xmlns:dcterms="http://purl.org/dc/terms/"
+                 xmlns:overheid="http://standaarden.overheid.nl/owms/terms/"
+                 xmlns:overheidbwb="http://standaarden.overheid.nl/bwb/terms/"
+                 xsi:schemaLocation="http://standaarden.overheid.nl/sru https://standaarden.overheid.nl/sru/gzd.xsd">
+               <originalData>
+                  <overheidbwb:meta>
+                     <owmskern>
+                        <dcterms:identifier>BWBR0001827</dcterms:identifier>
+                        <dcterms:title>Wetboek van Burgerlijke Rechtsvordering</dcterms:title>
+                        <dcterms:type>wet</dcterms:type>
+                        <dcterms:language>nl</dcterms:language>
+                        <overheid:authority>Veiligheid en Justitie</overheid:authority>
+                        <dcterms:creator>Ministerie van Binnenlandse Zaken en Koninkrijksrelaties</dcterms:creator>
+                        <dcterms:modified>2026-07-15</dcterms:modified>
+                     </owmskern>
+                     <owmsmantel>
+                        <dcterms:created>2026-07-15</dcterms:created>
+                     </owmsmantel>
+                     <bwbipm>
+                        <overheidbwb:toestand>http://wetten.overheid.nl/id/BWBR0001827/2026-07-14/0</overheidbwb:toestand>
+                        <overheidbwb:rechtsgebied>Procesrecht</overheidbwb:rechtsgebied>
+                        <overheidbwb:rechtsgebied>Burgerlijk procesrecht</overheidbwb:rechtsgebied>
+                        <overheidbwb:overheidsdomein>Rechtspraak</overheidbwb:overheidsdomein>
+                        <overheidbwb:geldigheidsperiode_startdatum>2026-07-14</overheidbwb:geldigheidsperiode_startdatum>
+                        <overheidbwb:geldigheidsperiode_einddatum>9999-12-31</overheidbwb:geldigheidsperiode_einddatum>
+                        <overheidbwb:zichtperiode_startdatum>2026-07-14</overheidbwb:zichtperiode_startdatum>
+                        <overheidbwb:zichtperiode_einddatum>9999-12-31</overheidbwb:zichtperiode_einddatum>
+                     </bwbipm>
+                  </overheidbwb:meta>
+               </originalData>
+               <enrichedData>
+                  <overheidbwb:locatie_toestand>https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001827/2026-07-14_0/xml/BWBR0001827_2026-07-14_0.xml</overheidbwb:locatie_toestand>
+                  <overheidbwb:locatie_wti>https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001827/BWBR0001827.WTI</overheidbwb:locatie_wti>
+                  <overheidbwb:locatie_manifest>https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001827/manifest.xml</overheidbwb:locatie_manifest>
+               </enrichedData>
+            </gzd>
+         </recordData>
+         <recordPosition>1</recordPosition>
+      </record>
+      <record>
+         <recordSchema>http://standaarden.overheid.nl/sru/</recordSchema>
+         <recordPacking>xml</recordPacking>
+         <recordData>
+            <gzd xmlns="http://standaarden.overheid.nl/sru"
+                 xmlns:dcterms="http://purl.org/dc/terms/"
+                 xmlns:overheid="http://standaarden.overheid.nl/owms/terms/"
+                 xmlns:overheidbwb="http://standaarden.overheid.nl/bwb/terms/"
+                 xsi:schemaLocation="http://standaarden.overheid.nl/sru https://standaarden.overheid.nl/sru/gzd.xsd">
+               <originalData>
+                  <overheidbwb:meta>
+                     <owmskern>
+                        <dcterms:identifier>BWBR0001860</dcterms:identifier>
+                        <dcterms:title>Faillissementswet</dcterms:title>
+                        <dcterms:type>wet</dcterms:type>
+                        <dcterms:language>nl</dcterms:language>
+                        <overheid:authority>Veiligheid en Justitie</overheid:authority>
+                        <dcterms:creator>Ministerie van Binnenlandse Zaken en Koninkrijksrelaties</dcterms:creator>
+                        <dcterms:modified>2026-09-01</dcterms:modified>
+                     </owmskern>
+                     <owmsmantel>
+                        <dcterms:created>2026-09-01</dcterms:created>
+                     </owmsmantel>
+                     <bwbipm>
+                        <overheidbwb:toestand>http://wetten.overheid.nl/id/BWBR0001860/2026-09-01/0</overheidbwb:toestand>
+                        <overheidbwb:rechtsgebied>Insolventierecht</overheidbwb:rechtsgebied>
+                        <overheidbwb:rechtsgebied>Faillissement</overheidbwb:rechtsgebied>
+                        <overheidbwb:rechtsgebied>Insolventierecht</overheidbwb:rechtsgebied>
+                        <overheidbwb:rechtsgebied>Surseance</overheidbwb:rechtsgebied>
+                        <overheidbwb:overheidsdomein>Economie en ondernemen</overheidbwb:overheidsdomein>
+                        <overheidbwb:geldigheidsperiode_startdatum>2026-09-01</overheidbwb:geldigheidsperiode_startdatum>
+                        <overheidbwb:geldigheidsperiode_einddatum>9999-12-31</overheidbwb:geldigheidsperiode_einddatum>
+                        <overheidbwb:zichtperiode_startdatum>2026-09-01</overheidbwb:zichtperiode_startdatum>
+                        <overheidbwb:zichtperiode_einddatum>9999-12-31</overheidbwb:zichtperiode_einddatum>
+                     </bwbipm>
+                  </overheidbwb:meta>
+               </originalData>
+               <enrichedData>
+                  <overheidbwb:locatie_toestand>https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001860/2026-09-01_0/xml/BWBR0001860_2026-09-01_0.xml</overheidbwb:locatie_toestand>
+                  <overheidbwb:locatie_wti>https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001860/BWBR0001860.WTI</overheidbwb:locatie_wti>
+                  <overheidbwb:locatie_manifest>https://repository.officiele-overheidspublicaties.nl/bwb/BWBR0001860/manifest.xml</overheidbwb:locatie_manifest>
+               </enrichedData>
+            </gzd>
+         </recordData>
+         <recordPosition>2</recordPosition>
+      </record>
+   </records>
+</searchRetrieveResponse>
+

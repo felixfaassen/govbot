@@ -1,0 +1,7 @@
+200
+application/sparql-results+json
+
+
+{ "head": { "link": [], "vars": ["date", "end", "title", "doc"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2024-06-13" }	, "end": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "9999-12-31" }	, "title": { "type": "literal", "xml:lang": "nl", "value": "Verordening (EU) 2024/1689 van het Europees Parlement en de Raad van 13 juni 2024 tot vaststelling van geharmoniseerde regels betreffende artifici\u00EBle intelligentie en tot wijziging van de Verordeningen (EG) nr. 300/2008, (EU) nr. 167/2013, (EU) nr. 168/2013, (EU) 2018/858, (EU) 2018/1139 en (EU) 2019/2144, en de Richtlijnen 2014/90/EU, (EU) 2016/797 en (EU) 2020/1828 (verordening artifici\u00EBle intelligentie) (Voor de EER relevante tekst)" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/dc8116a1-3fe6-11ef-865a-01aa75ed71a1.0017.03/DOC_1" }} ] } }

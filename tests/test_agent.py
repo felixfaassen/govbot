@@ -1011,6 +1011,33 @@ def test_default_servers_add_the_unions_of_the_country(tmp_path, monkeypatch):
         config.load("nl")
 
 
+def test_an_unreachable_added_pack_is_skipped(tmp_path, monkeypatch):
+    """The country's own servers answer when an added pack's server is down; its tools and
+    its prompt text are left out."""
+    (tmp_path / "agent.md").write_text("Base prompt.")
+    (tmp_path / "agent-nl.md").write_text("Added pack prompt.")
+    monkeypatch.setenv("GOVBOT_PROMPTS", str(tmp_path))
+    model = fake({"content": "x"})
+    events, _ = run(
+        model, servers={"laws": servers()["laws"], "nl-laws": "http://127.0.0.1:9/mcp"}
+    )
+    assert "error" not in [e["type"] for e in events]
+    assert {t["function"]["name"] for t in model.seen[0]["tools"]} == {
+        "search_laws",
+        "get_law",
+    }
+    assert model.seen[0]["messages"][0]["content"] == "Base prompt."
+
+
+def test_an_unreachable_own_server_fails_with_an_added_pack_up():
+    events, _ = run(
+        fake({"content": "x"}),
+        servers={"laws": "http://127.0.0.1:9/mcp", "nl-laws": servers()["laws"]},
+    )
+    assert [e["type"] for e in events] == ["error"]
+    assert events[0]["code"] == "tools_unavailable"
+
+
 def search_only(
     vote: dict, totals: dict, delay: float = 0, query: dict | None = None
 ) -> dict:

@@ -24,6 +24,8 @@ You are adding or changing a country pack: a folder under `countries/` that conn
   of the result, dotted paths allowed) or `expect_in_results` (fields of at least one item in
   `results`). The law ids the examples name are the laws of the test index for `search_laws`.
   A dotted path can index a list, such as `parties.0.abbreviation`.
+  For a tool the country has no source for, an example carries `expect_error: not_found` in place
+  of `expect`.
 - `fixtures/`: recorded responses, `<host>/<sha1 of "GET <url>">.http`, and `today.txt`, the day
   of the recording, which offline runs use as today so the request URLs match.
 

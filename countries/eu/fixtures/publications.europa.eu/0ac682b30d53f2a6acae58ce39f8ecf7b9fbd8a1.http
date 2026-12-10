@@ -1,0 +1,7 @@
+200
+application/sparql-results+json
+
+
+{ "head": { "link": [], "vars": ["date", "end", "title", "doc"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2019-10-23" }	, "end": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "9999-12-31" }	, "title": { "type": "literal", "xml:lang": "en", "value": "Directive (EU) 2019/1937 of the European Parliament and of the Council of 23 October 2019 on the protection of persons who report breaches of Union law" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/cc54a8ef-1036-11ea-8c1f-01aa75ed71a1.0006.02/DOC_1" }} ] } }
