@@ -47,6 +47,17 @@
         "height": 640
       }
     },
+    {
+      "url": "http://localhost:8000/nl/facts",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "actions": [
+        "click element .fact > details > summary",
+        "wait for element .fact .fact-sources to be visible"
+      ]
+    },
     "http://localhost:8000/nl/nothing",
     {
       "url": "http://localhost:8000/nl/chat",
@@ -103,6 +114,7 @@
     {
       "url": "http://localhost:8000/nl/facts",
       "actions": [
+        "click element .fact > details > summary",
         "click element .fact .chart summary",
         "wait for element .fact .chart table to be visible"
       ]
@@ -110,6 +122,7 @@
     {
       "url": "http://localhost:8000/en/facts",
       "actions": [
+        "click element .fact > details > summary",
         "click element .fact .chart summary",
         "wait for element .fact .chart table to be visible"
       ]

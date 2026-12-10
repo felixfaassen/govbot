@@ -1,21 +1,30 @@
-{# one fact as a card; `fact` from govbot.facts.store, `key` makes its footnote ids unique #}
+{# one fact as a card; `fact` from govbot.facts.store, `key` makes its footnote ids unique.
+   The outcome shows in one line; the chart and the sources wait behind one disclosure,
+   which a footnote marker opens (chat.js). #}
 {% set f = fact[lang] %}
+{# a vote fact written before the chart existed has no `vote` and shows none #}
+{% set votes = [fact.vote] | clean_votes if fact.vote else [] %}
 <li class="card fact">
   <span class="label {{ "debate" if fact.kind == "speech" else fact.kind }}">{{ t["kind_" ~ fact.kind] }}</span>
   <h3>{{ f.headline }}</h3>
   {{ f.text | footnoted(f.sources, key, lang) }}
-  {# a vote fact written before the chart existed has no `vote` and shows none #}
-  {% for vote in [fact.vote] | clean_votes if fact.vote %}
-  {% with id = "v" ~ key, compact = true %}{% include "_vote.html" %}{% endwith %}
+  {% for vote in votes %}
+  <p class="outcome"><strong>{{ t.outcomes[vote.outcome] or t.outcomes.other }}</strong>{% if vote.seats %}, {{ vote.for }} {{ t.vote_for }} {{ t.and }} {{ vote.against }} {{ t.vote_against }}{% endif %}</p>
   {% endfor %}
-  <ol class="fact-sources" aria-label="{{ t.sources }}">
-    {% for s in f.sources %}
-    <li id="s{{ key }}-{{ s.n }}" value="{{ s.n }}">
-      <a href="{{ s.url | safe_url }}"{% if lang != "nl" %} lang="nl"{% endif %}>{{ s.title }}</a>
-      <span class="meta">{% if s.date %}{{ s.date | nice_date }}{% endif %}{% if t.in_dutch %} · {{ t.in_dutch }}{% endif %}</span>
-    </li>
+  <details class="fact-more">
+    <summary>{{ t.show_vote_sources if votes else t.show_sources }}</summary>
+    {% for vote in votes %}
+    {% with id = "v" ~ key, compact = true %}{% include "_vote.html" %}{% endwith %}
     {% endfor %}
-  </ol>
+    <ol class="fact-sources" aria-label="{{ t.sources }}">
+      {% for s in f.sources %}
+      <li id="s{{ key }}-{{ s.n }}" value="{{ s.n }}">
+        <a href="{{ s.url | safe_url }}"{% if lang != "nl" %} lang="nl"{% endif %}>{{ s.title }}</a>
+        <span class="meta">{% if s.date %}{{ s.date | nice_date }}{% endif %}{% if t.in_dutch %} · {{ t.in_dutch }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </details>
   {# asks right away, like the home page's sample questions (chat.js reads data-home) #}
   <form class="more" action="/{{ lang }}/chat" method="post" data-home>
     <button type="submit" name="try" value="{{ f.question }}">{{ t.ask_on }} →<span class="visually-hidden">: {{ f.headline }}</span></button>

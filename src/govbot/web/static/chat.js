@@ -11,6 +11,14 @@
       location.href = home.action;
     });
   }
+  // A footnote marker whose source sits in a closed disclosure (a fact card) opens it first,
+  // so the link lands on the source. Without this script the visitor opens it by hand.
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#s"]');
+    const target = link && document.getElementById(link.hash.slice(1));
+    const details = target && target.closest("details");
+    if (details) details.open = true;
+  });
   if (!form) return;
 
   const main = document.querySelector("main");

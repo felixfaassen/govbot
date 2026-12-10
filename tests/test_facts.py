@@ -855,3 +855,37 @@ def test_vote_facts_show_their_chart_and_older_facts_none(site):
         in inside
     )
     assert client.get("/nl/").text.count('<figure class="chart compact"') == 1
+
+
+def test_a_fact_card_shows_the_outcome_in_one_line_and_folds_the_rest(site):
+    path, client = site
+    fact = vote_fact(recorded("by-party"), {"nl": None, "en": None})
+    publish(path, {"vote:new": dict(fact), "vote:old": fact | {"vote": None}})
+    page = client.get("/nl/facts").text
+    assert (
+        '<p class="outcome"><strong>Verworpen</strong>, 54 voor en 96 tegen</p>' in page
+    )
+    assert "Adopted" not in page and page.count('class="outcome"') == 1
+    # the fact with a vote folds its chart and sources, the older one only its sources
+    assert page.count("<summary>Toon stemming en bronnen</summary>") == 1
+    assert page.count("<summary>Toon bronnen</summary>") == 1
+    card = page.split('<li class="card fact">')[1]
+    folded = card.split('<details class="fact-more">')[1].split('<form class="more"')[0]
+    assert (
+        '<figure class="chart compact"' in folded and 'class="fact-sources"' in folded
+    )
+    english = client.get("/en/facts").text
+    assert "<strong>Rejected</strong>, 54 for and 96 against</p>" in english
+    assert "<summary>Show vote and sources</summary>" in english
+    assert "<summary>Show sources</summary>" in english
+
+
+def test_a_footnote_points_at_its_source_inside_the_closed_details(site):
+    path, client = site
+    fact = vote_fact(recorded("by-party"), {"nl": None, "en": None})
+    publish(path, {"vote:new": fact})
+    page = client.get("/nl/facts").text
+    target = page.split('<sup><a href="#')[1].split('"')[0]
+    text, _, folded = page.partition('<details class="fact-more">')
+    assert f'href="#{target}"' in text and f'id="{target}"' in folded
+    assert '<details class="fact-more" open' not in page
