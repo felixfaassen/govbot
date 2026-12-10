@@ -6,6 +6,10 @@
 # tests/test_web.py fails when an entry lacks a language or a valid date.
 
 - date: 2026-12-10
+  nl: De homepage heeft een nieuwe tekst over wat Govbot doet. De robot ernaast heeft nu hetzelfde gezicht als Govbot in de chat, en knippert, kijkt opzij of lacht af en toe.
+  en: The home page has new text about what Govbot does. The robot beside it now has the same face as Govbot in the chat, and now and then it blinks, glances aside or smiles.
+
+- date: 2026-12-10
   nl: Onderaan elke pagina staat nu "Wat is nieuw", met wat er op Govbot veranderd is, het nieuwste eerst.
   en: Every page now has "What's new" at the bottom, with what changed on Govbot, newest first.
 
