@@ -667,7 +667,13 @@ def test_pages_show_facts(site):
     assert home.count('class="card fact"') == 5
     assert "Kamer nam motie-Jansen over fietsparkeerplekken bij stations aan" in home
     assert 'href="https://www.tweedekamer.nl/v9"' in home
-    assert "/nl/chat?q=Vertel%20me%20meer%20over%3A%20Kamer" in home
+    ask = '<form class="more" action="/nl/chat" method="post" data-home>'
+    assert home.count(ask) == 5
+    question = home.split(ask)[1].split('value="')[1].split('"')[0]
+    assert question.startswith("Vertel me meer over: Kamer")
+    # "Ask more" posts the fact's question and the chat answers it at once
+    answered = client.post("/nl/chat", data={"try": question}).text
+    assert question in answered and 'id="s1-1"' in answered
 
     page = client.get("/en/facts").text
     assert (
@@ -675,6 +681,7 @@ def test_pages_show_facts(site):
         and "House adopted motion by Jansen on bicycle parking" in page
     )
     assert page.count("<h2>") == 7
+    assert page.count('<form class="more" action="/en/chat" method="post"') == 7
     assert 'href="/en/facts?before=2026-12-03"' in page
     earlier = client.get("/en/facts?before=2026-12-03").text
     assert "Wednesday 2 December 2026" in earlier and "?before=" not in earlier
