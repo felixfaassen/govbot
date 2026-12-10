@@ -66,17 +66,33 @@ def trusted_proxies() -> list:
     return [ipaddress.ip_network(p.strip()) for p in raw.split(",") if p.strip()]
 
 
+def from_proxy(request: Request, trusted: list) -> bool:
+    peer = request.client.host if request.client else ""
+    try:
+        return any(ipaddress.ip_address(peer) in net for net in trusted)
+    except ValueError:
+        return False
+
+
 def client_ip(request: Request, trusted: list) -> str:
     """The X-Forwarded-For rightmost entry when the peer is a trusted proxy, else the peer."""
     peer = request.client.host if request.client else ""
     forwarded = request.headers.get("x-forwarded-for")
-    try:
-        peer_is_proxy = any(ipaddress.ip_address(peer) in net for net in trusted)
-    except ValueError:
-        peer_is_proxy = False
-    if peer_is_proxy and forwarded:
+    if from_proxy(request, trusted) and forwarded:
         return forwarded.split(",")[-1].strip()
     return peer
+
+
+def public_origin(request: Request, trusted: list) -> str:
+    """GOVBOT_PUBLIC_URL, else this request's origin with the scheme a trusted proxy forwards
+    (TLS ends at the proxy), for the addresses the developers page shows."""
+    if setting := os.environ.get("GOVBOT_PUBLIC_URL"):
+        return setting.rstrip("/")
+    origin = str(request.base_url).rstrip("/")
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[-1].strip()
+    if from_proxy(request, trusted) and proto in ("http", "https"):
+        origin = proto + origin[origin.index(":") :]
+    return origin
 
 
 class Limit:
@@ -720,7 +736,7 @@ def make_app(
                 name,
                 lang,
                 servers=mcp_servers(),
-                origin=str(request.base_url).rstrip("/"),
+                origin=public_origin(request, trusted),
                 limits=(per_hour, per_day),
             )
         if name == "new":

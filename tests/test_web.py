@@ -98,6 +98,26 @@ def test_developers_page_shows_default_ports_not_the_deployments(client, monkeyp
     assert "--port None" not in page
 
 
+@pytest.mark.parametrize(
+    ("public_url", "trusted", "origin"),
+    [
+        ("https://gov-bot.org/", "", "https://gov-bot.org"),
+        (None, "10.0.0.0/8", "https://testserver"),
+        (None, "", "http://testserver"),
+    ],
+)
+def test_developers_page_shows_the_public_origin(monkeypatch, public_url, trusted, origin):
+    # TLS ends at the proxy: only a trusted one's X-Forwarded-Proto counts
+    if public_url:
+        monkeypatch.setenv("GOVBOT_PUBLIC_URL", public_url)
+    monkeypatch.setenv("GOVBOT_TRUSTED_PROXIES", trusted)
+    app = make_app(agent=fake_agent.answer)
+    page = TestClient(app, client=("10.0.0.1", 50000)).get(
+        "/en/developers", headers={"x-forwarded-proto": "https"}
+    )
+    assert f'"url": "{origin}/mcp/laws"' in page.text
+
+
 def test_redirects_and_404(client):
     assert client.get("/", follow_redirects=False).headers["location"] == "/nl/"
     english = client.get(

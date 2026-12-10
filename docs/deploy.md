@@ -49,6 +49,7 @@ web:
 | `GOVBOT_EU_PARLIAMENT_URL` | `http://eu-parliament.internal:8004/mcp` |
 | `GOVBOT_FACTS_DB` | `/facts/facts.sqlite` |
 | `GOVBOT_TRUSTED_PROXIES` | Sliplane's proxy addresses (see "After the first deploy") |
+| `GOVBOT_PUBLIC_URL` | `https://gov-bot.org` (no trailing slash; the address the developers page shows) |
 | `GOVBOT_LLM_BASE_URL` | `https://api.scaleway.ai/v1` |
 | `GOVBOT_LLM_MODEL` | `mistral-medium-3.5-128b` |
 | `GOVBOT_LLM_API_KEY` | secret: the Scaleway key |
