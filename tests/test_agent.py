@@ -1223,13 +1223,16 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
 def test_nudge_asks_for_the_senate_after_a_bill_search_in_the_house_only():
     from govbot.agent import SENATE_BILLS, nudge
 
-    house = {"tool": "search_decisions", "args": {"type": "bill", "query": "zorg"}}
+    adopted = {"type": "bill", "outcome": "adopted", "query": "zorg"}
+    house = {"tool": "search_decisions", "args": adopted}
     senate = {**house, "args": {**house["args"], "chamber": "eerste-kamer"}}
     assert nudge("Welke zorgwetten zijn aangenomen?", [house], set()) == SENATE_BILLS
     assert nudge("Welke zorgwetten zijn aangenomen?", [house], {SENATE_BILLS}) is None
     assert nudge("Welke zorgwetten zijn aangenomen?", [house, senate], set()) is None
     papers = {"tool": "search_documents", "args": {"type": "bill", "query": "zorg"}}
     assert nudge("Welke zorgwetten zijn aangenomen?", [papers], set()) is None
+    votes = {"tool": "search_votes", "args": {"type": "bill", "query": "zorg"}}
+    assert nudge("Hoe stemde de Kamer over zorgwetten?", [votes], set()) is None
     eu = {**house, "tool": "eu_search_decisions"}
     assert nudge("Welke zorgwetten zijn aangenomen?", [eu], set()) is None
 

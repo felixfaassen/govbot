@@ -108,6 +108,7 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         for c in calls
         if c["tool"] in ("search_decisions", "search_votes")
         and (a := c.get("args") or {}).get("type") == "bill"
+        and a.get("outcome") == "adopted"
     ]
     if (
         SENATE_BILLS not in given
