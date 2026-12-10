@@ -23,3 +23,6 @@ repository on the free plan.
 - The package `ghcr.io/felixfaassen/govbot` public (Package settings, Change visibility), so
   anyone can pull the image.
 - The Sliplane steps in [docs/deploy.md](deploy.md): Setup by hand and After the first deploy.
+- At launch, update the README, [docs/running.md](running.md) and the rest of the docs to say
+  gov-bot.org is live, and list the public MCP endpoints `/mcp/laws` and `/mcp/parliament` as
+  available.

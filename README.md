@@ -6,7 +6,8 @@ Govbot answers questions about laws, parliamentary decisions, votes and debates,
 the official source for every answer, so anyone can check it. It covers the Netherlands and the
 European Union, and is built so anyone can add their own country.
 
-Govbot runs at [gov-bot.org](https://gov-bot.org), in Dutch and English.
+Govbot will run at [gov-bot.org](https://gov-bot.org), in Dutch and English. Until the site is
+live, the quick start below runs it on your own machine.
 
 ## What is in it
 
@@ -19,9 +20,9 @@ for one country pack: `nl` for the Netherlands, `eu` for the European Union.
 | `parliament` | `search_documents`, `get_document`, `search_debates`, `get_report`, `search_speeches`, `search_decisions`, `search_votes`, `get_vote`, `list_parties`, `count_votes` |
 
 The `nl` parliament server covers the Tweede Kamer and the Eerste Kamer; the `eu` one the
-plenary votes and decisions of the European Parliament. The public endpoints
-`https://gov-bot.org/mcp/laws` and `https://gov-bot.org/mcp/parliament` serve the Dutch servers
-for individual use.
+plenary votes and decisions of the European Parliament. Once gov-bot.org is live, the
+public endpoints `https://gov-bot.org/mcp/laws` and `https://gov-bot.org/mcp/parliament` will
+serve the Dutch servers for individual use.
 
 **The website** has a chat whose agent answers from the servers, shows the steps it takes, cites
 every fact in a footnote and draws a chart of the votes and counts it cites.
@@ -54,8 +55,9 @@ uv run govbot-laws --country nl --http --port 8001            # http://localhost
 
 ## Connect an MCP client
 
-Point an MCP client over HTTP at `https://gov-bot.org/mcp/laws` and
-`https://gov-bot.org/mcp/parliament`, or at your own servers. For a client that starts the server
+Point an MCP client over HTTP at your own servers, such as `http://localhost:8001/mcp`; once
+gov-bot.org is live, also at `https://gov-bot.org/mcp/laws` and
+`https://gov-bot.org/mcp/parliament`. For a client that starts the server
 over stdio, such as Claude Desktop:
 
 ```json

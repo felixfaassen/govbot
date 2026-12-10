@@ -79,7 +79,8 @@ docker compose up parliament votes-refresh      # http://localhost:8002/mcp, the
 ## Connect an MCP client
 
 Over HTTP, point the client at the server's `/mcp` address, such as `http://localhost:8001/mcp`,
-or at the public endpoints `https://gov-bot.org/mcp/laws` and `https://gov-bot.org/mcp/parliament`.
+or, once gov-bot.org is live, at the public endpoints `https://gov-bot.org/mcp/laws` and
+`https://gov-bot.org/mcp/parliament`.
 For a client that starts the server itself over stdio, such as Claude Desktop:
 
 ```json
