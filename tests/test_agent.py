@@ -1188,13 +1188,21 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
 
 
 @pytest.mark.parametrize(
-    "status, offered", [("not_read", True), ("reading_off", False)]
+    "status, read, offered",
+    [
+        ("not_read", None, True),
+        ("reading_off", None, False),
+        # read in the same turn, after or before the search: no offer
+        ("not_read", "after", False),
+        ("not_read", "before", False),
+    ],
 )
 def test_a_found_document_with_only_a_file_comes_with_an_offer_when_files_are_read(
-    status, offered
+    status, read, offered
 ):
     """search_documents says per item whether its file can be read on request (not_read,
-    with GOVBOT_READ_FILES on) or not (reading_off); only the first gets the offer."""
+    with GOVBOT_READ_FILES on) or not (reading_off); only the first gets the offer, unless
+    get_document read the file in the same turn, under its own url."""
 
     async def search_documents(args):
         return {
@@ -1214,18 +1222,26 @@ def test_a_found_document_with_only_a_file_comes_with_an_offer_when_files_are_re
             ],
             "total": 1,
             "next_offset": None,
-            "sources": [source(5)],
+            # the document's page; get_document gives its file, with the same identifier
+            "sources": [source(5) | {"url": "https://www.tweedekamer.nl/detail"}],
         }
 
     parliament = ToolServer(
-        "parliament", {"search_documents": ("Documents", search_documents)}
+        "parliament",
+        {
+            "search_documents": ("Documents", search_documents),
+            "get_document": ("Document", get_document),
+        },
     )
-    model = fake(
-        tool_call("search_documents", {"query": "beslisnota"}),
-        {"content": "Er is een beslisnota bij de Kamerbrief [1]."},
+    search = tool_call("search_documents", {"query": "beslisnota"})
+    reading = tool_call("get_document", {"document_id": "d1", "read_file": True}, 1)
+    calls = {None: [search], "after": [search, reading], "before": [reading, search]}
+    answer_text = "Er is een beslisnota bij de Kamerbrief [1]." + (
+        " Zij adviseert in te stemmen [2]." if read else ""
     )
+    model = fake(*calls[read], {"content": answer_text})
     events, _ = run(model, servers={"parliament": parliament.server})
+    cited = [s["url"] for s in events[-2]["sources"]]
     offer = "\n\nZal ik dit document [1] voor je lezen?"
-    assert text(events) == "Er is een beslisnota bij de Kamerbrief [1]." + (
-        offer if offered else ""
-    )
+    assert text(events) == answer_text + (offer if offered else "")
+    assert len(cited) == (2 if read else 1)

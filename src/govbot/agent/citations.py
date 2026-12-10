@@ -123,6 +123,7 @@ class Numbering:
             set()
         )  # files the server can read on request
         self._by_key: dict[tuple[str, str], int] = {}
+        self._read: set[str] = set()  # identifiers of documents read in this turn
 
     def number(
         self, result: dict[str, Any], hidden: Collection[str] = ()
@@ -153,17 +154,20 @@ class Numbering:
             return value
 
         # a document, or a search result, with a file the server reads only on request; one
-        # read in this turn gets no offer to read it again
+        # read in this turn gets no offer to read it again, under any of its urls: a search
+        # result links the document's page, get_document the file, both with its identifier
         for item in [result, *result.get("results", [])]:
             i = item.get("source") if isinstance(item, dict) else None
             if not (isinstance(i, int) and 0 <= i < len(result["sources"])):
                 continue
             s = result["sources"][i]
             file = (s["url"], s.get("identifier", ""))
-            if item.get("text_status") == "not_read":
+            if item.get("text_status") == "not_read" and file[1] not in self._read:
                 self.unread.add(file)
             elif item is result and item.get("text_status") == "ok":
-                self.unread.discard(file)
+                self._read.add(file[1])
+                # in place: the trace holds this set
+                self.unread -= {u for u in self.unread if u[1] == file[1]}
         text = json.dumps(
             {k: v for k, v in result.items() if k not in hidden},
             ensure_ascii=False,
