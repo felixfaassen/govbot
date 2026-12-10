@@ -1,0 +1,141 @@
+# European Union sources
+
+How the `eu` pack reaches each source and how it links a reader to it. Every entry was checked
+against the live service on 2026-12-10 with the request shown. All requests use a generic client
+name and no account.
+
+## Summary
+
+| Need | Source | Public link for the reader |
+| --- | --- | --- |
+| EU acts in force: find | CELLAR SPARQL, Dutch titles, into the pack's titles index | EUR-Lex `legal-content/NL/TXT` (pattern only) |
+| EU act: text per date and language | CELLAR SPARQL for the version, the XHTML item for the text | EUR-Lex `legal-content/<NL\|EN>/TXT/?uri=CELEX:<id>#art_<n>` |
+| National transposition measures | CELLAR SPARQL (`measure_national_implementing`) | EUR-Lex `legal-content/NL/NIM/?uri=CELEX:<id>` |
+| Dutch law a measure made or amended | BWB SRU, index `overheidbwb.bekendmaking` (`countries/nl/eu.py`) | `zoek.officielebekendmakingen.nl/<publication>.html` |
+| European Parliament | Open Data Portal API v2 | not served yet |
+
+## Licences
+
+From the EUR-Lex legal notice:
+
+- metadata (titles, dates, the transposition measures): **CC0 1.0**;
+- consolidated texts: **CC BY 4.0** (acknowledge the source, indicate changes);
+- texts as published in the Official Journal: reuse allowed under **Commission Decision
+  2011/833/EU**, given as "© European Union, Decision 2011/833/EU".
+
+Each source entry carries the licence of what it points to. Dutch publication metadata from
+Overheid.nl is CC0 1.0. European Parliament data: "© European Union – Source: European
+Parliament".
+
+## CELLAR SPARQL
+
+Endpoint `https://publications.europa.eu/webapi/rdf/sparql` (Virtuoso), every request a GET with
+`query` and `format=application/sparql-results+json` in the URL, so the fixtures keep the
+`<host>/<sha1 of "GET <url>">.http` form.
+
+**An act and its title.**
+
+```sparql
+?w cdm:resource_legal_id_celex "32016R0679"^^xsd:string ; cdm:work_date_document ?date .
+?e cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language <…/language/NLD> ;
+   cdm:expression_title ?title .
+→ "Verordening (EU) 2016/679 … (algemene verordening gegevensbescherming) …", 2016-04-27, 0.1 s
+```
+
+**Consolidated versions with their text.** `cdm:act_consolidated_based_on_resource_legal` on the
+act, with `act_consolidated_date`, the expression in the language, its manifestation of type
+`xhtml` and that manifestation's item whose `tdm:stream_name` ends in `html`:
+
+```text
+32019L1937 → 02019L1937-20241230, -20240725, -20240709, -20240311, -20230502, 0.2 s
+```
+
+The item name differs per manifestation (`DOC_1`, `DOC_2`), so the query returns the item
+itself. `get_law` and `get_article` take the newest consolidated version on or before `date`, else
+the Official Journal text; a version runs until the day before the next consolidation date.
+`resource_legal_date_end-of-validity` ends an act.
+
+**Text structure.** The XHTML marks each part with an ELI id: `cpt_III`, `cpt_III.sct_1`,
+`art_17`, `anx_I`, a heading in `<id>.tit_1`. The pack splits on those ids. Acts published before
+the ELI markup and never consolidated have no `xhtml` manifestation: `get_law` gives their
+metadata with empty `contents`, and `get_article` answers `not_found` with a pointer to the
+source page.
+
+**Every act in force with a Dutch title** (the titles index):
+
+```sparql
+?w cdm:resource_legal_in-force "true"^^xsd:boolean ; cdm:resource_legal_id_sector "3"^^xsd:string ;
+   cdm:resource_legal_id_celex ?celex ; cdm:work_date_document ?date .
+?e cdm:expression_belongs_to_work ?w ; cdm:expression_uses_language <…/language/NLD> ;
+   cdm:expression_title ?title .
+→ 47,444 acts: decisions 17,660, regulations 16,410, Commission and other acts 12,069,
+  directives 1,305
+```
+
+Virtuoso answers HTTP 500 for an `OFFSET` past 10,000 rows, so the index pages on the key
+(`FILTER(STR(?celex) >= "<last>")`, 2,000 rows a page, about 3 s each). EUR-Lex offers word
+search only through its SOAP service, which needs an account, and a SPARQL search in titles takes
+17 s: hence the pack's own index. It holds Dutch titles only.
+
+**National transposition measures.** One query per member state:
+
+```sparql
+?m cdm:measure_national_implementing_implemented_by_country <…/country/NLD> ;
+   cdm:work_title ?title ; cdm:resource_legal_id_celex ?measure .
+{ ?m cdm:measure_national_implementing_implements_resource_legal ?d }
+UNION { ?m cdm:measure_national_implementing_implements_directive ?d }
+OPTIONAL: …name_official_journal, …number_official_journal, …date_official_journal, …type_act
+→ 7,459 Dutch measures
+```
+
+Journals named: Staatsblad 3,912, Administrative measures 1,743, Staatscourant 1,435, none 368. An
+unknown date reads 1001-01-01.
+
+## The Dutch side: `countries/nl/eu.py`
+
+The measures carry no BWB id and no URL. The publication joins them:
+
+1. **The publication a measure names.** The journal and number (`2004/201`, `2004, 201`,
+   `Stb. 2004, nr. 201`, `97` with the journal date's year), a citation in the title
+   (`Staatsblad nummer 503 van 07/10/1993`, `(Stb. 2023, 29)`), or, without a journal, the kind
+   of act (`Wet` → Staatsblad, `Ministeriele regeling` → Staatscourant; a `Besluit` can be
+   either and stays unresolved). This gives `stb-2023-29`.
+2. **The laws in force it made or amended.**
+
+   ```text
+   https://zoekservice.overheid.nl/sru/Search?x-connection=BWB&operation=searchRetrieve&version=1.2
+     &query=overheidbwb.bekendmaking==stb-2023-29 and overheidbwb.geldigheidsdatum==2026-12-10
+   → 9 laws, among them BWBR0037852 Wet bescherming klokkenluiders
+   ```
+
+3. **The laws the measure names.** When the measure's title names one of those laws
+   ("Wetboek van Strafrecht, artikel 262"), only those are kept; otherwise all of them.
+
+Reader link: `https://zoek.officielebekendmakingen.nl/<publication>.html`, which answers 200 for
+the Staatsblad of every year tried (1983 to 2023). Staatscourant numbers before 2010 count issues,
+not publications, so those get no link.
+
+**Count over all 7,459 Dutch measures (2026-12-10):** 5,154 name a publication (3,384
+publications); 2,715 measures resolve to at least one BWB id (1,818 laws in all); 2,439 name a
+publication that leads to no law in force today; 2,305 name no publication (mostly
+administrative measures, and a `Besluit` without a journal). A full refresh takes about three
+minutes. When more than 2 % of the BWB lookups fail, a refresh keeps the old index and
+reports `source_unavailable`; a first build writes what it has.
+
+A measure whose publication leads to no law in force (repealed since, or a publication BWB does
+not index) is kept with `law_id` null and its publication link.
+
+## European Parliament
+
+The Open Data Portal API v2 (`https://data.europarl.europa.eu/api/v2`) serves sittings, votes
+with per-member positions, members and documents without an account. The parliament server does
+not use it yet: its searches return no results with the portal as the searched source, and
+`get_document`, `get_report` and `get_vote` answer `not_found`. The reader pages on
+`www.europarl.europa.eu` answer 403 to a script.
+
+## Reader links
+
+`eur-lex.europa.eu` answers a script with a CloudFront challenge (HTTP 202, empty body), so the
+contract tests check its links against the pattern in `country.yaml`. The forms
+`legal-content/<NL|EN>/TXT/?uri=CELEX:<id>#art_<n>` and `legal-content/NL/NIM/?uri=CELEX:<id>`
+are the ones EUR-Lex uses in its own pages; they still need one check in a browser.

@@ -1,0 +1,9 @@
+200
+application/sparql-results+json
+
+
+{ "head": { "link": [], "vars": ["celex", "date", "doc"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "celex": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string", "value": "02019L1937-20240709" }	, "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2024-07-09" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/9589d719-4383-11ef-865a-01aa75ed71a1.0019.02/DOC_1" }},
+    { "celex": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string", "value": "02019L1937-20240725" }	, "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2024-07-25" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/445a446c-6467-11ef-a8ba-01aa75ed71a1.0018.02/DOC_1" }},
+    { "celex": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string", "value": "02019L1937-20241230" }	, "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2024-12-30" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/b5b0ad29-bc8d-11ef-91ed-01aa75ed71a1.0018.02/DOC_1" }} ] } }

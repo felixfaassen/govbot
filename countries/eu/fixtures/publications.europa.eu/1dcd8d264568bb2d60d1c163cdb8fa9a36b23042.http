@@ -1,0 +1,7 @@
+200
+application/sparql-results+json
+
+
+{ "head": { "link": [], "vars": ["date", "end", "title", "doc"] },
+  "results": { "distinct": false, "ordered": true, "bindings": [
+    { "date": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "2019-10-23" }	, "end": { "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#date", "value": "9999-12-31" }	, "title": { "type": "literal", "xml:lang": "nl", "value": "Richtlijn (EU) 2019/1937 van het Europees Parlement en de Raad van 23 oktober 2019 inzake de bescherming van personen die inbreuken op het Unierecht melden" }	, "doc": { "type": "uri", "value": "http://publications.europa.eu/resource/cellar/cc54a8ef-1036-11ea-8c1f-01aa75ed71a1.0017.02/DOC_1" }} ] } }

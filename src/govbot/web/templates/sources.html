@@ -30,6 +30,29 @@
         </ul>
       </div>
     </section>
+    <section aria-labelledby="eu">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="eu">Europese wetgeving</h2>
+        <p>Govbot zoekt ook in de wetgeving van de Europese Unie en laat zien welke Nederlandse wet een Europese richtlijn uitvoert.</p>
+        <ul>
+          <li><strong>EUR-Lex en het Publicatiebureau van de EU.</strong> Govbot zoekt in de Nederlandse titels van alle EU-verordeningen, -richtlijnen en -besluiten die nu gelden, elke dag bijgewerkt. De tekst van een artikel haalt Govbot op het moment van de vraag op, in het Nederlands of het Engels: de geconsolideerde versie als die er is, anders de tekst uit het Publicatieblad. Een antwoord linkt naar het artikel op EUR-Lex.</li>
+          <li><strong>Nationale omzettingsmaatregelen.</strong> Nederland meldt aan de Europese Commissie met welke wetten het een richtlijn uitvoert. Govbot koppelt elke gemelde maatregel via het Staatsblad of de Staatscourant aan de Nederlandse wet die nu geldt. Leidt een maatregel naar geen geldende wet meer, dan noemt Govbot de maatregel en de publicatie.</li>
+          <li><strong>Het Europees Parlement.</strong> Stemmingen en debatten van het Europees Parlement volgen later.</li>
+        </ul>
+        <p>Licenties: de gegevens over EU-wetgeving en de omzettingsmaatregelen vallen onder CC0 1.0, geconsolideerde teksten onder CC BY 4.0 en teksten uit het Publicatieblad onder Besluit 2011/833/EU van de Commissie. Elk antwoord noemt de licentie in de voetnoot.</p>
+        {% else %}
+        <h2 id="eu">European law</h2>
+        <p>Govbot also searches the law of the European Union and shows which Dutch law implements a European directive.</p>
+        <ul>
+          <li><strong>EUR-Lex and the EU Publications Office.</strong> Govbot searches the Dutch titles of every EU regulation, directive and decision in force today, updated daily. It fetches the text of an article when you ask, in Dutch or English: the consolidated version where one exists, otherwise the text from the Official Journal. An answer links to the article on EUR-Lex.</li>
+          <li><strong>National transposition measures.</strong> The Netherlands notifies the European Commission which laws implement a directive. Govbot links each notified measure through the <span lang="nl">Staatsblad</span> or <span lang="nl">Staatscourant</span> to the Dutch law in force today. When a measure leads to no law in force any more, Govbot names the measure and its publication.</li>
+          <li><strong>The European Parliament.</strong> Votes and debates of the European Parliament follow later.</li>
+        </ul>
+        <p>Licences: the data on EU law and the transposition measures is CC0 1.0, consolidated texts are CC BY 4.0, and texts from the Official Journal fall under Commission Decision 2011/833/EU. Every answer names the licence in its footnote.</p>
+        {% endif %}
+      </div>
+    </section>
     <section aria-labelledby="debates">
       <div class="wrap prose">
         {% if lang == "nl" %}
@@ -59,7 +82,7 @@
           <li>Elke bewering in een antwoord heeft een voetnoot met titel, uitgever, datum en link.</li>
           <li>Vindt Govbot niets, dan zegt hij dat. Hij vult niets aan uit zijn geheugen.</li>
           <li>Govbot beschrijft en citeert. Hij geeft geen stemadvies en geen mening.</li>
-          <li>Alle bronnen zijn vrij te gebruiken onder CC0 1.0.</li>
+          <li>Alle bronnen zijn vrij te gebruiken: de Nederlandse onder CC0 1.0, de Europese onder de licenties hierboven.</li>
         </ul>
         {% else %}
         <h2 id="rules">How Govbot handles sources</h2>
@@ -67,7 +90,7 @@
           <li>Every claim in an answer has a footnote with title, publisher, date and link.</li>
           <li>When Govbot finds nothing, it says so. It adds nothing from memory.</li>
           <li>Govbot describes and cites. It gives no voting advice and no opinion.</li>
-          <li>All sources are free to use under CC0 1.0.</li>
+          <li>All sources are free to use: the Dutch ones under CC0 1.0, the European ones under the licences above.</li>
         </ul>
         {% endif %}
       </div>

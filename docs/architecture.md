@@ -431,7 +431,9 @@ Output:
 }
 ```
 
-Errors: `not_found` for an unknown act.
+An act or a law with no measures gives an empty `results` with the act's EUR-Lex transposition
+page, or the EUR-Lex collection, as source. Errors: `invalid_input` for a `country` the index holds
+no measures for.
 
 ## Tool contract: `parliament`
 
@@ -1238,6 +1240,15 @@ pack in `countries/`. The agent then connects to that pack's servers too (see "F
 A pack without the key gets its own two servers only. `laws.extra_tools` lists the tools of
 "Tool contract: `laws`" that only some packs serve, such as `search_transpositions`.
 
+The `eu` pack is such a union pack: its laws server serves EU law from CELLAR and
+`search_transpositions`, its parliament server finds nothing yet (see
+[sources-eu.md](sources-eu.md)). Its index refresh reads the national transposition measures of
+every pack whose `member_of` names `eu` and that has a module `countries/<code>/eu.py` with
+`AUTHORITY` (the country in the EU authority tables, `NLD`), `PUBLISHER`,
+`publication(journal, number, date, title, kind)` (the publication id a measure names, or None),
+`publication_title(id)`, `publication_url(id)` and `async laws(http, id, today)` (the laws in
+force that the publication made or amended, as `{law_id, title}`).
+
 ### Adapter interface
 
 Adapters implement these protocols from `govbot.core.adapters`. Each tool method takes the
@@ -1433,7 +1444,9 @@ Each pack must pass:
      expect_in_results: { case.number: 2026Z26415 }
    ```
 
-   Each server has at least ten examples, with at least one per tool.
+   Each server has at least ten examples, with at least one per tool. For a tool the pack has
+   no source for, the example carries `expect_error: not_found` instead, and the test checks that
+   error.
 3. **Sources.** Every success result has `sources` with at least one entry; each entry has all
    fields, an `https` URL, a UTC `retrieved_at`, and a non-empty licence; every `source` index
    points into `sources`.

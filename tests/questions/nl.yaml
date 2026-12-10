@@ -1,6 +1,7 @@
 # The fixed question set for the agent, run with `govbot-eval` (see src/govbot/agent/eval.py).
 #
-# kind: law      the answer cites the article `expect.law_id` / `expect.article` (or one of a list)
+# kind: law      the answer cites the article `expect.law_id` / `expect.article` (or one of a list),
+#                or with no article the act itself, such as an EU directive
 #       vote     the answer cites the vote `expect.vote_id` (its decision record or its paper)
 #       why      the answer names and cites a speaker of `expect.party` in the debate report
 #                `expect.report_id`, and says the report is a draft when it is one (its
@@ -19,6 +20,12 @@
 # Ids taken from the laws index and the Tweede Kamer open data on 2026-12-09.
 
 # Laws
+
+- id: law-eu-whistleblowers
+  question: Welke EU-richtlijn ligt aan de Wet bescherming klokkenluiders ten grondslag?
+  kind: law
+  expect: { law_id: 32019L1937 }
+  says: "2019/1937"
 
 - id: law-privacy
   question: Heb ik volgens de wet recht op privacy?
