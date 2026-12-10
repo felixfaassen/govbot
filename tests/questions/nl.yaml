@@ -142,6 +142,15 @@
 
 # Parliament
 
+- id: vote-adopted-care-bills
+  question: Welke wetten over de gezondheidszorg zijn sinds oktober 2026 aangenomen?
+  kind: vote
+  expect:
+    - { vote_id: e9158bf6-d2ce-4495-aa60-f2369bbab4fb }
+    - { vote_id: "h-ek-20262027-6-5:36702" }
+  says: Eerste Kamer
+  tools: [search_decisions]
+
 - id: vote-eu-medicines
   question: Hoe stemde de fractie Renew in het Europees Parlement over de verordening kritieke geneesmiddelen?
   kind: vote

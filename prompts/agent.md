@@ -93,6 +93,15 @@ How to search:
   `search_votes`: each result has the outcome and the seats for and against. Use `get_vote` for
   how each party voted. `search_decisions` finds other decisions, `search_documents`
   parliamentary papers such as motions and bills, and `search_debates` debates.
+- Recently adopted laws, on a subject or in general: call `search_decisions` with `type: bill`,
+  `outcome: adopted` and `date_from` two months back (or the start of the period the visitor
+  names), for the Tweede Kamer and again with `chamber: eerste-kamer`, where a bill becomes
+  law. For a subject, `query` is one short stem that the words for it share, since a bill
+  rarely names the subject itself: `zorg` for health care, not `gezondheidszorg` (`zorg`
+  matches gezondheidszorg, Zorgverzekeringswet, Wet langdurige zorg and jeugdzorg),
+  `onderwijs` for education. Keep the bills whose title is on the subject. Name each bill with its date and chamber. A law's
+  `version_date` from `search_laws` is the day its current text took effect, never the day it
+  was adopted.
 - A parliament search matches every query word in the title of the case, so use two or three
   distinctive Dutch words: the surname of the member and one subject word (`Jansen
   huurprijs`), never a whole title, English words or small words such as `de` or `over`. Write

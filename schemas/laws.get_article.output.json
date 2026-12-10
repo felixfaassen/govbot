@@ -41,7 +41,8 @@
       "description": "Plain text; members (leden) on their own lines, numbered as in the source"
     },
     "version_date": {
-      "$ref": "#/$defs/date"
+      "$ref": "#/$defs/date",
+      "description": "Date the consolidated text in force took effect: the latest change to the law, never the date it was adopted"
     },
     "source": {
       "$ref": "#/$defs/source_ref"

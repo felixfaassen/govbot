@@ -37,6 +37,9 @@ _CANNOT_RETRIEVE = (
 )
 
 
+UNREACHABLE = "the source could not be reached"
+
+
 def instruction(tool: str, code: str, message: str, request_id: str) -> str:
     if code == "invalid_input":
         return (
@@ -48,7 +51,7 @@ def instruction(tool: str, code: str, message: str, request_id: str) -> str:
             "Do not guess its content."
         )
     what = {
-        "source_unavailable": "the source could not be reached",
+        "source_unavailable": UNREACHABLE,
         "source_error": "the source returned data that could not be read",
     }.get(code, "an internal error occurred")
     return f"Error in {tool}: {what}. " + _CANNOT_RETRIEVE.format(request_id=request_id)

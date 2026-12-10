@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from govbot.agent import cited_counts, cited_votes
+from govbot.agent import cited_counts, cited_votes, default_servers, pack_of
 from govbot.web import fake_agent
 from govbot.web.app import (
     MAX_HISTORY_BYTES,
     MAX_HISTORY_MESSAGES,
+    SERVES,
     Limit,
     chart,
     clean_votes,
@@ -19,6 +20,7 @@ from govbot.web.app import (
     footnoted,
     load_agent,
     make_app,
+    mcp_servers,
     new_turn,
     parse_history,
     plain,
@@ -56,6 +58,32 @@ def test_pages(client, lang, path):
 def test_sources_page_says_how_recent_the_debate_text_is(client, lang, words):
     page = client.get(f"/{lang}/sources").text
     assert "Handelingen" in page and words in page
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_developers_page_lists_every_server(client, lang):
+    page = html_unescape(client.get(f"/{lang}/developers").text)
+    for name in default_servers():
+        program = "govbot-" + name.rpartition("-")[2]
+        country = pack_of(name) or "nl"
+        assert f"<code>{program} --country {country}</code>" in page, name
+        assert (
+            f'"govbot-{name}": {{ "command": "{program}", '
+            f'"args": ["--country", "{country}"] }}'
+        ) in page, name
+        assert (f"<code>/mcp/{name}</code>" in page) == (not pack_of(name)), name
+        assert f"{SERVES[name][lang]}." in page, name
+    assert "<code>govbot-parliament-index --country nl build</code>" in page
+    assert "govbot-parliament-index --country eu" not in page
+
+
+def test_developers_page_shows_default_ports_not_the_deployments(client, monkeypatch):
+    monkeypatch.setenv("GOVBOT_LAWS_URL", "http://laws/mcp")
+    mcp_servers.cache_clear()
+    page = client.get("/en/developers").text
+    mcp_servers.cache_clear()
+    assert "<code>govbot-laws --country nl --http --port 8001</code>" in page
+    assert "--port None" not in page
 
 
 def test_redirects_and_404(client):

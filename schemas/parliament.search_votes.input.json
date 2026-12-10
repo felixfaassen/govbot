@@ -22,6 +22,10 @@
     "outcome": {
       "$ref": "#/$defs/outcome"
     },
+    "type": {
+      "$ref": "#/$defs/case_type",
+      "description": "Only cases of this type: a bill is a proposed law"
+    },
     "date_from": {
       "$ref": "#/$defs/date"
     },
@@ -101,6 +105,13 @@
         "against",
         "abstain",
         "not_participating"
+      ]
+    },
+    "case_type": {
+      "enum": [
+        "motion",
+        "amendment",
+        "bill"
       ]
     }
   }
