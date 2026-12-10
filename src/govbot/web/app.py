@@ -274,6 +274,23 @@ def chart(vote: dict) -> dict:
     }
 
 
+MAX_STEPS = 20
+
+
+def clean_steps(steps: object) -> list[dict]:
+    """The steps of an answer, each its label and outcome, from the agent or the history."""
+    if not isinstance(steps, list):
+        return []
+    return [
+        {
+            "label": str(s.get("label") or "")[:200],
+            "outcome": str(s.get("outcome") or "")[:100],
+        }
+        for s in steps
+        if isinstance(s, dict) and s.get("label")
+    ][:MAX_STEPS]
+
+
 def parse_history(raw: str) -> list[dict]:
     """The conversation from the hidden field: user and assistant in turn, else empty."""
     if not raw or len(raw) > MAX_HISTORY_BYTES:
@@ -298,6 +315,7 @@ def parse_history(raw: str) -> list[dict]:
             entry["sources"] = clean_sources(item.get("sources"))
             entry["votes"] = clean_votes(item.get("votes"))
             entry["counts"] = clean_counts(item.get("counts"), votes=False)
+            entry["steps"] = clean_steps(item.get("steps"))
         history.append(entry)
     return history if len(history) % 2 == 0 else []
 
@@ -310,6 +328,7 @@ def turns_of(history: list[dict]) -> list[dict]:
             "sources": history[i + 1]["sources"],
             "votes": history[i + 1]["votes"],
             "counts": history[i + 1]["counts"],
+            "steps": history[i + 1]["steps"],
             "error": None,
         }
         for i in range(0, len(history), 2)
@@ -573,6 +592,7 @@ def new_turn(question: str) -> dict:
         "sources": [],
         "votes": [],
         "counts": [],
+        "steps": [],
         "error": None,
     }
 
@@ -585,6 +605,18 @@ def apply(turn: dict, event: dict) -> None:
         turn["sources"] = clean_sources(event.get("sources"))
         turn["votes"] = clean_votes(event.get("votes"))
         turn["counts"] = clean_counts(event.get("counts"))
+    elif kind == "step" and len(turn["steps"]) < MAX_STEPS:
+        turn["steps"].append(
+            {
+                "id": event.get("id"),
+                "label": str(event.get("label") or ""),
+                "outcome": "",
+            }
+        )
+    elif kind == "step_done":
+        for step in turn["steps"]:
+            if step["id"] == event.get("id"):
+                step["outcome"] = str(event.get("outcome") or "")
     elif kind == "error":
         turn["error"] = {
             "message": str(event.get("message", "")),
@@ -609,13 +641,14 @@ def extended(history: list[dict], turn: dict) -> list[dict]:
                 "votes": turn["votes"],
                 # the figures only: the vote list comes with the newest answer
                 "counts": [c | {"votes": []} for c in turn["counts"]],
+                "steps": clean_steps(turn["steps"]),
             },
         ]
     )[-MAX_HISTORY_MESSAGES:]
     for i in range(1, len(result) - 2, 2):
         if len(json.dumps(result)) <= MAX_HISTORY_BYTES:
             break
-        result[i] = result[i] | {"votes": [], "counts": []}
+        result[i] = result[i] | {"votes": [], "counts": [], "steps": []}
     while len(json.dumps(result)) > MAX_HISTORY_BYTES and len(result) > 2:
         result = result[2:]
     return result
@@ -812,7 +845,7 @@ def make_app(
             shown = ""
             async for event in events:
                 apply(turn, event)
-                if event.get("type") in ("status", "error"):
+                if event.get("type") in ("step", "step_done", "error"):
                     yield sse(event["type"], event)
                 elif event.get("type") == "text":
                     ready = complete_blocks(turn["text"])

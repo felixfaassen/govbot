@@ -8,7 +8,7 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from govbot.agent import cited_counts
+from govbot.agent import OUTCOMES, cited_counts, step_label
 
 ANSWERS = {
     "nl": (
@@ -169,7 +169,18 @@ def count_event(view: str) -> dict:
     return {"type": "sources", "sources": cited, "counts": counts}
 
 
-STATUS = {"nl": "Zoeken in de wetten", "en": "Searching the laws"}
+# the tool calls each kind of answer shows as steps, with the outcome the agent would give
+STEPS = {
+    "laws": [
+        ("search_laws", {"query": "privacy"}, ("found", 2)),
+        ("get_article", {"law_id": "BWBR0001840", "article": "10"}, None),
+    ],
+    "vote": [
+        ("search_votes", {"query": "natuurdoelen"}, ("found", 2)),
+        ("get_vote", {"vote_id": "615100cc"}, None),
+    ],
+    "count": [("count_votes", {}, ("counted", 0))],
+}
 SOURCES = [
     {
         "n": 1,
@@ -202,8 +213,21 @@ async def answer(messages: list[dict], language: str) -> AsyncIterator[dict]:
     )
     # a question about a vote ("stem", "vote", "motie", "motion") gets the recorded vote
     vote = not view and re.search(r"stem|vote|moti", question, re.IGNORECASE)
-    yield {"type": "status", "text": STATUS[language]}
-    await asyncio.sleep(0.2)
+    for i, (tool, args, outcome) in enumerate(
+        STEPS["count" if view else "vote" if vote else "laws"], 1
+    ):
+        yield {
+            "type": "step",
+            "id": i,
+            "tool": tool,
+            "label": step_label(tool, args, language),
+        }
+        await asyncio.sleep(0.3)
+        if outcome and view:
+            outcome = (outcome[0], COUNTS[view]["counted"])
+        words = OUTCOMES[language]
+        done = words[outcome[0]].format(n=outcome[1]) if outcome else ""
+        yield {"type": "step_done", "id": i, "outcome": done}
     text = (
         COUNT_ANSWERS[language][view]
         if view

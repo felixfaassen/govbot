@@ -1814,8 +1814,10 @@ sequenceDiagram
    citation check, because the check can replace the whole answer.
 
 `govbot.agent.answer(messages, language)` is the interface: it takes the conversation (the last
-message is the new question) and the page language (`nl` or `en`), and yields events: `status`
-(such as "Searching laws") before each tool call, `text` pieces, one `sources` list with the
+message is the new question) and the page language (`nl` or `en`), and yields events: `step`
+before each tool call (an `id` and a `label` in plain words from the tool and its arguments, such
+as "Searches votes on “open data”", from `STEPS`) and `step_done` after it (the `id` and an
+`outcome`: a count from the result, "source not reachable", or empty), `text` pieces, one `sources` list with the
 `votes` and the `counts` (`count_votes` results with their vote list, the model never saw it)
 behind the cited sources, at most three of each, for the website's charts, and `done`
 with a request id; or one `error` with a code (`model_unavailable`, `tools_unavailable`,

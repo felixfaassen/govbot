@@ -39,6 +39,16 @@
       </div>
       {% endif %}
       {% endif %}
+      {% if turn.steps %}
+      <details class="steps">
+        <summary>{{ (t.steps_one if turn.steps | length == 1 else t.steps_many).format(n=turn.steps | length) }}</summary>
+        <ol role="list">
+          {% for step in turn.steps %}
+          <li class="done">{{ step.label }}{% if step.outcome %} <span class="meta">· {{ step.outcome }}</span>{% endif %}</li>
+          {% endfor %}
+        </ol>
+      </details>
+      {% endif %}
     </div>
   </div>
 </article>

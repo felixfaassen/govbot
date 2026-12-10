@@ -175,7 +175,10 @@ def test_sse_stream(client):
     assert response.headers["content-type"].startswith("text/event-stream")
     events = events_of(response.text)
     kinds = [kind for kind, _ in events]
-    assert kinds[0] == "status" and kinds[-1] == "html" and "text" in kinds
+    assert kinds[:4] == ["step", "step_done", "step", "step_done"]
+    assert kinds[-1] == "html" and "text" in kinds
+    assert events[0][1]["label"] == "Searches the laws for “privacy”"
+    assert events[1][1] == {"type": "step_done", "id": 1, "outcome": "2 found"}
     final = events[-1][1]
     assert re.search(r'id="s\w+-1"', final["html"])
     assert "[1]" not in final["plain"]
@@ -1269,3 +1272,63 @@ def test_mcp_closes_the_upstream_when_the_visitor_hangs_up(monkeypatch):
 
     anyio.run(run)
     assert closed == [True]
+
+
+def test_the_steps_fold_under_the_answer_and_stay_in_the_history(client):
+    first = client.post("/nl/chat", data={"q": QUESTION})
+    folded = re.search(r'<details class="steps">.*?</details>', first.text, re.DOTALL)[
+        0
+    ]
+    assert "<summary>Zo zocht Govbot (2 stappen)</summary>" in folded
+    assert (
+        '<li class="done">Zoekt in de wetten naar “privacy” <span class="meta">· 2 gevonden</span></li>'
+        in folded
+    )
+    assert '<li class="done">Leest artikel 10 van wet BWBR0001840</li>' in folded
+    final = stream_turn(client, "Nog een vraag")
+    history = json.loads(final["history"])
+    assert history[1]["steps"] == [
+        {"label": "Zoekt in de wetten naar “privacy”", "outcome": "2 gevonden"},
+        {"label": "Leest artikel 10 van wet BWBR0001840", "outcome": ""},
+    ]
+    assert "Zo zocht Govbot (2 stappen)" in final["html"]
+    # a reload of the conversation renders the steps on the server
+    again = client.post("/nl/chat", data={"history": final["history"]})
+    assert again.text.count('<details class="steps">') == 1
+
+
+def test_one_step_is_one_step_in_the_summary():
+    async def one(messages, language):
+        yield {
+            "type": "step",
+            "id": 1,
+            "tool": "get_vote",
+            "label": "Reads the result of a vote",
+        }
+        yield {"type": "step_done", "id": 1, "outcome": ""}
+        yield {"type": "text", "text": "x"}
+        yield {"type": "done", "request_id": "r"}
+
+    response = TestClient(make_app(agent=one)).post("/en/chat", data={"q": "q"})
+    assert "<summary>How Govbot searched (1 step)</summary>" in response.text
+
+
+def test_history_steps_are_cleaned():
+    raw = json.dumps(
+        [
+            {"role": "user", "content": "q"},
+            {
+                "role": "assistant",
+                "content": "a",
+                "steps": [
+                    {"label": "x" * 500, "outcome": 3, "id": 7},
+                    "bad",
+                    {"outcome": "o"},
+                ]
+                * 20,
+            },
+        ]
+    )
+    steps = parse_history(raw)[1]["steps"]
+    assert len(steps) == 20
+    assert steps[0] == {"label": "x" * 200, "outcome": "3"}
