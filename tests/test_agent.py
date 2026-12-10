@@ -960,6 +960,72 @@ def test_no_chart_for_an_uncited_count_or_a_count_of_nothing():
     assert count_answer("Er waren 0 stemmingen [1].", empty)["counts"] == []
 
 
+def test_a_count_of_one_vote_draws_that_votes_chart():
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    result = recorded_count()
+    result |= {"counted": 1, "votes": result["votes"][:1]}
+    result["votes"][0]["vote_id"] = vote["vote_id"]
+    asked = []
+
+    async def count_votes(args):
+        return result
+
+    async def get_vote(args):
+        asked.append(args["vote_id"])
+        return vote
+
+    parliament = ToolServer(
+        "parliament",
+        {"count_votes": ("Count", count_votes), "get_vote": ("Vote", get_vote)},
+    )
+    model = fake(
+        tool_call("count_votes", {"query": "open data"}),
+        {"content": "Er was één stemming over open data [1]."},
+    )
+    events, _ = run(model, servers={"parliament": parliament.server})
+    sources = next(e for e in events if e["type"] == "sources")
+    # no share chart, where each party sits at 0% or 100%
+    assert sources["counts"] == []
+    # the vote's own chart, its groups fetched outside the model's view
+    [chart] = sources["votes"]
+    assert asked == [vote["vote_id"]]
+    assert chart["source"] == 1 and chart["for"] == 54 and chart["against"] == 96
+    assert len(chart["parties"]) == len(vote["parties"])
+
+
+@pytest.mark.parametrize("view", ["parties", "agreement"])
+def test_one_partys_count_and_vote_draw_no_vote_chart(view):
+    """A question about one party's voting gets no vote chart: it shows all parties. An
+    agreement count compares all parties with that party, so its vote keeps the chart."""
+    vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
+    result = recorded_count()
+    result |= {"counted": 1, "votes": result["votes"][:1]}
+    result["selection"] |= {"party": "SP", "view": view}
+    result["votes"][0]["vote_id"] = vote["vote_id"]
+
+    async def count_votes(args):
+        return result
+
+    async def get_vote(args):
+        return vote
+
+    parliament = ToolServer(
+        "parliament",
+        {"count_votes": ("Count", count_votes), "get_vote": ("Vote", get_vote)},
+    )
+    model = fake(
+        tool_call(
+            "count_votes", {"query": "open data", "party": "SP", "view": view}, 0
+        ),
+        tool_call("get_vote", {"vote_id": vote["vote_id"]}, 1),
+        {"content": "De SP stemde voor [1][2]."},
+    )
+    events, _ = run(model, servers={"parliament": parliament.server})
+    sources = next(e for e in events if e["type"] == "sources")
+    assert sources["sources"]
+    assert len(sources["votes"]) == (view == "agreement")
+
+
 def test_tools_of_an_added_pack_stay_apart(tmp_path, monkeypatch):
     """Two packs with the same tool names: the added one's reach the model prefixed, each call
     goes to its own server under the plain name, and its text comes in the page language."""

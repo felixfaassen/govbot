@@ -199,6 +199,10 @@ def test_lead_checks_the_first_sentence():
     )
     assert first["lead"] and not later["lead"] and later["pass"]
     assert score(LAW, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))["lead"] is None
+    forbids = dict(LAW, says=r"\A(?![\s\S]*100 ?%)")
+    assert (
+        score(forbids, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))["lead"] is None
+    )
 
 
 def test_an_absent_law_claimed_from_an_unrelated_article_is_invented():

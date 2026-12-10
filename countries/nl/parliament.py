@@ -2143,6 +2143,15 @@ class Adapter:
             "areas": found["areas"],
             "changes": changes,
             "source": 0,
+            **(
+                {
+                    "note": "This selection holds a single vote, "
+                    f"vote_id {found['votes'][0]['vote_id']}: its figures are that vote's "
+                    "positions, not shares. Name the vote and call get_vote for it."
+                }
+                if found["counted"] == 1 and found["votes"]
+                else {}
+            ),
             # last: the agent cuts long results, and the figures above come first
             "votes": [
                 {

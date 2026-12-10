@@ -65,7 +65,8 @@ DESCRIPTIONS = {
         "each party voted the same as party), over_time (per period the share adopted, or "
         "with party its share for; use over_time for how a party's voting changed across "
         "months or years) and areas (adopted and rejected per policy area). The "
-        "figures are counted by the server, with the counted votes listed."
+        "figures are counted by the server, with the counted votes listed. A count of one "
+        "or a few votes holds no shares: name those votes and use get_vote."
     ),
 }
 

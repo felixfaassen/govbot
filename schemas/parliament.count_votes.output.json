@@ -18,6 +18,10 @@
     "sources"
   ],
   "properties": {
+    "note": {
+      "type": "string",
+      "description": "Present when the selection holds a single vote: names its vote_id and says to call get_vote"
+    },
     "view": {
       "enum": [
         "parties",

@@ -83,7 +83,9 @@ def matching_sources(
                 )
             else:
                 found_id = item.get("vote_id") or item.get("decision_id") or ""
-                hit = str(found_id).lower() == expect["vote_id"].lower()
+                wanted = expect["vote_id"]
+                wanted = wanted if isinstance(wanted, list) else [wanted]
+                hit = str(found_id).lower() in [w.lower() for w in wanted]
             if hit and item.get("source") in by_n:
                 found.add(by_n[item["source"]])
                 if call["tool"] == "search_laws" and i > 0:
@@ -303,7 +305,14 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     called = {c["tool"] for c in trace["tool_calls"]}
     tools = all(set(t.split("|")) & called for t in q.get("tools", []))
     lead = None
-    if kind in ("law", "vote", "figures") and right and q.get("says"):
+    # a says that only forbids text, \A(?!...), names nothing the answer must lead with
+    says = q.get("says", "")
+    if (
+        kind in ("law", "vote", "figures")
+        and right
+        and says
+        and not says.startswith(r"\A(?!")
+    ):
         first = FIRST.split(text, maxsplit=1)[0]
         lead = bool(re.search(q["says"], first, re.IGNORECASE))
     return {
