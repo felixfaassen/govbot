@@ -1302,7 +1302,6 @@ def test_one_step_is_one_step_in_the_summary():
         yield {
             "type": "step",
             "id": 1,
-            "tool": "get_vote",
             "label": "Reads the result of a vote",
         }
         yield {"type": "step_done", "id": 1, "outcome": ""}

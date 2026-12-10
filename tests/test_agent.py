@@ -147,7 +147,6 @@ def test_answer_cites_numbered_sources():
     assert events[0] == {
         "type": "step",
         "id": 1,
-        "tool": "search_laws",
         "label": "Zoekt in de wetten naar “persoonlijke levenssfeer”",
     }
     assert events[1] == {"type": "step_done", "id": 1, "outcome": "2 gevonden"}

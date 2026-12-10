@@ -8,7 +8,7 @@ import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from govbot.agent import OUTCOMES, cited_counts, step_label
+from govbot.agent import cited_counts, step_label, step_outcome
 
 ANSWERS = {
     "nl": (
@@ -174,14 +174,18 @@ def count_event(view: str) -> dict:
 TITLES = {("law_id", "BWBR0001840"): "Grondwet", ("vote_id", "615100cc"): TITLE}
 STEPS = {
     "laws": [
-        ("search_laws", {"query": "privacy"}, ("found", 2)),
-        ("get_article", {"law_id": "BWBR0001840", "article": "10"}, None),
+        ("search_laws", {"query": "privacy"}, {"results": [{}, {}], "total": 2}),
+        (
+            "get_article",
+            {"law_id": "BWBR0001840", "article": "10"},
+            {"law_id": "BWBR0001840"},
+        ),
     ],
     "vote": [
-        ("search_votes", {"query": "natuurdoelen"}, ("found", 2)),
-        ("get_vote", {"vote_id": "615100cc"}, None),
+        ("search_votes", {"query": "natuurdoelen"}, {"results": [{}, {}], "total": 2}),
+        ("get_vote", {"vote_id": "615100cc"}, {"vote_id": "615100cc"}),
     ],
-    "count": [("count_votes", {}, ("counted", 0))],
+    "count": [("count_votes", {}, None)],  # the recorded count of the question's view
 }
 SOURCES = [
     {
@@ -215,21 +219,17 @@ async def answer(messages: list[dict], language: str) -> AsyncIterator[dict]:
     )
     # a question about a vote ("stem", "vote", "motie", "motion") gets the recorded vote
     vote = not view and re.search(r"stem|vote|moti", question, re.IGNORECASE)
-    for i, (tool, args, outcome) in enumerate(
+    for i, (tool, args, result) in enumerate(
         STEPS["count" if view else "vote" if vote else "laws"], 1
     ):
         yield {
             "type": "step",
             "id": i,
-            "tool": tool,
             "label": step_label(tool, args, language, titles=TITLES),
         }
         await asyncio.sleep(0.3)
-        if outcome and view:
-            outcome = (outcome[0], COUNTS[view]["counted"])
-        words = OUTCOMES[language]
-        done = words[outcome[0]].format(n=outcome[1]) if outcome else ""
-        yield {"type": "step_done", "id": i, "outcome": done}
+        outcome = step_outcome(tool, json.dumps(result or COUNTS[view]), language)
+        yield {"type": "step_done", "id": i, "outcome": outcome}
     text = (
         COUNT_ANSWERS[language][view]
         if view

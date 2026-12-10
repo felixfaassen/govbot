@@ -956,7 +956,6 @@ async def answer(
                             {
                                 "type": "step",
                                 "id": steps,
-                                "tool": name,
                                 "label": step_label(
                                     remote[name],
                                     args,
