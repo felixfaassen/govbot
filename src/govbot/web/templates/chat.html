@@ -23,7 +23,7 @@
       <input id="question" name="q" type="text" maxlength="1000" autocomplete="off" placeholder="{{ t.ask_more }}"{% if question %} value="{{ question }}" autofocus{% endif %}>
       <button class="button" type="submit">{{ t.ask }}</button>
     </form>
-    <p>{{ t.disclaimer }}</p>
+    <p>{{ t.disclaimer }} {{ t.answers_from }} <a href="/{{ lang }}/about#model">{{ llm.model }}</a>.</p>
     <p class="visually-hidden" role="status" id="announce"></p>
   </div>
   <template id="avatar-busy">{{ avatar_svg }}</template>
