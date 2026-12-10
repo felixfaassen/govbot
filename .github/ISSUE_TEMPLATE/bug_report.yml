@@ -1,0 +1,31 @@
+name: Bug report
+description: Something on the website or in an MCP server does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Ask ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page and language
+      placeholder: https://gov-bot.org/en/ (English)
+  - type: input
+    id: client
+    attributes:
+      label: Browser or MCP client
+      placeholder: Firefox 133 on Windows, or Claude Desktop with govbot-laws

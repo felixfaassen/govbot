@@ -1976,7 +1976,7 @@ anything is published.
 Any MCP client can use the servers. A person using their own AI assistant can connect to the
 public endpoints; a product or service that builds the servers in hosts them itself.
 
-- **Local, over stdio**, after `pip install govbot`:
+- **Local, over stdio**, after `pip install "git+https://github.com/felixfaassen/govbot"` (a package on PyPI comes later):
 
   ```json
   {
@@ -2050,7 +2050,7 @@ which repeats the steps below.
 
 **Self-hosting.** An integrator runs the same servers, from either:
 
-- the Python package: `pip install govbot`, then `govbot-laws --country nl --http --port 8001`
+- the Python package: `pip install "git+https://github.com/felixfaassen/govbot"` (a package on PyPI comes later), then `govbot-laws --country nl --http --port 8001`
   and `govbot-parliament --country nl --http --port 8002`;
 - the container image `ghcr.io/felixfaassen/govbot`, with the command `govbot-laws` or
   `govbot-parliament` and the same arguments, and a volume on `/data` for the laws index.

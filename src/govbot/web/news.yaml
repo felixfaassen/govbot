@@ -6,6 +6,10 @@
 # tests/test_web.py fails when an entry lacks a language or a valid date.
 
 - date: 2026-12-10
+  nl: Op de pagina voor ontwikkelaars staat nu een installatie die vandaag werkt, rechtstreeks uit de code op GitHub.
+  en: The developers page now gives an install that works today, straight from the code on GitHub.
+
+- date: 2026-12-10
   nl: '"Vraag door" onder een weetje stelt de vraag nu meteen. De chat opent en Govbot begint te antwoorden.'
   en: '"Ask more" under a fact now asks the question right away. The chat opens and Govbot starts answering.'
 
