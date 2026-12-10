@@ -21,23 +21,9 @@
         <h2 id="endpoints">The MCP servers</h2>
         <p>Every tool result carries its sources, with title, publisher, date and link.</p>
         {% endif %}
-        {% set serves = {
-          "nl": {
-            "laws": "Nederlandse wetten zoeken en artikelen lezen",
-            "parliament": "Kamerstukken, debatten, besluiten en stemmingen",
-            "eu-laws": "EU-wetgeving zoeken en lezen, en zien hoe Nederland die omzet",
-            "eu-parliament": "stemmingen en documenten van het Europees Parlement",
-          },
-          "en": {
-            "laws": "search Dutch laws and read articles",
-            "parliament": "parliamentary papers, debates, decisions and votes",
-            "eu-laws": "search and read EU legislation, and see how the Netherlands transposes it",
-            "eu-parliament": "votes and documents of the European Parliament",
-          },
-        }[lang] %}
         <ul>
           {% for s in servers %}
-          <li><code>{{ s.program }} --country {{ s.country }}</code>: {{ serves[s.name] }}.{% if s.public %} {{ "Openbaar op" if lang == "nl" else "Public at" }} <code>/mcp/{{ s.name }}</code>.{% endif %}</li>
+          <li><code>{{ s.program }} --country {{ s.country }}</code>: {{ s.serves[lang] }}.{% if s.public %} {{ "Openbaar op" if lang == "nl" else "Public at" }} <code>/mcp/{{ s.name }}</code>.{% endif %}</li>
           {% endfor %}
         </ul>
         {% if lang == "nl" %}
@@ -58,27 +44,27 @@
     </section>
     <section aria-labelledby="self-hosting-title" id="self-hosting">
       <div class="wrap prose">
-        {% set laws = servers | selectattr("program", "equalto", "govbot-laws") | list %}
+        {% set indexed = servers | selectattr("index") | list %}
         {% macro commands(items, line) %}{% for s in items %}{{ ", " if not loop.first and not loop.last }}{{ (" en " if lang == "nl" else " and ") if loop.last and not loop.first }}<code>{{ line(s) }}</code>{% endfor %}{% endmacro %}
-        {% macro build(s) %}govbot-laws-index --country {{ s.country }} build{% endmacro %}
-        {% macro refresh(s) %}govbot-laws-index --country {{ s.country }} refresh{% endmacro %}
+        {% macro build(s) %}{{ s.index }} --country {{ s.country }} build{% endmacro %}
+        {% macro refresh(s) %}{{ s.index }} --country {{ s.country }} refresh{% endmacro %}
         {% macro start(s) %}{{ s.program }} --country {{ s.country }} --http --port {{ s.port }}{% endmacro %}
         {% if lang == "nl" %}
         <h2 id="self-hosting-title">Zelf hosten</h2>
         <ol>
           <li>Installeer met <code>pip install govbot</code>, of gebruik de container <code>ghcr.io/felixfaassen/govbot</code> met een volume op <code>/data</code>.</li>
-          <li>Bouw voor de eerste start de wettenindexen: {{ commands(laws, build) }}.</li>
+          <li>Bouw voor de eerste start de indexen: {{ commands(indexed, build) }}.</li>
           <li>Start de servers: {{ commands(servers, start) }}.</li>
-          <li>Ververs de indexen elke dag met {{ commands(laws, refresh) }}, met cron of een geplande container.</li>
+          <li>Ververs de indexen met {{ commands(indexed, refresh) }}: de wetten elke dag, de stemmen elk uur, met cron of een geplande container.</li>
         </ol>
         <p>Een eigen kopie haalt de bronnen rechtstreeks op en heeft geen limiet. De code staat op <a href="https://github.com/felixfaassen/govbot">GitHub</a>, onder de EUPL-1.2.</p>
         {% else %}
         <h2 id="self-hosting-title">Self-hosting</h2>
         <ol>
           <li>Install with <code>pip install govbot</code>, or use the container <code>ghcr.io/felixfaassen/govbot</code> with a volume on <code>/data</code>.</li>
-          <li>Before the first start, build the laws indexes: {{ commands(laws, build) }}.</li>
+          <li>Before the first start, build the indexes: {{ commands(indexed, build) }}.</li>
           <li>Start the servers: {{ commands(servers, start) }}.</li>
-          <li>Refresh the indexes daily with {{ commands(laws, refresh) }}, using cron or a scheduled container.</li>
+          <li>Refresh the indexes with {{ commands(indexed, refresh) }}: the laws daily, the votes hourly, using cron or a scheduled container.</li>
         </ol>
         <p>Your own copy reaches the sources directly and has no limit. The code is on <a href="https://github.com/felixfaassen/govbot">GitHub</a>, under the EUPL-1.2.</p>
         {% endif %}

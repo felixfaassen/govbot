@@ -31,6 +31,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from govbot.agent import default_servers, pack_of
+from govbot.core import config as country_config
 from govbot.core.log import log
 from govbot.facts import MONTHS, store
 from govbot.web.counts import clean_counts, figure
@@ -347,20 +348,48 @@ def long_date(value: str, lang: str) -> str:
 # --- answering -------------------------------------------------------------------------------
 
 
+# what each server of default_servers() serves; a server missing here fails the developers page
+SERVES = {
+    "laws": {
+        "nl": "Nederlandse wetten zoeken en artikelen lezen",
+        "en": "search Dutch laws and read articles",
+    },
+    "parliament": {
+        "nl": "Kamerstukken, debatten, besluiten en stemmingen",
+        "en": "parliamentary papers, debates, decisions and votes",
+    },
+    "eu-laws": {
+        "nl": "EU-wetgeving zoeken en lezen, en zien hoe Nederland die omzet",
+        "en": "search and read EU legislation, and see how the Netherlands transposes it",
+    },
+    "eu-parliament": {
+        "nl": "stemmingen en documenten van het Europees Parlement",
+        "en": "votes and documents of the European Parliament",
+    },
+}
+
+
 def mcp_servers() -> list[dict]:
     """The MCP servers the agent uses, as the developers page lists them. Only the country's own
-    servers have a public path."""
+    servers have a public path; `index` names the index program when the pack configures one."""
     country = os.environ.get("GOVBOT_COUNTRY", "nl")
-    return [
-        {
-            "name": name,
-            "program": "govbot-" + name.rpartition("-")[2],
-            "country": pack_of(name) or country,
-            "port": urlsplit(url).port,
-            "public": not pack_of(name),
-        }
-        for name, url in default_servers().items()
-    ]
+    servers = []
+    for name, url in default_servers().items():
+        kind, code = name.rpartition("-")[2], pack_of(name) or country
+        servers.append(
+            {
+                "name": name,
+                "program": f"govbot-{kind}",
+                "country": code,
+                "port": urlsplit(url).port,
+                "public": not pack_of(name),
+                "serves": SERVES[name],
+                "index": f"govbot-{kind}-index"
+                if country_config.load(code).data[kind].get("index")
+                else None,
+            }
+        )
+    return servers
 
 
 def load_agent() -> Callable[..., AsyncIterator[dict]]:

@@ -1984,7 +1984,8 @@ public endpoints; a product or service that builds the servers in hosts them its
 
   Each laws server needs a built index (`govbot-laws-index --country nl build` and
   `govbot-laws-index --country eu build`); without it, `search_laws` returns `internal` and the
-  other laws tools keep working from their sources.
+  other laws tools keep working from their sources. The Dutch parliament server counts votes over
+  its own index (`govbot-parliament-index --country nl build`, refreshed hourly).
 
 - **Public, over streamable HTTP**: the paths `/mcp/laws` and `/mcp/parliament` on the Govbot
   website, without an account, within the limit below. These are the country's own servers; the
@@ -1992,7 +1993,7 @@ public endpoints; a product or service that builds the servers in hosts them its
   self-hosted.
 
 The developers page lists the servers of `agent.default_servers()`, and a test checks that each
-has its command and its client settings there in both languages.
+has its description, command and client settings there in both languages.
 
 #### Public endpoints and self-hosting
 

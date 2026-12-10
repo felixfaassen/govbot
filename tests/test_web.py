@@ -11,6 +11,7 @@ from govbot.web import fake_agent
 from govbot.web.app import (
     MAX_HISTORY_BYTES,
     MAX_HISTORY_MESSAGES,
+    SERVES,
     Limit,
     chart,
     clean_votes,
@@ -70,6 +71,9 @@ def test_developers_page_lists_every_server(client, lang):
             f'"args": ["--country", "{country}"] }}'
         ) in page, name
         assert (f"<code>/mcp/{name}</code>" in page) == (not pack_of(name)), name
+        assert f"{SERVES[name][lang]}." in page, name
+    assert "<code>govbot-parliament-index --country nl build</code>" in page
+    assert "govbot-parliament-index --country eu" not in page
 
 
 def test_redirects_and_404(client):
