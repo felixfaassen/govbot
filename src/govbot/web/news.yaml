@@ -8,6 +8,12 @@
 # that is no positive whole number.
 
 - date: 2026-12-10
+  kind: improved
+  pr: 101
+  nl: De pagina Weetjes is korter. Elk weetje toont de uitslag in één regel; de stemming en de bronnen klap je open. Een voetnoot opent ze vanzelf.
+  en: The Facts page is shorter. Each fact shows the outcome in one line; you fold open the vote and the sources. A footnote opens them for you.
+
+- date: 2026-12-10
   kind: new
   pr: 94
   nl: '"Wat is nieuw" zegt nu bij elk bericht of het iets nieuws, een verbetering of een oplossing is, en linkt naar de wijziging in de code.'
