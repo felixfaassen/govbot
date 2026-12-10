@@ -1,9 +1,26 @@
 # Govbot architecture
 
-How Govbot is built: the two MCP servers and their tool contract, the source format, error
-behaviour, country packs, the full-text index for laws, and the flows that use the servers. The
-laws server and the parliament server can be built from this document alone. Product goals are in
-[prd.md](prd.md); how the `nl` pack reaches each Dutch source is in [sources-nl.md](sources-nl.md).
+How Govbot is built: the MCP servers and their tool contract, the source format, error behaviour,
+country packs, the indexes, and the programs that use the servers. With the schemas in
+[`schemas/`](../schemas/), a server can be built from this document. Product goals are in
+[prd.md](prd.md); how each pack reaches its sources is in [sources-nl.md](sources-nl.md) and
+[sources-eu.md](sources-eu.md); the public deployment is in [deploy.md](deploy.md).
+
+## Contents
+
+- [Components](#components)
+- [Server conventions](#server-conventions)
+- [Sources](#sources)
+- [Errors](#errors)
+- [Tool contract: `laws`](#tool-contract-laws)
+- [Tool contract: `parliament`](#tool-contract-parliament)
+- [Country pack](#country-pack)
+- [Full-text index for laws](#full-text-index-for-laws)
+- [Votes index](#votes-index)
+- [Flows](#flows): [Agent](#agent), [Website](#website), [Facts agent](#facts-agent),
+  [Other MCP clients](#other-mcp-clients)
+- [Language-model provider](#language-model-provider)
+- [Settings](#settings)
 
 ## Components
 
@@ -11,58 +28,71 @@ laws server and the parliament server can be built from this document alone. Pro
 flowchart LR
   V[Visitor] --> W[Website]
   W --> A[Agent]
-  A -->|MCP| L[laws server]
-  A -->|MCP| P[parliament server]
-  X[Other MCP client] -->|MCP| L
-  X -->|MCP| P
+  A -->|MCP| L[laws server nl]
+  A -->|MCP| P[parliament server nl]
+  A -->|MCP| EL[laws server eu]
+  A -->|MCP| EP[parliament server eu]
+  X[Other MCP client] -->|/mcp/laws, /mcp/parliament| W
+  W -->|proxy| L
+  W -->|proxy| P
   F[Facts agent] -->|MCP| L
   F -->|MCP| P
   F --> FS[(facts.sqlite)]
   W --> FS
-  L --> LA[laws adapter<br/>country pack]
-  P --> PA[parliament adapter<br/>country pack]
-  LA --> IDX[(laws index<br/>SQLite FTS5)]
-  R[Index refresher<br/>daily] --> IDX
-  PA --> VIDX[(votes index<br/>SQLite)]
-  RV[Votes refresher<br/>hourly] --> VIDX
-  LA --> SRC1[(Law sources)]
-  PA --> SRC2[(Parliament sources)]
+  L --> IDX[(laws index)]
+  P --> VIDX[(votes index)]
+  EL --> EIDX[(EU laws index)]
+  R[Refreshers] --> IDX
+  R --> VIDX
+  R --> EIDX
+  L & P & EL & EP --> SRC[(Official sources)]
 ```
 
-| Component | Process | What it does |
+| Component | Program | What it does |
 | --- | --- | --- |
-| `laws` server | `govbot-laws` | MCP server with the laws tools; reads the laws index and fetches law text |
-| `parliament` server | `govbot-parliament` | MCP server with the parliament tools |
-| Index refresher | `govbot-laws-index` | Builds and refreshes the laws full-text index |
-| Votes refresher | `govbot-parliament-index` | Builds and refreshes the votes index that `count_votes` counts over |
-| Agent | library inside the website | Answers a question with a language model and the two servers |
-| Website | `govbot-web` | Chat, facts page and static pages |
-| Facts agent | `govbot-facts` | Periodically turns new decisions and laws into short facts |
+| `laws` server | `govbot-laws --country <code>` | MCP server with the laws tools; reads the pack's laws index and fetches law text |
+| `parliament` server | `govbot-parliament --country <code>` | MCP server with the parliament tools |
+| Laws index | `govbot-laws-index --country <code> build\|refresh` | Builds and refreshes a pack's laws index |
+| Votes index | `govbot-parliament-index --country <code> build\|refresh` | Builds and refreshes the votes index that `count_votes` counts over (`nl` only) |
+| Agent | `govbot.agent`, a library inside the website | Answers a question with a language model and the servers |
+| Website | `govbot-web` | Chat, facts, What's new, the static pages and the public MCP endpoints |
+| Facts agent | `govbot-facts` | Turns new laws and votes into short facts |
+| Question set | `govbot-eval` | Scores the agent on the fixed question set |
 
-Everything is Python 3.12. The servers use the official MCP Python SDK (`mcp`, FastMCP) and `httpx`
-for outbound requests. The core holds no country specifics; every country-specific line lives in a
-country pack.
+A deployment runs four servers: `nl` laws and parliament (ports 8001 and 8002) and `eu` laws and
+parliament (8003 and 8004), the website (8000), the facts agent, and three refreshers: the `nl`
+laws index daily, the votes index hourly and the `eu` laws index daily. `compose.yaml` holds these
+services, plus the one-off builds `laws-index`, `votes-index` and `eu-laws-index` in the profile
+`index`; [deploy.md](deploy.md) runs the same nine services on Sliplane.
+
+Everything is Python 3.12. The servers use the official MCP Python SDK (`mcp`) and `httpx` for
+outbound requests; the website runs on Starlette with Jinja templates. The core holds no country
+specifics; every country-specific line lives in a country pack.
 
 ### Repository layout
 
 ```text
 src/govbot/
-  core/            config, sources, errors, HTTP client, logging
-  servers/         laws.py, parliament.py: tool registration, calls the adapter
-  agent/           agent loop, language-model client, prompts loader
-  facts/           facts agent
-  web/             website
+  core/            config, adapter protocols, sources, errors, HTTP client, tool server, logging
+  servers/         laws.py, parliament.py: the server and index programs, tool descriptions
+  agent/           agent loop, citation and language checks, language-model client, govbot-eval
+  facts/           facts agent and its store
+  web/             website: app, templates, static assets, news.yaml, the fake agent
 schemas/           normative JSON Schemas, one file per tool: <server>.<tool>.input.json and .output.json
 prompts/           system prompts of the agent and the facts agent, in the open
-AGENTS.md          points a coding agent to CONTRIBUTING.md and countries/AGENTS.md
-CLAUDE.md          one line, @AGENTS.md
+design/            the approved design: style, tokens, fonts, artwork, static mock-ups
 countries/
   AGENTS.md        instructions for a coding agent that adds or changes a pack
-  CLAUDE.md        one line, @AGENTS.md, so Claude Code reads the same instructions
   _template/       a pack to copy, with every file and a TODO where country code goes
-  nl/              the Dutch country pack (layout under "Country pack")
+  nl/              the Dutch pack (layout under "Country pack")
+  eu/              the European Union pack
+docs/              this document, the product requirements, sources, deployment, releasing
 tests/
   contract/        contract tests, run against every country pack
+  questions/       the fixed question set of govbot-eval
+  a11y/            the accessibility check of the website pages
+compose.yaml       the local stack; Dockerfile builds the one image every service runs
+AGENTS.md          points a coding agent to CONTRIBUTING.md and countries/AGENTS.md
 ```
 
 ## Server conventions
@@ -136,23 +166,9 @@ Rules:
    item's open-data record at the publisher, which a browser also opens.
 4. The same source appears once in `sources`; items that share it point to the same index.
 
-In the shared definitions below, `#/$defs/source` is the schema above and:
-
-```json
-{
-  "$defs": {
-    "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/source" } },
-    "source_ref": { "type": "integer", "minimum": 0, "description": "Index into sources" },
-    "date": { "type": "string", "format": "date" },
-    "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 },
-    "offset": { "type": "integer", "minimum": 0, "default": 0 },
-    "total": { "type": ["integer", "null"], "minimum": 0 },
-    "next_offset": { "type": ["integer", "null"], "minimum": 0 },
-    "query": { "type": "string", "minLength": 2, "maxLength": 200 },
-    "language": { "type": "string", "pattern": "^[a-z]{2}$", "description": "Language of the text, one of the pack's languages; default its first" }
-  }
-}
-```
+Each file in `schemas/` inlines the shared definitions it uses under `$defs`: `source` (the schema
+above), `sources`, `source_ref` (an index into `sources`), `date`, `limit`, `offset`, `total`,
+`next_offset`, `query` (2 to 200 characters) and `language`.
 
 ## Errors
 
@@ -225,54 +241,7 @@ in more than one language: one of the pack's `languages`, default the first. Ano
 Full-text search over the laws in force today. A hit is an article, or the law itself when the
 query matches only its title.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["query"],
-  "properties": {
-    "query":  { "$ref": "#/$defs/query", "description": "Words to find. Words are combined with AND; a phrase goes in double quotes." },
-    "type":   { "enum": ["act", "decree", "ministerial_regulation", "regulation", "directive", "decision", "treaty", "other"], "description": "Only laws of this type" },
-    "limit":  { "$ref": "#/$defs/limit" },
-    "offset": { "$ref": "#/$defs/offset" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["results", "total", "next_offset", "sources"],
-  "properties": {
-    "results": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["law_id", "law_title", "type", "article", "heading", "snippet", "version_date", "source"],
-        "properties": {
-          "law_id":       { "type": "string" },
-          "law_title":    { "type": "string" },
-          "type":         { "enum": ["act", "decree", "ministerial_regulation", "regulation", "directive", "decision", "treaty", "other"] },
-          "article":      { "type": ["string", "null"], "description": "Article label such as \"7:2\"; null for a hit on the law title" },
-          "heading":      { "type": ["string", "null"] },
-          "snippet":      { "type": "string", "maxLength": 300, "description": "Text around the match" },
-          "version_date": { "$ref": "#/$defs/date", "description": "Date the consolidated text in force took effect: the latest change to the law, never the date it was adopted" },
-          "source":       { "$ref": "#/$defs/source_ref" }
-        }
-      }
-    },
-    "total":       { "$ref": "#/$defs/total" },
-    "next_offset": { "$ref": "#/$defs/next_offset" },
-    "sources":     { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/laws.search_laws.input.json) and [output](../schemas/laws.search_laws.output.json).
 
 Errors: `invalid_input` for a query that is empty after removing search operators; `internal` when
 the index is missing.
@@ -281,55 +250,7 @@ the index is missing.
 
 A law's metadata and table of contents, for the version in force on `date`.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["law_id"],
-  "properties": {
-    "law_id":   { "type": "string", "minLength": 1 },
-    "date":     { "$ref": "#/$defs/date", "description": "Version in force on this date; default today" },
-    "language": { "$ref": "#/$defs/language" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["law_id", "title", "short_title", "type", "version_date", "valid_until", "contents", "source", "sources"],
-  "properties": {
-    "law_id":       { "type": "string" },
-    "title":        { "type": "string" },
-    "short_title":  { "type": ["string", "null"] },
-    "type":         { "enum": ["act", "decree", "ministerial_regulation", "regulation", "directive", "decision", "treaty", "other"] },
-    "version_date": { "$ref": "#/$defs/date" },
-    "valid_until":  { "type": ["string", "null"], "format": "date", "description": "null while no end date is known" },
-    "contents": {
-      "type": "array",
-      "maxItems": 2000,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["kind", "label", "heading", "depth"],
-        "properties": {
-          "kind":    { "enum": ["part", "chapter", "section", "paragraph", "article", "annex"] },
-          "label":   { "type": "string", "description": "Label to pass to get_article for kind article" },
-          "heading": { "type": ["string", "null"] },
-          "depth":   { "type": "integer", "minimum": 0 }
-        }
-      }
-    },
-    "source":  { "$ref": "#/$defs/source_ref" },
-    "sources": { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/laws.get_law.input.json) and [output](../schemas/laws.get_law.output.json).
 
 Errors: `not_found` for an unknown `law_id` or when no version is in force on `date`.
 
@@ -337,42 +258,7 @@ Errors: `not_found` for an unknown `law_id` or when no version is in force on `d
 
 The text of one article, for the version in force on `date`.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["law_id", "article"],
-  "properties": {
-    "law_id":   { "type": "string", "minLength": 1 },
-    "article":  { "type": "string", "minLength": 1, "description": "Article label as get_law or search_laws gives it, such as \"7:2\" or \"1\"" },
-    "date":     { "$ref": "#/$defs/date", "description": "Version in force on this date; default today" },
-    "language": { "$ref": "#/$defs/language" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["law_id", "law_title", "article", "heading", "path", "text", "version_date", "source", "sources"],
-  "properties": {
-    "law_id":       { "type": "string" },
-    "law_title":    { "type": "string" },
-    "article":      { "type": "string" },
-    "heading":      { "type": ["string", "null"] },
-    "path":         { "type": "array", "items": { "type": "string" }, "description": "Labels of the enclosing parts, outermost first, such as [\"Boek 7\", \"Titel 1\"]" },
-    "text":         { "type": "string", "description": "Plain text; members (leden) on their own lines, numbered as in the source" },
-    "version_date": { "$ref": "#/$defs/date" },
-    "source":       { "$ref": "#/$defs/source_ref" },
-    "sources":      { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/laws.get_article.input.json) and [output](../schemas/laws.get_article.output.json).
 
 Errors: `not_found` for an unknown law, an unknown article label, or no version in force on `date`.
 
@@ -381,57 +267,7 @@ Errors: `not_found` for an unknown law, an unknown article label, or no version 
 Served only by a pack that lists it under `laws.extra_tools`, such as `eu`. The national measures
 that implement an EU act in a member state, or the EU acts a member state's law implements.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["country"],
-  "anyOf": [{ "required": ["act"] }, { "required": ["law_id"] }],
-  "properties": {
-    "country": { "type": "string", "pattern": "^[a-z]{2}$", "description": "Member state pack code, such as nl" },
-    "act":     { "type": "string", "minLength": 1, "description": "Id of the EU act as get_law gives it, such as 32019L1937" },
-    "law_id":  { "type": "string", "minLength": 1, "description": "Law id as the member state's laws server gives it, such as BWBR0037852" },
-    "limit":   { "$ref": "#/$defs/limit" },
-    "offset":  { "$ref": "#/$defs/offset" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["results", "total", "next_offset", "sources"],
-  "properties": {
-    "results": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["act", "measure_id", "title", "publication", "date", "law_id", "law_title", "source", "publication_source"],
-        "properties": {
-          "act":                { "type": "object", "required": ["law_id", "title"], "description": "The EU act the measure implements" },
-          "measure_id":         { "type": "string", "description": "Id of the notified national measure" },
-          "title":              { "type": "string", "description": "Title of the measure as notified" },
-          "publication":        { "type": ["string", "null"], "description": "Id of the national publication, such as stb-2023-29" },
-          "date":               { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
-          "law_id":             { "type": ["string", "null"], "description": "Law in force that the measure made or amended; null when unresolved" },
-          "law_title":          { "type": ["string", "null"] },
-          "source":             { "$ref": "#/$defs/source_ref" },
-          "publication_source": { "oneOf": [{ "$ref": "#/$defs/source_ref" }, { "type": "null" }], "description": "The national publication" }
-        }
-      }
-    },
-    "total":       { "$ref": "#/$defs/total" },
-    "next_offset": { "$ref": "#/$defs/next_offset" },
-    "sources":     { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/laws.search_transpositions.input.json) and [output](../schemas/laws.search_transpositions.output.json).
 
 An act or a law with no measures gives an empty `results` with the act's EUR-Lex transposition
 page, or the EUR-Lex collection, as source. Errors: `invalid_input` for a `country` the index holds
@@ -442,100 +278,17 @@ no measures for.
 Every parliament tool that searches takes an optional `chamber`: one of the chamber codes in
 `country.yaml`, default the first one listed. An unknown code gives `invalid_input`.
 
-Shared definitions for this server:
-
-```json
-{
-  "$defs": {
-    "chamber": { "type": "string", "minLength": 1, "description": "Chamber code from the country pack" },
-    "document_type": { "enum": ["bill", "amendment", "motion", "letter", "written_questions", "answers", "report", "other"] },
-    "outcome": { "enum": ["adopted", "rejected", "withdrawn", "postponed", "other"] },
-    "position": { "enum": ["for", "against", "abstain", "not_participating"], "description": "abstain only where the chamber records abstentions" },
-    "case": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["case_id", "number", "title", "type"],
-      "properties": {
-        "case_id": { "type": "string" },
-        "number":  { "type": ["string", "null"], "description": "Number used by the chamber, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H" },
-        "title":   { "type": "string" },
-        "type":    { "$ref": "#/$defs/document_type" }
-      }
-    },
-    "debate": {
-      "type": ["object", "null"],
-      "additionalProperties": false,
-      "required": ["debate_id", "report_id", "title", "date"],
-      "description": "The debate in which the motion or amendment was submitted",
-      "properties": {
-        "debate_id": { "type": "string" },
-        "report_id": { "type": ["string", "null"], "description": "Pass to get_report or search_speeches" },
-        "title":     { "type": "string" },
-        "date":      { "$ref": "#/$defs/date" }
-      }
-    }
-  }
-}
-```
+The parliament schemas share the definitions `chamber`, `document_type`, `case_type` (`motion`,
+`amendment` or `bill`), `outcome`, `position` (`abstain` only where the chamber records
+abstentions), `case` (with the cabinet's `appreciation` of a motion when the source gives it) and
+`debate` (the debate in which a motion or amendment was submitted, with the `report_id` to pass to
+`get_report` or `search_speeches`).
 
 ### `search_documents`
 
 Search parliamentary documents by words in their title and subject.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "query":     { "$ref": "#/$defs/query" },
-    "type":      { "$ref": "#/$defs/document_type" },
-    "dossier":   { "type": "string", "description": "Dossier number, such as \"36200\"" },
-    "date_from": { "$ref": "#/$defs/date" },
-    "date_to":   { "$ref": "#/$defs/date" },
-    "chamber":   { "$ref": "#/$defs/chamber" },
-    "limit":     { "$ref": "#/$defs/limit" },
-    "offset":    { "$ref": "#/$defs/offset" }
-  },
-  "anyOf": [{ "required": ["query"] }, { "required": ["dossier"] }]
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["results", "total", "next_offset", "sources"],
-  "properties": {
-    "results": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["document_id", "title", "type", "date", "dossier", "number", "source"],
-        "properties": {
-          "document_id": { "type": "string" },
-          "title":       { "type": "string" },
-          "type":        { "$ref": "#/$defs/document_type" },
-          "date":        { "$ref": "#/$defs/date" },
-          "dossier":     { "type": ["string", "null"] },
-          "number":      { "type": ["string", "null"], "description": "Number within the dossier" },
-          "text_status": { "enum": ["ok", "not_read", "reading_off", "no_file", "too_large", "unsupported_format"] },
-          "format":      { "enum": ["xml", "pdf", "docx", null] },
-          "size":        { "type": ["integer", "null"], "minimum": 0 },
-          "source":      { "$ref": "#/$defs/source_ref" }
-        }
-      }
-    },
-    "total":       { "$ref": "#/$defs/total" },
-    "next_offset": { "$ref": "#/$defs/next_offset" },
-    "sources":     { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.search_documents.input.json) and [output](../schemas/parliament.search_documents.output.json).
 
 The optional `text_status`, `format` and `size` say per result, without a download, what
 `get_document` without `read_file` would say: published text (`ok`, `xml`), or a file with its
@@ -548,74 +301,7 @@ One document with its submitters, the case it belongs to, its attachments and it
 published paper when there is one, otherwise, on request, the text of the document's own file
 (PDF or Word).
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["document_id"],
-  "properties": {
-    "document_id": { "type": "string", "minLength": 1, "description": "The document_id from a result, or the number the chamber gives the document, such as 2026D55799, or a published paper such as kst-36947-K" },
-    "page":        { "type": "integer", "minimum": 1, "default": 1, "description": "Page of the text, 20,000 characters each" },
-    "read_file":   { "type": "boolean", "default": false, "description": "Download and read the document's file (PDF or Word) when it has no published text; slow, so only when the visitor asks to read the document or its attachments" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["document_id", "title", "type", "date", "dossier", "number", "submitters", "case", "text", "page", "pages", "format", "text_status", "pages_with_text", "pages_total", "size", "attachments", "source", "sources"],
-  "properties": {
-    "document_id": { "type": "string" },
-    "title":       { "type": "string" },
-    "type":        { "$ref": "#/$defs/document_type" },
-    "date":        { "$ref": "#/$defs/date" },
-    "dossier":     { "type": ["string", "null"] },
-    "number":      { "type": ["string", "null"] },
-    "submitters": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["name", "party"],
-        "properties": { "name": { "type": "string" }, "party": { "type": ["string", "null"] } }
-      }
-    },
-    "case":  { "oneOf": [{ "$ref": "#/$defs/case" }, { "type": "null" }] },
-    "text":  { "type": ["string", "null"], "description": "Plain text of this page; null when the text could not be read, see text_status" },
-    "page":  { "type": "integer", "minimum": 1 },
-    "pages": { "type": "integer", "minimum": 0 },
-    "format":          { "enum": ["xml", "pdf", "docx", null], "description": "Where the text comes from: the published XML of the paper, or the file behind the document; null when there is neither" },
-    "text_status":     { "enum": ["ok", "not_read", "reading_off", "no_file", "no_text_layer", "too_large", "unsupported_format"] },
-    "pages_with_text": { "type": ["integer", "null"], "minimum": 0, "description": "For a PDF file, the pages that had text" },
-    "pages_total":     { "type": ["integer", "null"], "minimum": 0, "description": "For a PDF file, its number of pages" },
-    "size":            { "type": ["integer", "null"], "minimum": 0, "description": "Bytes of the document's file; null when it has none" },
-    "attachments": {
-      "type": "array",
-      "description": "Files attached to this document; read one with get_document",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["document_id", "title", "type", "format", "size"],
-        "properties": {
-          "document_id": { "type": "string" },
-          "title":       { "type": "string" },
-          "type":        { "$ref": "#/$defs/document_type" },
-          "format":      { "enum": ["pdf", "docx", null] },
-          "size":        { "type": ["integer", "null"], "minimum": 0, "description": "Bytes" }
-        }
-      }
-    },
-    "source":  { "$ref": "#/$defs/source_ref" },
-    "sources": { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.get_document.input.json) and [output](../schemas/parliament.get_document.output.json).
 
 Reading a file slows an answer down, so it happens only when two things hold: the server runs
 with `GOVBOT_READ_FILES=1` (default off), and the call passes `read_file: true`. Otherwise a
@@ -648,108 +334,13 @@ Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`
 
 Search debates (plenary and committee meetings) by words in their subject.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["query"],
-  "properties": {
-    "query":     { "$ref": "#/$defs/query" },
-    "kind":      { "enum": ["plenary", "committee"] },
-    "date_from": { "$ref": "#/$defs/date" },
-    "date_to":   { "$ref": "#/$defs/date" },
-    "chamber":   { "$ref": "#/$defs/chamber" },
-    "limit":     { "$ref": "#/$defs/limit" },
-    "offset":    { "$ref": "#/$defs/offset" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["results", "total", "next_offset", "sources"],
-  "properties": {
-    "results": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["debate_id", "title", "kind", "date", "committee", "report_id", "source"],
-        "properties": {
-          "debate_id": { "type": "string" },
-          "title":     { "type": "string" },
-          "kind":      { "enum": ["plenary", "committee"] },
-          "date":      { "$ref": "#/$defs/date" },
-          "committee": { "type": ["string", "null"] },
-          "report_id": { "type": ["string", "null"], "description": "Pass to get_report; null while no report exists" },
-          "source":    { "$ref": "#/$defs/source_ref" }
-        }
-      }
-    },
-    "total":       { "$ref": "#/$defs/total" },
-    "next_offset": { "$ref": "#/$defs/next_offset" },
-    "sources":     { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.search_debates.input.json) and [output](../schemas/parliament.search_debates.output.json).
 
 ### `get_report`
 
 The report (verbatim record) of a debate, as speaker turns, in pages.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["report_id"],
-  "properties": {
-    "report_id": { "type": "string", "minLength": 1 },
-    "page":      { "type": "integer", "minimum": 1, "default": 1, "description": "Page of turns, about 20,000 characters each" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["report_id", "title", "date", "status", "turns", "page", "pages", "source", "sources"],
-  "properties": {
-    "report_id": { "type": "string" },
-    "title":     { "type": "string" },
-    "date":      { "$ref": "#/$defs/date" },
-    "status":    { "enum": ["draft", "final"] },
-    "turns": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["speaker", "party", "role", "text"],
-        "properties": {
-          "speaker": { "type": "string" },
-          "party":   { "type": ["string", "null"] },
-          "role":    { "type": ["string", "null"], "description": "Such as chair or minister" },
-          "text":    { "type": "string" }
-        }
-      }
-    },
-    "page":    { "type": "integer", "minimum": 1 },
-    "pages":   { "type": "integer", "minimum": 1 },
-    "source":  { "$ref": "#/$defs/source_ref" },
-    "sources": { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.get_report.input.json) and [output](../schemas/parliament.get_report.output.json).
 
 Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`.
 
@@ -761,73 +352,7 @@ result is one turn with a passage around the first match. The search runs in a t
 it runs out, `searched` gives the days it covered, so the client can narrow the range and ask
 again. Without `date_from` the range is the seven days up to `date_to` (default today).
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "anyOf": [{ "required": ["query"] }, { "required": ["report_id"] }],
-  "properties": {
-    "query":     { "$ref": "#/$defs/query", "description": "Words that must all occur in a turn; \"quoted words\" for a phrase" },
-    "report_id": { "type": "string", "minLength": 1, "description": "Search one debate, from search_debates or a vote's debate" },
-    "party":     { "type": "string", "minLength": 1, "description": "Abbreviation as list_parties gives it" },
-    "speaker":   { "type": "string", "minLength": 2, "maxLength": 100, "description": "Part of the speaker's name" },
-    "kind":      { "enum": ["plenary", "committee"] },
-    "date_from": { "$ref": "#/$defs/date" },
-    "date_to":   { "$ref": "#/$defs/date" },
-    "chamber":   { "$ref": "#/$defs/chamber" },
-    "limit":     { "$ref": "#/$defs/limit" },
-    "offset":    { "$ref": "#/$defs/offset" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["results", "total", "next_offset", "searched", "sources"],
-  "properties": {
-    "results": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["report_id", "debate_id", "title", "kind", "date", "speaker", "party", "role", "passage", "status", "source"],
-        "properties": {
-          "report_id": { "type": ["string", "null"], "description": "Pass to get_report; null when the source names no meeting" },
-          "debate_id": { "type": ["string", "null"], "description": "The debate in search_debates; null when the report does not name it" },
-          "title":     { "type": "string" },
-          "kind":      { "enum": ["plenary", "committee"] },
-          "date":      { "$ref": "#/$defs/date" },
-          "speaker":   { "type": "string" },
-          "party":     { "type": ["string", "null"] },
-          "role":      { "type": ["string", "null"], "description": "Such as chair or minister" },
-          "passage":   { "type": "string", "description": "The words around the first match" },
-          "status":    { "enum": ["draft", "final"], "description": "draft: the uncorrected report" },
-          "source":    { "$ref": "#/$defs/source_ref" }
-        }
-      }
-    },
-    "total":       { "$ref": "#/$defs/total" },
-    "next_offset": { "$ref": "#/$defs/next_offset" },
-    "searched": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["date_from", "date_to"],
-      "description": "The days the search covered; narrower than asked when the time ran out",
-      "properties": {
-        "date_from": { "$ref": "#/$defs/date" },
-        "date_to":   { "$ref": "#/$defs/date" }
-      }
-    },
-    "sources": { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.search_speeches.input.json) and [output](../schemas/parliament.search_speeches.output.json).
 
 The chair's turns match only a `speaker` filter, since the chair speaks for the House.
 
@@ -838,124 +363,13 @@ or for `date_from` after `date_to`.
 
 Search decisions a chamber took on a case: adopted, rejected, withdrawn, postponed and others.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
-    "case_number": { "type": "string", "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H; a Senate dossier also finds the votes on its motions" },
-    "outcome":     { "$ref": "#/$defs/outcome" },
-    "type":        { "enum": ["motion", "amendment", "bill"], "description": "Only cases of this type: a bill is a proposed law" },
-    "date_from":   { "$ref": "#/$defs/date" },
-    "date_to":     { "$ref": "#/$defs/date" },
-    "chamber":     { "$ref": "#/$defs/chamber" },
-    "limit":       { "$ref": "#/$defs/limit" },
-    "offset":      { "$ref": "#/$defs/offset" }
-  },
-  "anyOf": [{ "required": ["query"] }, { "required": ["case_number"] }, { "required": ["date_from"] }]
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["results", "total", "next_offset", "sources"],
-  "properties": {
-    "results": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["decision_id", "date", "outcome", "outcome_text", "case", "vote_id", "source"],
-        "properties": {
-          "decision_id":  { "type": "string" },
-          "date":         { "$ref": "#/$defs/date" },
-          "outcome":      { "$ref": "#/$defs/outcome" },
-          "outcome_text": { "type": "string", "description": "Decision as the source words it" },
-          "case":         { "$ref": "#/$defs/case" },
-          "vote_id":      { "type": ["string", "null"], "description": "Pass to get_vote when the decision was voted on" },
-          "source":       { "$ref": "#/$defs/source_ref" }
-        }
-      }
-    },
-    "total":       { "$ref": "#/$defs/total" },
-    "next_offset": { "$ref": "#/$defs/next_offset" },
-    "note":        { "type": ["string", "null"], "description": "Why the results may be incomplete, such as a search that stopped before reading its whole range; absent or null when complete" },
-    "sources":     { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.search_decisions.input.json) and [output](../schemas/parliament.search_decisions.output.json).
 
 ### `search_votes`
 
 Search votes, optionally only those in which a given party voted a given way.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "query":       { "$ref": "#/$defs/query", "description": "Words in the title of the case" },
-    "case_number": { "type": "string", "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H; a Senate dossier also finds the votes on its motions" },
-    "party":       { "type": "string", "description": "party_id or abbreviation from list_parties" },
-    "position":    { "$ref": "#/$defs/position", "description": "With party: only votes where the party took this position" },
-    "outcome":     { "$ref": "#/$defs/outcome" },
-    "type":        { "enum": ["motion", "amendment", "bill"], "description": "Only cases of this type: a bill is a proposed law" },
-    "date_from":   { "$ref": "#/$defs/date" },
-    "date_to":     { "$ref": "#/$defs/date" },
-    "chamber":     { "$ref": "#/$defs/chamber" },
-    "limit":       { "$ref": "#/$defs/limit" },
-    "offset":      { "$ref": "#/$defs/offset" }
-  },
-  "anyOf": [{ "required": ["query"] }, { "required": ["case_number"] }, { "required": ["date_from"] }],
-  "dependentRequired": { "position": ["party"] }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["results", "total", "next_offset", "sources"],
-  "properties": {
-    "results": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["vote_id", "date", "outcome", "method", "for", "against", "case", "debate", "source"],
-        "properties": {
-          "vote_id": { "type": "string" },
-          "date":    { "$ref": "#/$defs/date" },
-          "outcome": { "$ref": "#/$defs/outcome" },
-          "method":  { "enum": ["by_party", "by_member"], "description": "Show of hands per party, or roll call per member" },
-          "for":     { "type": ["integer", "null"], "minimum": 0, "description": "Seats or members for; null when the seats are unknown, see seats_note" },
-          "against": { "type": ["integer", "null"], "minimum": 0 },
-          "abstain": { "type": ["integer", "null"], "minimum": 0, "description": "Seats or members abstaining; only where the chamber records abstentions" },
-          "seats_note": { "type": ["string", "null"], "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election" },
-          "case":    { "$ref": "#/$defs/case" },
-          "debate":  { "$ref": "#/$defs/debate" },
-          "source":  { "$ref": "#/$defs/source_ref" }
-        }
-      }
-    },
-    "total":       { "$ref": "#/$defs/total" },
-    "next_offset": { "$ref": "#/$defs/next_offset" },
-    "note":        { "type": ["string", "null"], "description": "Why the results may be incomplete, such as a search that stopped before reading its whole range; absent or null when complete" },
-    "sources":     { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.search_votes.input.json) and [output](../schemas/parliament.search_votes.output.json).
 
 Errors: `invalid_input` for a party that `list_parties` does not know.
 
@@ -964,79 +378,7 @@ Errors: `invalid_input` for a party that `list_parties` does not know.
 One vote with the position of every party and, for a roll call, every member. The totals are
 counted by the server in plain code from the positions it returns.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["vote_id"],
-  "properties": { "vote_id": { "type": "string", "minLength": 1 } }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["vote_id", "date", "outcome", "outcome_text", "method", "case", "debate", "totals", "parties", "members", "source", "sources"],
-  "properties": {
-    "vote_id":      { "type": "string" },
-    "date":         { "$ref": "#/$defs/date" },
-    "outcome":      { "$ref": "#/$defs/outcome" },
-    "outcome_text": { "type": "string" },
-    "method":       { "enum": ["by_party", "by_member"] },
-    "case":         { "$ref": "#/$defs/case" },
-    "debate":       { "$ref": "#/$defs/debate" },
-    "totals": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["for", "against", "not_participating"],
-      "description": "Seats or members per position; null when the seats are unknown, see seats_note",
-      "properties": {
-        "for":               { "type": ["integer", "null"], "minimum": 0 },
-        "against":           { "type": ["integer", "null"], "minimum": 0 },
-        "abstain":           { "type": ["integer", "null"], "minimum": 0, "description": "Only where the chamber records abstentions" },
-        "not_participating": { "type": ["integer", "null"], "minimum": 0 }
-      }
-    },
-    "seats_note": { "type": ["string", "null"], "description": "Why the seat counts are null: the seats per group are unknown, as after a group split since the election" },
-    "debate_note": { "type": ["string", "null"], "description": "Why debate is null although the vote may have had one: the lookup failed just now" },
-    "parties": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["party", "seats", "position"],
-        "properties": {
-          "party":    { "type": "string", "description": "Abbreviation as list_parties gives it" },
-          "seats":    { "type": ["integer", "null"], "minimum": 0 },
-          "position": { "oneOf": [{ "$ref": "#/$defs/position" }, { "const": "split" }], "description": "split only for by_member votes" }
-        }
-      }
-    },
-    "members": {
-      "type": "array",
-      "description": "Empty for by_party votes",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["name", "party", "position"],
-        "properties": {
-          "name":     { "type": "string" },
-          "party":    { "type": "string" },
-          "position": { "$ref": "#/$defs/position" },
-          "national_party": { "type": "string", "description": "The member's national party, where the chamber's members belong to one, such as in the European Parliament" }
-        }
-      }
-    },
-    "source":  { "$ref": "#/$defs/source_ref" },
-    "sources": { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.get_vote.input.json) and [output](../schemas/parliament.get_vote.output.json).
 
 For `by_party`, each total is the sum of `seats` per position; for `by_member`, the count of
 members per position. When a pack cannot give the seats per party reliably, every total and every
@@ -1047,49 +389,7 @@ party's `seats` is null and `seats_note` says why; a total is never estimated. E
 
 The parties (parliamentary groups) seated on a date.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "date":    { "$ref": "#/$defs/date", "description": "Default today" },
-    "chamber": { "$ref": "#/$defs/chamber" }
-  }
-}
-```
-
-Output:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["parties", "sources"],
-  "properties": {
-    "parties": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["party_id", "abbreviation", "name", "seats", "seated_from", "seated_until", "source"],
-        "properties": {
-          "party_id":     { "type": "string" },
-          "abbreviation": { "type": "string" },
-          "name":         { "type": "string" },
-          "seats":        { "type": ["integer", "null"], "minimum": 0, "description": "Seats of the group; null when they are unknown, see seats_note" },
-          "seated_from":  { "$ref": "#/$defs/date" },
-          "seated_until": { "type": ["string", "null"], "format": "date" },
-          "source":       { "$ref": "#/$defs/source_ref" }
-        }
-      }
-    },
-    "seats_note": { "type": ["string", "null"], "description": "Why the seats are null: groups split off since the election, so its seats per list are no longer the group sizes" },
-    "sources": { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.list_parties.input.json) and [output](../schemas/parliament.list_parties.output.json).
 
 ### `count_votes`
 
@@ -1097,50 +397,7 @@ Counts how parties voted over many votes, in code, over the votes index (see "Vo
 returns the figures of one view, the votes they were counted from and one source for the whole
 count.
 
-Input:
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "query":     { "$ref": "#/$defs/query", "description": "Words in the subject of the motion, amendment or bill (Dutch); every word must match" },
-    "area":      { "type": "string", "minLength": 2, "maxLength": 100, "description": "Policy area: committee abbreviation or part of its name, such as KGG or Klimaat" },
-    "type":      { "enum": ["motion", "amendment", "bill"] },
-    "party":     { "type": "string", "minLength": 1, "description": "Abbreviation from list_parties; needed for view agreement" },
-    "view":      { "enum": ["parties", "agreement", "over_time", "areas"], "default": "parties" },
-    "date_from": { "$ref": "#/$defs/date", "description": "Default one year before date_to" },
-    "date_to":   { "$ref": "#/$defs/date", "description": "Default today" },
-    "chamber":   { "$ref": "#/$defs/chamber" }
-  }
-}
-```
-
-Output (one schema for every view; the arrays of the other views are empty):
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["view", "selection", "counted", "by_member", "data_until", "parties", "agreement",
-               "periods", "areas", "changes", "source", "votes", "sources"],
-  "properties": {
-    "view":       { "enum": ["parties", "agreement", "over_time", "areas"] },
-    "selection":  { "type": "object", "description": "The arguments as applied, defaults filled in" },
-    "counted":    { "type": "integer", "minimum": 0, "description": "Votes counted" },
-    "by_member":  { "type": "integer", "minimum": 0, "description": "Roll calls among them" },
-    "data_until": { "$ref": "#/$defs/date", "description": "Date of the last index refresh" },
-    "parties":    { "type": "array", "items": { "required": ["party", "party_id", "took_part", "for", "against", "split", "not_participating", "for_pct", "against_pct"] } },
-    "agreement":  { "type": "array", "items": { "required": ["party", "party_id", "same", "both", "pct"] } },
-    "periods":    { "type": "array", "items": { "required": ["period", "counted", "adopted", "adopted_pct", "for", "for_pct"] } },
-    "areas":      { "type": "array", "items": { "required": ["area", "name", "counted", "adopted", "rejected"] } },
-    "changes":    { "type": "array", "items": { "required": ["date", "party", "previous", "source"] } },
-    "source":     { "$ref": "#/$defs/source_ref" },
-    "votes":      { "type": "array", "items": { "required": ["vote_id", "date", "case_number", "title", "type", "outcome", "for", "against", "area", "url", "source"] } },
-    "sources":    { "$ref": "#/$defs/sources" }
-  }
-}
-```
+Schemas: [input](../schemas/parliament.count_votes.input.json) and [output](../schemas/parliament.count_votes.output.json).
 
 The full field definitions are in `schemas/parliament.count_votes.output.json`. Counting rules:
 
@@ -1188,11 +445,14 @@ recorded fixtures and example calls.
 countries/nl/
   country.yaml
   __init__.py
-  laws.py            LawsAdapter for nl
-  laws_xml.py        parser for the law XML
-  parliament.py      ParliamentAdapter for nl
-  fixtures/          recorded upstream responses, named <host>/<sha1 of request>.http
-  examples.yaml      example calls with expected results, used by the contract tests
+  laws.py              laws Adapter; laws_index.py the full-text index, laws_xml.py the law XML parser
+  parliament.py        parliament Adapter for the House; parliament_xml.py and parliament_files.py
+                       read reports and document files
+  senate.py            the Senate (chamber eerste-kamer), with senate_seats.yaml
+  votes_index.py       the votes index, with party_lines.yaml
+  eu.py                what the eu pack needs to resolve Dutch transposition measures
+  fixtures/            recorded upstream responses, <host>/<sha1 of request>.http, and today.txt
+  examples.yaml        example calls with expected results, used by the contract tests
 ```
 
 Each pack has a companion `docs/sources-<code>.md` in the form of [sources-nl.md](sources-nl.md):
@@ -1213,7 +473,7 @@ laws:
   licence: CC0 1.0
   index:
     path: data/nl/laws.sqlite
-    refresh_at: "05:00"       # local time, daily
+    refresh_at: "05:00"       # local time; required, not read by any program yet
   cache_ttl:                  # seconds, per source host
     zoekservice.overheid.nl: 3600
     repository.officiele-overheidspublicaties.nl: 2592000
@@ -1268,7 +528,8 @@ force that the publication made or amended, as `{law_id, title}`).
 
 Adapters implement these protocols from `govbot.core.adapters`. Each tool method takes the
 validated input as a dict and returns a dict that matches the tool's output schema. The core adds
-nothing to it except checking it.
+nothing to it except checking it. An adapter may set `descriptions`, a dict of tool name to text, to word a
+laws tool for its own sources, such as an index in one language.
 
 ```python
 from datetime import date, datetime
@@ -1442,7 +703,7 @@ they pass in both modes.
 | Mode | When | Upstream |
 | --- | --- | --- |
 | Offline | Every pull request | Recorded fixtures; a request without a fixture fails the test |
-| Live | Daily, and by hand | The real sources; failures open an issue labelled `source` |
+| Live | By hand | The real sources |
 
 Each pack must pass:
 
@@ -1623,35 +884,9 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   the boost 6 of 20, OR with the boost 15, and 15 with the stopwords and the 1000 cap as well.
   Other weights (2/2/1, 5/3/1) and a boost of 3 moved this by at most two questions either way.
 - At most three hits per law appear in the whole result, so one long law does not fill it. The
-  cap applies before paging, and `total` counts the hits after the cap:
-
-  ```sql
-  SELECT * FROM (
-    SELECT a.*, f.rank * CASE l.type WHEN 'act' THEN 2.0 ELSE 1.0 END AS rank,
-           ROW_NUMBER() OVER (PARTITION BY a.law_id ORDER BY f.rank) AS n
-    FROM (
-      SELECT rowid, rank FROM articles_fts
-      WHERE articles_fts MATCH :query
-        AND (:type IS NULL OR rowid IN (SELECT a.id FROM articles AS a
-          JOIN laws AS l ON l.law_id = a.law_id WHERE l.type = :type))
-      ORDER BY rank LIMIT 1000
-    ) AS f
-    JOIN articles AS a ON a.id = f.rowid
-    JOIN laws AS l ON l.law_id = a.law_id
-  ) WHERE n <= 3
-  ORDER BY rank
-  LIMIT :limit OFFSET :offset;
-  ```
-
-  `rank` is set to the bm25 weights above with `INSERT INTO articles_fts(articles_fts, rank)
-  VALUES ('rank', 'bm25(10.0, 5.0, 1.0)')`.
-- Snippets come from a second query, only for the rows of the page:
-
-  ```sql
-  SELECT rowid, snippet(articles_fts, 2, '', '', '…', 30) AS snippet
-  FROM articles_fts
-  WHERE articles_fts MATCH :query AND rowid IN (:page_ids);
-  ```
+  cap applies before paging, and `total` counts the hits after the cap. The queries are `SEARCH`,
+  `NAMED` and `RANKED_IN_LAW` in `countries/nl/laws_index.py`; the schema sets `rank` to the bm25
+  weights above, and snippets come from a second query, only for the rows of the page.
 - Dutch stemming is absent: "huurder" does not match "huurders". Terms of four letters or more
   are also matched as a prefix (`"huurder"*`), which covers most plurals.
 
@@ -1670,7 +905,10 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 Requests stay sequential per host, so a full build takes about 15 minutes; it runs once and after a schema
 change.
 
-`govbot-laws-index --country nl refresh` runs daily at `laws.index.refresh_at`:
+`govbot-laws-index --country nl refresh` runs daily: the `laws-refresh` service runs it, then
+waits a day, or ten minutes after a failure. A refresh on an empty index builds it, and resumes
+an interrupted build. `laws.index.refresh_at` in `country.yaml` is required but no program reads
+it yet. A refresh:
 
 1. Query the BWB SRU for records with `dcterms.modified` at or after the `watermark` date (the
    day itself included, because the index is by date).
@@ -1689,6 +927,14 @@ change.
 A failed law is logged and added to `scheduled` with today's date, so the next run retries it and
 the watermark never waits for it. When `refreshed_at` is older than two days, `search_laws` still answers and the server
 logs a warning on each call. The empty-search source carries `refreshed_at` as its date.
+
+### The `eu` laws index
+
+The `eu` pack keeps a smaller index at `data/eu/laws.sqlite`: the Dutch titles of the EU acts in
+force, which `search_laws` searches, and the national transposition measures that
+`search_transpositions` reads, for every pack whose `member_of` names `eu`. A refresh rebuilds
+both in one run, in about three minutes, and swaps the file. `get_law` and `get_article` read
+CELLAR directly. The requests are in [sources-eu.md](sources-eu.md).
 
 ## Votes index
 
@@ -1881,9 +1127,39 @@ request.
 - The home page section "Just found" shows the five newest facts; `/{lang}/facts` shows the facts
   per day, newest day first, seven days a page, with a link to earlier days. Each fact has its
   headline, its text with footnote markers, its sources with title and date, and an "Ask more"
-  link to `/{lang}/chat?q=...`, which opens the chat with a question about the fact filled in;
-  the visitor sends it. Both pages read `facts.sqlite` read-only and show an empty state while
-  it holds no facts.
+  button that posts a question about the fact to the chat, which answers it right away. Both
+  pages read `facts.sqlite` read-only and show an empty state while it holds no facts.
+- **Agent steps.** While the agent works, the chat shows each tool call as a step in plain words
+  with its outcome (the `step` and `step_done` events). The steps stay under the answer, behind a
+  disclosure, and travel in the hidden history like the charts.
+- **What's new.** `src/govbot/web/news.yaml` holds the changelog: per entry a `date`, a `kind`
+  (`new`, `improved` or `fixed`), the pull request number `pr` when there is one, and the text in
+  `nl` and `en`. `/{lang}/new` lists the entries, newest first; the home page shows the newest one
+  for 14 days; the megaphone in the header counts the entries added since the visitor last opened
+  `/{lang}/new`, kept in the browser's local storage (`news.js`). The website refuses to start on an
+  entry without a valid date, kind or text in both languages. Every pull request that changes
+  something a visitor notices adds an entry.
+- **Assets.** Every stylesheet and script URL carries `?v=` with a hash of the content of
+  `design/style.css`, `design/tokens.css` and the files in `src/govbot/web/static/`, so after a
+  deploy no browser keeps a stale copy. `/static` serves `design/` (`GOVBOT_DESIGN` overrides the
+  path), `/assets` serves `src/govbot/web/static/`.
+
+Routes:
+
+| Path | What it serves |
+| --- | --- |
+| `/` | Redirect to `/nl/` or `/en/` by `Accept-Language` |
+| `/{lang}/` | Home page, with the newest facts and the newest What's new entry |
+| `/{lang}/chat` | The chat: `GET` shows it, `?q=` fills in a question; `POST` asks, as a form post or as server-sent events (`step`, `step_done`, `text`, `html`, `error`) |
+| `/{lang}/facts`, `/{lang}/new` | Facts per day (`?before=YYYY-MM-DD` for earlier days); What's new |
+| `/{lang}/sources`, `/{lang}/developers`, `/{lang}/about`, `/{lang}/sponsors` | Static pages; the developers page lists the servers and their tools from the code |
+| `/mcp/{server}` | The public MCP endpoints `/mcp/laws` and `/mcp/parliament` (see "Public endpoints and self-hosting") |
+| `/developers/self-hosting` | Redirect to the self-hosting part of the developers page |
+| `/static/…`, `/assets/…` | The design files and the website's own CSS and JavaScript |
+
+Any other path gives the not-found page with status 404. The developers page shows the public
+endpoints under `GOVBOT_PUBLIC_URL` (such as `https://gov-bot.org`), or, when that is unset, under
+the request's own origin, with the scheme a trusted proxy forwards.
 
 ### Facts agent
 
@@ -2096,3 +1372,27 @@ Changing provider is a change of these settings. The fixed question set (`govbot
 against the configured provider, so a switch shows its effect on correctness and citation before
 it goes live. It calls a paid model, so it runs by hand and not in CI; the scoring code has unit
 tests that do.
+
+## Settings
+
+Every setting is an environment variable; none is required to start the servers.
+
+| Setting | Read by | Default | Meaning |
+| --- | --- | --- | --- |
+| `GOVBOT_COUNTRY` | website, agent | `nl` | The country whose servers the agent uses and the website serves publicly |
+| `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` | website, agent, facts agent | `http://localhost:8001/mcp`, `http://localhost:8002/mcp` | The country's own servers |
+| `GOVBOT_<PACK>_LAWS_URL`, `GOVBOT_<PACK>_PARLIAMENT_URL` | agent | ports 8003 and 8004 for the first pack in `member_of` | The servers of a union pack, such as `GOVBOT_EU_LAWS_URL` |
+| `GOVBOT_AGENT` | website | `govbot.agent:answer` | The agent as `module:function`; `govbot.web.fake_agent:answer` answers without a language model |
+| `GOVBOT_LLM_*`, `GOVBOT_AGENT_LLM_*`, `GOVBOT_FACTS_LLM_*` | agent, facts agent | | The language model (see "Language-model provider") |
+| `GOVBOT_LLM_PROVIDER_NAME`, `GOVBOT_LLM_PROVIDER_REGION_NL`, `GOVBOT_LLM_PROVIDER_REGION_EN` | website | `Scaleway`, `Parijs, Frankrijk`, `Paris, France` | What the About page says about the model's provider; it names the model from `GOVBOT_AGENT_LLM_MODEL` or `GOVBOT_LLM_MODEL`, default `gpt-oss-120b`, and quotes Scaleway's privacy policy only while the provider is Scaleway |
+| `GOVBOT_WEB_LIMIT_HOUR` | website | 20 | Chat questions per visitor per hour |
+| `GOVBOT_PUBLIC_LIMIT_HOUR`, `GOVBOT_PUBLIC_LIMIT_DAY` | website | 60, 300 | Tool calls per client on each public MCP endpoint |
+| `GOVBOT_TRUSTED_PROXIES` | website | none | Comma-separated addresses or networks of the reverse proxy whose `X-Forwarded-For` and `X-Forwarded-Proto` count |
+| `GOVBOT_PUBLIC_URL` | website | the request's origin | The public address the developers page shows, without a trailing slash |
+| `GOVBOT_FACTS_DB` | website, facts agent | `data/facts.sqlite` | The facts database |
+| `GOVBOT_FACTS_SPEECHES` | facts agent | off | `1` turns on facts that quote a member in the debate on a vote |
+| `GOVBOT_READ_FILES` | `nl` parliament server | off | `1` lets `get_document` read a document's PDF or Word file on request |
+| `GOVBOT_COUNTRIES`, `GOVBOT_SCHEMAS`, `GOVBOT_PROMPTS`, `GOVBOT_DESIGN` | all | the folders in the clone | Where `countries/`, `schemas/`, `prompts/` and `design/` are, for an install that runs outside the clone |
+
+`compose.yaml` reads one more, `GOVBOT_ENV_FILE`: the file with the `GOVBOT_LLM_*` settings,
+kept outside the repository.
