@@ -7,7 +7,7 @@ on:
 permissions: {}
 
 jobs:
-  # the title becomes the squash commit and the release-notes line; CONTRIBUTING.md has the format
+  # CONTRIBUTING.md has the format; GitHub builds the release notes from the titles
   pr-title:
     runs-on: ubuntu-latest
     steps:
