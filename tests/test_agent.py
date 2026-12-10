@@ -1626,6 +1626,7 @@ def test_a_packs_step_names_the_pack():
         ("search_votes", json.dumps({"results": [{}] * 3, "total": 12}), "12 found"),
         ("search_votes", json.dumps({"results": [], "total": 0}), "no results"),
         ("count_votes", json.dumps({"counted": 40, "parties": []}), "40 votes counted"),
+        ("count_votes", json.dumps({"counted": 1, "parties": []}), "1 vote counted"),
         ("get_vote", json.dumps({"vote_id": "x"}), ""),
         ("search_votes", f"Error in search_votes: {UNREACHABLE}", "source not reachable"),
         ("search_votes", _failed("search_votes"), "source not reachable"),

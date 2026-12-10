@@ -284,12 +284,14 @@ OUTCOMES = {
         "found": "{n} gevonden",
         "none": "geen resultaten",
         "counted": "{n} stemmingen geteld",
+        "counted_one": "1 stemming geteld",
         "down": "bron niet bereikbaar",
     },
     "en": {
         "found": "{n} found",
         "none": "no results",
         "counted": "{n} votes counted",
+        "counted_one": "1 vote counted",
         "down": "source not reachable",
     },
 }
@@ -325,7 +327,8 @@ def step_outcome(tool: str, whole: str, language: str) -> str:
     except ValueError:
         return ""  # another error message: the model corrects its call
     if tool == "count_votes" and isinstance(result.get("counted"), int):
-        return words["counted"].format(n=result["counted"])
+        n = result["counted"]
+        return words["counted_one" if n == 1 else "counted"].format(n=n)
     if isinstance(result.get("results"), list):
         n = result.get("total")
         n = n if isinstance(n, int) else len(result["results"])
