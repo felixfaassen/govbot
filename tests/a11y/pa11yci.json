@@ -17,6 +17,22 @@
     "http://localhost:8000/en/about",
     "http://localhost:8000/nl/sponsors",
     "http://localhost:8000/en/sponsors",
+    "http://localhost:8000/nl/new",
+    "http://localhost:8000/en/new",
+    {
+      "url": "http://localhost:8000/nl/new",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      }
+    },
+    {
+      "url": "http://localhost:8000/en/",
+      "viewport": {
+        "width": 320,
+        "height": 640
+      }
+    },
     "http://localhost:8000/nl/nothing",
     {
       "url": "http://localhost:8000/nl/chat",

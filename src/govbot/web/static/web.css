@@ -81,3 +81,8 @@
 .maker { display: grid; gap: var(--space-4); }
 .maker-photo { border-radius: 50%; }
 @media (min-width: 40rem) { .maker { grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-5); align-items: start; } }
+/* what's new: the page's entries, and one quiet line on the home page */
+.news { list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
+.news li + li { margin-top: var(--space-3); }
+.news-line { margin-top: var(--space-4); color: var(--gov-ink-soft); font-size: var(--text-sm); max-width: var(--measure); }
+.news-line a { color: var(--gov-ink); }
