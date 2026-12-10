@@ -233,10 +233,6 @@ def period_words(period: str, lang: str) -> str:
     return f"Q{n} {year}" if unit == "quarter" else period
 
 
-def unit_of(period: str) -> str:
-    return "quarter" if "Q" in period else "month" if len(period) == 7 else "year"
-
-
 def period_of(date: str, unit: str) -> str:
     if unit == "month":
         return date[:7]
@@ -259,7 +255,7 @@ def figure(c: dict, lang: str) -> dict:
     w = WORDS[lang]
     view, rows, sel = c["view"], c["rows"], c["selection"]
     party = sel.get("party", "")
-    unit = unit_of(rows[0]["period"]) if view == "over_time" else ""
+    unit = (split_period(rows[0]["period"])[0] or "year") if view == "over_time" else ""
     key = "over_time_party" if view == "over_time" and party else view
     # a chart of one party notes only the changes in that party's line, back through its
     # earlier names; the other charts show every party
