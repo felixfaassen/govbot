@@ -521,6 +521,9 @@ Output:
           "date":        { "$ref": "#/$defs/date" },
           "dossier":     { "type": ["string", "null"] },
           "number":      { "type": ["string", "null"], "description": "Number within the dossier" },
+          "text_status": { "enum": ["ok", "not_read", "reading_off", "no_file", "too_large", "unsupported_format"] },
+          "format":      { "enum": ["xml", "pdf", "docx", null] },
+          "size":        { "type": ["integer", "null"], "minimum": 0 },
           "source":      { "$ref": "#/$defs/source_ref" }
         }
       }
@@ -531,6 +534,11 @@ Output:
   }
 }
 ```
+
+The optional `text_status`, `format` and `size` say per result, without a download, what
+`get_document` without `read_file` would say: published text (`ok`, `xml`), or a file with its
+format and size, `not_read` when the server reads files on request and `reading_off` when it
+does not. The agent offers to read a cited result that is `not_read`.
 
 ### `get_document`
 
@@ -1782,7 +1790,8 @@ sequenceDiagram
    the results its cited sources came with hold is left out too; a number a source writes as
    a word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under
    it goes as well. The remaining markers are renumbered in order of first citation. When an
-   answer cites a file the server has not read (`text_status` `not_read`) and does not end with
+   answer cites a file the server has not read (`text_status` `not_read`, from `get_document` or
+   a `search_documents` result) and does not end with
    a question, the agent adds a fixed offer to read it. An answer with no marker left is replaced by a fixed
    message that no source was found. For voting advice, an opinion or an off-topic question the model
    answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is

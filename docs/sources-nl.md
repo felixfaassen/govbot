@@ -73,7 +73,8 @@ Verslag, Kamerstukdossier, Toezegging and more. Votes per party and per member s
 
 **Files.** Most documents carry a file at `/Document(<guid>)/resource`, served directly
 (200, no redirect) as Word (`application/vnd.openxmlformats-officedocument.wordprocessingml.document`)
-or PDF. The record gives `ContentType` and `ContentLength` before download; a letter lists its
+or PDF. The record gives `ContentType` and `ContentLength` before download (`search_documents`
+selects them to tell per result whether there is a file to read); a letter lists its
 attachments in `BijlageDocument`. Ten files from 2026-12-09, fetched one at a time:
 
 | Document | Kind | Format | Size | Text | Read in |

@@ -16,7 +16,8 @@ from govbot.core.server import ToolServer
 DESCRIPTIONS = {
     "search_documents": (
         "Search parliamentary documents (bills, amendments, motions, letters, written questions "
-        "and answers, reports) by words in their title and subject, or by dossier number."
+        "and answers, reports) by words in their title and subject, or by dossier number. Each "
+        "result says whether its text is published or its file can be read on request."
     ),
     "get_document": (
         "One parliamentary document with its submitters, the case it belongs to, its "

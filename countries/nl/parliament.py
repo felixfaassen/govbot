@@ -842,7 +842,8 @@ class Adapter:
             args,
             "Datum desc,Volgnummer desc,Id",
             **{
-                "$select": "Id,Soort,DocumentNummer,Titel,Onderwerp,Datum,Volgnummer",
+                "$select": "Id,Soort,DocumentNummer,Titel,Onderwerp,Datum,Volgnummer,"
+                "ContentType,ContentLength",
                 "$expand": "Kamerstukdossier($select=Nummer,Toevoeging)",
             },
         )
@@ -875,10 +876,28 @@ class Adapter:
                     "number": str(r["Volgnummer"])
                     if dossiers and r.get("Volgnummer") is not None
                     else None,
+                    **self._file_status(r, kst in published),
                     "source": sources.add(source),
                 }
             )
         return self._page(results, more, args, sources, "Document", response)
+
+    def _file_status(self, r: dict, published: bool) -> dict[str, Any]:
+        """What get_document without read_file would say of a document's text, from its
+        OData fields alone: its published text, or else its file, which nothing downloads."""
+        size = r.get("ContentLength") or None
+        fmt = "xml" if published else FILE_FORMATS.get(r.get("ContentType"))
+        if published:
+            status = "ok"
+        elif not size:
+            status = "no_file"
+        elif size > MAX_BYTES:
+            status = "too_large"
+        elif fmt is None:
+            status = "unsupported_format"
+        else:
+            status = "not_read" if self.read_files else "reading_off"
+        return {"text_status": status, "format": fmt, "size": size}
 
     async def _house_paper(self, meta: dict) -> str:
         """The Document id of a House paper from its SRU record: dossier, suffix and number."""
