@@ -86,6 +86,11 @@
 .news li + li { margin-top: var(--space-3); }
 .news-line { margin-top: var(--space-4); color: var(--gov-ink-soft); font-size: var(--text-sm); max-width: var(--measure); }
 .news-line a { color: var(--gov-ink); }
+/* What's new: the megaphone in the header, with a badge of the unseen entries (news.js) */
+.news-link { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; min-height: 2.25rem; color: var(--gov-ink); border-radius: var(--radius-pill); }
+.news-link:hover, .news-link[aria-current="page"] { color: var(--gov-accent-ink); }
+.news-badge { position: absolute; top: -0.2rem; left: 1.4rem; min-width: 1.15rem; padding: 0 0.3rem; border: 2px solid var(--gov-paper); border-radius: var(--radius-pill); background: var(--gov-accent); color: #fff; font: 700 0.75rem / 1.05rem var(--font-mono); text-align: center; }
+.news-line .megaphone { width: 1.15em; height: 1.15em; vertical-align: -0.2em; color: var(--gov-accent); }
 /* The developers page: a hero, then the sections beside a sticky "On this page" list on a wide
    screen; on a narrow one that list sits above them */
 .dev-hero { padding-block: var(--space-6); }

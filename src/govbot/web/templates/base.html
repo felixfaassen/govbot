@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/style.css?v={{ v }}">
   <link rel="stylesheet" href="/assets/web.css?v={{ v }}">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script src="/assets/news.js?v={{ v }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -21,6 +22,7 @@
           {% endfor %}
         </ul>
       </nav>
+      <a class="news-link" href="/{{ lang }}/new" aria-label="{{ t.new }}" data-news="{{ news_dates | join(' ') }}" data-days="{{ news_days }}" data-one="{{ t.new_one }}" data-many="{{ t.new_many }}"{% if page == "new" %} aria-current="page"{% endif %}>{% include "_megaphone.html" %}<span class="news-badge" aria-hidden="true" hidden></span></a>
       <div class="lang" role="group" aria-label="{{ t.language }}">
         {% set here = "" if page in ("home", "not_found") else page %}
         {% for code in ("nl", "en") %}
