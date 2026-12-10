@@ -80,6 +80,7 @@ def test_developers_page_lists_every_server(client, lang):
         assert f"{SERVES[name][lang]}." in page, name
     assert "<code>govbot-parliament-index --country nl build</code>" in page
     assert "govbot-parliament-index --country eu" not in page
+    assert 'id="language-model"' in page
 
 
 def test_developers_page_shows_default_ports_not_the_deployments(client, monkeypatch):
