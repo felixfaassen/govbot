@@ -9,6 +9,7 @@
 
 - date: 2026-12-10
   kind: new
+  pr: 94
   nl: '"Wat is nieuw" zegt nu bij elk bericht of het iets nieuws, een verbetering of een oplossing is, en linkt naar de wijziging in de code.'
   en: '"What''s new" now says for each item whether it is something new, an improvement or a fix, and links to the change in the code.'
 
