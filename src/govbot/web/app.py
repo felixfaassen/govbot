@@ -540,7 +540,9 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     env.filters["safe_url"] = safe_url
     # what the About page says about the language model, from the settings that choose it
     env.globals["llm"] = {
-        "model": os.environ.get("GOVBOT_LLM_MODEL") or "gpt-oss-120b",
+        "model": os.environ.get("GOVBOT_AGENT_LLM_MODEL")
+        or os.environ.get("GOVBOT_LLM_MODEL")
+        or "gpt-oss-120b",
         "provider": os.environ.get("GOVBOT_LLM_PROVIDER_NAME") or "Scaleway",
         "region": {
             "nl": os.environ.get("GOVBOT_LLM_PROVIDER_REGION_NL")

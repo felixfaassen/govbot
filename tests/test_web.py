@@ -435,6 +435,13 @@ def test_chat_says_it_is_ai_and_names_the_model(monkeypatch, lang, notice):
     assert f'<a href="/{lang}/about#model">mistral-small</a>' in text
 
 
+def test_chat_names_the_model_the_agent_uses(monkeypatch):
+    monkeypatch.setenv("GOVBOT_LLM_MODEL", "mistral-small")
+    monkeypatch.setenv("GOVBOT_AGENT_LLM_MODEL", "agent-model")
+    text = TestClient(make_app(agent=fake_agent.answer)).get("/en/chat").text
+    assert '<a href="/en/about#model">agent-model</a>' in text
+
+
 def test_chat_holds_the_avatar_that_blinks_while_busy(client):
     text = client.get("/nl/chat").text
     template = text.split('<template id="avatar-busy">')[1].split("</template>")[0]
