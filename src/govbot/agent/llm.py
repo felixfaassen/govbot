@@ -27,6 +27,44 @@ def settings(component: str) -> dict[str, str]:
     return found
 
 
+def one_system(messages: list[dict]) -> list[dict]:
+    """The leading system messages joined into one; a later one becomes a user message,
+    because strict chat templates take a single system message, at the start."""
+    lead = 0
+    while lead < len(messages) and messages[lead].get("role") == "system":
+        lead += 1
+    joined = "\n\n".join(m["content"] for m in messages[:lead])
+    return ([{"role": "system", "content": joined}] if lead else []) + [
+        {"role": "user", "content": m["content"]} if m.get("role") == "system" else m
+        for m in messages[lead:]
+    ]
+
+
+def reason(response: httpx.Response) -> str:
+    """The provider's error message, at most 300 characters. Only fields that name the
+    problem: a reply can echo the request, and a visitor's question never reaches the logs."""
+    try:
+        data = response.json()
+    except ValueError:
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    error, detail = data.get("error", data), data.get("detail")  # vLLM: message on top
+    if isinstance(error, dict) and isinstance(error.get("message"), str):
+        text = error["message"]
+    elif isinstance(error, str):
+        text = error
+    elif isinstance(detail, str):
+        text = detail
+    elif isinstance(detail, list):  # FastAPI validation errors: never their "input"
+        text = "; ".join(
+            f"{d.get('loc')}: {d.get('msg')}" for d in detail if isinstance(d, dict)
+        )
+    else:
+        return ""
+    return f": {text[:300]}"
+
+
 async def chat(
     config: dict[str, str],
     messages: list[dict],
@@ -34,7 +72,7 @@ async def chat(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> tuple[dict[str, Any], dict[str, int]]:
     """One chat completion; returns the assistant message and the token usage."""
-    body: dict[str, Any] = {"model": config["model"], "messages": messages}
+    body: dict[str, Any] = {"model": config["model"], "messages": one_system(messages)}
     if tools:
         body["tools"] = tools
     try:
@@ -49,7 +87,9 @@ async def chat(
     except httpx.HTTPError as e:
         raise ModelError(f"{type(e).__name__}: {e}") from e
     if response.status_code != 200:
-        raise ModelError(f"model answered HTTP {response.status_code}")
+        raise ModelError(
+            f"model answered HTTP {response.status_code}{reason(response)}"
+        )
     try:
         data = response.json()
         message = data["choices"][0]["message"]

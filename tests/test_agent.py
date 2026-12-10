@@ -350,6 +350,9 @@ def test_settings_fall_back_per_setting(monkeypatch):
         llm.settings("AGENT")
 
 
+CONFIG = {"base_url": "https://a.test/v1", "model": "m", "api_key": "k", "timeout": "5"}
+
+
 def test_chat_sends_tools_and_reads_usage():
     def handler(request):
         body = json.loads(request.content)
@@ -363,12 +366,7 @@ def test_chat_sends_tools_and_reads_usage():
             },
         )
 
-    config = {
-        "base_url": "https://a.test/v1/",
-        "model": "m",
-        "api_key": "k",
-        "timeout": "5",
-    }
+    config = CONFIG | {"base_url": "https://a.test/v1/"}
     message, usage = asyncio.run(
         llm.chat(config, [], [{"x": 1}], transport=httpx.MockTransport(handler))
     )
@@ -376,6 +374,60 @@ def test_chat_sends_tools_and_reads_usage():
     bad = httpx.MockTransport(lambda r: httpx.Response(503))
     with pytest.raises(llm.ModelError):
         asyncio.run(llm.chat(config, [], None, transport=bad))
+
+
+def test_the_model_gets_one_system_message_at_the_start():
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content)["messages"])
+        return httpx.Response(
+            200, json={"choices": [{"message": {"role": "assistant", "content": "x"}}]}
+        )
+
+    messages = [
+        {"role": "system", "content": "a"},
+        {"role": "system", "content": "b"},
+        {"role": "user", "content": "q"},
+        {"role": "system", "content": "nudge"},
+    ]
+    asyncio.run(llm.chat(CONFIG, messages, None, httpx.MockTransport(handler)))
+    roles = [m["role"] for m in sent[0]]
+    assert roles == ["system", "user", "user"] and sent[0][0]["content"] == "a\n\nb"
+    assert sent[0][2]["content"] == "nudge"
+    assert messages[3]["role"] == "system"  # the caller's list is left as it was
+
+
+def test_the_error_log_holds_the_providers_reason(capsys):
+    reason = "System message must be at the beginning."
+    bad = httpx.MockTransport(
+        lambda r: httpx.Response(400, json={"detail": reason}, request=r)
+    )
+    events, _ = run(lambda m, t: llm.chat(CONFIG, m, t, bad), language="en")
+    out = capsys.readouterr().out
+    assert events[-1]["type"] == "error" and reason in out and "Bearer" not in out
+
+
+def test_the_error_leaves_out_the_question_a_reply_echoes():
+    question = "Mag mijn buurman een schutting van drie meter bouwen?"
+    echo = {
+        "detail": [{"loc": ["body", "messages"], "msg": "bad role", "input": question}]
+    }
+    bad = httpx.MockTransport(lambda r: httpx.Response(422, json=echo, request=r))
+    plain = httpx.MockTransport(lambda r: httpx.Response(500, text=question))
+    top = {"object": "error", "message": "System message must be at the beginning."}
+    flat = httpx.MockTransport(lambda r: httpx.Response(400, json=top, request=r))
+    sent = [{"role": "user", "content": question}]
+    errors = []
+    for transport in (bad, plain, flat):
+        with pytest.raises(llm.ModelError) as e:
+            asyncio.run(llm.chat(CONFIG, sent, None, transport))
+        errors.append(str(e.value))
+    assert errors == [
+        "model answered HTTP 422: ['body', 'messages']: bad role",
+        "model answered HTTP 500",
+        "model answered HTTP 400: System message must be at the beginning.",
+    ]
 
 
 def test_today_is_dutch_today():
