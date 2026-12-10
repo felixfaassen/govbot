@@ -1,0 +1,30 @@
+# What's new on Govbot: the page /nl/new and /en/new, and for 14 days a line on the home page.
+#
+# Rule: every PR that changes something a visitor notices adds one entry here, at the top,
+# in Dutch and in English. Give it the date the change goes live (the merge date).
+# Write for visitors, in plain language: what they see or can do now, with no technical words.
+# tests/test_web.py fails when an entry lacks a language or a valid date.
+
+- date: 2026-12-10
+  nl: Onderaan elke pagina staat nu "Wat is nieuw", met wat er op Govbot veranderd is, het nieuwste eerst.
+  en: Every page now has "What's new" at the bottom, with what changed on Govbot, newest first.
+
+- date: 2026-12-10
+  nl: De grafiek per maand toont nu een heel jaar in één oogopslag, ook op je telefoon, met de maanden in woorden.
+  en: The month-by-month chart now shows a whole year at a glance, on your phone too, with the months in words.
+
+- date: 2026-12-10
+  nl: Onder de chat staat nu dat Govbot AI is en fouten kan maken, en welk taalmodel de antwoorden schrijft.
+  en: The chat now says that Govbot is AI and can make mistakes, and which language model writes the answers.
+
+- date: 2026-12-10
+  nl: Gaat een telling over één stemming, dan zie je nu die stemming zelf, met welke partijen voor en tegen stemden.
+  en: When a count covers a single vote, you now see that vote itself, with the parties that voted for and against.
+
+- date: 2026-12-10
+  nl: De pagina voor ontwikkelaars noemt nu elke bron waar Govbot uit put, ook de Europese wetten en het Europees Parlement.
+  en: The developers page now names every source Govbot draws on, EU law and the European Parliament included.
+
+- date: 2026-12-10
+  nl: Vraag je naar wetten die net zijn aangenomen, dan krijg je nu de besluiten van de Tweede én de Eerste Kamer. Zijn de bronnen even onbereikbaar, dan zegt Govbot dat ook.
+  en: Ask about laws that were just adopted and you now get the decisions of both chambers of parliament. When the sources cannot be reached, Govbot says so.
