@@ -1190,3 +1190,39 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
     assert (
         text(events) == f"The memo advises to agree with the proposal [1].\n\n{offer}"
     )
+
+
+def test_nudge_asks_once_for_a_skipped_step():
+    from govbot.agent import EU_ACT, SPEECHES, nudge
+
+    votes = [{"tool": "get_vote"}]
+    assert nudge("Waarom stemde de VVD tegen?", votes, set()) == SPEECHES
+    assert nudge("Waarom stemde de VVD tegen?", votes, {SPEECHES}) is None
+    assert nudge("What did the SP say about rent?", votes, set()) == SPEECHES
+    # speeches searched, a law question, or a vote question: nothing to add
+    said = votes + [{"tool": "search_speeches"}]
+    assert nudge("Waarom stemde de VVD tegen?", said, set()) is None
+    assert (
+        nudge("Waarom is diefstal strafbaar?", [{"tool": "search_laws"}], set()) is None
+    )
+    assert nudge("Is de motie aangenomen?", votes, set()) is None
+    eu = [{"tool": "search_laws"}, {"tool": "eu_search_transpositions"}]
+    assert nudge("Welke richtlijn?", eu, set()) == EU_ACT
+    assert nudge("Welke richtlijn?", eu + [{"tool": "eu_get_law"}], set()) is None
+
+
+def test_a_nudge_gets_one_more_turn(monkeypatch):
+    monkeypatch.setattr(
+        govbot.agent, "nudge", lambda q, calls, given: None if given else "Zoek verder."
+    )
+    model = fake(
+        {"content": "Eerste antwoord."},
+        tool_call("search_laws", {"query": "privacy"}),
+        {"content": "Artikel 10 gaat over privacy [1]."},
+    )
+    events, _ = run(model)
+    assert text(events) == "Artikel 10 gaat over privacy [1]."
+    assert model.seen[1]["messages"][-1] == {
+        "role": "system",
+        "content": "Zoek verder.",
+    }
