@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Chat – Govbot{% endblock %}
-{% block head %}<script src="/assets/chat.js" defer></script>{% endblock %}
+{% block head %}<script src="/assets/chat.js?v={{ v }}" defer></script>{% endblock %}
 {% block main %}
   <main id="content" class="chat">
     <h1 class="visually-hidden">{{ t.chat_title }}</h1>

@@ -59,6 +59,21 @@ def test_pages(client, lang, path):
     assert f'<html lang="{lang}">' in response.text
 
 
+def test_asset_urls_carry_a_content_version(client):
+    # a deploy with a changed stylesheet or script gets a new URL, so no browser keeps a stale copy
+    page = client.get("/nl/").text
+    urls = re.findall(r'"(/(?:static|assets)/[\w.]+\.(?:css|js)\?v=\w+)"', page)
+    assert {u.split("?")[0] for u in urls} == {
+        "/static/style.css",
+        "/assets/web.css",
+        "/assets/chat.js",
+        "/assets/news.js",
+    }
+    assert len({u.split("?v=")[1] for u in urls}) == 1
+    for url in urls:
+        assert client.get(url).status_code == 200
+
+
 @pytest.mark.parametrize(("lang", "words"), [("nl", "tien weken"), ("en", "ten weeks")])
 def test_sources_page_says_how_recent_the_debate_text_is(client, lang, words):
     page = client.get(f"/{lang}/sources").text

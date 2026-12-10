@@ -10,6 +10,10 @@
   en: Every page now has a megaphone at the top right. A number on it counts the "What's new" items you have not seen yet.
 
 - date: 2026-12-10
+  nl: De homepage heeft een nieuwe tekst over wat Govbot doet. De robot ernaast heeft nu hetzelfde gezicht als Govbot in de chat, en knippert, kijkt opzij of lacht af en toe.
+  en: The home page has new text about what Govbot does. The robot beside it now has the same face as Govbot in the chat, and now and then it blinks, glances aside or smiles.
+
+- date: 2026-12-10
   nl: De pagina voor ontwikkelaars legt nu uit hoe je Govbot uitbreidt met je eigen land en hoe je het met een ander taalmodel draait, met links naar de code.
   en: The developers page now explains how to extend Govbot with your own country and how to run it with another language model, with links to the code.
 
