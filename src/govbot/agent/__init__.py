@@ -31,7 +31,18 @@ MAX_TOOL_CALLS = 8
 MAX_RESULT_CHARS = 20_000
 MAX_CHARTS = 3  # vote charts under one answer
 VOTE_FETCH_SECONDS = 8  # for all of the agent's own get_vote calls together
-VOTE_POSITIONS = ("for", "against", "not_participating")
+VOTE_POSITIONS = ("for", "against", "abstain", "not_participating")
+
+
+def vote_tool(name: str) -> str | None:
+    """get_vote or search_votes, also as an added pack's "<pack>_get_vote"; else None."""
+    for tool in ("get_vote", "search_votes"):
+        prefix = name.removesuffix(tool)
+        if name == tool or (prefix.endswith("_") and "_" not in prefix[:-1]):
+            return tool
+    return None
+
+
 DECLINE = "DECLINE"
 LAST_TURN = (
     "You have used all tool calls. Answer the visitor now from the tool results above, with "
@@ -314,8 +325,9 @@ async def in_language(
 def chart_vote(vote: dict) -> dict:
     """A vote from get_vote or search_votes as the website's chart draws it: the totals and,
     from get_vote, the for, against and not participating per group, a roll call counted from
-    the members' votes. When the source has no seats per group (a group split off since the
-    election), `seats` is false and each group carries only its position."""
+    the members' votes, and the abstentions where the chamber records them. When the source
+    has no seats per group (a group split off since the election), `seats` is false and each
+    group carries only its position."""
     if vote.get("method") == "by_member":
         counted = [(m["party"], m["position"], 1) for m in vote.get("members", [])]
     else:
@@ -324,12 +336,14 @@ def chart_vote(vote: dict) -> dict:
         ]
     totals = vote.get("totals") or vote
     seats = totals.get("for") is not None and all(n is not None for *_, n in counted)
+    abstained = totals.get("abstain") or any(p == "abstain" for _, p, _ in counted)
+    positions = [p for p in VOTE_POSITIONS if abstained or p != "abstain"]
     groups: dict[str, dict] = {}
     for party, position, n in counted:
-        if position not in VOTE_POSITIONS:
+        if position not in positions:
             continue
         if seats:
-            groups.setdefault(party, dict.fromkeys(VOTE_POSITIONS, 0))[position] += n
+            groups.setdefault(party, dict.fromkeys(positions, 0))[position] += n
         else:
             groups[party] = {"position": position}
     return {
@@ -338,7 +352,7 @@ def chart_vote(vote: dict) -> dict:
         "date": vote.get("date", ""),
         "outcome": vote.get("outcome", ""),
         "seats": seats,
-        **{p: totals.get(p) if seats else None for p in VOTE_POSITIONS},
+        **{p: totals.get(p) if seats else None for p in positions},
         "parties": [{"party": party} | group for party, group in groups.items()],
     }
 
@@ -346,7 +360,7 @@ def chart_vote(vote: dict) -> dict:
 def cited_votes(
     calls: list[dict], numbered: dict[int, dict], cited: list[dict]
 ) -> list[dict]:
-    return list(_cited_votes(calls, numbered, cited).values())
+    return _shown(_cited_votes(calls, numbered, cited).values())
 
 
 def _cited_votes(
@@ -367,7 +381,8 @@ def _cited_votes(
 
     found: dict[str, dict] = {}
     for call in calls:
-        if call["tool"] not in ("get_vote", "search_votes"):
+        tool = vote_tool(call["tool"])
+        if not tool:
             continue
         try:
             result = json.loads(call["result"])
@@ -375,44 +390,69 @@ def _cited_votes(
             continue
         for vote in result.get("results", [result]):
             olds = [vote.get("source")]
-            if call["tool"] == "get_vote":
+            if tool == "get_vote":
                 olds += [s.get("n") for s in result.get("sources", [])]
             n = min(filter(None, map(renumbered, olds)), default=None)
             if (
                 "vote_id" in vote
                 and n
-                and (call["tool"] == "get_vote" or vote["vote_id"] not in found)
+                and (tool == "get_vote" or vote["vote_id"] not in found)
             ):
-                found[vote["vote_id"]] = chart_vote(vote) | {"source": n}
+                # the get_vote of the same server, to fetch the groups of a search's vote
+                getter = call["tool"].removesuffix(tool) + "get_vote"
+                found[vote["vote_id"]] = chart_vote(vote) | {
+                    "source": n,
+                    "_get": getter,
+                }
     ordered = sorted(found.items(), key=lambda item: item[1]["source"])
     return dict(ordered[:MAX_CHARTS])
 
 
+def _shown(votes) -> list[dict]:
+    return [{k: v for k, v in vote.items() if k != "_get"} for vote in votes]
+
+
 async def votes_with_groups(
-    client: Client | None, calls: list[dict], numbering: Numbering, cited: list[dict]
+    clients: dict[str, Client],
+    remote: dict[str, str],
+    calls: list[dict],
+    numbering: Numbering,
+    cited: list[dict],
 ) -> list[dict]:
     """The cited votes to chart, each found only by search_votes (totals, no groups) fetched
-    again with get_vote, outside the model's view; a failed call, or all of them taking longer
-    than VOTE_FETCH_SECONDS, leaves the votes as they were."""
+    again with the get_vote of the same server, outside the model's view; a failed call, or
+    all of them taking longer than VOTE_FETCH_SECONDS, leaves the votes as they were."""
     votes = _cited_votes(calls, numbering.sources, cited)
-    missing = [vote_id for vote_id, v in votes.items() if not v["parties"]]
-    if not missing or client is None:
-        return list(votes.values())
+    missing = [
+        (vote_id, v["_get"])
+        for vote_id, v in votes.items()
+        if not v["parties"] and v["_get"] in clients
+    ]
+    if not missing:
+        return _shown(votes.values())
     # its own numbering: the trace finish() and --rescore check stays as the model saw it
     scratch = Numbering()
     try:
         fetched = await asyncio.wait_for(
             asyncio.gather(
-                *(_call(client, "get_vote", {"vote_id": i}, scratch) for i in missing)
+                *(
+                    _call(
+                        clients[get], get, {"vote_id": i}, scratch, remote.get(get, "")
+                    )
+                    for i, get in missing
+                )
             ),
             VOTE_FETCH_SECONDS,
         )
     except TimeoutError:
         log("warning", "agent_vote_fetch_timeout", votes=len(missing))
-        return list(votes.values())
-    extra = [{"tool": "get_vote", "result": whole} for _, whole in fetched]
+        return _shown(votes.values())
+    extra = [
+        {"tool": get, "result": whole}
+        for (_, get), (_, whole) in zip(missing, fetched, strict=True)
+    ]
     fresh = _cited_votes(extra, scratch.sources, cited)
-    return sorted((votes | fresh).values(), key=lambda v: v["source"])
+    return _shown(sorted((votes | fresh).values(), key=lambda v: v["source"]))
 
 
 COUNT_ROWS = {
@@ -690,14 +730,14 @@ async def answer(
             finished = await in_language(model, text, checked_answer, language, trace)
             # a question about one party's vote gets no charts: they show all parties
             by_party = any(
-                c["tool"] == "search_votes" and c["args"].get("party")
+                vote_tool(c["tool"]) == "search_votes" and c["args"].get("party")
                 for c in trace["tool_calls"]
             )
             votes = (
                 []
                 if by_party
                 else await votes_with_groups(
-                    clients.get("get_vote"), trace["tool_calls"], numbering, finished[1]
+                    clients, remote, trace["tool_calls"], numbering, finished[1]
                 )
             )
             return trace["raw"] or text, finished, votes  # raw is set by a rewrite

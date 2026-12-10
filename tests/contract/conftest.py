@@ -80,7 +80,8 @@ class FixtureTransport(httpx.AsyncBaseTransport):
                 self.misses.append(str(request.url))
                 raise RuntimeError(f"no fixture for {request.url}")
             head, _, body = path.read_bytes().partition(b"\n\n")
-            status, content_type = head.decode().split("\n")
+            # a 204 has no content type: its head is the status alone
+            status, _, content_type = head.decode().partition("\n")
             return httpx.Response(
                 int(status), headers={"Content-Type": content_type}, content=body
             )

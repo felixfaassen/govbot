@@ -183,3 +183,122 @@ def test_a_first_build_writes_despite_failed_lookups(monkeypatch, tmp_path):
 
     asyncio.run(_stubbed(monkeypatch, path, down).refresh_index(full=True))
     assert path.is_file()
+
+
+def test_ep_document_numbers_and_deciding_votes():
+    from countries.eu.parliament import _final, _number
+
+    assert _number("eli/dl/doc/A-10-2025-0272") == "A10-0272/2025"
+    assert _number("eli/dl/doc/A-10-2025-0272-AM-261") == "A10-0272/2025"
+    assert _number("eli/dl/doc/RC-B-10-2026-0012") == "RC-B10-0012/2026"
+    assert _number("eli/dl/doc/MTG-PL-2026-11-25-VOT-ITM-1-SPLIT-3-2") is None
+    assert _final({"referenceText": {"nl": "Voorlopig akkoord"}})
+    assert _final({"referenceText": {"nl": "Ontwerpresolutie (gehele tekst)"}})
+    assert not _final({"referenceText": {"nl": "Na overweging 22"}})
+
+
+def test_ep_party_matches_group_or_national_party():
+    from countries.eu.parliament import Adapter
+
+    member = {"party": "PfE", "national_party": "Partij voor de Vrijheid (PVV)"}
+    for party in ("PfE", "pvv", "Partij voor de Vrijheid"):
+        assert Adapter._matches(member, party)
+    assert not Adapter._matches(member, "VVD")
+
+
+def _ep(monkeypatch, sittings: int = 1, slow: float = 0):
+    """An EP adapter over fake sittings, one roll call per sitting on "geneesmiddelen" in
+    which two Renew members vote against and one votes for; each sitting's read takes `slow`
+    of a fake clock."""
+    import countries.eu.parliament as ep
+    from govbot.servers.parliament import make_adapter
+
+    adapter = make_adapter("eu")
+    clock = [0.0]
+    monkeypatch.setattr(ep.time, "monotonic", lambda: clock[0])
+    days = [f"MTG-PL-2026-11-{d:02d}" for d in range(sittings, 0, -1)]
+
+    async def sittings_in(date_from, date_to):
+        return days
+
+    async def items(sitting):
+        clock[0] += slow
+        return [{"id": f"x/{sitting}-ITM", "activity_label": {"nl": "Kritieke geneesmiddelen"},
+                 "consists_of": [f"x/{sitting}-DEC-1"]}]  # fmt: skip
+
+    async def decisions(sitting):
+        return {f"{sitting}-DEC-1": {
+            "activity_id": f"{sitting}-DEC-1", "activity_date": sitting[7:],
+            "decision_method": "x/VOTE_ELECTRONIC_ROLLCALL", "decision_outcome": "x/ADOPTED",
+            "number_of_votes_favor": 1, "number_of_votes_against": 2,
+            "number_of_votes_abstention": 0, "referenceText": {"nl": "Voorlopig akkoord"},
+        }}  # fmt: skip
+
+    async def members(decision):
+        return [
+            {"name": "A", "party": "Renew", "national_party": "D66", "position": "for"},
+            {
+                "name": "B",
+                "party": "Renew",
+                "national_party": "VVD",
+                "position": "against",
+            },
+            {
+                "name": "C",
+                "party": "Renew",
+                "national_party": "VVD",
+                "position": "against",
+            },
+        ]
+
+    for name, fake in (("_sittings", sittings_in), ("_items", items),
+                       ("_decisions", decisions), ("_members", members)):  # fmt: skip
+        monkeypatch.setattr(adapter, name, fake)
+    return adapter
+
+
+def test_an_ep_search_cut_by_its_deadline_says_so(monkeypatch):
+    import asyncio
+
+    found = asyncio.run(
+        _ep(monkeypatch, sittings=20, slow=1).search_votes(
+            {"query": "geneesmiddelen", "limit": 50}
+        )
+    )
+    assert 0 < len(found["results"]) < 20
+    assert found["total"] is None and found["next_offset"] is None
+    assert "date_from" in found["note"]
+    whole = asyncio.run(
+        _ep(monkeypatch, sittings=3).search_votes({"query": "geneesmiddelen"})
+    )
+    assert (whole["total"], whole["note"]) == (3, None)
+
+
+def test_an_ep_party_position_counts_all_its_members(monkeypatch):
+    import asyncio
+
+    def hits(**args):
+        found = asyncio.run(
+            _ep(monkeypatch).search_votes({"query": "geneesmiddelen", **args})
+        )
+        return len(found["results"])
+
+    # Renew split: one for, two against; the first member by name voted for
+    assert hits(party="Renew", position="split") == 1
+    assert hits(party="Renew", position="for") == 0
+    assert hits(party="Renew", position="against") == 0
+    # VVD: both against, D66: its one member for
+    assert hits(party="VVD", position="against") == 1
+    assert hits(party="VVD", position="for") == 0
+    assert hits(party="D66", position="for") == 1
+
+
+def test_an_ep_total_counts_the_results_past_the_offset(monkeypatch):
+    import asyncio
+
+    found = asyncio.run(
+        _ep(monkeypatch, sittings=3).search_votes(
+            {"query": "geneesmiddelen", "offset": 10}
+        )
+    )
+    assert (found["results"], found["total"], found["next_offset"]) == ([], 3, None)

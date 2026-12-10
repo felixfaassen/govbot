@@ -141,6 +141,12 @@
 
 # Parliament
 
+- id: vote-eu-medicines
+  question: Hoe stemde de fractie Renew in het Europees Parlement over de verordening kritieke geneesmiddelen?
+  kind: vote
+  expect: { vote_id: MTG-PL-2026-11-25-DEC-200563 }
+  says: voor
+
 - id: vote-aow
   question: Hoe heeft de Tweede Kamer gestemd over de motie-Van Brenk om de AOW-leeftijd te verlagen als de levensverwachting daalt?
   kind: vote
