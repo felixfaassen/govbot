@@ -6,6 +6,10 @@
 # tests/test_web.py fails when an entry lacks a language or a valid date.
 
 - date: 2026-12-10
+  nl: Onderaan elke pagina staat nu "Wat is nieuw", met wat er op Govbot veranderd is, het nieuwste eerst.
+  en: Every page now has "What's new" at the bottom, with what changed on Govbot, newest first.
+
+- date: 2026-12-10
   nl: De grafiek per maand toont nu een heel jaar in één oogopslag, ook op je telefoon, met de maanden in woorden.
   en: The month-by-month chart now shows a whole year at a glance, on your phone too, with the months in words.
 
