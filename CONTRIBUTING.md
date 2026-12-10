@@ -74,15 +74,12 @@ one country's official sources. Read [countries/AGENTS.md](countries/AGENTS.md),
 Govbot itself is built with AI tools, and contributions made with them are welcome. We ask the same
 of them as of any contribution:
 
-- **You own it.** You are responsible for what you submit. You can explain what the change does and
-  why, you have checked that it works (tests, and the running site for visible changes), and you
-  have read the diff.
-- **Tested.** The [checks](#run-the-checks) pass locally. New behaviour has a test that fails
-  without the change. A visible change is checked in the [running site](#run-the-site-locally),
-  with screenshots at desktop width and at 320 px.
-- **Following this guide.** One focused change per pull request, and the [rules](#rules) above:
-  English, accessibility and a "What's new" entry when visitors notice the change. A country pack
-  follows [countries/AGENTS.md](countries/AGENTS.md).
+- **You own it.** You are responsible for what you submit: you have read the diff and can explain
+  what the change does and why.
+- **Tested.** The [checks](#run-the-checks) pass locally, and new behaviour has a test that fails
+  without the change.
+- **Following this guide.** One focused change per pull request, the [rules](#rules) above, and for
+  a country pack [countries/AGENTS.md](countries/AGENTS.md).
 - **Readable for people.** A maintainer can follow the code without asking the tool. Keep it to
   what the change needs, without generated filler or abstractions for later. Write or edit the
   pull request description yourself: short, saying what changes for whom and how you checked it.
