@@ -35,8 +35,9 @@ VOTE_POSITIONS = ("for", "against", "abstain", "not_participating")
 
 
 def vote_tool(name: str) -> str | None:
-    """get_vote or search_votes, also as an added pack's "<pack>_get_vote"; else None."""
-    for tool in ("get_vote", "search_votes"):
+    """get_vote, search_votes or count_votes, also as an added pack's "<pack>_get_vote";
+    else None."""
+    for tool in ("get_vote", "search_votes", "count_votes"):
         prefix = name.removesuffix(tool)
         if name == tool or (prefix.endswith("_") and "_" not in prefix[:-1]):
             return tool
@@ -382,8 +383,6 @@ def _cited_votes(
     found: dict[str, dict] = {}
     for call in calls:
         tool = vote_tool(call["tool"])
-        if call["tool"].endswith("count_votes"):
-            tool = "count_votes"
         if not tool:
             continue
         try:
@@ -391,9 +390,11 @@ def _cited_votes(
         except ValueError:  # a failed call is a plain message
             continue
         if tool == "count_votes":
-            # a count of one vote is charted as that vote, under the count's source
+            # a count of one vote is charted as that vote, under the count's source; not
+            # for one party's count, as the chart shows all parties
             listed = result.get("votes", [])
-            if result.get("counted") != 1 or len(listed) != 1:
+            party = (result.get("selection") or {}).get("party")
+            if result.get("counted") != 1 or len(listed) != 1 or party:
                 continue
             one = listed[0]
             result = {

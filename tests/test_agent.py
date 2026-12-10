@@ -932,10 +932,14 @@ def test_no_chart_for_an_uncited_count_or_a_count_of_nothing():
     assert count_answer("Er waren 0 stemmingen [1].", empty)["counts"] == []
 
 
-def test_a_count_of_one_vote_draws_that_votes_chart():
+@pytest.mark.parametrize("party", [None, "SP"])
+def test_a_count_of_one_vote_draws_that_votes_chart(party):
+    """One party's count of one vote gets no chart: the vote's chart shows all parties."""
     vote = json.loads((Path(__file__).parent / "files/vote-by-party.json").read_text())
     result = recorded_count()
     result |= {"counted": 1, "votes": result["votes"][:1]}
+    if party:
+        result["selection"]["party"] = party
     result["votes"][0]["vote_id"] = vote["vote_id"]
     asked = []
 
@@ -958,6 +962,9 @@ def test_a_count_of_one_vote_draws_that_votes_chart():
     sources = next(e for e in events if e["type"] == "sources")
     # no share chart, where each party sits at 0% or 100%
     assert sources["counts"] == []
+    if party:
+        assert sources["votes"] == [] and asked == []
+        return
     # the vote's own chart, its groups fetched outside the model's view
     [chart] = sources["votes"]
     assert asked == [vote["vote_id"]]
