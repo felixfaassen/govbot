@@ -510,6 +510,11 @@ def test_the_majority_line_stands_at_half_of_the_votes_cast(votes, at, text):
     assert "<figcaption" in html  # the chat's chart keeps its caption
 
 
+def test_a_dutch_vote_has_no_abstain_segment():
+    _, html = vote_page("by-party", "nl")
+    assert 'class="abstain"' not in html
+
+
 def test_vote_chart_in_english_marks_the_dutch_title():
     _, html = vote_page("by-party", "en")
     assert "Rejected" in html and "54 for, 96 against." in html
@@ -902,5 +907,12 @@ def test_a_vote_with_abstentions_shows_them_in_its_text_and_table():
     assert "592 voor, 35 tegen, 30 onthouden." in html
     assert '<th scope="col" class="num">onthouden</th>' in html
     assert '<td class="num">5</td>' in html
+    # a third segment in the totals bar and per group, with its own legend entry
+    assert '<span class="abstain">onthouden</span>' in html
+    assert '<span class="abstain" style="width:4.6%"></span>' in html
+    assert re.search(
+        r'<span>PfE</span><div class="bar"><span class="abstain" style="width:[\d.]+%"></span></div><span class="count">10</span>',
+        html,
+    )
     # a majority is of the votes for and against
     assert chart(clean_votes([vote])[0])["majority"] == (592 + 35) // 2

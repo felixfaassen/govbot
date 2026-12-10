@@ -169,7 +169,8 @@ seen.
 **Rate limit.** The API answers 429 with `retry-after: 60` after a burst of requests (about a
 hundred in a minute, during a fixture recording) and kept doing so for several minutes.
 `get_vote` makes about twelve requests, a search one or two per sitting; the server's cache
-(an hour for this host) keeps a repeated question to none.
+(an hour for this host) keeps a repeated question to none. A busy hour, with many different
+votes asked, can still reach the limit; a call then answers `source_unavailable`.
 
 Documents and debates are not served yet: those searches return no results with the portal as
 the searched source, and `get_document` and `get_report` answer `not_found`.

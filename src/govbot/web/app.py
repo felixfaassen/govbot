@@ -159,29 +159,33 @@ def clean_votes(votes: object) -> list[dict]:
 
 
 def chart(vote: dict) -> dict:
-    """A vote's bars: the groups for and the groups against, largest first, each width a
-    percentage of the largest group, and the totals bar as percentages of all votes, with the
-    majority line at half of the votes cast. Without
-    seats, only the groups on each side, by name."""
+    """A vote's bars: the groups for, against and, where the chamber records them, abstaining,
+    largest first, each width a percentage of the largest group, and the totals bar as
+    percentages of all votes, with the majority line at half of the votes for and against.
+    Without seats, only the groups on each side, by name."""
     if not vote["seats"]:
         by_name = sorted(vote["parties"], key=lambda g: g["party"])
         return {
             side: [g for g in by_name if g["position"] == side]
             for side in ("for", "against")
         } | {"table": sorted(by_name, key=lambda g: POSITIONS.index(g["position"]))}
-    top = max([g[p] for g in vote["parties"] for p in ("for", "against")] + [1])
+    sides = ("for", "against", "abstain")
+    top = max([g.get(p, 0) for g in vote["parties"] for p in sides] + [1])
     all_votes = max(sum(vote.get(p, 0) for p in POSITIONS), 1)
     cast = vote["for"] + vote["against"]
     return {
         side: [
             {"party": g["party"], "n": g[side], "width": round(100 * g[side] / top, 1)}
-            for g in sorted(vote["parties"], key=lambda g: (-g[side], g["party"]))
-            if g[side]
+            for g in sorted(
+                vote["parties"], key=lambda g: (-g.get(side, 0), g["party"])
+            )
+            if g.get(side)
         ]
-        for side in ("for", "against")
+        for side in sides
     } | {
         "for_width": round(100 * vote["for"] / all_votes, 1),
         "against_width": round(100 * vote["against"] / all_votes, 1),
+        "abstain_width": round(100 * vote.get("abstain", 0) / all_votes, 1),
         # a majority is more than half of the votes cast; for whole votes, more than n // 2
         "majority": cast // 2,
         "majority_at": round(50 * cast / all_votes, 1),

@@ -7,7 +7,7 @@
 {% macro names(rows) %}{% if rows %}{% set n = rows | map(attribute="party") | list %}{{ n[:-1] | join(", ") }}{% if n | length > 1 %} {{ t.and }} {% endif %}{{ n[-1] }}{% else %}{{ t.vote_none }}{% endif %}{% endmacro %}
 {% macro group_bars() %}
   <div class="bars" aria-hidden="true">
-    {% for side in ("for", "against") if c[side] %}
+    {% for side in ("for", "against", "abstain") if c[side] %}
     <p class="bar-group">{{ t["vote_" ~ side] }} · {{ vote[side] }} {{ t.vote_votes }}</p>
     {% for row in c[side] %}
     <div class="bar-row"><span>{{ row.party }}</span><div class="bar"><span class="{{ side }}" style="width:{{ row.width }}%"></span></div><span class="count">{{ row.n }}</span></div>
@@ -48,9 +48,9 @@
   {% if not vote.seats %}{{ t.vote_no_seats }}{% endif %}
   </p>
   {% if vote.seats %}
-  <div class="legend" aria-hidden="true"><span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span><span class="majority">{{ t.vote_majority }}</span></div>
+  <div class="legend" aria-hidden="true"><span>{{ t.vote_for }}</span><span class="against">{{ t.vote_against }}</span>{% if vote.abstain %}<span class="abstain">{{ t.vote_abstain }}</span>{% endif %}<span class="majority">{{ t.vote_majority }}</span></div>
   <div class="bars" aria-hidden="true">
-    <div class="bar-row"><span>{{ t.vote_total }}</span><div class="total"><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span></div><span class="majority" style="left:{{ c.majority_at }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
+    <div class="bar-row"><span>{{ t.vote_total }}</span><div class="total"><div class="bar"><span class="for" style="width:{{ c.for_width }}%"></span><span class="against" style="width:{{ c.against_width }}%"></span>{% if vote.abstain %}<span class="abstain" style="width:{{ c.abstain_width }}%"></span>{% endif %}</div><span class="majority" style="left:{{ c.majority_at }}%"></span></div><span class="count">{{ vote.for }}–{{ vote.against }}</span></div>
   </div>
   {% endif %}
   {% if vote.parties %}
