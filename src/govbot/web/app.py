@@ -66,17 +66,33 @@ def trusted_proxies() -> list:
     return [ipaddress.ip_network(p.strip()) for p in raw.split(",") if p.strip()]
 
 
+def from_proxy(request: Request, trusted: list) -> bool:
+    peer = request.client.host if request.client else ""
+    try:
+        return any(ipaddress.ip_address(peer) in net for net in trusted)
+    except ValueError:
+        return False
+
+
 def client_ip(request: Request, trusted: list) -> str:
     """The X-Forwarded-For rightmost entry when the peer is a trusted proxy, else the peer."""
     peer = request.client.host if request.client else ""
     forwarded = request.headers.get("x-forwarded-for")
-    try:
-        peer_is_proxy = any(ipaddress.ip_address(peer) in net for net in trusted)
-    except ValueError:
-        peer_is_proxy = False
-    if peer_is_proxy and forwarded:
+    if from_proxy(request, trusted) and forwarded:
         return forwarded.split(",")[-1].strip()
     return peer
+
+
+def public_origin(request: Request, trusted: list) -> str:
+    """GOVBOT_PUBLIC_URL, else this request's origin with the scheme a trusted proxy forwards
+    (TLS ends at the proxy), for the addresses the developers page shows."""
+    if setting := os.environ.get("GOVBOT_PUBLIC_URL"):
+        return setting.rstrip("/")
+    origin = str(request.base_url).rstrip("/")
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[-1].strip()
+    if from_proxy(request, trusted) and proto in ("http", "https"):
+        origin = proto + origin[origin.index(":") :]
+    return origin
 
 
 class Limit:
@@ -454,6 +470,15 @@ SERVES = {
 }
 
 
+def server_tools(kind: str, config) -> list[tuple[str, str]]:
+    """A server's tools as its make_server registers them, each with the first sentence of its
+    description (without a pack's own wording, which needs the adapter)."""
+    module = importlib.import_module(f"govbot.servers.{kind}")
+    extra = getattr(module, "EXTRA_DESCRIPTIONS", {})
+    texts = module.DESCRIPTIONS | {t: extra[t] for t in config.extra_tools(kind)}
+    return [(tool, re.split(r"(?<=\.)\s", text)[0]) for tool, text in texts.items()]
+
+
 @functools.cache
 def mcp_servers() -> list[dict]:
     """The MCP servers the agent uses, as the developers page lists them, with the default ports
@@ -464,6 +489,7 @@ def mcp_servers() -> list[dict]:
     servers = []
     for port, name in enumerate(default_servers(), 8001):
         kind, code = name.rpartition("-")[2], pack_of(name) or country
+        config = country_config.load(code)
         servers.append(
             {
                 "name": name,
@@ -473,8 +499,9 @@ def mcp_servers() -> list[dict]:
                 "public": not pack_of(name),
                 "serves": SERVES[name],
                 "index": f"govbot-{kind}-index"
-                if country_config.load(code).data[kind].get("index")
+                if config.data[kind].get("index")
                 else None,
+                "tools": server_tools(kind, config),
             }
         )
     return servers
@@ -717,7 +744,13 @@ def make_app(
             earlier = days[-1][0] if days and store.by_day(days[-1][0], 1) else None
             return page(name, lang, days=days, earlier=earlier)
         if name == "developers":
-            return page(name, lang, servers=mcp_servers())
+            return page(
+                name,
+                lang,
+                servers=mcp_servers(),
+                origin=public_origin(request, trusted),
+                limits=(per_hour, per_day),
+            )
         if name == "new":
             return page(name, lang, news=news)
         return page(name, lang)

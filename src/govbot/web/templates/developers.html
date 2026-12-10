@@ -1,98 +1,272 @@
 {% extends "base.html" %}
 {% block title %}{{ t.developers }} – Govbot{% endblock %}
+{% set nl = lang == "nl" %}
+{% set gh = "https://github.com/felixfaassen/govbot" %}
 {% block main %}
   <main id="content">
-    <section>
+    <section class="hero dev-hero band">
       <div class="wrap">
-        <h1>{{ t.developers }}</h1>
-        {% if lang == "nl" %}
-        <p class="lead">Govbot draait op open MCP-servers voor de wetten en de parlementen van Nederland en de EU. Sluit ze aan op je eigen AI-assistent of bouw ze in je eigen product.</p>
-        <p>Je kunt Govbot ook uitbreiden met MCP-servers voor je eigen land: een landenpakket. Begin met het sjabloon <a href="https://github.com/felixfaassen/govbot/tree/main/countries/_template"><code>countries/_template</code></a> en de stappen in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#adding-a-country-with-a-coding-agent">Adding a country</a>. De opbouw van een pakket staat in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#country-pack">docs/architecture.md</a>, de opdracht voor een codeeragent in <a href="https://github.com/felixfaassen/govbot/blob/main/countries/AGENTS.md"><code>countries/AGENTS.md</code></a>. De code staat op <a href="https://github.com/felixfaassen/govbot">GitHub</a>; open eerst een <a href="https://github.com/felixfaassen/govbot/blob/main/README.md#contributing">issue</a>.</p>
-        {% else %}
-        <p class="lead">Govbot runs on open MCP servers for the laws and parliaments of the Netherlands and the EU. Connect them to your own AI assistant or build them into your own product.</p>
-        <p>You can also extend Govbot with MCP servers for your own country: a country pack. Start with the template <a href="https://github.com/felixfaassen/govbot/tree/main/countries/_template"><code>countries/_template</code></a> and the steps in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#adding-a-country-with-a-coding-agent">Adding a country</a>. The layout of a pack is in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#country-pack">docs/architecture.md</a>, the brief for a coding agent in <a href="https://github.com/felixfaassen/govbot/blob/main/countries/AGENTS.md"><code>countries/AGENTS.md</code></a>. The code is on <a href="https://github.com/felixfaassen/govbot">GitHub</a>; start with an <a href="https://github.com/felixfaassen/govbot/blob/main/README.md#contributing">issue</a>.</p>
-        {% endif %}
+        <div>
+          <h1>{{ t.developers }}</h1>
+          {% if nl %}
+          <p class="lead">Open MCP-servers voor wetgeving en parlement, van Nederland en de EU. Sluit ze aan op je eigen AI-assistent of bouw ze in je eigen product.</p>
+          {% else %}
+          <p class="lead">Open MCP servers for law and parliament, for the Netherlands and the EU. Connect them to your own AI assistant or build them into your own product.</p>
+          {% endif %}
+          <p class="actions">
+            <a class="button" href="#quick-start">{{ "Snel aan de slag" if nl else "Quick start" }}</a>
+            <a class="button secondary" href="{{ gh }}">GitHub</a>
+          </p>
+        </div>
       </div>
     </section>
-    <section class="band" aria-labelledby="endpoints">
-      <div class="wrap prose">
-        {% if lang == "nl" %}
-        <h2 id="endpoints">De MCP-servers</h2>
-        <p>Elke uitkomst van een tool heeft zijn bronnen erbij, met titel, uitgever, datum en link. De servers staan in <a href="https://github.com/felixfaassen/govbot/tree/main/src/govbot/servers"><code>src/govbot/servers</code></a>, hun tools in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#tool-contract-laws">docs/architecture.md</a>.</p>
-        {% else %}
-        <h2 id="endpoints">The MCP servers</h2>
-        <p>Every tool result carries its sources, with title, publisher, date and link. The servers are in <a href="https://github.com/felixfaassen/govbot/tree/main/src/govbot/servers"><code>src/govbot/servers</code></a>, their tools in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#tool-contract-laws">docs/architecture.md</a>.</p>
-        {% endif %}
-        <ul>
-          {% for s in servers %}
-          <li><code>{{ s.program }} --country {{ s.country }}</code>: {{ s.serves[lang] }}.{% if s.public %} {{ "Openbaar op" if lang == "nl" else "Public at" }} <code>/mcp/{{ s.name }}</code>.{% endif %}</li>
-          {% endfor %}
-        </ul>
-        {% if lang == "nl" %}
-        <p>De openbare eindpunten zijn voor eigen gebruik, zonder account en met een limiet. Een server zonder openbaar pad draai je lokaal of op je eigen server. Bouw je Govbot in een product of dienst, host de servers dan zelf.</p>
-        <h2>Lokaal in je eigen MCP-client</h2>
-        <p>Installeer het pakket met <code>pip install govbot</code> en zet dit in de instellingen van je client (meer in de <a href="https://github.com/felixfaassen/govbot/blob/main/README.md#connect-an-mcp-client">README</a>):</p>
-        {% else %}
-        <p>The public endpoints are for individual use, without an account and within a limit. Run a server without a public path locally or on your own server. To build Govbot into a product or service, host the servers yourself.</p>
-        <h2>Locally in your own MCP client</h2>
-        <p>Install the package with <code>pip install govbot</code> and put this in your client's settings (more in the <a href="https://github.com/felixfaassen/govbot/blob/main/README.md#connect-an-mcp-client">README</a>):</p>
-        {% endif %}
-        <pre><code>{
+
+    <div class="wrap docs">
+      <nav class="toc" aria-labelledby="toc-title">
+        <h2 id="toc-title">{{ "Op deze pagina" if nl else "On this page" }}</h2>
+        <ol>
+          <li><a href="#quick-start">{{ "Snel aan de slag" if nl else "Quick start" }}</a></li>
+          <li><a href="#features">{{ "Wat je krijgt" if nl else "What you get" }}</a></li>
+          <li><a href="#architecture">{{ "Hoe het samenhangt" if nl else "How it fits together" }}</a></li>
+          <li><a href="#endpoints">{{ "Servers en tools" if nl else "Servers and tools" }}</a></li>
+          <li><a href="#self-hosting">{{ "Zelf hosten" if nl else "Self-hosting" }}</a></li>
+          <li><a href="#language-model">{{ "Een ander taalmodel" if nl else "Another language model" }}</a></li>
+          <li><a href="#country-packs">{{ "Je eigen land" if nl else "Your own country" }}</a></li>
+          <li><a href="#limits">{{ "Limieten" if nl else "Limits" }}</a></li>
+        </ol>
+      </nav>
+
+      <div class="docs-body">
+        <section aria-labelledby="quick-start-title" id="quick-start">
+          <h2 id="quick-start-title">{{ "Snel aan de slag" if nl else "Quick start" }}</h2>
+          <ol class="steps quick">
+            <li>
+              <h3>{{ "Verbind een openbaar eindpunt" if nl else "Connect a public endpoint" }}</h3>
+              {% if nl %}
+              <p>Zet dit in de instellingen van je MCP-client. Je hebt geen account nodig.</p>
+              {% else %}
+              <p>Put this in your MCP client's settings. You need no account.</p>
+              {% endif %}
+              <pre><code>{
+  "mcpServers": {
+{% for s in servers | selectattr("public") %}    "govbot-{{ s.name }}": { "type": "http", "url": "{{ origin }}/mcp/{{ s.name }}" }{{ "," if not loop.last }}
+{% endfor %}  }
+}</code></pre>
+            </li>
+            <li>
+              <h3>{{ "Of draai het lokaal" if nl else "Or run it locally" }}</h3>
+              {% if nl %}
+              <p>Installeer het pakket en zet dit in de instellingen van je client (meer in de <a href="{{ gh }}/blob/main/README.md#connect-an-mcp-client">README</a>):</p>
+              {% else %}
+              <p>Install the package and put this in your client's settings (more in the <a href="{{ gh }}/blob/main/README.md#connect-an-mcp-client">README</a>):</p>
+              {% endif %}
+              <pre><code>pip install govbot</code></pre>
+              <pre><code>{
   "mcpServers": {
 {% for s in servers %}    "govbot-{{ s.name }}": { "command": "{{ s.program }}", "args": ["--country", "{{ s.country }}"] }{{ "," if not loop.last }}
 {% endfor %}  }
 }</code></pre>
+            </li>
+            <li>
+              <h3>{{ "Roep een eerste tool aan" if nl else "Call a first tool" }}</h3>
+              {% if nl %}
+              <p>Vraag je assistent bijvoorbeeld wat de Grondwet zegt over privacy. Die roept dan deze tool aan:</p>
+              {% else %}
+              <p>Ask your assistant, for example, what the Dutch Constitution says about privacy. It then calls this tool:</p>
+              {% endif %}
+              <pre><code>get_article { "law_id": "BWBR0001840", "article": "10" }</code></pre>
+              <p>{{ "De uitkomst, ingekort, met de bron erbij:" if nl else "The result, shortened, with its source:" }}</p>
+              <pre><code>{
+  "law_title": "Grondwet",
+  "article": "10",
+  "text": "1. Ieder heeft, behoudens bij of krachtens de wet te stellen beperkingen, recht op eerbiediging van zijn persoonlijke levenssfeer. …",
+  "sources": [{
+    "title": "Grondwet, artikel 10",
+    "publisher": "Overheid.nl",
+    "url": "https://wetten.overheid.nl/BWBR0001840/…",
+    …
+  }]
+}</code></pre>
+            </li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="features-title" id="features">
+          <h2 id="features-title">{{ "Wat je krijgt" if nl else "What you get" }}</h2>
+          <ul class="cards features">
+            {% if nl %}
+            <li class="card"><h3>Altijd met bron</h3><p>Elke uitkomst noemt titel, uitgever, datum en link. <a href="#quick-start">Voorbeeld</a></p></li>
+            <li class="card"><h3>Wetgeving van NL en EU</h3><p>Wetten in werking, artikelen per datum en de omzetting van EU-recht. <a href="#endpoints">Tools</a></p></li>
+            <li class="card"><h3>Stemmingen en debatten</h3><p>Kamerstukken, besluiten en stemmingen, ook van het Europees Parlement. <a href="#endpoints">Tools</a></p></li>
+            <li class="card"><h3>Open source</h3><p>Alle code staat op GitHub, onder de EUPL-1.2. <a href="{{ gh }}/blob/main/LICENSE">Licentie</a></p></li>
+            <li class="card"><h3>Zelf te hosten</h3><p>Een eigen kopie haalt de bronnen rechtstreeks op, zonder limiet. <a href="#self-hosting">Zelf hosten</a></p></li>
+            <li class="card"><h3>Elk taalmodel</h3><p>Werkt met elke OpenAI-compatibele API met tool calling. <a href="#language-model">Instellingen</a></p></li>
+            <li class="card"><h3>Je eigen land</h3><p>Voeg een landenpakket toe voor de wetten en het parlement van je land. <a href="#country-packs">Landenpakket</a></p></li>
+            {% else %}
+            <li class="card"><h3>Always sourced</h3><p>Every result names title, publisher, date and link. <a href="#quick-start">Example</a></p></li>
+            <li class="card"><h3>NL and EU law</h3><p>Laws in force, articles by date and how EU law is transposed. <a href="#endpoints">Tools</a></p></li>
+            <li class="card"><h3>Votes and debates</h3><p>Parliamentary papers, decisions and votes, the European Parliament included. <a href="#endpoints">Tools</a></p></li>
+            <li class="card"><h3>Open source</h3><p>All code is on GitHub, under the EUPL-1.2. <a href="{{ gh }}/blob/main/LICENSE">Licence</a></p></li>
+            <li class="card"><h3>Self-hostable</h3><p>Your own copy reaches the sources directly, without a limit. <a href="#self-hosting">Self-hosting</a></p></li>
+            <li class="card"><h3>Any model</h3><p>Works with any OpenAI-compatible API with tool calling. <a href="#language-model">Settings</a></p></li>
+            <li class="card"><h3>Your own country</h3><p>Add a country pack for your country's laws and parliament. <a href="#country-packs">Country packs</a></p></li>
+            {% endif %}
+          </ul>
+        </section>
+
+        <section aria-labelledby="architecture-title" id="architecture">
+          <h2 id="architecture-title">{{ "Hoe het samenhangt" if nl else "How it fits together" }}</h2>
+          <figure class="diagram">
+            <div class="diagram-scroll" role="region" aria-labelledby="architecture-title" tabindex="0">
+              <svg viewBox="0 0 720 470" role="img" aria-labelledby="diagram-title diagram-desc" focusable="false">
+                {% if nl %}
+                <title id="diagram-title">De opbouw van Govbot</title>
+                <desc id="diagram-desc">Bovenaan staan je eigen MCP-client en de website van Govbot met zijn agent. Beide roepen de vier MCP-servers aan: laws, parliament, eu-laws en eu-parliament. De servers lezen hun lokale indexen, die de verversers bijhouden. Servers en verversers halen hun gegevens bij de officiële bronnen: wetten.overheid.nl, de open data van de Tweede Kamer, EUR-Lex en het Europees Parlement.</desc>
+                {% else %}
+                <title id="diagram-title">How Govbot is built</title>
+                <desc id="diagram-desc">At the top are your own MCP client and the Govbot website with its agent. Both call the four MCP servers: laws, parliament, eu-laws and eu-parliament. The servers read their local indexes, which the refreshers keep up to date. Servers and refreshers fetch their data from the official sources: wetten.overheid.nl, the Tweede Kamer's open data, EUR-Lex and the European Parliament.</desc>
+                {% endif %}
+                <defs>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker>
+                </defs>
+                <g class="d-lines" marker-end="url(#arrow)">
+                  <path d="M190 80V130"/><path d="M530 80V130"/>
+                  <path d="M105 210V250"/><path d="M275 210V250"/><path d="M445 210V250"/><path d="M615 210V250"/>
+                  <path d="M105 310V370"/><path d="M275 310V370"/><path d="M445 310V370"/><path d="M615 310V370"/>
+                </g>
+                <g class="d-client">
+                  <rect x="30" y="20" width="320" height="60" rx="12"/>
+                  <rect x="370" y="20" width="320" height="60" rx="12"/>
+                  <text x="190" y="56">{{ "Jouw MCP-client" if nl else "Your MCP client" }}</text>
+                  <text x="530" y="56">{{ "Govbot-website en agent" if nl else "Govbot website and agent" }}</text>
+                </g>
+                <g class="d-server">
+                  {% for name in ("laws", "parliament", "eu-laws", "eu-parliament") %}
+                  <rect x="{{ 30 + loop.index0 * 170 }}" y="130" width="150" height="80" rx="12"/>
+                  <text x="{{ 105 + loop.index0 * 170 }}" y="166">{{ name }}</text>
+                  <text class="small" x="{{ 105 + loop.index0 * 170 }}" y="190">MCP-server</text>
+                  {% endfor %}
+                </g>
+                <g class="d-index">
+                  <rect x="30" y="250" width="660" height="60" rx="12"/>
+                  <text x="360" y="286">{{ "Lokale indexen, bijgehouden door de verversers" if nl else "Local indexes, kept fresh by the refreshers" }}</text>
+                </g>
+                <g class="d-source">
+                  {% for line1, line2 in (("wetten.", "overheid.nl"), ("Tweede Kamer", "open data"), ("EUR-Lex", ""), (("Europees" if nl else "European"), ("Parlement" if nl else "Parliament"))) %}
+                  <rect x="{{ 30 + loop.index0 * 170 }}" y="370" width="150" height="80" rx="12"/>
+                  {% if line2 %}
+                  <text x="{{ 105 + loop.index0 * 170 }}" y="404">{{ line1 }}</text>
+                  <text x="{{ 105 + loop.index0 * 170 }}" y="428">{{ line2 }}</text>
+                  {% else %}
+                  <text x="{{ 105 + loop.index0 * 170 }}" y="416">{{ line1 }}</text>
+                  {% endif %}
+                  {% endfor %}
+                </g>
+              </svg>
+            </div>
+            <figcaption>{{ "Van vraag naar officiële bron: clients roepen de servers aan, de servers lezen hun indexen en de bronnen." if nl else "From question to official source: clients call the servers, the servers read their indexes and the sources." }}</figcaption>
+          </figure>
+        </section>
+
+        <section aria-labelledby="endpoints">
+          <h2 id="endpoints">{{ "Servers en tools" if nl else "Servers and tools" }}</h2>
+          {% if nl %}
+          <p>Elke uitkomst van een tool heeft zijn bronnen erbij, met titel, uitgever, datum en link. De servers staan in <a href="{{ gh }}/tree/main/src/govbot/servers"><code>src/govbot/servers</code></a>, de schema's van hun tools in <a href="{{ gh }}/blob/main/docs/architecture.md#tool-contract-laws">docs/architecture.md</a>.</p>
+          {% else %}
+          <p>Every tool result carries its sources, with title, publisher, date and link. The servers are in <a href="{{ gh }}/tree/main/src/govbot/servers"><code>src/govbot/servers</code></a>, their tools' schemas in <a href="{{ gh }}/blob/main/docs/architecture.md#tool-contract-laws">docs/architecture.md</a>.</p>
+          {% endif %}
+          {% for s in servers %}
+          <div class="server">
+            <h3 id="server-{{ s.name }}">govbot-{{ s.name }}</h3>
+            <p>{{ s.serves[lang][:1] | upper }}{{ s.serves[lang][1:] }}.</p>
+            <dl class="server-meta">
+              <dt>{{ "Openbaar pad" if nl else "Public path" }}</dt>
+              <dd>{% if s.public %}<code>/mcp/{{ s.name }}</code>{% else %}{{ "geen, draai deze zelf" if nl else "none, run this one yourself" }}{% endif %}</dd>
+              <dt>{{ "Lokaal" if nl else "Locally" }}</dt>
+              <dd><code>{{ s.program }} --country {{ s.country }}</code></dd>
+            </dl>
+            <div class="table" role="region" aria-labelledby="server-{{ s.name }}" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">Tool</th><th scope="col">{{ "Wat het doet" if nl else "What it does" }}</th></tr></thead>
+                <tbody>
+                  {% for tool, line in s.tools %}
+                  <tr><td><code>{{ tool }}</code></td><td{% if nl %} lang="en"{% endif %}>{{ line }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          {% endfor %}
+        </section>
+
+        <section aria-labelledby="self-hosting-title" id="self-hosting">
+          {% set indexed = servers | selectattr("index") | list %}
+          {% macro commands(items, line) %}{% for s in items %}{{ ", " if not loop.first and not loop.last }}{{ (" en " if lang == "nl" else " and ") if loop.last and not loop.first }}<code>{{ line(s) }}</code>{% endfor %}{% endmacro %}
+          {% macro build(s) %}{{ s.index }} --country {{ s.country }} build{% endmacro %}
+          {% macro refresh(s) %}{{ s.index }} --country {{ s.country }} refresh{% endmacro %}
+          {% macro start(s) %}{{ s.program }} --country {{ s.country }} --http --port {{ s.port }}{% endmacro %}
+          {% if nl %}
+          <h2 id="self-hosting-title">Zelf hosten</h2>
+          <ol>
+            <li>Installeer met <code>pip install govbot</code>, of gebruik de container <code>ghcr.io/felixfaassen/govbot</code> met een volume op <code>/data</code>.</li>
+            <li>Bouw voor de eerste start de indexen: {{ commands(indexed, build) }}.</li>
+            <li>Start de servers: {{ commands(servers, start) }}.</li>
+            <li>Ververs de indexen met {{ commands(indexed, refresh) }}: de wetten elke dag, de stemmen elk uur, met cron of een geplande container.</li>
+          </ol>
+          <p>Een eigen kopie haalt de bronnen rechtstreeks op en heeft geen limiet. De stappen staan ook in <a href="{{ gh }}/blob/main/docs/architecture.md#public-endpoints-and-self-hosting">docs/architecture.md</a>, met Docker Compose in de <a href="{{ gh }}/blob/main/README.md#run-the-laws-server">README</a> en op Sliplane in <a href="{{ gh }}/blob/main/docs/deploy.md">docs/deploy.md</a>.</p>
+          {% else %}
+          <h2 id="self-hosting-title">Self-hosting</h2>
+          <ol>
+            <li>Install with <code>pip install govbot</code>, or use the container <code>ghcr.io/felixfaassen/govbot</code> with a volume on <code>/data</code>.</li>
+            <li>Before the first start, build the indexes: {{ commands(indexed, build) }}.</li>
+            <li>Start the servers: {{ commands(servers, start) }}.</li>
+            <li>Refresh the indexes with {{ commands(indexed, refresh) }}: the laws daily, the votes hourly, using cron or a scheduled container.</li>
+          </ol>
+          <p>Your own copy reaches the sources directly and has no limit. The steps are also in <a href="{{ gh }}/blob/main/docs/architecture.md#public-endpoints-and-self-hosting">docs/architecture.md</a>, with Docker Compose in the <a href="{{ gh }}/blob/main/README.md#run-the-laws-server">README</a> and on Sliplane in <a href="{{ gh }}/blob/main/docs/deploy.md">docs/deploy.md</a>.</p>
+          {% endif %}
+        </section>
+
+        <section aria-labelledby="language-model-title" id="language-model">
+          {% if nl %}
+          <h2 id="language-model-title">Een ander taalmodel</h2>
+          <p>Govbot werkt met elk taalmodel achter een OpenAI-compatibele chat-completions-API met tool calling, bij een aanbieder of lokaal. Kies het model met deze instellingen:</p>
+          {% else %}
+          <h2 id="language-model-title">Another language model</h2>
+          <p>Govbot works with any language model behind an OpenAI-compatible chat completions API with tool calling, at a provider or locally. Choose the model with these settings:</p>
+          {% endif %}
+          <ul>
+            <li><code>GOVBOT_LLM_BASE_URL</code>: {{ "het basisadres van het eindpunt, bijvoorbeeld" if nl else "the base URL of the endpoint, for example" }} <code>https://api.scaleway.ai/v1</code>;</li>
+            <li><code>GOVBOT_LLM_MODEL</code>: {{ "de naam van het model bij die aanbieder" if nl else "the model's name at that provider" }};</li>
+            <li><code>GOVBOT_LLM_API_KEY</code>: {{ "de API-sleutel, alleen uit de omgeving" if nl else "the API key, from the environment only" }};</li>
+            <li><code>GOVBOT_LLM_TIMEOUT</code>: {{ "seconden per aanroep, standaard 60" if nl else "seconds per call, default 60" }}.</li>
+          </ul>
+          {% if nl %}
+          <p>Met <code>GOVBOT_AGENT_LLM_*</code> en <code>GOVBOT_FACTS_LLM_*</code> geef je de chat en de feiten elk een eigen model. De pagina Over ons noemt het model uit <code>GOVBOT_AGENT_LLM_MODEL</code> of anders <code>GOVBOT_LLM_MODEL</code>, de aanbieder uit <code>GOVBOT_LLM_PROVIDER_NAME</code> en het datacenter uit <code>GOVBOT_LLM_PROVIDER_REGION_NL</code> en <code>GOVBOT_LLM_PROVIDER_REGION_EN</code>. Meer in <a href="{{ gh }}/blob/main/docs/architecture.md#language-model-provider">docs/architecture.md</a> en in de code, <a href="{{ gh }}/blob/main/src/govbot/agent/llm.py"><code>src/govbot/agent/llm.py</code></a>.</p>
+          {% else %}
+          <p>With <code>GOVBOT_AGENT_LLM_*</code> and <code>GOVBOT_FACTS_LLM_*</code> you give the chat and the facts each their own model. The About page names the model from <code>GOVBOT_AGENT_LLM_MODEL</code>, or else <code>GOVBOT_LLM_MODEL</code>, the provider from <code>GOVBOT_LLM_PROVIDER_NAME</code>, and the data centre from <code>GOVBOT_LLM_PROVIDER_REGION_NL</code> and <code>GOVBOT_LLM_PROVIDER_REGION_EN</code>. More in <a href="{{ gh }}/blob/main/docs/architecture.md#language-model-provider">docs/architecture.md</a> and in the code, <a href="{{ gh }}/blob/main/src/govbot/agent/llm.py"><code>src/govbot/agent/llm.py</code></a>.</p>
+          {% endif %}
+        </section>
+
+        <section aria-labelledby="country-packs-title" id="country-packs">
+          {% if nl %}
+          <h2 id="country-packs-title">Je eigen land</h2>
+          <p>Je kunt Govbot uitbreiden met MCP-servers voor je eigen land: een landenpakket. Begin met het sjabloon <a href="{{ gh }}/tree/main/countries/_template"><code>countries/_template</code></a> en de stappen in <a href="{{ gh }}/blob/main/docs/architecture.md#adding-a-country-with-a-coding-agent">Adding a country</a>. De opbouw van een pakket staat in <a href="{{ gh }}/blob/main/docs/architecture.md#country-pack">docs/architecture.md</a>, de opdracht voor een codeeragent in <a href="{{ gh }}/blob/main/countries/AGENTS.md"><code>countries/AGENTS.md</code></a>. Open eerst een <a href="{{ gh }}/blob/main/README.md#contributing">issue</a>.</p>
+          {% else %}
+          <h2 id="country-packs-title">Your own country</h2>
+          <p>You can extend Govbot with MCP servers for your own country: a country pack. Start with the template <a href="{{ gh }}/tree/main/countries/_template"><code>countries/_template</code></a> and the steps in <a href="{{ gh }}/blob/main/docs/architecture.md#adding-a-country-with-a-coding-agent">Adding a country</a>. The layout of a pack is in <a href="{{ gh }}/blob/main/docs/architecture.md#country-pack">docs/architecture.md</a>, the brief for a coding agent in <a href="{{ gh }}/blob/main/countries/AGENTS.md"><code>countries/AGENTS.md</code></a>. Start with an <a href="{{ gh }}/blob/main/README.md#contributing">issue</a>.</p>
+          {% endif %}
+        </section>
+
+        <section aria-labelledby="limits-title" id="limits">
+          {% if nl %}
+          <h2 id="limits-title">Limieten en eerlijk gebruik</h2>
+          <p>De openbare eindpunten zijn voor eigen gebruik, zonder account. Per adres en per server krijg je {{ limits[0] }} tool-aanroepen per uur en {{ limits[1] }} per dag; daarboven antwoordt de server met <code>429 Too Many Requests</code> en een <code>Retry-After</code>. Een server zonder openbaar pad draai je lokaal of op je eigen server. Bouw je Govbot in een product of dienst, <a href="#self-hosting">host de servers dan zelf</a>.</p>
+          {% else %}
+          <h2 id="limits-title">Limits and fair use</h2>
+          <p>The public endpoints are for individual use, without an account. Per address and per server you get {{ limits[0] }} tool calls an hour and {{ limits[1] }} a day; above that the server answers <code>429 Too Many Requests</code> with a <code>Retry-After</code>. Run a server without a public path locally or on your own server. To build Govbot into a product or service, <a href="#self-hosting">host the servers yourself</a>.</p>
+          {% endif %}
+        </section>
       </div>
-    </section>
-    <section aria-labelledby="self-hosting-title" id="self-hosting">
-      <div class="wrap prose">
-        {% set indexed = servers | selectattr("index") | list %}
-        {% macro commands(items, line) %}{% for s in items %}{{ ", " if not loop.first and not loop.last }}{{ (" en " if lang == "nl" else " and ") if loop.last and not loop.first }}<code>{{ line(s) }}</code>{% endfor %}{% endmacro %}
-        {% macro build(s) %}{{ s.index }} --country {{ s.country }} build{% endmacro %}
-        {% macro refresh(s) %}{{ s.index }} --country {{ s.country }} refresh{% endmacro %}
-        {% macro start(s) %}{{ s.program }} --country {{ s.country }} --http --port {{ s.port }}{% endmacro %}
-        {% if lang == "nl" %}
-        <h2 id="self-hosting-title">Zelf hosten</h2>
-        <ol>
-          <li>Installeer met <code>pip install govbot</code>, of gebruik de container <code>ghcr.io/felixfaassen/govbot</code> met een volume op <code>/data</code>.</li>
-          <li>Bouw voor de eerste start de indexen: {{ commands(indexed, build) }}.</li>
-          <li>Start de servers: {{ commands(servers, start) }}.</li>
-          <li>Ververs de indexen met {{ commands(indexed, refresh) }}: de wetten elke dag, de stemmen elk uur, met cron of een geplande container.</li>
-        </ol>
-        <p>Een eigen kopie haalt de bronnen rechtstreeks op en heeft geen limiet. De stappen staan ook in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#public-endpoints-and-self-hosting">docs/architecture.md</a>, met Docker Compose in de <a href="https://github.com/felixfaassen/govbot/blob/main/README.md#run-the-laws-server">README</a> en op Sliplane in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/deploy.md">docs/deploy.md</a>. De code staat op <a href="https://github.com/felixfaassen/govbot">GitHub</a>, onder de <a href="https://github.com/felixfaassen/govbot/blob/main/LICENSE">EUPL-1.2</a>.</p>
-        {% else %}
-        <h2 id="self-hosting-title">Self-hosting</h2>
-        <ol>
-          <li>Install with <code>pip install govbot</code>, or use the container <code>ghcr.io/felixfaassen/govbot</code> with a volume on <code>/data</code>.</li>
-          <li>Before the first start, build the indexes: {{ commands(indexed, build) }}.</li>
-          <li>Start the servers: {{ commands(servers, start) }}.</li>
-          <li>Refresh the indexes with {{ commands(indexed, refresh) }}: the laws daily, the votes hourly, using cron or a scheduled container.</li>
-        </ol>
-        <p>Your own copy reaches the sources directly and has no limit. The steps are also in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#public-endpoints-and-self-hosting">docs/architecture.md</a>, with Docker Compose in the <a href="https://github.com/felixfaassen/govbot/blob/main/README.md#run-the-laws-server">README</a> and on Sliplane in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/deploy.md">docs/deploy.md</a>. The code is on <a href="https://github.com/felixfaassen/govbot">GitHub</a>, under the <a href="https://github.com/felixfaassen/govbot/blob/main/LICENSE">EUPL-1.2</a>.</p>
-        {% endif %}
-      </div>
-    </section>
-    <section class="band" aria-labelledby="language-model-title" id="language-model">
-      <div class="wrap prose">
-        {% if lang == "nl" %}
-        <h2 id="language-model-title">Een ander taalmodel</h2>
-        <p>Govbot werkt met elk taalmodel achter een OpenAI-compatibele chat-completions-API met tool calling, bij een aanbieder of lokaal. Kies het model met deze instellingen:</p>
-        {% else %}
-        <h2 id="language-model-title">Another language model</h2>
-        <p>Govbot works with any language model behind an OpenAI-compatible chat completions API with tool calling, at a provider or locally. Choose the model with these settings:</p>
-        {% endif %}
-        <ul>
-          <li><code>GOVBOT_LLM_BASE_URL</code>: {{ "het basisadres van het eindpunt, bijvoorbeeld" if lang == "nl" else "the base URL of the endpoint, for example" }} <code>https://api.scaleway.ai/v1</code>;</li>
-          <li><code>GOVBOT_LLM_MODEL</code>: {{ "de naam van het model bij die aanbieder" if lang == "nl" else "the model's name at that provider" }};</li>
-          <li><code>GOVBOT_LLM_API_KEY</code>: {{ "de API-sleutel, alleen uit de omgeving" if lang == "nl" else "the API key, from the environment only" }};</li>
-          <li><code>GOVBOT_LLM_TIMEOUT</code>: {{ "seconden per aanroep, standaard 60" if lang == "nl" else "seconds per call, default 60" }}.</li>
-        </ul>
-        {% if lang == "nl" %}
-        <p>Met <code>GOVBOT_AGENT_LLM_*</code> en <code>GOVBOT_FACTS_LLM_*</code> geef je de chat en de feiten elk een eigen model. De pagina Over ons noemt het model uit <code>GOVBOT_AGENT_LLM_MODEL</code> of anders <code>GOVBOT_LLM_MODEL</code>, de aanbieder uit <code>GOVBOT_LLM_PROVIDER_NAME</code> en het datacenter uit <code>GOVBOT_LLM_PROVIDER_REGION_NL</code> en <code>GOVBOT_LLM_PROVIDER_REGION_EN</code>. Meer in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#language-model-provider">docs/architecture.md</a> en in de code, <a href="https://github.com/felixfaassen/govbot/blob/main/src/govbot/agent/llm.py"><code>src/govbot/agent/llm.py</code></a>.</p>
-        {% else %}
-        <p>With <code>GOVBOT_AGENT_LLM_*</code> and <code>GOVBOT_FACTS_LLM_*</code> you give the chat and the facts each their own model. The About page names the model from <code>GOVBOT_AGENT_LLM_MODEL</code>, or else <code>GOVBOT_LLM_MODEL</code>, the provider from <code>GOVBOT_LLM_PROVIDER_NAME</code>, and the data centre from <code>GOVBOT_LLM_PROVIDER_REGION_NL</code> and <code>GOVBOT_LLM_PROVIDER_REGION_EN</code>. More in <a href="https://github.com/felixfaassen/govbot/blob/main/docs/architecture.md#language-model-provider">docs/architecture.md</a> and in the code, <a href="https://github.com/felixfaassen/govbot/blob/main/src/govbot/agent/llm.py"><code>src/govbot/agent/llm.py</code></a>.</p>
-        {% endif %}
-      </div>
-    </section>
+    </div>
   </main>
 {% endblock %}

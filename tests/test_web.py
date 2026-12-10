@@ -91,7 +91,13 @@ def test_developers_page_lists_every_server(client, lang):
             f'"args": ["--country", "{country}"] }}'
         ) in page, name
         assert (f"<code>/mcp/{name}</code>" in page) == (not pack_of(name)), name
-        assert f"{SERVES[name][lang]}." in page, name
+        assert f"{SERVES[name][lang][1:]}." in page, name
+        # its table lists every tool make_server registers, each with a line
+        tools = page.split(f'id="server-{name}"')[1].split("</table>")[0]
+        for tool, line in mcp_servers()[list(default_servers()).index(name)]["tools"]:
+            assert f"<code>{tool}</code>" in tools and line in tools, (name, tool)
+    for schema in (Path(__file__).parents[1] / "schemas").glob("*.input.json"):
+        assert f"<code>{schema.name.split('.')[1]}</code>" in page, schema.name
     assert "<code>govbot-parliament-index --country nl build</code>" in page
     assert "govbot-parliament-index --country eu" not in page
     assert 'id="language-model"' in page
@@ -104,6 +110,28 @@ def test_developers_page_shows_default_ports_not_the_deployments(client, monkeyp
     mcp_servers.cache_clear()
     assert "<code>govbot-laws --country nl --http --port 8001</code>" in page
     assert "--port None" not in page
+
+
+@pytest.mark.parametrize(
+    ("public_url", "trusted", "origin"),
+    [
+        ("https://gov-bot.org/", "", "https://gov-bot.org"),
+        (None, "10.0.0.0/8", "https://testserver"),
+        (None, "", "http://testserver"),
+    ],
+)
+def test_developers_page_shows_the_public_origin(
+    monkeypatch, public_url, trusted, origin
+):
+    # TLS ends at the proxy: only a trusted one's X-Forwarded-Proto counts
+    if public_url:
+        monkeypatch.setenv("GOVBOT_PUBLIC_URL", public_url)
+    monkeypatch.setenv("GOVBOT_TRUSTED_PROXIES", trusted)
+    app = make_app(agent=fake_agent.answer)
+    page = TestClient(app, client=("10.0.0.1", 50000)).get(
+        "/en/developers", headers={"x-forwarded-proto": "https"}
+    )
+    assert f'"url": "{origin}/mcp/laws"' in page.text
 
 
 def test_redirects_and_404(client):
