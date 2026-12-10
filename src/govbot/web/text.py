@@ -98,6 +98,8 @@ TEXT = {
         "kind_vote": "stemming",
         "kind_speech": "debat",
         "ask_on": "Vraag door",
+        "show_vote_sources": "Toon stemming en bronnen",
+        "show_sources": "Toon bronnen",
         "earlier": "Eerdere dagen",
     },
     "en": {
@@ -197,6 +199,8 @@ TEXT = {
         "kind_vote": "vote",
         "kind_speech": "debate",
         "ask_on": "Ask more",
+        "show_vote_sources": "Show vote and sources",
+        "show_sources": "Show sources",
         "earlier": "Earlier days",
     },
 }
