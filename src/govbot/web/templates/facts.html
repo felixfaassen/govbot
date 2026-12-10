@@ -8,6 +8,8 @@
          "ask": "Ask your question meanwhile"}
 }[lang] %}
 {% block title %}{{ t.facts }} – Govbot{% endblock %}
+{# "Ask more" on a fact hands its question to the chat page (chat.js) #}
+{% block head %}<script src="/assets/chat.js?v={{ v }}" defer></script>{% endblock %}
 {% block main %}
   <main id="content">
     <section>

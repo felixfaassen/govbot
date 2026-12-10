@@ -682,6 +682,7 @@ def test_pages_show_facts(site):
     )
     assert page.count("<h2>") == 7
     assert page.count('<form class="more" action="/en/chat" method="post"') == 7
+    assert '<script src="/assets/chat.js' in page
     assert 'href="/en/facts?before=2026-12-03"' in page
     earlier = client.get("/en/facts?before=2026-12-03").text
     assert "Wednesday 2 December 2026" in earlier and "?before=" not in earlier
