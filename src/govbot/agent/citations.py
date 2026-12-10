@@ -164,7 +164,8 @@ class Numbering:
             file = (s["url"], s.get("identifier", ""))
             if item.get("text_status") == "not_read" and file[1] not in self._read:
                 self.unread.add(file)
-            elif item is result and item.get("text_status") == "ok":
+            elif item is result and item.get("text_status"):
+                # the file was read, or cannot be (a scan, too large): no offer either way
                 self._read.add(file[1])
                 # in place: the trace holds this set
                 self.unread -= {u for u in self.unread if u[1] == file[1]}

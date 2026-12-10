@@ -1195,6 +1195,8 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
         # read in the same turn, after or before the search: no offer
         ("not_read", "after", False),
         ("not_read", "before", False),
+        # read, but a scan without text: no offer to read it again
+        ("not_read", "scan", False),
     ],
 )
 def test_a_found_document_with_only_a_file_comes_with_an_offer_when_files_are_read(
@@ -1226,16 +1228,28 @@ def test_a_found_document_with_only_a_file_comes_with_an_offer_when_files_are_re
             "sources": [source(5) | {"url": "https://www.tweedekamer.nl/detail"}],
         }
 
+    async def read_document(args):
+        if read == "scan":
+            return await get_document({"document_id": "d1"}) | {
+                "text_status": "no_text_layer"
+            }
+        return await get_document(args)
+
     parliament = ToolServer(
         "parliament",
         {
             "search_documents": ("Documents", search_documents),
-            "get_document": ("Document", get_document),
+            "get_document": ("Document", read_document),
         },
     )
     search = tool_call("search_documents", {"query": "beslisnota"})
     reading = tool_call("get_document", {"document_id": "d1", "read_file": True}, 1)
-    calls = {None: [search], "after": [search, reading], "before": [reading, search]}
+    calls = {
+        None: [search],
+        "after": [search, reading],
+        "before": [reading, search],
+        "scan": [search, reading],
+    }
     answer_text = "Er is een beslisnota bij de Kamerbrief [1]." + (
         " Zij adviseert in te stemmen [2]." if read else ""
     )
