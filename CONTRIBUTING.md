@@ -69,6 +69,31 @@ one country's official sources. Read [countries/AGENTS.md](countries/AGENTS.md),
   change with the keyboard, at 320 px wide and at 200% zoom, and add screenshots of desktop and
   320 px to the pull request.
 
+## AI-assisted contributions
+
+Govbot itself is built with AI tools, and contributions made with them are welcome. We ask the same
+of them as of any contribution:
+
+- **You own it.** You are responsible for what you submit: you have read the diff and can explain
+  what the change does and why.
+- **Tested.** The [checks](#run-the-checks) pass locally, and new behaviour has a test that fails
+  without the change.
+- **Following this guide.** One focused change per pull request, the [rules](#rules) above, and for
+  a country pack [countries/AGENTS.md](countries/AGENTS.md).
+- **Readable for people.** A maintainer can follow the code without asking the tool. Keep it to
+  what the change needs, without generated filler or abstractions for later. Write or edit the
+  pull request description yourself: short, saying what changes for whom and how you checked it.
+  The same goes for issues and review replies.
+- **Say so.** One line in the pull request names the tool and how it helped, such as "written with
+  Claude Code, reviewed and tested by me". It helps reviewers know where to look.
+
+A pull request that falls short of this may be closed without a full review, with a short note
+why.
+
+Coding agents find these instructions through [AGENTS.md](AGENTS.md). For the idea, see
+[Ghostty's AI usage policy](https://github.com/ghostty-org/ghostty/blob/main/AI_POLICY.md) and
+[Omarchy's AGENTS.md](https://github.com/omacom/omarchy/blob/quattro/AGENTS.md).
+
 ## Licence
 
 Govbot is licensed under the [EUPL-1.2](LICENSE). Your contribution is licensed under the same
