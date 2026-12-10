@@ -25,7 +25,7 @@ TEXT = {
         "table": "tabel",
         "view_source": "Bekijk de bron",
         "in_dutch": "",
-        "greeting": "Stel je vraag over een wet, een stemming of een debat. "
+        "greeting": "Stel je vraag over een Nederlandse of Europese wet, een stemming of een debat. "
         "Ik zoek het op en geef je de bron erbij.",
         "disclaimer": "Govbot antwoordt alleen met een bron. "
         "Lees de bron zelf na voor je iets besluit.",
@@ -110,7 +110,7 @@ TEXT = {
         "table": "table",
         "view_source": "View the source",
         "in_dutch": "in Dutch",
-        "greeting": "Ask about a law, a vote or a debate. "
+        "greeting": "Ask about a Dutch or EU law, a vote or a debate. "
         "I look it up and give you the source.",
         "disclaimer": "Govbot only answers with a source. "
         "Read the source yourself before you decide anything.",

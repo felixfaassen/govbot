@@ -3,21 +3,21 @@
   "nl": {
     "title": "Govbot – Wat besluit de politiek? Vraag het na.",
     "h1": "Wat besluit de politiek?", "mark": "Vraag het na.",
-    "lead": "Govbot zoekt het voor je op in de wet en in de Kamer: besluiten, debatten en stemmingen. Met de bron erbij.",
+    "lead": "Govbot zoekt het voor je op in de Nederlandse en Europese wetten en in de Kamer: besluiten, debatten en stemmingen. Met de bron erbij.",
     "placeholder": "Stel je vraag over een wet of een besluit…", "button": "Stel je vraag",
     "try": "Probeer:",
-    "tries": ["Hoe stemden de partijen over open data?", "Wat zegt de Grondwet over privacy?", "Wat zei de minister over de huurgrens?"],
+    "tries": ["Hoe stemden de partijen over open data?", "Wat zegt de Grondwet over privacy?", "Wat zei de minister over de huurgrens?", "Welke Nederlandse wet voert de Europese drinkwaterrichtlijn uit?"],
     "caption": "<em>Zoekt, leest en laat de bron zien</em>, 2026. Digitaal, open data.",
     "uses": "Wat je met Govbot doet",
     "cards": [
       ["politiek volgen", "Volg wat de Kamer doet", "Waar debatteren ze over? Wie zei wat? Hoe stemde elke partij? Govbot zoekt het op in de verslagen en de stemmingen.", "chat", "Stel je vraag →"],
-      ["wetten en besluiten", "Vind de bron van een regel", "Welke wet geldt en sinds wanneer? Govbot wijst je het artikel op wetten.overheid.nl en het besluit zelf.", "sources", "Bekijk de bronnen →"],
+      ["wetten en besluiten", "Vind de bron van een regel", "Welke wet geldt en sinds wanneer? Govbot wijst je het artikel op wetten.overheid.nl of EUR‑Lex en het besluit zelf. Komt een regel uit een EU-richtlijn, dan zie je ook welke Nederlandse wet hem uitvoert.", "sources", "Bekijk de bronnen →"],
       ["ontwikkelaars", "Koppel de bronnen aan je eigen AI", "Govbot draait op open MCP-servers. Sluit ze aan op je eigen taalmodel en bouw je eigen tool.", "developers", "Naar de MCP-servers →"]],
     "found": "Net gevonden", "all": "Alle weetjes",
     "empty": "Hier komen de nieuwste wetten, stemmingen en debatten, elk met de bron erbij.",
     "how": "Zo werkt het",
     "steps": [["Je vraagt", "Over een wet, een stemming of een debat. Gewoon in je eigen woorden."],
-              ["Govbot zoekt in de bronnen", "In de wetten en de stukken van de Kamer. Open data van de overheid."],
+              ["Govbot zoekt in de bronnen", "In de Nederlandse en Europese wetten en de stukken van de Kamer. Open data van de overheid."],
               ["Je leest het antwoord met de bron erbij", "Elk feit heeft een voetnoot. Klik en lees het zelf na."]],
     "cta": "Open source. Bouw mee.",
     "cta_text": "Govbot is open, eerlijk en controleerbaar. De code is van iedereen. Voeg je land toe of maak het beter.",
@@ -25,21 +25,21 @@
   "en": {
     "title": "Govbot – What does politics decide? Check it.",
     "h1": "What does politics decide?", "mark": "Check it.",
-    "lead": "Govbot looks it up for you in the law and in parliament: decisions, debates and votes. With the source attached.",
+    "lead": "Govbot looks it up for you in Dutch and EU law and in parliament: decisions, debates and votes. With the source attached.",
     "placeholder": "Ask about a law or a decision…", "button": "Ask your question",
     "try": "Try:",
-    "tries": ["How did the parties vote on open data?", "What does the Constitution say about privacy?", "What did the minister say about the rent limit?"],
+    "tries": ["How did the parties vote on open data?", "What does the Constitution say about privacy?", "What did the minister say about the rent limit?", "Which Dutch law implements the EU drinking water directive?"],
     "caption": "<em>Searches, reads and shows the source</em>, 2026. Digital, open data.",
     "uses": "What you do with Govbot",
     "cards": [
       ["follow politics", "Follow what parliament does", "What do they debate? Who said what? How did each party vote? Govbot looks it up in the transcripts and the votes.", "chat", "Ask your question →"],
-      ["laws and decisions", "Find the source of a rule", "Which law applies and since when? Govbot points you to the article on wetten.overheid.nl and to the decision itself.", "sources", "See the sources →"],
+      ["laws and decisions", "Find the source of a rule", "Which law applies and since when? Govbot points you to the article on wetten.overheid.nl or EUR‑Lex and to the decision itself. When a rule comes from an EU directive, you also see which Dutch law implements it.", "sources", "See the sources →"],
       ["developers", "Connect the sources to your own AI", "Govbot runs on open MCP servers. Plug them into your own language model and build your own tool.", "developers", "Go to the MCP servers →"]],
     "found": "Just found", "all": "All facts",
     "empty": "The newest laws, votes and debates appear here, each with its source.",
     "how": "How it works",
     "steps": [["You ask", "About a law, a vote or a debate. In your own words."],
-              ["Govbot searches the sources", "The laws and the papers of parliament. Open government data."],
+              ["Govbot searches the sources", "Dutch and EU laws and the papers of parliament. Open government data."],
               ["You read the answer with the source attached", "Every fact has a footnote. Click and read it yourself."]],
     "cta": "Open source. Build with us.",
     "cta_text": "Govbot is open, fair and verifiable. The code belongs to everyone. Add your country or make it better.",
@@ -61,7 +61,7 @@
           </form>
           <form class="tries" action="/{{ lang }}/chat" method="post" data-home>
             {{ s.try }}
-            {% for q in s.tries %}<button type="submit" name="try" value="{{ q }}">{{ q }}</button>{% if not loop.last %} · {% endif %}{% endfor %}
+            {% for q in s.tries %}<button type="submit" name="try" value="{{ q }}"><span>{{ q }}</span></button>{% if not loop.last %} {% endif %}{% endfor %}
           </form>
         </div>
         <figure class="artwork">
