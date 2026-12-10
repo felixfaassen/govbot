@@ -62,7 +62,7 @@ the tools from that country's sources.
 | --- | --- |
 | `laws` | `search_laws`, `get_law`, `get_article` |
 | `parliament` | `search_documents`, `get_document`, `search_debates`, `get_report`, `search_decisions`, `search_votes`, `get_vote`, `list_parties` |
-| `parliament` (later milestone) | `votes_by_party`, `laws_by_policy_area`, `make_chart` |
+| `parliament` (later milestone) | `votes_by_party`, `laws_by_policy_area`, `make_chart`. Status: votes per party is built as `count_votes`; the charts are drawn by the website; `laws_by_policy_area` is not built |
 
 ### Sources in every tool result
 
@@ -197,17 +197,17 @@ About (manifesto and open source).
 
 Each milestone is a GitHub milestone with its own issues.
 
-| # | Milestone | Result | Done when |
-| --- | --- | --- | --- |
-| 1 | Design | Architecture document with the tool contract and source format; source research for laws, the Senate and public links; visual design of home, chat and facts | The architecture document and screen designs are approved |
-| 2 | Foundation | Public repository with licence, contributing guide, CI and the empty structure for the core and the `nl` country pack | CI is green on a placeholder contract test |
-| 3 | Laws MCP server (nl) | Search and fetch laws and articles, with a source link to the article | Contract tests pass; ten example questions return the right article with a working link |
-| 4 | Parliament MCP server (nl) | Documents, debates, decisions and votes of the House, with a source link | Contract tests pass; ten example questions return the right vote or document |
-| 5 | Website with chat | The website with chat, source footnotes and the chosen model provider, in Dutch and English | A visitor asks a question and opens the source from the answer; a fixed question set scores on correctness and source citation; the accessibility check (automated in CI plus a manual round with keyboard and screen reader) passes at WCAG 2.2 AA |
-| 6 | Facts feed | Agent that follows the change feed and publishes facts | New facts appear daily, each with its source |
-| | **MVP launch** | | |
-| 7 | Parties and charts | Tools and screens for voting behaviour per party and laws per policy area | A question like "how did parties vote on climate in 2026" returns a chart with sources |
-| 8 | Add a country and the Senate | Guide, adapter template and contract tests for new countries; the Senate in the `nl` pack | An outsider adds a trial country by following the guide |
+| # | Milestone | Result | Done when | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Design | Architecture document with the tool contract and source format; source research for laws, the Senate and public links; visual design of home, chat and facts | The architecture document and screen designs are approved | Built |
+| 2 | Foundation | Public repository with licence, contributing guide, CI and the empty structure for the core and the `nl` country pack | CI is green on a placeholder contract test | Built |
+| 3 | Laws MCP server (nl) | Search and fetch laws and articles, with a source link to the article | Contract tests pass; ten example questions return the right article with a working link | Built, with the `eu` laws server |
+| 4 | Parliament MCP server (nl) | Documents, debates, decisions and votes of the House, with a source link | Contract tests pass; ten example questions return the right vote or document | Built, with the `eu` parliament server for European Parliament votes |
+| 5 | Website with chat | The website with chat, source footnotes and the chosen model provider, in Dutch and English | A visitor asks a question and opens the source from the answer; a fixed question set scores on correctness and source citation; the accessibility check (automated in CI plus a manual round with keyboard and screen reader) passes at WCAG 2.2 AA | Built; the question set runs by hand, the automated accessibility check in CI |
+| 6 | Facts feed | Agent that follows the change feed and publishes facts | New facts appear daily, each with its source | Built; the facts agent finds new votes with `search_votes` and new laws in the laws index reports, not in the change feed |
+| | **MVP launch** | | | |
+| 7 | Parties and charts | Tools and screens for voting behaviour per party and laws per policy area | A question like "how did parties vote on climate in 2026" returns a chart with sources | Partly built: `count_votes` and the vote and count charts; laws per policy area not built |
+| 8 | Add a country and the Senate | Guide, adapter template and contract tests for new countries; the Senate in the `nl` pack | An outsider adds a trial country by following the guide | Built: template, guide, contract tests and the Senate; no outside pack yet |
 
 Milestones 3 and 4 run in parallel.
 

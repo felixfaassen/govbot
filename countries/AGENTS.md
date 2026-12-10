@@ -16,10 +16,18 @@ You are adding or changing a country pack: a folder under `countries/` that conn
 ## Files of a pack
 
 - `country.yaml`: configuration; the core refuses to start on an unknown key or a missing value.
+  The optional keys are `member_of` (the union packs the country belongs to, such as `eu`),
+  `laws.extra_tools` (such as `search_transpositions`), `parliament.files.hosts`,
+  `parliament.index.path` (a votes index for `count_votes`) and `links.pattern_only`.
 - `__init__.py`, and `laws.py` and `parliament.py`, each with a class `Adapter(config, http)`:
   every request goes through `http.get(...)` (the core's `SourceClient`), every source entry through
   `govbot.core.sources.make_source(...)`, and every failure is one of the exceptions in
   `govbot.core.errors`.
+  A laws `Adapter` may set `descriptions`, a dict of tool name to text, to word a tool for its own
+  sources.
+- `eu.py`, only for a member of the EU (`member_of: [eu]`): what the `eu` pack needs to resolve
+  the country's transposition measures; see the end of "`country.yaml`" in the architecture
+  document and `countries/nl/eu.py`.
 - `examples.yaml`: a list of calls, each with `server`, `tool`, `args` and either `expect` (fields
   of the result, dotted paths allowed) or `expect_in_results` (fields of at least one item in
   `results`). The law ids the examples name are the laws of the test index for `search_laws`.

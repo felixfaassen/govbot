@@ -173,8 +173,9 @@ hundred in a minute, during a fixture recording) and kept doing so for several m
 (an hour for this host) keeps a repeated question to none. A busy hour, with many different
 votes asked, can still reach the limit; a call then answers `source_unavailable`.
 
-Documents and debates are not served yet: those searches return no results with the portal as
-the searched source, and `get_document` and `get_report` answer `not_found`.
+Documents, debates and speeches are not served yet: `search_documents`, `search_debates` and
+`search_speeches` return no results with the portal as the searched source, `get_document` and
+`get_report` answer `not_found`, and `count_votes` counts 0 votes, as the pack has no votes index.
 
 ## Reader links
 
