@@ -40,6 +40,31 @@ def one_system(messages: list[dict]) -> list[dict]:
     ]
 
 
+def reason(response: httpx.Response) -> str:
+    """The provider's error message, at most 300 characters. Only fields that name the
+    problem: a reply can echo the request, and a visitor's question never reaches the logs."""
+    try:
+        data = response.json()
+    except ValueError:
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    error, detail = data.get("error"), data.get("detail")
+    if isinstance(error, dict) and isinstance(error.get("message"), str):
+        text = error["message"]
+    elif isinstance(error, str):
+        text = error
+    elif isinstance(detail, str):
+        text = detail
+    elif isinstance(detail, list):  # FastAPI validation errors: never their "input"
+        text = "; ".join(
+            f"{d.get('loc')}: {d.get('msg')}" for d in detail if isinstance(d, dict)
+        )
+    else:
+        return ""
+    return f": {text[:300]}"
+
+
 async def chat(
     config: dict[str, str],
     messages: list[dict],
@@ -62,9 +87,8 @@ async def chat(
     except httpx.HTTPError as e:
         raise ModelError(f"{type(e).__name__}: {e}") from e
     if response.status_code != 200:
-        # the provider's reason only, never the request
         raise ModelError(
-            f"model answered HTTP {response.status_code}: {response.text[:300]}"
+            f"model answered HTTP {response.status_code}{reason(response)}"
         )
     try:
         data = response.json()

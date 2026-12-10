@@ -350,6 +350,9 @@ def test_settings_fall_back_per_setting(monkeypatch):
         llm.settings("AGENT")
 
 
+CONFIG = {"base_url": "https://a.test/v1", "model": "m", "api_key": "k", "timeout": "5"}
+
+
 def test_chat_sends_tools_and_reads_usage():
     def handler(request):
         body = json.loads(request.content)
@@ -363,12 +366,7 @@ def test_chat_sends_tools_and_reads_usage():
             },
         )
 
-    config = {
-        "base_url": "https://a.test/v1/",
-        "model": "m",
-        "api_key": "k",
-        "timeout": "5",
-    }
+    config = CONFIG | {"base_url": "https://a.test/v1/"}
     message, usage = asyncio.run(
         llm.chat(config, [], [{"x": 1}], transport=httpx.MockTransport(handler))
     )
@@ -376,9 +374,6 @@ def test_chat_sends_tools_and_reads_usage():
     bad = httpx.MockTransport(lambda r: httpx.Response(503))
     with pytest.raises(llm.ModelError):
         asyncio.run(llm.chat(config, [], None, transport=bad))
-
-
-CONFIG = {"base_url": "https://a.test/v1", "model": "m", "api_key": "k", "timeout": "5"}
 
 
 def test_the_model_gets_one_system_message_at_the_start():
@@ -411,6 +406,25 @@ def test_the_error_log_holds_the_providers_reason(capsys):
     events, _ = run(lambda m, t: llm.chat(CONFIG, m, t, bad), language="en")
     out = capsys.readouterr().out
     assert events[-1]["type"] == "error" and reason in out and "Bearer" not in out
+
+
+def test_the_error_leaves_out_the_question_a_reply_echoes():
+    question = "Mag mijn buurman een schutting van drie meter bouwen?"
+    echo = {
+        "detail": [{"loc": ["body", "messages"], "msg": "bad role", "input": question}]
+    }
+    bad = httpx.MockTransport(lambda r: httpx.Response(422, json=echo, request=r))
+    plain = httpx.MockTransport(lambda r: httpx.Response(500, text=question))
+    sent = [{"role": "user", "content": question}]
+    errors = []
+    for transport in (bad, plain):
+        with pytest.raises(llm.ModelError) as e:
+            asyncio.run(llm.chat(CONFIG, sent, None, transport))
+        errors.append(str(e.value))
+    assert errors == [
+        "model answered HTTP 422: ['body', 'messages']: bad role",
+        "model answered HTTP 500",
+    ]
 
 
 def test_today_is_dutch_today():
