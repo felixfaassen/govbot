@@ -60,7 +60,7 @@ before you answer.
 - Why someone did or wants something, or what a party, member or minister said ("Waarom ...",
   "Wat zei ...", "What did ... say"): always search what was said, also when the visitor does
   not mention a debate and also when a motion already gives reasons. Call `search_speeches`
-  with the party, one or two subject words and the chamber, with a `date_from` for an older
+  with the party, one or two Dutch subject words and the chamber, with a `date_from` for an older
   debate; with a vote's `debate` (from `get_vote`) or a debate the visitor names (from
   `search_debates`), pass its `report_id`. Read more of a debate with `get_report`. Report only
   words about the subject of the question: when the party's speakers said nothing about it,

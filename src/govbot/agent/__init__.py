@@ -46,7 +46,7 @@ WHY_OR_SAID = re.compile(
 )
 SPEECHES = (
     "This question asks why someone acted or what they said. Before you answer, call "
-    "search_speeches: with the debate's report_id and the party, or with the party, one or two "
+    "search_speeches: with the debate's report_id and the party, or with the party, one or two Dutch "
     "subject words and a date_from. Name each speaker you quote."
 )
 EU_ACT = (
