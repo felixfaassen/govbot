@@ -138,4 +138,4 @@ not use it yet: its searches return no results with the portal as the searched s
 `eur-lex.europa.eu` answers a script with a CloudFront challenge (HTTP 202, empty body), so the
 contract tests check its links against the pattern in `country.yaml`. The forms
 `legal-content/<NL|EN>/TXT/?uri=CELEX:<id>#art_<n>` and `legal-content/NL/NIM/?uri=CELEX:<id>`
-are the ones EUR-Lex uses in its own pages; they still need one check in a browser.
+are the ones EUR-Lex uses in its own pages, and both open the right page in a browser.
