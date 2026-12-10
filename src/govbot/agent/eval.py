@@ -4,7 +4,7 @@ Each question scores on three checks: the right answer (the expected article or 
 or the fixed message for `none` and `decline`), every claim cited (each paragraph, list item or
 table row that states something carries a marker), and nothing invented (a `none` question
 gets no made-up answer; a paragraph whose marker points to no source never reaches the visitor,
-because the citation check leaves it out). A question passes when all three hold.
+because the citation check leaves it out). A question passes when all three hold, and the agent called the tools the question lists in `tools`.
 """
 
 import argparse
@@ -294,6 +294,9 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     )
     in_language = text in fixed or told in (None, language)
     # the answer comes first: the first sentence holds the expected outcome or number
+    # tools: each entry is a tool the agent must call, or alternatives joined with |
+    called = {c["tool"] for c in trace["tool_calls"]}
+    tools = all(set(t.split("|")) & called for t in q.get("tools", []))
     lead = None
     if kind in ("law", "vote", "figures") and right and q.get("says"):
         first = FIRST.split(text, maxsplit=1)[0]
@@ -303,7 +306,8 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         "right": right,
         "cited": not missing,
         "invented": invented,
-        "pass": right and not missing and not invented,
+        "pass": right and not missing and not invented and tools,
+        "tools_called": tools,
         "in_language": in_language,
         "rank": rank,
         "uncited": missing,
@@ -333,6 +337,7 @@ async def run_one(q: dict) -> dict:
     if error:
         result = {"right": False, "cited": False, "invented": False, "pass": False}
         result.update(lead=None, rank=None, uncited=[], error=error, in_language=True)
+        result["tools_called"] = False
     else:
         result = score(q, text, sources, trace)
     return {
@@ -419,14 +424,15 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             "per million tokens in/out."
         ),
         "",
-        "| Question | Kind | Pass | Right | Cited | Nothing invented | Page language | Answer first | Left out | Laws rank | Tokens in/out | Cost EUR |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Question | Kind | Pass | Right | Cited | Nothing invented | Tools called | Page language | Answer first | Left out | Laws rank | Tokens in/out | Cost EUR |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
         u = r["usage"]
         lines.append(
             f"| {r['id']} | {r['kind']} | {mark(r['pass'])} | {mark(r['right'])} | "
             f"{mark(r['cited'])} | {mark(not r['invented'])} | "
+            f"{mark(r.get('tools_called', True))} | "
             f"{mark(r.get('in_language', True))} | "
             f"{'' if r.get('lead') is None else mark(r['lead'])} | "
             f"{len(r.get('removed', []))} | "
@@ -442,6 +448,7 @@ def report(rows: list[dict], model: str, price_in: float, price_out: float) -> s
             f"Passed {passed} of {len(rows)} ({passed / len(rows):.0%}). "
             f"Right {sum(r['right'] for r in rows)}, cited {sum(r['cited'] for r in rows)}, "
             f"nothing invented {sum(not r['invented'] for r in rows)}, "
+            f"tools called {sum(r.get('tools_called', True) for r in rows)}, "
             f"in the page's language {sum(r.get('in_language', True) for r in rows)}. "
             f"Answer in the first sentence in {sum(bool(r.get('lead')) for r in rows)} of "
             f"{sum(r.get('lead') is not None for r in rows)} right answers with an expected pattern. "

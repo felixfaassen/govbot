@@ -15,6 +15,7 @@
 # before: earlier turns of the conversation, sent with the question.
 # Questions whose id ends in -en are asked from the English page; the rest from the Dutch one.
 # says: an optional regular expression the answer text must match (case is ignored).
+# tools: tools the agent must call, each a name or alternatives joined with |.
 # Ids taken from the laws index and the Tweede Kamer open data on 2026-12-09.
 
 # Laws
@@ -366,6 +367,89 @@
   kind: figures
   expect: { view: areas, type: bill, date_from: "2026-01-01", date_to: "2026-12-09" }
   says: J&V|Justitie (en|&) Veiligheid
+
+# Party voting on a subject, and what members said, with the tools each must call
+
+- id: route-pattern-sp-asylum
+  question: Hoe stemt de SP over asiel?
+  kind: figures
+  expect: { view: parties, query: asiel }
+  tools: [count_votes]
+
+- id: route-pattern-d66-housing-en
+  question: How does D66 vote on housing motions?
+  kind: figures
+  expect: { view: parties }
+  tools: [count_votes]
+
+- id: route-pattern-vvd-nitrogen
+  question: Hoe stemde de VVD het afgelopen jaar over stikstof?
+  kind: figures
+  expect: { view: over_time, query: stikstof, party: VVD }
+  tools: [count_votes]
+
+- id: route-vote-vvd-vacancy
+  question: Stemde de VVD voor de motie-Beckerman over het registreren van leegstand?
+  kind: vote
+  expect: { vote_id: 402a758a-48ff-4eec-bc21-64e63184d57f }
+  says: tegen|\bnee\b
+  tools: [search_votes]
+
+- id: route-vote-pvv-court-en
+  question: Did the PVV support the Van der Werf motion on access to international payments for the International Criminal Court?
+  kind: vote
+  expect: { vote_id: cb7ca43a-a272-417a-b2d9-39415b506737 }
+  says: against|did not|\bno\b
+  tools: [search_votes]
+
+- id: route-senate-vote-pvv-tax
+  question: Stemde de PVV in de Eerste Kamer voor de Fiscale verzamelwet 2027?
+  kind: vote
+  expect: { vote_id: "h-ek-20262027-6-9:36938" }
+  says: tegen|\bnee\b
+  tools: [search_votes]
+
+- id: route-said-sp-vacancy
+  question: Wat zei de SP over leegstand in het debat over de begroting Volkshuisvesting?
+  kind: why
+  expect: { party: SP, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908" }
+  tools: [search_speeches|get_report]
+
+- id: route-why-sp-vacancy
+  question: Waarom wil de SP dat alle gemeenten leegstand registreren?
+  kind: why
+  expect: { party: SP, report_id: "aa6a69bc-b736-4b61-9e9a-0848a1574b4f:2026A08908" }
+  tools: [search_speeches|get_report]
+
+- id: route-said-denk-court-en
+  question: What did DENK say in the debate on sanctions against the International Criminal Court?
+  kind: why
+  expect: { party: DENK, report_id: "36ca897f-678e-4a06-8240-eef1d830bc1e:2026A07277" }
+  tools: [search_speeches|get_report]
+
+- id: route-said-ja21-asylum
+  question: Wat zei JA21 bij de begroting Asiel en Migratie 2027?
+  kind: why
+  expect: { party: JA21, report_id: "6638892b-1eee-44df-ba43-23e16c41decf:2026A08434" }
+  tools: [search_speeches|get_report]
+
+- id: route-senate-said-pvv-broadcasters
+  question: Wat zei de PVV in de Eerste Kamer over de lokale omroepen?
+  kind: why
+  expect: { party: PVV, report_id: h-ek-20262027-5-2 }
+  tools: [search_speeches|get_report]
+
+- id: route-senate-why-pvv-media-en
+  question: Why did the PVV in the Senate vote against the Media Act amendment on local broadcasters?
+  kind: why
+  expect: { party: PVV, report_id: h-ek-20262027-5-2 }
+  tools: [search_speeches|get_report]
+
+- id: route-senate-said-sgp-conversion-en
+  question: What did the SGP say in the Senate about the bill criminalising conversion therapy?
+  kind: why
+  expect: { party: SGP, report_id: h-ek-20252026-31-9 }
+  tools: [search_speeches|get_report]
 
 # Nothing to find
 
