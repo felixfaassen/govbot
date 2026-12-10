@@ -53,6 +53,7 @@ BATCH = 100  # ids per members or bodies request, well under the URL limit
 PARALLEL = 6
 UNKNOWN_GROUP = "fractie onbekend"
 DEADLINE = 20  # seconds a search spends before it answers with what it has
+READ_DEADLINE = 12  # of which reading the sittings' vote items, newest first
 
 
 def _label(value: Any) -> str:
@@ -323,7 +324,13 @@ class Adapter:
         final vote before the amendments. Stops at the deadline."""
         started = time.monotonic()
         sittings = await self._sittings(*self._range(args))
-        all_items = await asyncio.gather(*(self._items(s) for s in sittings))
+        # newest first, one at a time: the client asks a host one request at a time anyway
+        all_items = []
+        for sitting in sittings:
+            if time.monotonic() - started > READ_DEADLINE:
+                sittings = sittings[: len(all_items)]
+                break
+            all_items.append(await self._items(sitting))
         words = _words(args.get("query") or "")
         number = (args.get("case_number") or "").replace(" ", "").casefold()
         ranked = []

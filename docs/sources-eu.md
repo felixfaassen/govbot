@@ -146,7 +146,8 @@ newest first, and gives each item's roll calls: the deciding vote first (`Voorlo
 `Voorstel van de Commissie`, `Ontwerpresolutie (gehele tekst)`), then the amendments. Only roll
 calls name each member; a show of hands has an outcome only, and `search_decisions` gives it
 with `vote_id` null. The API has no word search and no count, so a search answers `total` null
-when more results follow, and stops after 20 s with what it has. `party` takes a group
+when more results follow. It reads the sittings newest first for at most 12 s and stops after
+20 s with what it has, as a tool call has 30 s and an uncached sitting takes about a second. `party` takes a group
 (`Renew`) or a national party (`PVV`, `Partij voor de Vrijheid`); a search with `party` looks up
 the members of each vote it checks.
 
