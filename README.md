@@ -28,13 +28,11 @@ serve the Dutch servers for individual use.
 every fact in a footnote and draws a chart of the votes and counts it cites.
 
 **The facts agent** turns new laws and votes into short facts in Dutch and English, each with its
-source, for the home page and the Facts page. "Vraag door" under a fact asks the chat about it.
+source, for the home page and the Facts page. "Ask more" under a fact asks the chat about it.
 
 ## Quick start
 
-<a id="run-the-laws-server"></a>
-
-With Docker Compose, the whole stack with the fake agent, which answers without a language model:
+With Docker Compose, the website and the four servers with the fake agent, which answers without a language model:
 
 ```sh
 docker compose build

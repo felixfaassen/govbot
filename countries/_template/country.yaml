@@ -11,7 +11,7 @@ laws:
   licence: TODO
   index:
     path: data/TODO/laws.sqlite
-    refresh_at: "05:00"       # local time; required, not read by any program yet; keep the quotes
+    refresh_at: "05:00"       # local time; required, read by no program yet; unquoted 05:00 reads as 300
   cache_ttl:                  # seconds, per source host
     TODO.example: 3600
   # extra_tools: [search_transpositions]   # optional: tools only some packs serve
