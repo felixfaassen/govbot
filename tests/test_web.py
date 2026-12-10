@@ -1284,12 +1284,12 @@ def test_the_steps_fold_under_the_answer_and_stay_in_the_history(client):
         '<li class="done">Zoekt in de wetten naar “privacy” <span class="meta">· 2 gevonden</span></li>'
         in folded
     )
-    assert '<li class="done">Leest artikel 10 van wet BWBR0001840</li>' in folded
+    assert '<li class="done">Leest artikel 10 van de Grondwet</li>' in folded
     final = stream_turn(client, "Nog een vraag")
     history = json.loads(final["history"])
     assert history[1]["steps"] == [
         {"label": "Zoekt in de wetten naar “privacy”", "outcome": "2 gevonden"},
-        {"label": "Leest artikel 10 van wet BWBR0001840", "outcome": ""},
+        {"label": "Leest artikel 10 van de Grondwet", "outcome": ""},
     ]
     assert "Zo zocht Govbot (2 stappen)" in final["html"]
     # a reload of the conversation renders the steps on the server

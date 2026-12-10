@@ -1816,7 +1816,7 @@ sequenceDiagram
 `govbot.agent.answer(messages, language)` is the interface: it takes the conversation (the last
 message is the new question) and the page language (`nl` or `en`), and yields events: `step`
 before each tool call (an `id` and a `label` in plain words from the tool and its arguments, such
-as "Searches votes on “open data”", from `STEPS`) and `step_done` after it (the `id` and an
+as "Searches votes on “open data”", from `STEPS`; an id such as a `law_id` shows as the title an earlier result of the answer gave it, else the label leaves it out) and `step_done` after it (the `id` and an
 `outcome`: a count from the result, "source not reachable", or empty), `text` pieces, one `sources` list with the
 `votes` and the `counts` (`count_votes` results with their vote list, the model never saw it)
 behind the cited sources, at most three of each, for the website's charts, and `done`

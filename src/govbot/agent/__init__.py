@@ -170,31 +170,29 @@ STEPS = {
         "en": ["Searches the laws for “{query}”", "Searches the laws"],
     },
     "get_law": {
-        "nl": ["Leest wet {law_id}", "Leest een wet"],
-        "en": ["Reads law {law_id}", "Reads a law"],
+        "nl": ["Leest de {law}", "Leest een wet"],
+        "en": ["Reads “{law}”", "Reads a law"],
     },
     "get_article": {
         "nl": [
-            "Leest artikel {article} van wet {law_id}",
-            "Leest artikel {article}",
+            "Leest artikel {article} van de {law}",
+            "Leest artikel {article} van een wet",
             "Leest een artikel",
         ],
         "en": [
-            "Reads article {article} of law {law_id}",
-            "Reads article {article}",
+            "Reads article {article} of “{law}”",
+            "Reads article {article} of a law",
             "Reads an article",
         ],
     },
     "search_transpositions": {
         "nl": [
-            "Zoekt hoe EU-regel {act} is omgezet",
-            "Zoekt welke EU-regels wet {law_id} omzet",
-            "Zoekt omzettingen van EU-regels",
+            "Zoekt welke EU-regels de {law} omzet",
+            "Zoekt hoe EU-regels zijn omgezet",
         ],
         "en": [
-            "Searches how EU act {act} was transposed",
-            "Searches which EU acts law {law_id} transposes",
-            "Searches transpositions of EU acts",
+            "Searches which EU acts “{law}” transposes",
+            "Searches how EU acts were transposed",
         ],
     },
     "search_documents": {
@@ -205,8 +203,8 @@ STEPS = {
         ],
     },
     "get_document": {
-        "nl": ["Leest document {document_id}", "Leest een document"],
-        "en": ["Reads document {document_id}", "Reads a document"],
+        "nl": ["Leest “{document}”", "Leest een document"],
+        "en": ["Reads “{document}”", "Reads a document"],
     },
     "search_debates": {
         "nl": ["Zoekt debatten over “{query}”", "Zoekt debatten"],
@@ -231,8 +229,8 @@ STEPS = {
         ],
     },
     "get_report": {
-        "nl": ["Leest het verslag van een debat"],
-        "en": ["Reads the report of a debate"],
+        "nl": ["Leest het verslag van “{report}”", "Leest het verslag van een debat"],
+        "en": ["Reads the report of “{report}”", "Reads the report of a debate"],
     },
     "search_decisions": {
         "nl": ["Zoekt besluiten over “{query}”", "Zoekt besluiten"],
@@ -253,8 +251,14 @@ STEPS = {
         ],
     },
     "get_vote": {
-        "nl": ["Leest de uitslag van een stemming"],
-        "en": ["Reads the result of a vote"],
+        "nl": [
+            "Leest de uitslag van de stemming over “{vote}”",
+            "Leest de uitslag van een stemming",
+        ],
+        "en": [
+            "Reads the result of the vote on “{vote}”",
+            "Reads the result of a vote",
+        ],
     },
     "list_parties": {
         "nl": ["Zoekt de fracties op {date}", "Zoekt de fracties"],
@@ -296,15 +300,58 @@ OUTCOMES = {
     },
 }
 MAX_STEP_VALUE = 60
+# an id argument a label shows as the title an earlier result gave it, never as the id itself
+TITLED = {
+    "law_id": "law",
+    "document_id": "document",
+    "vote_id": "vote",
+    "report_id": "report",
+}
 
 
-def step_label(tool: str, args: dict, language: str, pack: str = "") -> str:
+def learn_titles(whole: str, titles: dict[tuple[str, str], str]) -> None:
+    """Adds the titles a tool result gives its laws, documents, votes and debate reports to
+    `titles`, keyed by (argument, id), for the labels of later steps."""
+    try:
+        result = json.loads(whole)
+    except ValueError:
+        return  # a failed call
+    if not isinstance(result, dict):
+        return
+    for item in [result, *result.get("results", []), *result.get("votes", [])]:
+        if not isinstance(item, dict):
+            continue
+        title = item.get("title") or (item.get("case") or {}).get("title")
+        for key in TITLED:
+            # a transposition's own title is the measure's; its law has law_title
+            named = item.get("law_title") or title if key == "law_id" else title
+            if (
+                isinstance(item.get(key), str)
+                and isinstance(named, str)
+                and named.strip()
+            ):
+                titles[(key, item[key])] = named.strip()
+
+
+def step_label(
+    tool: str,
+    args: dict,
+    language: str,
+    pack: str = "",
+    titles: dict[tuple[str, str], str] | None = None,
+) -> str:
     """A tool call in plain words, from the tool's template and at most two of its arguments,
-    each cut to MAX_STEP_VALUE characters; an added pack's call ends in its code ("(EU)")."""
+    each cut to MAX_STEP_VALUE characters; an added pack's call ends in its code ("(EU)").
+    An id argument shows as its title from `titles`, or not at all."""
+    named = {
+        TITLED[k]: (titles or {}).get((k, str(v)), "")
+        for k, v in args.items()
+        if k in TITLED
+    }
     values = {
         k: v if len(v) <= MAX_STEP_VALUE else v[: MAX_STEP_VALUE - 1] + "…"
-        for k, v in ((k, str(v).strip()) for k, v in args.items())
-        if v
+        for k, v in ((k, str(v).strip()) for k, v in (args | named).items())
+        if v and k not in TITLED
     }
     templates = STEPS.get(tool, {}).get(language, [UNKNOWN_STEP[language]])
     values.setdefault("tool", tool)
@@ -838,6 +885,7 @@ async def answer(
                 if m.get("role") in ("user", "assistant")
             ]
             calls = steps = 0
+            titles: dict[tuple[str, str], str] = {}  # for the step labels
             text = ""
             nudged: set[str] = set()
             while True:
@@ -914,12 +962,14 @@ async def answer(
                                     args,
                                     language,
                                     pack_of(server_of[name]),
+                                    titles,
                                 ),
                             }
                         )
                         content, whole = await _call(
                             clients[name], name, args, numbering, remote[name]
                         )
+                        learn_titles(whole, titles)
                         events.put_nowait(
                             {
                                 "type": "step_done",

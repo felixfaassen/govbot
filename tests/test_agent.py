@@ -22,6 +22,7 @@ from govbot.agent import (
     _failed,
     answer,
     finish,
+    learn_titles,
     llm,
     step_label,
     step_outcome,
@@ -1589,13 +1590,14 @@ def test_every_tool_has_a_step_label_in_both_languages():
     assert without == [], f"tools without a step label: {without}"
     # each template reads only arguments its tool's schema has
     for tool, by_language in STEPS.items():
-        names = set()
+        names = {"law", "document", "vote", "report"}  # the titles of id arguments
         for path in Path("schemas").glob(f"*.{tool}.input.json"):
             names |= set(json.loads(path.read_text())["properties"])
         for templates in by_language.values():
             assert not re.findall(r"{(\w+)}", templates[-1])
             for t in templates:
-                assert set(re.findall(r"{(\w+)}", t)) <= names, (tool, t)
+                fields = set(re.findall(r"{(\w+)}", t))
+                assert fields <= names and not any(f.endswith("_id") for f in fields)
 
 
 @pytest.mark.parametrize(
@@ -1604,10 +1606,12 @@ def test_every_tool_has_a_step_label_in_both_languages():
         ("search_votes", {"query": "open data", "language": "nl"}, "nl", "Zoekt stemmingen over “open data”"),
         ("search_speeches", {"query": "huurgrens", "party": "VVD", "limit": 5}, "en", "Searches debates for what VVD said on “huurgrens”"),
         ("count_votes", {"view": "parties"}, "nl", "Telt de stemmen per partij"),
-        ("get_article", {"article": "10", "law_id": "BWBR0001840"}, "nl", "Leest artikel 10 van wet BWBR0001840"),
+        ("get_article", {"article": "10", "law_id": "BWBR0001840"}, "nl", "Leest artikel 10 van een wet"),
+        ("get_document", {"document_id": "2026D60592"}, "nl", "Leest een document"),
+        ("get_vote", {"vote_id": "615100cc"}, "en", "Reads the result of a vote"),
         ("search_laws", {"query": "x" * 80}, "nl", f"Zoekt in de wetten naar “{'x' * 59}…”"),
         ("new_tool", {"query": "y"}, "nl", "Gebruikt new_tool"),
-        ("get_law", {"law_id": "32019L1024"}, "en", "Reads law 32019L1024"),
+        ("get_law", {"law_id": "32019L1024"}, "en", "Reads a law"),
     ],
 )  # fmt: skip
 def test_step_labels(tool, args, language, label):
@@ -1635,3 +1639,70 @@ def test_a_packs_step_names_the_pack():
 )  # fmt: skip
 def test_step_outcomes(tool, result, outcome):
     assert step_outcome(tool, result, "en") == outcome
+
+
+def test_a_step_names_what_an_earlier_result_called_an_id():
+    titles = {}
+    learn_titles(
+        json.dumps(
+            {
+                "results": [
+                    hit("BWBR0001840", "10", 0),
+                    {"vote_id": "v1", "case": {"title": "Motie over open data"}},
+                    {"document_id": "d1", "title": "Brief over " + "huur" * 30},
+                    {
+                        "act": "32019L1024",
+                        "title": "Maatregel",
+                        "law_id": "w1",
+                        "law_title": "Wet hergebruik",
+                    },
+                ],
+                "votes": [{"vote_id": "v2", "title": "Amendement"}],
+            }
+        ),
+        titles,
+    )
+    learn_titles(_failed("get_law"), titles)  # a failed call teaches nothing
+    assert (
+        step_label(
+            "get_article",
+            {"article": "10", "law_id": "BWBR0001840"},
+            "nl",
+            titles=titles,
+        )
+        == "Leest artikel 10 van de Grondwet"
+    )
+    assert (
+        step_label("get_law", {"law_id": "w1"}, "nl", titles=titles)
+        == "Leest de Wet hergebruik"
+    )
+    assert (
+        step_label("get_vote", {"vote_id": "v1"}, "nl", titles=titles)
+        == "Leest de uitslag van de stemming over “Motie over open data”"
+    )
+    assert (
+        step_label("get_vote", {"vote_id": "v2"}, "en", titles=titles)
+        == "Reads the result of the vote on “Amendement”"
+    )
+    label = step_label("get_document", {"document_id": "d1"}, "en", titles=titles)
+    assert label == f"Reads “Brief over {'huur' * 12}…”"
+    assert (
+        step_label("get_document", {"document_id": "d9"}, "nl", titles=titles)
+        == "Leest een document"
+    )
+
+
+def test_the_agent_labels_a_law_by_the_title_its_search_gave():
+    model = fake(
+        tool_call("get_law", {"law_id": "BWBR0001840"}, 0),
+        tool_call("search_laws", {"query": "privacy"}, 1),
+        tool_call("get_law", {"law_id": "BWBR0001840"}, 2),
+        {"content": "Niets."},
+    )
+    events, _ = run(model)
+    labels = [e["label"] for e in events if e["type"] == "step"]
+    assert labels == [
+        "Leest een wet",
+        "Zoekt in de wetten naar “privacy”",
+        "Leest de Grondwet",
+    ]

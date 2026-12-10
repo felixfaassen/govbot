@@ -170,6 +170,8 @@ def count_event(view: str) -> dict:
 
 
 # the tool calls each kind of answer shows as steps, with the outcome the agent would give
+# the titles the searches before them gave, as the agent's learn_titles keeps them
+TITLES = {("law_id", "BWBR0001840"): "Grondwet", ("vote_id", "615100cc"): TITLE}
 STEPS = {
     "laws": [
         ("search_laws", {"query": "privacy"}, ("found", 2)),
@@ -220,7 +222,7 @@ async def answer(messages: list[dict], language: str) -> AsyncIterator[dict]:
             "type": "step",
             "id": i,
             "tool": tool,
-            "label": step_label(tool, args, language),
+            "label": step_label(tool, args, language, titles=TITLES),
         }
         await asyncio.sleep(0.3)
         if outcome and view:
