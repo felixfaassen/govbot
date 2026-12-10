@@ -86,6 +86,14 @@
 /* what's new: the page's entries, and one quiet line on the home page */
 .news { list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
 .news li + li { margin-top: var(--space-3); }
+.news .label { margin-right: var(--space-1); white-space: nowrap; }
+.news .pr { font: var(--text-sm) var(--font-mono); color: var(--gov-ink-soft); white-space: nowrap; }
+.news .pr:hover { color: var(--gov-accent-ink); }
+/* the changelog: the date in a narrow column beside its entries on wider screens, above them on phones */
+@media (min-width: 48rem) {
+  .changelog { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--gov-line-strong); }
+  .changelog h2 { border-bottom: 0; padding-bottom: 0; margin: 0; line-height: 1.5; }
+}
 .news-line { margin-top: var(--space-4); color: var(--gov-ink-soft); font-size: var(--text-sm); max-width: var(--measure); }
 .news-line a { color: var(--gov-ink); }
 /* What's new: the megaphone in the header, with a badge of the unseen entries (news.js) */
