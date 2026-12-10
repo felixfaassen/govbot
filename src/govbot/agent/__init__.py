@@ -49,6 +49,55 @@ LAST_TURN = (
     "markers, or say that you found nothing."
 )
 
+# a question about why someone acted or what they said
+WHY_OR_SAID = re.compile(
+    r"\b(waarom|why|wat (zei|zeiden|vindt|vinden)|wat (heeft|hebben)\b.{0,80}\bgezegd|"
+    r"what (did|has|have)\b.{0,80}\b(say|said))\b",
+    re.IGNORECASE,
+)
+SPEECHES = (
+    "This question asks why someone acted or what they said. Before you answer, call "
+    "search_speeches: with the debate's report_id and the party, or with the party, one or two Dutch "
+    "subject words and a date_from. Name each speaker you quote."
+)
+EU_ACT = (
+    "Before you answer, call eu_get_law for the EU act the transposition names, and cite it "
+    "with its own marker."
+)
+
+
+def _names_act(call: dict) -> bool:
+    """A transposition search whose results name an EU act; an empty or failed one does not."""
+    if call["tool"] != "eu_search_transpositions":
+        return False
+    try:
+        result = json.loads(call["result"])
+    except ValueError:
+        return False  # a failed call: instruction text
+    return any(isinstance(r, dict) and r.get("act") for r in result.get("results", []))
+
+
+def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
+    """One extra turn for a step the model skipped, each at most once: speeches for a why or
+    said question about parliament, the EU act itself after a transposition search found one."""
+    tools = {c["tool"] for c in calls}
+    parliament = {"search_votes", "get_vote", "search_documents", "get_document"}
+    if (
+        SPEECHES not in given
+        and WHY_OR_SAID.search(question)
+        and tools & (parliament | {"search_debates"})
+        and not tools & {"search_speeches", "get_report"}
+    ):
+        return SPEECHES
+    if (
+        EU_ACT not in given
+        and any(map(_names_act, calls))
+        and "eu_get_law" not in tools
+    ):
+        return EU_ACT
+    return None
+
+
 MESSAGES = {
     "no_source": {
         "nl": "Ik heb hier geen bron voor gevonden in de wetten of bij het parlement, "
@@ -581,6 +630,7 @@ async def answer(
             ]
             calls = 0
             text = ""
+            nudged: set[str] = set()
             while True:
                 if (
                     calls >= MAX_TOOL_CALLS
@@ -597,6 +647,19 @@ async def answer(
                 for key in usage:
                     trace["usage"][key] += usage[key]
                 tool_calls = message.get("tool_calls") or []
+                more = (
+                    None
+                    if tool_calls or calls >= MAX_TOOL_CALLS
+                    else nudge(
+                        str(messages[-1].get("content", "")),
+                        trace["tool_calls"],
+                        nudged,
+                    )
+                )
+                if more:
+                    nudged.add(more)
+                    conversation.append({"role": "system", "content": more})
+                    continue
                 if not tool_calls or calls >= MAX_TOOL_CALLS:
                     text = message.get("content") or ""
                     break

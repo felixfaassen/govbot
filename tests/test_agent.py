@@ -251,6 +251,11 @@ def test_numbering_tells_records_on_one_page_apart():
         # a marker without a source takes its paragraph with it
         ("Het is zo [1].\n\nDat staat er ook [9].", "Het is zo [1].", 1),
         ("Het is zo [1] en ook zo [9].", "", 1),
+        # beside a marker with a source, one without loses only its number
+        ("Het is zo [1][9].", "Het is zo [1].", 1),
+        ("Het is zo [9, 2].", "Het is zo [1].", 1),
+        # gpt-oss: tool result 4, source 2
+        ("Het is zo 【4†source-2】.", "Het is zo [1].", 0),
         # a paragraph that states something without a marker is left out
         (
             "Het is zo [2]. Dat geldt voor iedereen.\n\nKortom, zo regelt de wet het.",
@@ -1185,6 +1190,59 @@ def test_the_offer_to_read_a_file_does_not_hide_an_answer_in_the_other_language(
     assert (
         text(events) == f"The memo advises to agree with the proposal [1].\n\n{offer}"
     )
+
+
+def test_nudge_asks_once_for_a_skipped_step():
+    from govbot.agent import EU_ACT, SPEECHES, nudge
+
+    votes = [{"tool": "get_vote"}]
+    assert nudge("Waarom stemde de VVD tegen?", votes, set()) == SPEECHES
+    assert nudge("Waarom stemde de VVD tegen?", votes, {SPEECHES}) is None
+    for asked in (
+        "What did the SP say about rent?",
+        "Wat heeft de SP gezegd over leegstand?",
+        "Wat vindt de PVV van de motie?",
+        "What has D66 said about housing?",
+    ):
+        assert nudge(asked, votes, set()) == SPEECHES, asked
+    # speeches searched, a law question, or a vote question: nothing to add
+    said = votes + [{"tool": "search_speeches"}]
+    assert nudge("Waarom stemde de VVD tegen?", said, set()) is None
+    assert (
+        nudge("Waarom is diefstal strafbaar?", [{"tool": "search_laws"}], set()) is None
+    )
+    assert nudge("Is de motie aangenomen?", votes, set()) is None
+    found = {"results": [{"act": {"law_id": "32019L1937"}, "law_id": "BWBR1"}]}
+    eu = [
+        {"tool": "search_laws", "result": "{}"},
+        {"tool": "eu_search_transpositions", "result": json.dumps(found)},
+    ]
+    assert nudge("Welke richtlijn?", eu, set()) == EU_ACT
+    assert nudge("Welke richtlijn?", eu + [{"tool": "eu_get_law"}], set()) is None
+    # no act found, or the search failed: nothing to fetch
+    for result in (
+        json.dumps({"results": []}),
+        "Error in eu_search_transpositions: ...",
+    ):
+        none = [{"tool": "eu_search_transpositions", "result": result}]
+        assert nudge("Welke richtlijn?", none, set()) is None
+
+
+def test_a_nudge_gets_one_more_turn(monkeypatch):
+    monkeypatch.setattr(
+        govbot.agent, "nudge", lambda q, calls, given: None if given else "Zoek verder."
+    )
+    model = fake(
+        {"content": "Eerste antwoord."},
+        tool_call("search_laws", {"query": "privacy"}),
+        {"content": "Artikel 10 gaat over privacy [1]."},
+    )
+    events, _ = run(model)
+    assert text(events) == "Artikel 10 gaat over privacy [1]."
+    assert model.seen[1]["messages"][-1] == {
+        "role": "system",
+        "content": "Zoek verder.",
+    }
 
 
 def test_an_eu_vote_found_by_search_gets_its_groups_from_the_eu_server():

@@ -430,3 +430,11 @@ def test_an_answer_left_in_dutch_with_the_note_is_not_in_the_page_language():
     shown = f"{dutch}\n\n{MESSAGES['foreign']['en']}"
     scored = score(q, shown, [A], trace(raw=dutch))
     assert not scored["in_language"] and scored["cited"]
+
+
+def test_listed_tools_must_be_called():
+    q = dict(LAW, tools=["search_laws", "get_article|get_law"])
+    s = score(q, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))
+    assert s["right"] and not s["tools_called"] and not s["pass"]
+    got = trace(SEARCH, call("get_article", {}))
+    assert score(q, "Artikel 10 regelt dit [1].", [B], got)["pass"]

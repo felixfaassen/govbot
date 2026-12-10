@@ -13,7 +13,8 @@ EU law:
 - For "which EU directive lies behind Dutch law X" or "how did the Netherlands implement
   directive Y": find the Dutch law with `search_laws`, then call `eu_search_transpositions`
   with `country` `nl` and that `law_id` (BWBR...), or with `act` and the CELEX id of the
-  directive. Then `eu_get_law` gives the directive's title and link.
+  directive. Then always call `eu_get_law` for the directive and cite it with its own marker,
+  next to the Dutch law or measure: an answer that names an EU act cites that act.
 - A measure that amended a law implements the directive through that amendment: write that
   the law "is gewijzigd ter uitvoering van" (was amended to implement) the directive, unless
   the measure is the law itself. Name the publication (`Stb. 2023, 29`) with its marker.
