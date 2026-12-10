@@ -5,6 +5,7 @@ hidden field, and the server keeps none of it. Logs never hold question text.
 """
 
 import argparse
+import functools
 import hashlib
 import importlib
 import ipaddress
@@ -29,6 +30,8 @@ from starlette.responses import HTMLResponse, RedirectResponse, StreamingRespons
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from govbot.agent import default_servers, pack_of
+from govbot.core import config as country_config
 from govbot.core.log import log
 from govbot.facts import MONTHS, store
 from govbot.web.counts import clean_counts, figure
@@ -345,6 +348,53 @@ def long_date(value: str, lang: str) -> str:
 # --- answering -------------------------------------------------------------------------------
 
 
+# what each server of default_servers() serves; a server missing here fails the developers page
+SERVES = {
+    "laws": {
+        "nl": "Nederlandse wetten zoeken en artikelen lezen",
+        "en": "search Dutch laws and read articles",
+    },
+    "parliament": {
+        "nl": "Kamerstukken, debatten, besluiten en stemmingen",
+        "en": "parliamentary papers, debates, decisions and votes",
+    },
+    "eu-laws": {
+        "nl": "EU-wetgeving zoeken en lezen, en zien hoe Nederland die omzet",
+        "en": "search and read EU legislation, and see how the Netherlands transposes it",
+    },
+    "eu-parliament": {
+        "nl": "stemmingen en documenten van het Europees Parlement",
+        "en": "votes and documents of the European Parliament",
+    },
+}
+
+
+@functools.cache
+def mcp_servers() -> list[dict]:
+    """The MCP servers the agent uses, as the developers page lists them, with the default ports
+    of default_servers() (from 8001, in its order) and never this deployment's own URLs. Only the
+    country's own servers have a public path; `index` names the index program when the pack
+    configures one. Fixed while the process runs."""
+    country = os.environ.get("GOVBOT_COUNTRY", "nl")
+    servers = []
+    for port, name in enumerate(default_servers(), 8001):
+        kind, code = name.rpartition("-")[2], pack_of(name) or country
+        servers.append(
+            {
+                "name": name,
+                "program": f"govbot-{kind}",
+                "country": code,
+                "port": port,
+                "public": not pack_of(name),
+                "serves": SERVES[name],
+                "index": f"govbot-{kind}-index"
+                if country_config.load(code).data[kind].get("index")
+                else None,
+            }
+        )
+    return servers
+
+
 def load_agent() -> Callable[..., AsyncIterator[dict]]:
     module, _, attr = os.environ.get("GOVBOT_AGENT", "govbot.agent:answer").partition(
         ":"
@@ -549,6 +599,8 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
             days = store.by_day(before)
             earlier = days[-1][0] if days and store.by_day(days[-1][0], 1) else None
             return page(name, lang, days=days, earlier=earlier)
+        if name == "developers":
+            return page(name, lang, servers=mcp_servers())
         return page(name, lang)
 
     async def chat_get(request: Request):

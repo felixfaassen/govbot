@@ -1979,17 +1979,26 @@ public endpoints; a product or service that builds the servers in hosts them its
   ```json
   {
     "mcpServers": {
-      "govbot-laws":       { "command": "govbot-laws",       "args": ["--country", "nl"] },
-      "govbot-parliament": { "command": "govbot-parliament", "args": ["--country", "nl"] }
+      "govbot-laws":          { "command": "govbot-laws",       "args": ["--country", "nl"] },
+      "govbot-parliament":    { "command": "govbot-parliament", "args": ["--country", "nl"] },
+      "govbot-eu-laws":       { "command": "govbot-laws",       "args": ["--country", "eu"] },
+      "govbot-eu-parliament": { "command": "govbot-parliament", "args": ["--country", "eu"] }
     }
   }
   ```
 
-  The laws server needs a built index (`govbot-laws-index --country nl build`); without it,
-  `search_laws` returns `internal` and the other laws tools keep working from the XML repository.
+  Each laws server needs a built index (`govbot-laws-index --country nl build` and
+  `govbot-laws-index --country eu build`); without it, `search_laws` returns `internal` and the
+  other laws tools keep working from their sources. The Dutch parliament server counts votes over
+  its own index (`govbot-parliament-index --country nl build`, refreshed hourly).
 
 - **Public, over streamable HTTP**: the paths `/mcp/laws` and `/mcp/parliament` on the Govbot
-  website, without an account, within the limit below.
+  website, without an account, within the limit below. These are the country's own servers; the
+  servers of the packs in its `member_of` (the EU's) have no public path and run locally or
+  self-hosted.
+
+The developers page lists the servers of `agent.default_servers()`, and a test checks that each
+has its description, command and client settings there in both languages.
 
 #### Public endpoints and self-hosting
 
