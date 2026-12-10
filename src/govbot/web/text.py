@@ -27,8 +27,9 @@ TEXT = {
         "in_dutch": "",
         "greeting": "Stel je vraag over een Nederlandse of Europese wet, een stemming of een debat. "
         "Ik zoek het op en geef je de bron erbij.",
-        "disclaimer": "Govbot antwoordt alleen met een bron. "
-        "Lees de bron zelf na voor je iets besluit.",
+        "disclaimer": "Govbot is AI en kan fouten maken. "
+        "Lees de bron na voor je iets besluit.",
+        "answers_from": "Antwoorden komen van",
         "reference": "Referentie",
         "busy": "Govbot zoekt…",
         "err_limit": "Je hebt het afgelopen uur veel vragen gesteld. "
@@ -113,8 +114,9 @@ TEXT = {
         "in_dutch": "in Dutch",
         "greeting": "Ask about a Dutch or EU law, a vote or a debate. "
         "I look it up and give you the source.",
-        "disclaimer": "Govbot only answers with a source. "
-        "Read the source yourself before you decide anything.",
+        "disclaimer": "Govbot is AI and can make mistakes. "
+        "Check the source before you decide anything.",
+        "answers_from": "Answers come from",
         "reference": "Reference",
         "busy": "Govbot is searching…",
         "err_limit": "You asked many questions in the past hour. "
