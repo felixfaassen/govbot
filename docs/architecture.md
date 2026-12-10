@@ -54,6 +54,8 @@ src/govbot/
   web/             website
 schemas/           normative JSON Schemas, one file per tool: <server>.<tool>.input.json and .output.json
 prompts/           system prompts of the agent and the facts agent, in the open
+AGENTS.md          points a coding agent to CONTRIBUTING.md and countries/AGENTS.md
+CLAUDE.md          one line, @AGENTS.md
 countries/
   AGENTS.md        instructions for a coding agent that adds or changes a pack
   CLAUDE.md        one line, @AGENTS.md, so Claude Code reads the same instructions
