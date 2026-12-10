@@ -452,7 +452,8 @@
 - id: route-senate-said-pvv-broadcasters
   question: Wat zei de PVV in de Eerste Kamer over de lokale omroepen?
   kind: why
-  expect: { party: PVV, report_id: h-ek-20262027-5-2 }
+  # the debate, or the vote's own item with the groups' vote explanations
+  expect: { party: PVV, report_id: [h-ek-20262027-5-2, h-ek-20262027-6-6] }
   tools: [search_speeches|get_report]
 
 - id: route-senate-why-pvv-media-en
