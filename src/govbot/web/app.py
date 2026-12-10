@@ -5,6 +5,7 @@ hidden field, and the server keeps none of it. Logs never hold question text.
 """
 
 import argparse
+import functools
 import hashlib
 import importlib
 import ipaddress
@@ -18,7 +19,6 @@ from collections import deque
 from collections.abc import AsyncIterator, Callable
 from datetime import date
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import uvicorn
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -369,19 +369,22 @@ SERVES = {
 }
 
 
+@functools.cache
 def mcp_servers() -> list[dict]:
-    """The MCP servers the agent uses, as the developers page lists them. Only the country's own
-    servers have a public path; `index` names the index program when the pack configures one."""
+    """The MCP servers the agent uses, as the developers page lists them, with the default ports
+    of default_servers() (from 8001, in its order) and never this deployment's own URLs. Only the
+    country's own servers have a public path; `index` names the index program when the pack
+    configures one. Fixed while the process runs."""
     country = os.environ.get("GOVBOT_COUNTRY", "nl")
     servers = []
-    for name, url in default_servers().items():
+    for port, name in enumerate(default_servers(), 8001):
         kind, code = name.rpartition("-")[2], pack_of(name) or country
         servers.append(
             {
                 "name": name,
                 "program": f"govbot-{kind}",
                 "country": code,
-                "port": urlsplit(url).port,
+                "port": port,
                 "public": not pack_of(name),
                 "serves": SERVES[name],
                 "index": f"govbot-{kind}-index"

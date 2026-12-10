@@ -20,6 +20,7 @@ from govbot.web.app import (
     footnoted,
     load_agent,
     make_app,
+    mcp_servers,
     new_turn,
     parse_history,
     plain,
@@ -74,6 +75,15 @@ def test_developers_page_lists_every_server(client, lang):
         assert f"{SERVES[name][lang]}." in page, name
     assert "<code>govbot-parliament-index --country nl build</code>" in page
     assert "govbot-parliament-index --country eu" not in page
+
+
+def test_developers_page_shows_default_ports_not_the_deployments(client, monkeypatch):
+    monkeypatch.setenv("GOVBOT_LAWS_URL", "http://laws/mcp")
+    mcp_servers.cache_clear()
+    page = client.get("/en/developers").text
+    mcp_servers.cache_clear()
+    assert "<code>govbot-laws --country nl --http --port 8001</code>" in page
+    assert "--port None" not in page
 
 
 def test_redirects_and_404(client):
