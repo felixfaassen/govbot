@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import date, timedelta
 from html import unescape as html_unescape
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from govbot.agent import cited_counts, cited_votes, default_servers, pack_of
+from govbot.core.config import ConfigError
 from govbot.web import fake_agent
 from govbot.web.app import (
     MAX_HISTORY_BYTES,
@@ -18,7 +20,9 @@ from govbot.web.app import (
     client_ip,
     extended,
     footnoted,
+    fresh_news,
     load_agent,
+    load_news,
     make_app,
     mcp_servers,
     new_turn,
@@ -484,6 +488,62 @@ def test_rebrave_link_on_sponsors_and_in_the_footer(client, lang):
     assert ">rebrave.nl</a>" in sponsors.split('<footer class="site-footer">')[0]
     footer = client.get(f"/{lang}/about").text.split('<footer class="site-footer">')[1]
     assert ">rebrave.nl</a>" in footer.split("</footer>")[0]
+
+
+def test_news_file_has_both_languages_and_a_date_per_entry():
+    news = load_news()
+    assert news and all(e["nl"] and e["en"] for e in news)
+    assert [e["date"] for e in news] == sorted((e["date"] for e in news), reverse=True)
+
+
+@pytest.mark.parametrize(
+    "entry, problem",
+    [
+        ("- date: 2026-12-10\n  nl: Nieuw.\n", "no en text"),
+        ("- date: 10-12-2026\n  nl: Nieuw.\n  en: New.\n", "no valid date"),
+        ("- nl: Nieuw.\n  en: New.\n", "no valid date"),
+    ],
+)
+def test_news_file_fails_without_a_language_or_a_valid_date(tmp_path, entry, problem):
+    path = tmp_path / "news.yaml"
+    path.write_text(entry)
+    with pytest.raises(ConfigError, match=problem):
+        load_news(path)
+
+
+def test_home_shows_the_newest_entry_for_fourteen_days():
+    news = [{"date": date(2026, 12, 10), "nl": "a", "en": "a"}]
+    assert fresh_news(news, date(2026, 12, 24)) == news[0]
+    assert fresh_news(news, date(2026, 12, 25)) is None
+    assert fresh_news([], date(2026, 12, 10)) is None
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_whats_new_page_footer_link_and_home_line(monkeypatch, lang):
+    today = date.today()
+    news = [
+        {"date": today, "nl": "Nieuwste wijziging.", "en": "Newest change."},
+        {
+            "date": today - timedelta(days=30),
+            "nl": "Oude wijziging.",
+            "en": "Old change.",
+        },
+    ]
+    monkeypatch.setattr("govbot.web.app.load_news", lambda: news)
+    client = TestClient(make_app(agent=fake_agent.answer))
+    page = client.get(f"/{lang}/new")
+    assert page.status_code == 200
+    body = page.text
+    assert f"<h1>{TEXT[lang]['new']}</h1>" in html_unescape(body)
+    assert body.index(news[0][lang]) < body.index(news[1][lang])
+    footer = client.get(f"/{lang}/about").text.split('<footer class="site-footer">')[1]
+    assert f'href="/{lang}/new"' in footer
+    home = client.get(f"/{lang}/").text
+    assert "news-line" in home and news[0][lang] in home
+
+    monkeypatch.setattr("govbot.web.app.load_news", lambda: news[1:])
+    home = TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/").text
+    assert "news-line" not in home
 
 
 FILES = Path(__file__).resolve().parent / "files"

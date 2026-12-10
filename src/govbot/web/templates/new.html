@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t.new }} – Govbot{% endblock %}
+{% block main %}
+  <main id="content">
+    <section>
+      <div class="wrap">
+        <h1>{{ t.new }}</h1>
+        <p class="lead">{{ t.new_lead }}</p>
+        {% for day, entries in news | groupby("date") | reverse %}
+        <div class="day">
+          <h2><time datetime="{{ day }}">{{ day | string | long_date(lang) }}</time></h2>
+          <ul class="news">
+            {% for entry in entries %}<li>{{ entry[lang] }}</li>{% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+{% endblock %}

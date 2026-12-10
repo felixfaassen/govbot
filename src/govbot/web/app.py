@@ -17,10 +17,11 @@ import time
 import uuid
 from collections import deque
 from collections.abc import AsyncIterator, Callable
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
+import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
@@ -38,7 +39,7 @@ from govbot.web.counts import clean_counts, figure
 from govbot.web.text import TEXT
 
 LANGUAGES = ("nl", "en")
-PAGES = ("facts", "sources", "developers", "about", "sponsors")
+PAGES = ("facts", "sources", "developers", "about", "sponsors", "new")
 MAX_QUESTION = 1000
 MAX_HISTORY_MESSAGES = 40
 MAX_HISTORY_BYTES = 200_000
@@ -345,6 +346,34 @@ def long_date(value: str, lang: str) -> str:
     )
 
 
+# --- what's new -----------------------------------------------------------------------------
+
+NEWS_DAYS = 14
+
+
+def load_news(path: Path = HERE / "news.yaml") -> list[dict]:
+    """The entries of news.yaml, newest first; a missing language or date raises ConfigError."""
+    entries = yaml.safe_load(path.read_text(encoding="utf-8")) or []
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict) or not isinstance(e.get("date"), date):
+            raise country_config.ConfigError(
+                f"news.yaml entry {i + 1}: no valid date (YYYY-MM-DD)"
+            )
+        for lang in LANGUAGES:
+            if not isinstance(e.get(lang), str) or not e[lang].strip():
+                raise country_config.ConfigError(
+                    f"news.yaml entry {i + 1}: no {lang} text"
+                )
+    return sorted(entries, key=lambda e: e["date"], reverse=True)
+
+
+def fresh_news(news: list[dict], today: date) -> dict | None:
+    """The newest entry while it is at most NEWS_DAYS old, for the home page."""
+    if news and today - news[0]["date"] <= timedelta(days=NEWS_DAYS):
+        return news[0]
+    return None
+
+
 # --- answering -------------------------------------------------------------------------------
 
 
@@ -525,6 +554,7 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
     agent = agent or load_agent()
     trusted = trusted_proxies()
     limit = Limit(limit_per_hour or int(os.environ.get("GOVBOT_WEB_LIMIT_HOUR", "20")))
+    news = load_news()
     env = Environment(
         loader=FileSystemLoader(HERE / "templates"),
         autoescape=select_autoescape(),
@@ -589,7 +619,12 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
         lang = request.path_params["lang"]
         if lang not in LANGUAGES:
             return not_found(request)
-        return page("home", lang, facts=store.latest(5))
+        return page(
+            "home",
+            lang,
+            facts=store.latest(5),
+            news=fresh_news(news, date.today()),
+        )
 
     async def static_page(request: Request):
         lang, name = request.path_params["lang"], request.path_params["page"]
@@ -603,6 +638,8 @@ def make_app(agent=None, limit_per_hour: int | None = None) -> Starlette:
             return page(name, lang, days=days, earlier=earlier)
         if name == "developers":
             return page(name, lang, servers=mcp_servers())
+        if name == "new":
+            return page(name, lang, news=news)
         return page(name, lang)
 
     async def chat_get(request: Request):
