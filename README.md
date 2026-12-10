@@ -17,6 +17,22 @@ Design phase. The plan is in [docs/prd.md](docs/prd.md), the architecture in
 [docs/architecture.md](docs/architecture.md), and the work is tracked in the
 [milestones](https://github.com/felixfaassen/govbot/milestones).
 
+## Install
+
+Install the servers and the website from a clone of the repository, in a virtual environment
+with Python 3.12, or pull the container image:
+
+```sh
+git clone https://github.com/felixfaassen/govbot
+pip install -e ./govbot
+docker pull ghcr.io/felixfaassen/govbot
+```
+
+The install reads `countries/`, `schemas/`, `prompts/` and `design/` from the clone, so keep it.
+For development, run `uv sync` in the clone instead (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+A package on PyPI comes later.
+
 ## Development
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then from the repository
@@ -222,8 +238,8 @@ GOVBOT_ENV_FILE=/path/to/llm.env docker compose up web laws parliament facts
 
 ## Contributing
 
-Contributions are welcome, from code to a country pack for your own country. Code, documentation
-and issues are in English. Start with an [issue](https://github.com/felixfaassen/govbot/issues).
+Contributions are welcome, from code to a country pack for your own country. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) to get started.
 
 ## Licence
 

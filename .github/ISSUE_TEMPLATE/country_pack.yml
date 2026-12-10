@@ -1,0 +1,28 @@
+name: New country pack
+description: Connect Govbot to the laws and parliament of another country.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Read [countries/AGENTS.md](https://github.com/felixfaassen/govbot/blob/main/countries/AGENTS.md) first.
+  - type: input
+    id: country
+    attributes:
+      label: Country
+      placeholder: Belgium
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: The official sources for the laws and for parliament, with links to their APIs or open data.
+    validations:
+      required: true
+  - type: textarea
+    id: licence
+    attributes:
+      label: Licence of the data
+      description: The licence or terms of use of each source, with a link.
+    validations:
+      required: true

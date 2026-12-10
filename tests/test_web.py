@@ -102,6 +102,12 @@ def test_developers_page_lists_every_server(client, lang):
     assert "<code>govbot-parliament-index --country nl build</code>" in page
     assert "govbot-parliament-index --country eu" not in page
     assert 'id="language-model"' in page
+    # no PyPI package yet, and a wheel lacks countries/ and schemas/: install a clone, editable
+    assert (
+        "git clone https://github.com/felixfaassen/govbot\npip install -e ./govbot"
+        in page
+    )
+    assert "pip install govbot" not in page
 
 
 def test_developers_page_shows_default_ports_not_the_deployments(client, monkeypatch):
