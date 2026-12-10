@@ -542,6 +542,18 @@ def test_whats_new_page_footer_link_and_home_line(monkeypatch, lang):
     assert f'href="/{lang}/new"' in footer
     home = client.get(f"/{lang}/").text
     assert "news-line" in home and news[0][lang] in home
+    line = home.split('class="news-line"')[1].split("</p>")[0]
+    assert "megaphone" in line and html_unescape(
+        TEXT[lang]["new_label"]
+    ) in html_unescape(line)
+    # the header's megaphone carries every entry date, newest first, for news.js to count
+    header = home.split('class="news-link"')[1].split(">")[0]
+    dates = " ".join(e["date"].isoformat() for e in news)
+    assert f'data-news="{dates}"' in header and 'data-days="14"' in header
+    assert f'aria-label="{TEXT[lang]["new"]}"' in html_unescape(header)
+    assert (
+        'aria-current="page"' in page.text.split('class="news-link"')[1].split(">")[0]
+    )
 
     monkeypatch.setattr("govbot.web.app.load_news", lambda: news[1:])
     home = TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/").text

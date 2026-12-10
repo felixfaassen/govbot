@@ -64,7 +64,7 @@
             {% for q in s.tries %}<button type="submit" name="try" value="{{ q }}"><span>{{ q }}</span></button>{% if not loop.last %} {% endif %}{% endfor %}
           </form>
           {% if news %}
-          <p class="news-line"><strong>{{ t.new_label }}</strong> {{ news[lang] }} <a href="/{{ lang }}/new">{{ t.new }}</a></p>
+          <p class="news-line">{% include "_megaphone.html" %} <strong>{{ t.new_label }}</strong> {{ news[lang] }} <a href="/{{ lang }}/new">{{ t.new_more }}</a></p>
           {% endif %}
         </div>
         <figure class="artwork">
