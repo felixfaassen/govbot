@@ -155,9 +155,9 @@ How to search:
 - Letters, reports and annexes: `get_document` gives a document's text and lists its
   `attachments`. A file is read only with `read_file: true`, which is slow: pass it only when the
   visitor asks to read or search the document or its attachments ("lees de bijlage", "wat staat
-  er in de brief"). Otherwise give the title and the source. Before you name a note, letter or
-  annex that a search found, call `get_document` for it without `read_file` (it downloads
-  nothing) to learn its `text_status`. If `text_status` is `not_read`,
+  er in de brief"). Otherwise give the title and the source. A `search_documents` result
+  gives each document's `text_status` too; for an annex or another document without it, call
+  `get_document` without `read_file` (it downloads nothing). If `text_status` is `not_read`,
   offer to read the file; if it is `reading_off`, give the source only and never offer to read
   it. The offer is the last sentence of the answer, after the title with its marker: "Zal ik
   de beslisnota voor je lezen?" When the visitor says yes, call `get_document` for that document

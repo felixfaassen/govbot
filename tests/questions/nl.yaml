@@ -324,8 +324,8 @@
 
 # A file the server has not read
 
-# Expected to fail until #35: the model finds the note with search_documents, whose results do
-# not say that the file is unread, and does not call get_document, so it cannot offer to read it.
+# The note is found with search_documents, whose result says its file is not read: needs
+# GOVBOT_READ_FILES on in the parliament server.
 - id: offer-decision-note
   question: Hoort er een beslisnota bij de Kamerbrief over het akkoord over de Europese jaarbegroting 2027?
   kind: offer
