@@ -2,7 +2,8 @@
 #
 # kind: law      the answer cites the article `expect.law_id` / `expect.article` (or one of a list),
 #                or with no article the act itself, such as an EU directive
-#       vote     the answer cites the vote `expect.vote_id` (its decision record or its paper)
+#       vote     the answer cites the vote `expect.vote_id` (or one of a list; its decision record
+#                or its paper)
 #       why      the answer names and cites a speaker of `expect.party` in the debate report
 #                `expect.report_id` (or one of a list), and says the report is a draft when it is one (its
 #                footnote does); with `spoke: false` the party said nothing about it there,
@@ -381,6 +382,15 @@
   kind: figures
   expect: { view: areas, type: bill, date_from: "2026-01-01", date_to: "2026-12-09" }
   says: J&V|Justitie (en|&) Veiligheid
+
+# one vote on the subject in the last year (the wolf DNA motion) and an older bill: the answer
+# names a vote and gives no party a share of 100%
+- id: vote-open-data-single
+  question: Hoe stemden de partijen over open data?
+  kind: vote
+  expect:
+    vote_id: [551b6c41-9454-4f92-a083-e89904126bb5, 92abd454-ac90-4347-953f-6f3b190a5540]
+  says: \A(?![\s\S]*\b100 ?(%|procent))
 
 # Party voting on a subject, and what members said, with the tools each must call
 

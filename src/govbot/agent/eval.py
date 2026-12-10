@@ -83,7 +83,9 @@ def matching_sources(
                 )
             else:
                 found_id = item.get("vote_id") or item.get("decision_id") or ""
-                hit = str(found_id).lower() == expect["vote_id"].lower()
+                wanted = expect["vote_id"]
+                wanted = wanted if isinstance(wanted, list) else [wanted]
+                hit = str(found_id).lower() in [w.lower() for w in wanted]
             if hit and item.get("source") in by_n:
                 found.add(by_n[item["source"]])
                 if call["tool"] == "search_laws" and i > 0:

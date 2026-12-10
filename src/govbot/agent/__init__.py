@@ -382,12 +382,26 @@ def _cited_votes(
     found: dict[str, dict] = {}
     for call in calls:
         tool = vote_tool(call["tool"])
+        if call["tool"].endswith("count_votes"):
+            tool = "count_votes"
         if not tool:
             continue
         try:
             result = json.loads(call["result"])
         except ValueError:  # a failed call is a plain message
             continue
+        if tool == "count_votes":
+            # a count of one vote is charted as that vote, under the count's source
+            listed = result.get("votes", [])
+            if result.get("counted") != 1 or len(listed) != 1:
+                continue
+            one = listed[0]
+            result = {
+                "results": [
+                    one
+                    | {"source": result.get("source"), "case": {"title": one["title"]}}
+                ]
+            }
         for vote in result.get("results", [result]):
             olds = [vote.get("source")]
             if tool == "get_vote":
@@ -447,11 +461,14 @@ async def votes_with_groups(
     except TimeoutError:
         log("warning", "agent_vote_fetch_timeout", votes=len(missing))
         return _shown(votes.values())
-    extra = [
-        {"tool": get, "result": whole}
-        for (_, get), (_, whole) in zip(missing, fetched, strict=True)
-    ]
-    fresh = _cited_votes(extra, scratch.sources, cited)
+    fresh = {}
+    for (vote_id, _), (_, whole) in zip(missing, fetched, strict=True):
+        try:
+            vote = json.loads(whole)
+        except ValueError:  # a failed call is a plain message
+            continue
+        if vote.get("vote_id") == vote_id:
+            fresh[vote_id] = chart_vote(vote) | {"source": votes[vote_id]["source"]}
     return _shown(sorted((votes | fresh).values(), key=lambda v: v["source"]))
 
 
@@ -467,7 +484,7 @@ def cited_counts(
     calls: list[dict], numbered: dict[int, dict], cited: list[dict]
 ) -> list[dict]:
     """The count_votes results behind the cited sources, in order of citation, at most
-    MAX_CHARTS, each under its new number; a count of no votes draws nothing. Each keeps its
+    MAX_CHARTS, each under its new number; a count of fewer than two votes draws nothing. Each keeps its
     view's rows (as `rows`), the party-line changes and the vote list the model never saw."""
     new = {(s["url"], s.get("identifier", "")): s["n"] for s in cited}
     found: dict[int, dict] = {}
@@ -480,7 +497,8 @@ def cited_counts(
             continue
         source = numbered.get(result.get("source"))
         n = source and new.get((source["url"], source.get("identifier", "")))
-        if not n or not result.get("counted") or n in found:
+        # a count of one vote is no share: _cited_votes charts it as that vote
+        if not n or result.get("counted", 0) < 2 or n in found:
             continue
         rows = COUNT_ROWS.get(result.get("view"), "")
         found[n] = {
