@@ -61,7 +61,7 @@
         </ul>
         <p><a href="https://www.scaleway.com/en/docs/generative-apis/reference-content/data-privacy/" hreflang="en">Lees het privacybeleid van Scaleway</a> (in het Engels).</p>
         {% endif %}
-        <p>De instructies voor het taalmodel staan openbaar in de code: <a href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md">prompts/agent.md</a>.</p>
+        <p>De instructies voor het taalmodel staan openbaar in de code: <a href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md">prompts/agent.md</a>. Wie Govbot zelf draait, kan <a href="/nl/developers#language-model">een ander taalmodel kiezen</a>.</p>
         {% else %}
         <h2 id="model">The language model</h2>
         <p>The answers come from the language model <strong>{{ llm.model }}</strong>{% if gpt_oss %}, an open-weight model by OpenAI: anyone can download it and run it themselves{% endif %}. The model runs at {{ llm.provider }}, in a data centre in {{ llm.region[lang] }}. The website and the servers that look up laws and votes run at Sliplane, in the EU.</p>
@@ -76,7 +76,7 @@
         </ul>
         <p><a href="https://www.scaleway.com/en/docs/generative-apis/reference-content/data-privacy/">Read Scaleway's privacy policy</a>.</p>
         {% endif %}
-        <p>The instructions for the language model are public in the code: <a href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md">prompts/agent.md</a>.</p>
+        <p>The instructions for the language model are public in the code: <a href="https://github.com/felixfaassen/govbot/blob/main/prompts/agent.md">prompts/agent.md</a>. Anyone who runs Govbot can <a href="/en/developers#language-model">choose another language model</a>.</p>
         {% endif %}
       </div>
     </section>
