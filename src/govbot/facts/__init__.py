@@ -886,7 +886,8 @@ async def run(
             await publish_day(db, day, call, counted, today)
     except llm.ModelError as e:
         log("error", "facts_model", detail=str(e))
-    log("info", "facts_usage", **usage)
+    finally:
+        log("info", "facts_usage", **usage)
 
 
 def _title(results: list[dict]) -> str:

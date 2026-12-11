@@ -593,8 +593,6 @@ async def answer_events(
         transport=transport,
         outcome=last.get("code", "done"),
         duration_ms=round((time.monotonic() - started) * 1000),
-        prompt_tokens=last.get("prompt_tokens", 0),
-        completion_tokens=last.get("completion_tokens", 0),
     )
 
 
