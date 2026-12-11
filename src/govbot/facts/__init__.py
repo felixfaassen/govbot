@@ -22,11 +22,13 @@ from mcp.client import Client
 
 from govbot.agent import chart_vote, default_servers, llm
 from govbot.agent.citations import MARKER, Numbering, check, figures
+from govbot.core import store as object_store
 from govbot.core.config import load
 from govbot.core.log import log
 from govbot.facts import store
 
 PER_DAY = 5
+FACTS_KEY = "facts.sqlite"  # the object key of facts.sqlite in the store
 CLOSE = 10  # a vote decided by this many seats or fewer is close
 BACKFILL_DAYS = 7
 RESCAN_DAYS = 2  # votes appear at the source a day or two after they were cast
@@ -953,7 +955,7 @@ def main() -> None:
     parser.add_argument("--days", type=int, default=BACKFILL_DAYS)
     args = parser.parse_args()
     try:
-        once = runner(args.country, args.days)
+        once = runner(args.country, args.days, upload=not args.dry_run)
     except llm.ModelError as e:
         raise SystemExit(f"govbot-facts: {e}") from None
 
@@ -968,19 +970,34 @@ def main() -> None:
 
 
 def runner(
-    country: str, days: int = BACKFILL_DAYS, servers: dict[str, Any] | None = None
+    country: str,
+    days: int = BACKFILL_DAYS,
+    servers: dict[str, Any] | None = None,
+    upload: bool = True,
+    fetch_index: bool = True,
 ) -> Callable[[sqlite3.Connection], Awaitable[None]]:
-    """One run against `servers` (default_servers() without them). Raises llm.ModelError when
-    the model is not configured."""
+    """One run against `servers` (default_servers() without them). With the store set, it
+    first fetches the laws index (unless `fetch_index` is off, for a process that follows
+    it already) and afterwards uploads facts.sqlite (when `upload`). Raises llm.ModelError
+    when the model is not configured."""
     config = load(country)
     laws_index = Path(config.section("laws")["index"]["path"])
     write = partial(llm.chat, llm.settings("FACTS"))
+    remote = object_store.Store.from_env()
 
     async def once(db: sqlite3.Connection) -> None:
+        if (
+            remote and fetch_index
+        ):  # the laws index is read only; a failed download fails the run
+            for local, key in object_store.index_files(config, "laws"):
+                remote.download(local, key)
         async with Tools(servers) as tools:
             await run(
                 db, tools.call, write, config.today(), laws_index, config.tz, days
             )
+        if remote and upload:
+            # the facts agent is the only writer of facts.sqlite: see store.synced
+            remote.upload(store.path(), FACTS_KEY)
 
     return once
 
@@ -988,5 +1005,8 @@ def runner(
 async def forever(
     once: Callable[[sqlite3.Connection], Awaitable[None]], every: int | None
 ) -> None:
+    remote = object_store.Store.from_env()
+    if remote:
+        remote.download(store.path(), FACTS_KEY)
     with closing(store.connect(store.path())) as db:
         await repeat(partial(once, db), every)
