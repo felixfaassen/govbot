@@ -2,7 +2,8 @@
 
 The public Govbot at https://gov-bot.org runs on Scaleway Serverless in fr-par, project Gov-bot.
 Every resource is declared in [`deploy/scaleway/`](../deploy/scaleway/) (OpenTofu, Scaleway
-provider), and CI applies it on every merge to main. The language model runs at Scaleway
+provider). A merge to main publishes the image; the maintainer deploys it with the Deploy
+workflow. The language model runs at Scaleway
 Generative APIs in the same region. The decisions are on issues #8 and #75.
 
 ## Layout
@@ -97,9 +98,9 @@ that is why the store key is made here by hand, and tofu only uses it.
      --bucket govbot-store-b05dbfee --endpoint-url https://s3.fr-par.scw.cloud`), fixes the
      variable, and re-runs the deploy;
    - leave the variable `GOVBOT_DOMAIN` unset for now.
-5. **The first deploy**: merge to main, or re-run the CI workflow of the latest main commit. CI
-   makes the registry, pushes the image, and applies everything else. Until the secrets and variables are
-   set, the deploy job skips with a notice and stays green.
+5. **The first deploy**: run the Deploy workflow (see "How to deploy"). It makes the registry,
+   copies the image there, and applies everything else. Until the secrets and variables are set,
+   it skips with a notice and stays green.
 
 `tofu apply` by hand does the same; it needs the deploy key in `SCW_ACCESS_KEY` and
 `SCW_SECRET_KEY`, the same key in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the state
@@ -113,9 +114,10 @@ tofu -chdir=deploy/scaleway apply -var image_tag=<sha> -var llm_api_key=... \
 ```
 
 Add `-var domain=gov-bot.org` exactly when the repository variable `GOVBOT_DOMAIN` is set, so a
-manual apply keeps the domain that CI attached (see "DNS at TransIP").
+manual apply keeps the domain that the Deploy workflow attached (see "DNS at TransIP").
 
-The image `<sha>` must be in the registry: CI pushes every commit on main.
+The image `<sha>` must be in the registry: the Deploy workflow copies it there from ghcr.io, where CI
+publishes every commit on main.
 
 ## First run
 
@@ -164,17 +166,27 @@ website trusts every peer as the proxy and takes the last `X-Forwarded-For` entr
 deploy that two visitors from different addresses count apart; if the edge adds a hop of its own,
 the last entry is that hop, and `trusted_proxies` needs its range instead.
 
-## What a merge does
+## How to deploy
 
-On a push to main, after the tests, the image build and the accessibility check pass, CI:
+A merge to main only publishes the image: after the tests, the image build and the accessibility
+check pass, CI's `publish` job pushes `ghcr.io/felixfaassen/govbot:<sha>` and `:latest`.
 
-1. `publish`: builds the image and pushes `ghcr.io/felixfaassen/govbot:<sha>` and `:latest`.
-2. `deploy`:
-   - skips with a notice, green, when one of the secrets or variables of "Bootstrap", step 4,
-     except `GOVBOT_DOMAIN`, is not set, and when main has moved past this commit, so an older commit
-     never deploys over a newer one (deploys also queue one at a time);
-   - applies the registry, copies the image there as `govbot:<sha>`, and runs
-     `tofu apply -auto-approve` with `image_tag=<sha>`.
+To deploy, open Actions, Deploy, Run workflow, and optionally give a `ref`: a commit or branch,
+`main` by default. The workflow (`.github/workflows/deploy.yml`):
+
+1. fails unless the person who runs it is the repository owner (GitHub Free has no environment
+   protection rules for a private repository; [launch-checklist.md](launch-checklist.md) replaces
+   this check at launch);
+2. skips with a notice, green, when one of the secrets or variables of "Bootstrap", step 4, except
+   `GOVBOT_DOMAIN`, is not set;
+3. resolves `ref` to a commit and fails when `ghcr.io/felixfaassen/govbot:<sha>` does not exist,
+   which is so for any commit that is not on main;
+4. fails when the state bucket has no bucket policy, or its policy names the store application
+   (Bootstrap, step 3), so the store key can never write the state;
+5. applies the registry, copies the image there as `govbot:<sha>`, and runs
+   `tofu apply -auto-approve` with `image_tag=<sha>`.
+
+Deploys queue one at a time.
 
 A changed image tag redeploys a container on apply (the provider's `deploy` setting is deprecated
 and does nothing). Scaleway starts the new instance and stops the old one once the new one passes
@@ -191,14 +203,8 @@ back.
 
 ## Roll back
 
-Apply an older commit's image, which is still in the registry:
-
-```sh
-tofu -chdir=deploy/scaleway apply -var image_tag=<older sha> ...
-```
-
-with the variables of "Bootstrap". The next merge deploys its own commit again; to stay on the
-old version, revert on main instead, which deploys like any merge.
+Run Deploy with an older commit on main as `ref`: its image is still on ghcr.io. It stays until
+the next deploy.
 
 ## Cost
 
