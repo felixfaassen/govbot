@@ -442,6 +442,18 @@ def test_model_unavailable_leaves_the_candidate_for_the_next_run(db):
     assert db.execute("SELECT status FROM candidates").fetchone()[0] == "new"
 
 
+def test_a_run_logs_its_token_usage(db, capsys):
+    async def write(messages):
+        message, _ = await model()(messages)
+        return message, {"prompt_tokens": 7, "completion_tokens": 3}
+
+    go(db, Tools([vote("v1")]), write=write)
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    usage = next(line for line in lines if line["event"] == "facts_usage")
+    assert usage["prompt_tokens"] > 0 and usage["prompt_tokens"] % 7 == 0
+    assert usage["completion_tokens"] * 7 == usage["prompt_tokens"] * 3
+
+
 def test_published_fact_has_both_languages_with_sources(db):
     go(db, Tools([vote("v1")]))
     fact = json.loads(db.execute("SELECT fact FROM facts").fetchone()[0])

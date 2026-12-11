@@ -1027,6 +1027,8 @@ async def answer(
         await asyncio.wait(
             [task]
         )  # unlike await task, does not raise the task's error here
+        # every model call runs in the task, so this counts them all, also of a closed stream
+        log("info", "agent_usage", request_id=request_id, **trace["usage"])
     try:
         done = task.result()
     except Exception as e:  # noqa: BLE001 - an odd model reply or a session that fails to close

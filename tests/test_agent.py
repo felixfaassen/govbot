@@ -132,6 +132,38 @@ def text(events) -> str:
     return "".join(e["text"] for e in events if e["type"] == "text")
 
 
+def usage_logged(out: str) -> list[dict]:
+    lines = [json.loads(line) for line in out.splitlines() if line.startswith("{")]
+    return [line for line in lines if line["event"] == "agent_usage"]
+
+
+def test_usage_is_logged_as_numbers_also_when_the_stream_closes_early(capsys):
+    question = "Wat zegt de Grondwet over mijn geheime vraag?"
+    events, _ = run(
+        fake({"content": "Geen bron."}),
+        [{"role": "user", "content": question}],
+    )
+    out = capsys.readouterr().out
+    [line] = usage_logged(out)
+    assert line["request_id"] == events[-1]["request_id"]
+    assert (line["prompt_tokens"], line["completion_tokens"]) == (10, 5)
+    assert "geheime" not in out
+
+    async def closed_after_first_step():
+        stream = answer(
+            [{"role": "user", "content": question}],
+            "nl",
+            model=fake(tool_call("search_laws", {"query": "x", "type": None})),
+            servers=servers(),
+        )
+        await anext(stream)  # the step, after the first model call
+        await stream.aclose()
+
+    asyncio.run(closed_after_first_step())
+    [line] = usage_logged(capsys.readouterr().out)
+    assert (line["prompt_tokens"], line["completion_tokens"]) == (10, 5)
+
+
 def test_answer_cites_numbered_sources():
     model = fake(
         tool_call("search_laws", {"query": "persoonlijke levenssfeer", "type": None}),

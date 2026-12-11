@@ -873,11 +873,21 @@ async def run(
             (first.isoformat(),),
         )
     }
+    usage = {"prompt_tokens": 0, "completion_tokens": 0}
+
+    async def counted(messages: list[dict]) -> tuple[dict, dict]:
+        message, used = await write(messages)
+        for key in usage:
+            usage[key] += used.get(key, 0)
+        return message, used
+
     try:
         for day in sorted(waiting | {today.isoformat()}):
-            await publish_day(db, day, call, write, today)
+            await publish_day(db, day, call, counted, today)
     except llm.ModelError as e:
         log("error", "facts_model", detail=str(e))
+    finally:
+        log("info", "facts_usage", **usage)
 
 
 def _title(results: list[dict]) -> str:
