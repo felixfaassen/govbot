@@ -89,7 +89,7 @@ jobs:
       - id: check
         name: Check the secrets and the head of main
         run: |
-          if [ -z "$SCW_SECRET_KEY" ] || [ -z "$TF_VAR_llm_api_key" ]; then
+          if [ -z "$SCW_ACCESS_KEY" ] || [ -z "$SCW_SECRET_KEY" ] || [ -z "$TF_VAR_llm_api_key" ]; then
             echo "::notice::SCW_ACCESS_KEY, SCW_SECRET_KEY or GOVBOT_LLM_API_KEY is not set; nothing deployed"
             exit 0
           fi

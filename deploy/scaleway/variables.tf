@@ -53,7 +53,7 @@ variable "llm_model" {
 }
 
 variable "llm_api_key" {
-  description = "The Generative APIs key (GOVBOT_LLM_API_KEY); in CI from the secret TF_VAR_LLM_API_KEY."
+  description = "The Generative APIs key (GOVBOT_LLM_API_KEY); in CI from the secret GOVBOT_LLM_API_KEY."
   type        = string
   sensitive   = true
 }
