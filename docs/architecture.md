@@ -1392,7 +1392,37 @@ Every setting is an environment variable; none is required to start the servers.
 | `GOVBOT_FACTS_DB` | website, facts agent | `data/facts.sqlite` | The facts database |
 | `GOVBOT_FACTS_SPEECHES` | facts agent | off | `1` turns on facts that quote a member in the debate on a vote |
 | `GOVBOT_READ_FILES` | `nl` parliament server | off | `1` lets `get_document` read a document's PDF or Word file on request |
+| `GOVBOT_STORE_URL` | servers, website, index commands, facts agent | off | The bucket, as `s3://<bucket>` or `s3://<bucket>/<prefix>`, that the SQLite files sync through (see "Object storage") |
+| `GOVBOT_STORE_ENDPOINT` | the same | `https://s3.fr-par.scw.cloud` | The S3-compatible endpoint; the signing region is the part after `s3.`, here `fr-par`, else `us-east-1` |
+| `GOVBOT_STORE_REGION` | the same | from the endpoint | The signing region, for an endpoint whose host does not name it |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | the same | | The bucket's key; required with `GOVBOT_STORE_URL` |
+| `GOVBOT_STORE_EVERY` | servers, website | 10 | Minutes between checks for a newer copy of the files they read |
 | `GOVBOT_COUNTRIES`, `GOVBOT_SCHEMAS`, `GOVBOT_PROMPTS`, `GOVBOT_DESIGN` | all | the folders in the clone | Where `countries/`, `schemas/`, `prompts/` and `design/` are, for an install that runs outside the clone |
 
 `compose.yaml` reads one more, `GOVBOT_ENV_FILE`: the file with the `GOVBOT_LLM_*` settings,
 kept outside the repository.
+
+### Object storage
+
+With `GOVBOT_STORE_URL` set, the SQLite files sync through one S3-compatible bucket, so stateless
+containers and jobs share them. Without it, every process reads and writes its local files, as
+`compose.yaml` does with volumes. The objects are `nl/laws.sqlite`, `nl/votes.sqlite`,
+`eu/laws.sqlite` (`<pack>/<file name>` of each index path) and `facts.sqlite`.
+
+- **Readers.** The laws and parliament servers download their index at start, and the website
+  `facts.sqlite`. Every `GOVBOT_STORE_EVERY` minutes they send a conditional GET with the ETag of
+  their copy, and a newer object goes to a temporary file that a rename swaps in. Every tool call
+  opens its own SQLite connection, so the next call reads the new file. A store that is down
+  leaves the local copy in use; with no copy, the tools answer that the index is not built.
+- **Writers.** `govbot-laws-index` and `govbot-parliament-index` download their index first (a
+  missing object means a first build), run as without the store, and upload the index only
+  after a run that succeeded and changed it. A download that fails stops the run, so the EU
+  refresh never runs without the old index that its failed-lookup limit protects.
+  `govbot-facts` downloads `facts.sqlite` once at start and the laws index before each run, for
+  its refresh reports, and uploads `facts.sqlite` after every run that succeeded.
+- **One writer per object.** Each object has exactly one writer job, and the schedule keeps them
+  apart; two writers on one object would lose the update of the one that uploads first.
+
+Downloads stream to disk and every transfer logs one line with its size and duration
+(`store_download`, `store_upload`). The client is `httpx` with a short Signature Version 4
+signer in `govbot/core/store.py`, tested against the AWS example.
