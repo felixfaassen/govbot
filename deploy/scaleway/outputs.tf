@@ -1,11 +1,11 @@
 output "web_url" {
   description = "The website: the custom domain once attached, else the container's own address."
-  value       = var.domain == "" ? "https://${scaleway_container.web.public_endpoint}" : "https://${var.domain}"
+  value       = var.domain == "" ? "https://${scaleway_container.govbot.public_endpoint}" : "https://${var.domain}"
 }
 
 output "dns_record" {
   description = "The record to set at TransIP before GOVBOT_DOMAIN is set (docs/deploy.md, \"DNS\")."
-  value       = "gov-bot.org.  ALIAS  ${scaleway_container.web.public_endpoint}."
+  value       = "gov-bot.org.  ALIAS  ${scaleway_container.govbot.public_endpoint}."
 }
 
 output "registry" {

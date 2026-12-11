@@ -7,47 +7,42 @@ Generative APIs in the same region. The decisions are on issues #8 and #75.
 
 ## Layout
 
-All containers and jobs run one image, `govbot:<commit sha>`, from the project's Container
+The container and the jobs run one image, `govbot:<commit sha>`, from the project's Container
 Registry. The SQLite files sync through one private Object Storage bucket (`GOVBOT_STORE_URL`, see
 "Object storage" in [architecture.md](architecture.md)), so nothing keeps a volume.
 
 | Name | Kind | Command | Size |
 | --- | --- | --- | --- |
-| web | container, public, gov-bot.org | `govbot-web --host 0.0.0.0 --port 8000` | 512 MB, 0.28 vCPU |
-| backend | container, private | `govbot-backend --host 0.0.0.0 --port 8080 --facts-every 3600` | 2 GB, 1.12 vCPU, 3 GB disk |
+| govbot | container, public, gov-bot.org | `govbot-backend --web --host 0.0.0.0 --port 8080 --facts-every 3600` | 1 GB, 0.56 vCPU, 2 GB disk |
 | votes-refresh | job, cron `5 * * * *` | `govbot-parliament-index --country nl refresh` | 1 GB, 0.5 vCPU |
 | laws-refresh | job, cron `15 3 * * *` | `govbot-laws-index --country nl refresh` | 1 GB, 0.5 vCPU |
 | eu-laws-refresh | job, cron `45 3 * * *` | `govbot-laws-index --country eu refresh` | 1 GB, 0.5 vCPU |
 | laws-index, votes-index, eu-laws-index | job, no cron | `govbot-…-index --country … build` | 1 GB, 0.5 vCPU |
 
-backend holds the four MCP servers (nl and eu laws and parliament) on one port, at
-`/nl/laws/mcp`, `/nl/parliament/mcp`, `/eu/laws/mcp` and `/eu/parliament/mcp`, with `/healthz` for
-Scaleway's probes, and runs the facts agent every hour in the same container. One container
-instead of five keeps the always-on cost down (issue #75). Local compose keeps one service each.
+The one container runs the website, the four MCP servers (nl and eu laws and parliament) and the
+facts agent every hour, in one process, with `/healthz` for Scaleway's probes. The servers listen
+on 127.0.0.1 inside the container only, so the one way in from outside is the website's
+rate-limited `/mcp/laws` and `/mcp/parliament` proxy. One container keeps the always-on cost down
+(issue #75); local compose keeps one service each.
 
-Both containers run with `min_scale` and `max_scale` 1: always warm. web keeps its rate limits in
-memory, and backend is the only writer of `facts.sqlite`, so each may run only once. The cron times
-are Europe/Amsterdam.
+The container runs with `min_scale` and `max_scale` 1: always warm, and the website keeps its rate
+limits in memory and the facts agent is the only writer of `facts.sqlite`, so it may run only once.
+The cron times are Europe/Amsterdam.
 
-**Private network.** Both containers join one Private Network. backend has no public endpoint,
-only a private one (`http://<container id>.<private network id>.internal`), so the one way in from
-outside is web's rate-limited `/mcp/laws` and `/mcp/parliament` proxy. web finds the servers
-through `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL`, `GOVBOT_EU_LAWS_URL` and
-`GOVBOT_EU_PARLIAMENT_URL`, which tofu sets to backend's paths.
+**Sizes.** Memory and vCPU come in fixed pairs (1 GB with 0.56 vCPU, 2 GB with 1.12 vCPU, 4 GB
+with 2.24 vCPU), set by the tofu variables `memory_mb` and `cpu`, so the container scales up with
+one change. Locally each server uses 65 to 150 MB of memory. The disk holds the three indexes
+(laws 650 MB, votes 125 MB, EU 40 MB) and `facts.sqlite`, plus a new copy of the laws index beside
+the old one while it downloads: about 1.6 GB. Ephemeral disk is free, at least 1 GB and at most
+24 GB, with a maximum that grows with memory; Scaleway does not publish the maximum per memory
+size, so `disk_gb` is 2, which holds the 1.6 GB. If an apply at 1 GB memory accepts more, raise
+it. Jobs get 2 GB disk (their maximum is 10 GB).
 
-**Sizes.** Memory and vCPU come in pairs (512 MB with 0.28 vCPU, 2 GB with 1.12 vCPU), and the
-ephemeral disk (at least 1 GB, at most 24 GB) is free, with a maximum that grows with memory.
-Locally each server uses 65 to 150 MB of memory, so 2 GB leaves room to spare. backend's disk
-holds the three indexes (laws 650 MB, votes 125 MB, EU 40 MB) and `facts.sqlite`, plus a new copy
-of the laws index beside the old one while it downloads: about 1.5 GB, so it gets 3 GB. Scaleway
-does not publish the disk maximum per memory size; if an apply refuses 3 GB, lower it to 2 GB,
-which still holds the swap. Jobs get 2 GB disk (their maximum is 10 GB).
-
-**The store key.** An IAM application of its own (`govbot-store`), whose API key the containers
-and jobs get as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. IAM lets it list buckets only; the
+**The store key.** An IAM application of its own (`govbot-store`), whose API key the container
+and the jobs get as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. IAM lets it list buckets only; the
 bucket policy of the store bucket gives it its objects, so it cannot read the state bucket. The
-policy also names the key tofu runs with, so tofu keeps managing the bucket. Containers get the
-secret as a secret environment variable, jobs from Secret Manager.
+policy also names the key tofu runs with, so tofu keeps managing the bucket. The container gets
+the secret as a secret environment variable, the jobs from Secret Manager.
 
 ## Bootstrap
 
@@ -103,36 +98,33 @@ hour.
 ## DNS at TransIP
 
 `tofu output dns_record` prints the record, such as
-`gov-bot.org. ALIAS <web container host>.`. At TransIP, set it on the apex (`@`, type ALIAS) and,
+`gov-bot.org. ALIAS <container host>.`. At TransIP, set it on the apex (`@`, type ALIAS) and,
 if wanted, `www` as a CNAME to the same host. Once it resolves, set the repository variable
-`GOVBOT_DOMAIN` to `gov-bot.org` and re-run the deploy: tofu attaches the domain to web (Scaleway
-issues the certificate) and sets `GOVBOT_PUBLIC_URL` to `https://gov-bot.org`. Before that, web
+`GOVBOT_DOMAIN` to `gov-bot.org` and re-run the deploy: tofu attaches the domain to the container (Scaleway
+issues the certificate) and sets `GOVBOT_PUBLIC_URL` to `https://gov-bot.org`. Before that, the website
 answers at the address `tofu output web_url` prints, and the developers page shows that origin.
 
 ## Settings
 
 tofu sets every setting; the table names the ones that differ from the defaults.
 
-| Setting | Containers | Value |
+| Setting | Where | Value |
 | --- | --- | --- |
-| `GOVBOT_STORE_URL` | both, and the jobs | `s3://govbot-store-b05dbfee` |
-| `GOVBOT_STORE_ENDPOINT` | both, and the jobs | `https://s3.fr-par.scw.cloud` |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | both, and the jobs | the store key (secret) |
-| `GOVBOT_AGENT` | web | `govbot.agent:answer` |
-| `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` | web | backend's `/nl/laws/mcp` and `/nl/parliament/mcp` |
-| `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` | backend | the same paths on `http://localhost:8080`, for the facts agent |
-| `GOVBOT_EU_LAWS_URL`, `GOVBOT_EU_PARLIAMENT_URL` | web | backend's `/eu/laws/mcp` and `/eu/parliament/mcp` |
-| `GOVBOT_FACTS_DB` | both | `/facts/facts.sqlite` |
-| `GOVBOT_PUBLIC_URL` | web | `https://gov-bot.org` once `GOVBOT_DOMAIN` is set |
-| `GOVBOT_TRUSTED_PROXIES` | web | `0.0.0.0/0,::/0` (see below) |
-| `GOVBOT_LLM_BASE_URL` | both | `https://api.scaleway.ai/v1` |
-| `GOVBOT_LLM_MODEL` | both | `mistral-medium-3.5-128b` |
-| `GOVBOT_LLM_API_KEY` | both | the GitHub secret `GOVBOT_LLM_API_KEY` (secret) |
+| `GOVBOT_STORE_URL` | the container and the jobs | `s3://govbot-store-b05dbfee` |
+| `GOVBOT_STORE_ENDPOINT` | the container and the jobs | `https://s3.fr-par.scw.cloud` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | the container and the jobs | the store key (secret) |
+| `GOVBOT_AGENT` | the container | `govbot.agent:answer` |
+| `GOVBOT_FACTS_DB` | the container | `/facts/facts.sqlite` |
+| `GOVBOT_PUBLIC_URL` | the container | `https://gov-bot.org` once `GOVBOT_DOMAIN` is set |
+| `GOVBOT_TRUSTED_PROXIES` | the container | `0.0.0.0/0,::/0` (see below) |
+| `GOVBOT_LLM_BASE_URL` | the container | `https://api.scaleway.ai/v1` |
+| `GOVBOT_LLM_MODEL` | the container | `mistral-medium-3.5-128b` |
+| `GOVBOT_LLM_API_KEY` | the container | the GitHub secret `GOVBOT_LLM_API_KEY` (secret) |
 
-**Client address.** Every request reaches web through Scaleway's edge, which adds the client's
-address as the last `X-Forwarded-For` entry (and sets `X-Real-IP`). Scaleway documents no address
-range for its edge, and web has no other way in (no private endpoint), so web trusts every peer
-as the proxy and takes the last `X-Forwarded-For` entry, which the edge wrote. Check after the first
+**Client address.** Every request reaches the website through Scaleway's edge, which adds the
+client's address as the last `X-Forwarded-For` entry (and sets `X-Real-IP`). Scaleway documents no
+address range for its edge, and the container has no other way in (no private endpoint), so the
+website trusts every peer as the proxy and takes the last `X-Forwarded-For` entry, which the edge wrote. Check after the first
 deploy that two visitors from different addresses count apart; if the edge adds a hop of its own,
 the last entry is that hop, and `trusted_proxies` needs its range instead.
 
@@ -153,9 +145,9 @@ and does nothing). Scaleway starts the new instance and stops the old one once t
 its health check, so a failed start keeps the old version running. The jobs run the new image from
 their next run.
 
-For a moment old and new instances run side by side. For the servers in backend that is harmless,
-as they only read. web's rate limits start from zero in the new instance. The facts agent in
-backend is the one writer that can overlap itself: the new instance downloads `facts.sqlite` when
+For a moment old and new instances run side by side (Scaleway runs one extra instance during an
+update, even with `max_scale` 1). For the servers that is harmless, as they only read. The
+website's rate limits start from zero in the new instance. The facts agent is the one writer that can overlap itself: the new instance downloads `facts.sqlite` when
 it starts, so if the old one is in the middle of a run and uploads after that, the next upload from
 the new one overwrites it. That
 loses at most one hourly facts run; the candidates come back in the next run, as it looks two days
@@ -181,15 +173,14 @@ A month is 730 hours (2,628,000 seconds).
 
 | Item | Basis | € a month |
 | --- | --- | --- |
-| Containers, vCPU | 1.4 vCPU always on (backend 1.12, web 0.28): 3,679,200 vCPU-s, minus 200,000 free | 34.79 |
-| Containers, memory | 2.5 GB always on (backend 2 GB, web 512 MB): 6,570,000 GB-s, minus 400,000 free | 12.34 |
+| Container, vCPU | 0.56 vCPU always on: 1,471,680 vCPU-s, minus 200,000 free | 12.72 |
+| Container, memory | 1 GB always on: 2,628,000 GB-s, minus 400,000 free | 4.46 |
 | Jobs | votes hourly (about 2 minutes), laws and EU daily: about 55,000 vCPU-s and 110,000 GB-s, inside the free tier | 0.00 |
 | Object Storage | about 1 GB (the indexes, facts, the state) at €0.016 per GB | 0.02 |
 | Container Registry | private, €0.027 per GB; a few GB of images, as layers are shared between tags | 0.10 |
 | Secret Manager | one secret version | 0.05 |
-| VPC and Private Network | free | 0.00 |
 | Ephemeral disk, traffic | free | 0.00 |
-| **Total** | | **about 47** |
+| **Total** | | **about 17** |
 
-The model calls are billed per use on top. vCPU is most of the cost, as the memory and vCPU pairs
-are fixed; six containers, one per server, came to about €77.
+The model calls are billed per use on top. The next size, 2 GB with 1.12 vCPU, comes to about
+€37 a month for the container. Six containers, one per server, came to about €77.

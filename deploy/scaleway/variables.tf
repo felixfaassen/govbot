@@ -21,10 +21,33 @@ variable "image_tag" {
   type        = string
 }
 
+# Memory and vCPU come in fixed pairs: 1024 MB with 560 mvCPU, 2048 with 1120, 4096 with 2240.
+variable "memory_mb" {
+  description = "The container's memory in MB; scale up with cpu."
+  type        = number
+  default     = 1024
+}
+
+variable "cpu" {
+  description = "The container's vCPU in mvCPU, the pair of memory_mb."
+  type        = number
+  default     = 560
+}
+
+variable "disk_gb" {
+  description = <<-EOT
+    The container's ephemeral disk in GB: the indexes plus one copy of the laws index while it
+    downloads need about 1.6 GB. Scaleway does not publish the maximum per memory size; raise
+    this if an apply at 1 GB memory accepts more.
+  EOT
+  type        = number
+  default     = 2
+}
+
 variable "domain" {
   description = <<-EOT
     The public hostname of the website, such as gov-bot.org; empty until its DNS record points at
-    the web container, because Scaleway attaches a domain only once that record resolves. In CI
+    the container, because Scaleway attaches a domain only once that record resolves. In CI
     from the repository variable GOVBOT_DOMAIN.
   EOT
   type        = string
@@ -60,7 +83,7 @@ variable "llm_api_key" {
 
 variable "trusted_proxies" {
   description = <<-EOT
-    GOVBOT_TRUSTED_PROXIES for web. Every request reaches web through Scaleway's edge, which adds
+    GOVBOT_TRUSTED_PROXIES. Every request reaches the container through Scaleway's edge, which adds
     the client's address as the last X-Forwarded-For entry, and Scaleway documents no address
     range for the edge; so every peer counts as the proxy (docs/deploy.md, "Client address").
   EOT
