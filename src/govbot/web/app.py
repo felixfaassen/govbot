@@ -75,12 +75,21 @@ def from_proxy(request: Request, trusted: list) -> bool:
         return False
 
 
+_warned_untrusted = False
+
+
 def client_ip(request: Request, trusted: list) -> str:
     """When the peer is a trusted proxy, the rightmost X-Forwarded-For entry outside the trusted
     networks (the leftmost if all are trusted), else the peer."""
     peer = request.client.host if request.client else ""
     forwarded = request.headers.get("x-forwarded-for")
-    if not (from_proxy(request, trusted) and forwarded):
+    if not forwarded:
+        return peer
+    if not from_proxy(request, trusted):
+        global _warned_untrusted
+        if not _warned_untrusted:  # once per process; the peer is a proxy, no visitor
+            _warned_untrusted = True
+            log("warning", "untrusted_proxy", peer=peer)
         return peer
     hops = [h.strip() for h in forwarded.split(",")]
     for hop in reversed(hops):

@@ -225,8 +225,10 @@ Scaleway's network, at an address the measurement did not show, so `trusted_prox
 private and shared range: `100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`. That is safe: such addresses can only be Scaleway's own hops, a
 client cannot put an entry to the right of its real address because the edge appends after it, and
 no client reaches the container from a private address. The website walks `X-Forwarded-For` from the
-right, skips every entry inside a trusted network and takes the first one outside: the client. Check
-after the deploy that two visitors from different addresses count apart.
+right, skips every entry inside a trusted network and takes the first one outside: the client. A
+peer outside `trusted_proxies` that sends `X-Forwarded-For` logs one `untrusted_proxy` warning per
+process, with the peer's address; after a deploy, no such line in the logs means the peer is trusted.
+Check after the deploy that two visitors from different addresses count apart.
 
 ## How to deploy
 
