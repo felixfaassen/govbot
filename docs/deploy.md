@@ -42,10 +42,13 @@ it. Jobs get 2 GB disk (their maximum is 10 GB).
 
 **The store key.** An IAM application of its own (`govbot-store`), made by hand in the bootstrap,
 whose API key the container and the jobs get as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
-IAM lets it list buckets only; the bucket policy of the store bucket gives it its objects, so it
-cannot read the state bucket. The policy also names the deploy application, so tofu keeps
-managing the bucket. The container gets the secret as a secret environment variable, the jobs
-from Secret Manager.
+Object Storage checks two layers, and a request needs both. IAM gives the key the permission
+sets `ObjectStorageBucketsRead`, `ObjectStorageObjectsRead` and `ObjectStorageObjectsWrite` on
+project Gov-bot; without the object sets every store request gets 403 AccessDenied and the
+container crash-loops. Those sets cover every bucket in the project, so each bucket's policy
+decides who gets in: the store bucket's policy names the store key and the deploy application (so
+tofu keeps managing it), and the state bucket's policy leaves the store key out. The container gets the secret as a secret environment variable, the
+jobs from Secret Manager.
 
 ## Bootstrap
 
@@ -67,13 +70,16 @@ that is why the store key is made here by hand, and tofu only uses it.
      default-project-id=b05dbfee-17f5-42b2-8b7f-f2980fae04ab description=github-actions
    ```
 
-2. **The store key.** An IAM application `govbot-store` that may list buckets in Gov-bot, and an
-   API key for it. The bucket policy that tofu sets gives it the store bucket's objects.
+2. **The store key.** An IAM application `govbot-store` that may read buckets and read and write
+   objects in Gov-bot, and an API key for it. The bucket policy that tofu sets narrows it to the
+   store bucket.
 
    ```sh
    scw iam application create name=govbot-store
    scw iam policy create name=govbot-store application-id=<store application id> \
      rules.0.permission-set-names.0=ObjectStorageBucketsRead \
+     rules.0.permission-set-names.1=ObjectStorageObjectsRead \
+     rules.0.permission-set-names.2=ObjectStorageObjectsWrite \
      rules.0.project-ids.0=b05dbfee-17f5-42b2-8b7f-f2980fae04ab
    scw iam api-key create application-id=<store application id> \
      default-project-id=b05dbfee-17f5-42b2-8b7f-f2980fae04ab description=GOVBOT_STORE_URL
@@ -86,6 +92,46 @@ that is why the store key is made here by hand, and tofu only uses it.
      project-id=b05dbfee-17f5-42b2-8b7f-f2980fae04ab enable-versioning=true
    ```
 
+   Then lock it with a bucket policy. The state holds the LLM key and the store key, and the
+   store key's IAM rights cover every bucket in the project, so the policy admits only the deploy
+   application and your own user. Your user ID is on an API key of your own:
+
+   ```sh
+   scw iam api-key get <your access key> -o json | jq -r .APIKey.user_id
+   ```
+
+   Put this in `state-policy.json`:
+
+   ```json
+   {
+     "Version": "2023-04-17",
+     "Id": "govbot-tofu-state",
+     "Statement": [
+       {
+         "Sid": "the deploy key and the maintainer",
+         "Effect": "Allow",
+         "Principal": {
+           "SCW": ["application_id:<deploy application id>", "user_id:<your user id>"]
+         },
+         "Action": ["*"],
+         "Resource": ["govbot-tofu-state-b05dbfee", "govbot-tofu-state-b05dbfee/*"]
+       }
+     ]
+   }
+   ```
+
+   and set it with the deploy key in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`:
+
+   ```sh
+   aws s3api put-bucket-policy --bucket govbot-tofu-state-b05dbfee \
+     --policy file://state-policy.json --endpoint-url https://s3.fr-par.scw.cloud
+   ```
+
+   Your user is in the policy, so you can remove it with a key of your own
+   (`aws s3api delete-bucket-policy`). A key's default project decides which project Object
+   Storage uses: a key whose default project is another project gets 403 on Gov-bot's buckets, so
+   use one whose default project is Gov-bot.
+
 4. **GitHub secrets and variables** (Settings, Secrets and variables, Actions):
    - secrets `SCW_ACCESS_KEY` and `SCW_SECRET_KEY` (the deploy key);
    - secrets `GOVBOT_STORE_ACCESS_KEY` and `GOVBOT_STORE_SECRET_KEY` (the store key);
@@ -93,9 +139,9 @@ that is why the store key is made here by hand, and tofu only uses it.
    - variables `GOVBOT_DEPLOY_APPLICATION_ID` and `GOVBOT_STORE_APPLICATION_ID` (the two
      application IDs, for the store bucket's policy). A wrong ID writes a policy that locks the
      deploy key out of the store bucket, and CI cannot repair that: the project owner then
-     removes the bucket policy with their own key (`aws s3api delete-bucket-policy
-     --bucket govbot-store-b05dbfee --endpoint-url https://s3.fr-par.scw.cloud`), fixes the
-     variable, and re-runs the deploy;
+     removes the bucket policy with their own key, whose default project must be Gov-bot
+     (`aws s3api delete-bucket-policy --bucket govbot-store-b05dbfee --endpoint-url
+     https://s3.fr-par.scw.cloud`), fixes the variable, and re-runs the deploy;
    - leave the variable `GOVBOT_DOMAIN` unset for now.
 5. **The first deploy**: merge to main, or re-run the CI workflow of the latest main commit. CI
    makes the registry, pushes the image, and applies everything else. Until the secrets and variables are
@@ -200,6 +246,12 @@ tofu -chdir=deploy/scaleway apply -var image_tag=<older sha> ...
 
 with the variables of "Bootstrap". The next merge deploys its own commit again; to stay on the
 old version, revert on main instead, which deploys like any merge.
+
+After a crash loop Scaleway sets the container to status `error`. Once the cause is fixed,
+restart it with `scw container container redeploy <id> region=fr-par`.
+
+The container's logs are in Cockpit: the data source "Scaleway Logs", with the label
+`resource_type="serverless_container"`.
 
 ## Cost
 
