@@ -134,6 +134,7 @@ def index_main() -> None:
     parser.add_argument("command", choices=["build", "refresh"])
     args = parser.parse_args()
     adapter = make_adapter(args.country)
-    with store.synced(store.index_files(adapter.config, "parliament")):
-        report = asyncio.run(adapter.refresh_index(full=args.command == "build"))
+    build = args.command == "build"
+    with store.synced(store.index_files(adapter.config, "parliament"), build=build):
+        report = asyncio.run(adapter.refresh_index(full=build))
     print(json.dumps(report))

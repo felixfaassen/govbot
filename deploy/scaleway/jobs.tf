@@ -4,8 +4,8 @@
 # backend container (main.tf). Jobs take secrets from Secret Manager only.
 
 locals {
-  # cron in Europe/Amsterdam; a build and the refresh of the same index never overlap, as long as
-  # the builds run only from first-run.sh
+  # cron in Europe/Amsterdam. A refresh that finds no object in the store exits 0, so it stays
+  # out of the way of the first build; run the builds only from first-run.sh, once.
   scheduled = {
     votes-refresh = {
       command  = ["govbot-parliament-index", "--country", "nl", "refresh"]
