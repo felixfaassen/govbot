@@ -2,9 +2,10 @@
 
 The public Govbot at https://gov-bot.org runs on Scaleway Serverless in fr-par, project Gov-bot.
 Every resource is declared in [`deploy/scaleway/`](../deploy/scaleway/) (OpenTofu, Scaleway
-provider). A merge to main publishes the image; the maintainer deploys it with the Deploy
-workflow. The language model runs at Scaleway
-Generative APIs in the same region. The decisions are on issues #8 and #75.
+provider). A merge to main publishes the image; a release tag `v*` deploys it, and the Deploy
+button stays for emergencies and rollbacks. The language model runs at Scaleway Generative APIs in
+the same region. The decisions are on issues #8 and #75. [maintaining.md](maintaining.md) has the
+repository settings, the `production` environment and how to rotate the keys.
 
 ## Layout
 
@@ -133,7 +134,9 @@ that is why the store key is made here by hand, and tofu only uses it.
    Storage uses: a key whose default project is another project gets 403 on Gov-bot's buckets, so
    use one whose default project is Gov-bot.
 
-4. **GitHub secrets and variables** (Settings, Secrets and variables, Actions):
+4. **GitHub secrets and variables.** The secrets go into the environment `production`
+   (`gh secret set NAME --env production`, or Settings, Environments, production); the variables
+   stay at repository level (Settings, Secrets and variables, Actions, Variables):
    - secrets `SCW_ACCESS_KEY` and `SCW_SECRET_KEY` (the deploy key);
    - secrets `GOVBOT_STORE_ACCESS_KEY` and `GOVBOT_STORE_SECRET_KEY` (the store key);
    - secret `GOVBOT_LLM_API_KEY` (a Generative APIs key);
@@ -143,10 +146,10 @@ that is why the store key is made here by hand, and tofu only uses it.
      removes the bucket policy with their own key, whose default project must be Gov-bot
      (`aws s3api delete-bucket-policy --bucket govbot-store-b05dbfee --endpoint-url
      https://s3.fr-par.scw.cloud`), fixes the variable, and re-runs the deploy;
-   - leave the variable `GOVBOT_DOMAIN` unset for now.
-5. **The first deploy**: run the Deploy workflow (see "How to deploy"). It makes the registry,
+   - variable `GOVBOT_DOMAIN`, set only once DNS resolves (see "DNS at TransIP").
+5. **The first deploy**: run the Deploy workflow with the button (see "How to deploy"). It makes the registry,
    copies the image there, and applies everything else. Until the secrets and variables are set,
-   it skips with a notice and stays green.
+   it fails with an error that names them, and deploys nothing.
 
 `tofu apply` by hand does the same; it needs the deploy key in `SCW_ACCESS_KEY` and
 `SCW_SECRET_KEY`, the same key in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the state
@@ -218,16 +221,18 @@ the last entry is that hop, and `trusted_proxies` needs its range instead.
 A merge to main only publishes the image: after the tests, the image build and the accessibility
 check pass, CI's `publish` job pushes `ghcr.io/felixfaassen/govbot:<sha>` and `:latest`.
 
-To deploy, open Actions, Deploy, Run workflow, and optionally give a `ref`: a commit or branch,
-`main` by default. The workflow (`.github/workflows/deploy.yml`):
+A release tag `v*` on main deploys the tag's commit (see [releasing.md](releasing.md)). The
+Deploy button stays for emergencies and rollbacks: open Actions, Deploy, Run workflow, and
+optionally give a `ref`: a commit or branch, `main` by default. Both run in the environment
+`production` ([maintaining.md](maintaining.md#the-production-environment)). The workflow
+(`.github/workflows/deploy.yml`):
 
-1. fails unless the person who runs it is the repository owner (GitHub Free has no environment
-   protection rules for a private repository; [launch-checklist.md](launch-checklist.md) replaces
-   this check at launch);
-2. skips with a notice, green, when one of the secrets or variables of "Bootstrap", step 4, except
+1. fails unless the person who pushed the tag or pressed the button is the repository owner;
+2. fails, and deploys nothing, when one of the secrets or variables of "Bootstrap", step 4, except
    `GOVBOT_DOMAIN`, is not set;
-3. resolves `ref` to a commit and fails when `ghcr.io/felixfaassen/govbot:<sha>` does not exist,
-   which is so for any commit that is not on main;
+3. resolves `ref` (or the tag) to a commit, fails when that commit is not on main, and fails when
+   `ghcr.io/felixfaassen/govbot:<sha>` does not exist; for a tag it first waits up to 30 minutes
+   for CI's `publish` job to push that image;
 4. fails when the state bucket has no bucket policy, or its policy names the store application
    (Bootstrap, step 3), so the store key can never write the state;
 5. applies the registry, copies the image there as `govbot:<sha>`, and runs

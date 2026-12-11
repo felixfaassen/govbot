@@ -49,8 +49,11 @@ GOVBOT_AGENT=govbot.web.fake_agent:answer uv run govbot-web   # http://localhost
 1. Make a branch from `main`.
 2. Open a pull request against `main`, fill in the template and give it a title in the
    [format below](#commit-messages-and-pull-request-titles).
-3. CI must be green: the checks `python`, `image`, `accessibility` and `pr-title`.
-4. A maintainer reviews it. Resolve every conversation before it is merged.
+3. CI must be green: `main` accepts a pull request only when the checks `python`, `image`,
+   `accessibility` and `pr-title` pass. A first-time contributor's checks start once the
+   maintainer approves them.
+4. The maintainer reviews it. Resolve every conversation before it is merged. The maintainer
+   merges, releases and deploys; [docs/maintaining.md](docs/maintaining.md) has how.
 
 ## Commit messages and pull request titles
 
