@@ -235,6 +235,9 @@ STOPWORDS = {
     "as",
     "motion",
 }
+# seconds to wait before asking for a smallest votes page again, so a short outage at the
+# source does not end a build of an hour
+INDEX_WAITS = (60, 120, 240, 480, 900)
 CASE_LIMIT = 100  # an Id in (...) list of 100 stays within the source's limits
 # more words exceed the source's 100-node filter limit (HTTP 400); six fit with type and
 # date_from (2026-12-10)
@@ -1935,7 +1938,7 @@ class Adapter:
     async def _index_pages(self, where: str, committees, after: str = "") -> int:
         """Index every Besluit matching where, in pages ordered by Id; the last Id of each page
         is kept, so an interrupted build continues after it. Returns the number indexed."""
-        done, size = 0, self.INDEX_PAGE
+        done, size, waits = 0, self.INDEX_PAGE, 0
         while True:
             try:
                 rows = await self._index_rows(
@@ -1949,11 +1952,17 @@ class Adapter:
                 )
             except SourceUnavailable:
                 # votes in large dossiers make a page slow: past the timeout, ask for fewer
-                if size <= 10:
+                if size > 10:
+                    size //= 2
+                    continue
+                if waits == len(INDEX_WAITS):
                     raise
-                size //= 2
+                seconds = INDEX_WAITS[waits]
+                waits += 1
+                log("warning", "votes_index_wait", seconds=seconds, attempt=waits)
+                await asyncio.sleep(seconds)
                 continue
-            size = min(size + 50, self.INDEX_PAGE)
+            size, waits = min(size + 50, self.INDEX_PAGE), 0
             if not rows:
                 return done
             found = [(r["Id"], self._index_vote(r, committees)) for r in rows]
