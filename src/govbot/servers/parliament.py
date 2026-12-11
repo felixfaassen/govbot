@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 
 from govbot.core import config as country_config
+from govbot.core import store
 from govbot.core.errors import InvalidInput
 from govbot.core.http import SourceClient
 from govbot.core.server import ToolServer
@@ -116,6 +117,7 @@ def main() -> None:
         "--host", default="127.0.0.1", help="address to bind with --http"
     )
     args = parser.parse_args()
+    store.follow(store.index_files(country_config.load(args.country), "parliament"))
     server = make_server(make_adapter(args.country))
     if args.http:
         server.run_http(args.host, args.port)
@@ -132,5 +134,6 @@ def index_main() -> None:
     parser.add_argument("command", choices=["build", "refresh"])
     args = parser.parse_args()
     adapter = make_adapter(args.country)
-    report = asyncio.run(adapter.refresh_index(full=args.command == "build"))
+    with store.synced(store.index_files(adapter.config, "parliament")):
+        report = asyncio.run(adapter.refresh_index(full=args.command == "build"))
     print(json.dumps(report))
