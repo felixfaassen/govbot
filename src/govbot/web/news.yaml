@@ -7,6 +7,12 @@
 # tests/test_web.py fails when an entry lacks a language, a valid date or a valid kind, or has a pr
 # that is no positive whole number.
 
+- date: 2026-12-11
+  kind: new
+  pr: 108
+  nl: Govbot telt nu bezoeken, met Plausible, zonder cookies. Meer staat bij Privacy op de pagina Over.
+  en: Govbot now counts visits, with Plausible, without cookies. More under Privacy on the About page.
+
 - date: 2026-12-10
   kind: improved
   pr: 101
