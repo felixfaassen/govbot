@@ -22,6 +22,7 @@ from mcp.client import Client
 
 from govbot.agent import chart_vote, default_servers, llm
 from govbot.agent.citations import MARKER, Numbering, check, figures
+from govbot.core import store as object_store
 from govbot.core.config import load
 from govbot.core.log import log
 from govbot.facts import store
@@ -959,11 +960,20 @@ def main() -> None:
     except llm.ModelError as e:
         raise SystemExit(f"govbot-facts: {e}") from None
 
+    remote = object_store.Store.from_env()
+    facts = (store.path(), "facts.sqlite")
+
     async def once(db: sqlite3.Connection) -> None:
+        if remote:  # the laws index is read only; a failed download fails the run
+            for local, key in object_store.index_files(config, "laws"):
+                remote.download(local, key)
         async with Tools() as tools:
             await run(
                 db, tools.call, write, config.today(), laws_index, config.tz, args.days
             )
+        if remote and not args.dry_run:
+            # the facts agent is the only writer of facts.sqlite: see store.synced
+            remote.upload(*facts)
 
     if args.dry_run:
         with closing(store.connect(":memory:")) as db:
@@ -973,6 +983,8 @@ def main() -> None:
         return
 
     async def forever() -> None:
+        if remote:
+            remote.download(*facts)
         with closing(store.connect(store.path())) as db:
             await repeat(partial(once, db), args.every)
 
