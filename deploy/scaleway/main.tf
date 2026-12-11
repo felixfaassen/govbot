@@ -50,7 +50,7 @@ resource "scaleway_container" "backend" {
   namespace_id = scaleway_container_namespace.govbot.id
   image        = local.image
   command      = ["govbot-backend"]
-  args         = ["--port", "8080", "--facts-every", "3600"]
+  args         = ["--host", "0.0.0.0", "--port", "8080", "--facts-every", "3600"]
   port         = 8080
 
   cpu_limit                 = 1120

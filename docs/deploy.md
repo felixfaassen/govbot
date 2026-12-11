@@ -14,7 +14,7 @@ Registry. The SQLite files sync through one private Object Storage bucket (`GOVB
 | Name | Kind | Command | Size |
 | --- | --- | --- | --- |
 | web | container, public, gov-bot.org | `govbot-web --host 0.0.0.0 --port 8000` | 512 MB, 0.28 vCPU |
-| backend | container, private | `govbot-backend --port 8080 --facts-every 3600` | 2 GB, 1.12 vCPU, 3 GB disk |
+| backend | container, private | `govbot-backend --host 0.0.0.0 --port 8080 --facts-every 3600` | 2 GB, 1.12 vCPU, 3 GB disk |
 | votes-refresh | job, cron `5 * * * *` | `govbot-parliament-index --country nl refresh` | 1 GB, 0.5 vCPU |
 | laws-refresh | job, cron `15 3 * * *` | `govbot-laws-index --country nl refresh` | 1 GB, 0.5 vCPU |
 | eu-laws-refresh | job, cron `45 3 * * *` | `govbot-laws-index --country eu refresh` | 1 GB, 0.5 vCPU |
