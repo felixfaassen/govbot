@@ -79,7 +79,7 @@ history. The commands need `scw` with a key of your own (for IAM), `gh` logged i
 `jq`, and bash or zsh.
 
 1. **Find the application and the old key.** The application IDs are the repository variables
-   above; the Generative APIs key belongs to the application it was made for.
+   above.
 
    ```sh
    scw iam api-key list application-id=<application id>
@@ -95,13 +95,14 @@ history. The commands need `scw` with a key of your own (for IAM), `gh` logged i
    ```
 
    For the store key, the same with the store application ID, `description=GOVBOT_STORE_URL`, and
-   the secrets `GOVBOT_STORE_ACCESS_KEY` and `GOVBOT_STORE_SECRET_KEY`. For the Generative APIs
-   key, only the secret key counts:
+   the secrets `GOVBOT_STORE_ACCESS_KEY` and `GOVBOT_STORE_SECRET_KEY`.
+
+   The Generative APIs key belongs to the owner's own user, with no IAM application; it was made
+   by hand in the Scaleway console. Make the new one there (IAM, API keys), with Gov-bot as its
+   default project, copy its secret key, and paste it at the hidden prompt of:
 
    ```sh
-   scw iam api-key create application-id=<application id> \
-     default-project-id=b05dbfee-17f5-42b2-8b7f-f2980fae04ab description=generative-apis -o json |
-     jq -r .secret_key | gh secret set GOVBOT_LLM_API_KEY --env production
+   gh secret set GOVBOT_LLM_API_KEY --env production
    ```
 
 3. **Deploy** with the Deploy button (Actions, Deploy, Run workflow, `ref` `main`), so the
@@ -112,6 +113,8 @@ history. The commands need `scw` with a key of your own (for IAM), `gh` logged i
    ```sh
    scw iam api-key delete <old access key>
    ```
+
+   The old Generative APIs key you delete in the console (IAM, API keys).
 
 ## Releases and deploys
 
