@@ -21,9 +21,11 @@ Registry. The SQLite files sync through one private Object Storage bucket (`GOVB
 
 The one container runs the website, the four MCP servers (nl and eu laws and parliament) and the
 facts agent every hour, in one process, with `/healthz` for Scaleway's probes. The servers listen
-on 127.0.0.1 inside the container only, so the one way in from outside is the website's
-rate-limited `/mcp/laws` and `/mcp/parliament` proxy. One container keeps the always-on cost down
-(issue #75); local compose keeps one service each.
+on 127.0.0.1:8081 inside the container only, so the one way in from outside is the website's
+rate-limited `/mcp/laws` and `/mcp/parliament` proxy on port 8080. `govbot-backend` sets
+`GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL`, `GOVBOT_EU_LAWS_URL` and `GOVBOT_EU_PARLIAMENT_URL`
+itself, for the website and the facts agent, so tofu leaves them out. One container keeps the
+always-on cost down (issue #75); local compose keeps one service each.
 
 The container runs with `min_scale` and `max_scale` 1: always warm, and the website keeps its rate
 limits in memory and the facts agent is the only writer of `facts.sqlite`, so it may run only once.
