@@ -52,6 +52,22 @@ def facts_loop(once, every: int, exit=os._exit) -> None:
         exit(1)
 
 
+def followed(packs: list[str], web: bool, facts_every: int | None) -> store.Files:
+    """What one follower thread downloads: every index the servers read, and facts.sqlite
+    for web unless the facts loop runs here. The loop writes facts.sqlite itself, and a
+    follower's swap would leave it writing into an unlinked file. Each file has one
+    downloader in the process: the loop downloads only facts.sqlite (fetch_index=False)."""
+    files = [
+        f
+        for pack in packs
+        for kind in KINDS
+        for f in store.index_files(load(pack), kind)
+    ]
+    if web and not facts_every:
+        files.append((facts.store.path(), facts.FACTS_KEY))
+    return files
+
+
 def make_servers(packs: list[str]) -> dict[str, ToolServer]:
     """The servers by their path, such as "nl/laws"."""
     return {
@@ -121,14 +137,7 @@ def main() -> None:
     parser.add_argument("--mcp-port", type=int, default=8081)
     args = parser.parse_args()
     packs = args.packs.split(",") if args.packs else all_packs()
-    store.follow(
-        [
-            f
-            for pack in packs
-            for kind in KINDS
-            for f in store.index_files(load(pack), kind)
-        ]
-    )
+    store.follow(followed(packs, args.web, args.facts_every))
     mcp_host, mcp_port = (
         ("127.0.0.1", args.mcp_port) if args.web else (args.host, args.port)
     )
@@ -137,11 +146,6 @@ def main() -> None:
     if args.web:
         os.environ.update(server_urls(packs, base))  # before make_app reads them
         from govbot.web.app import make_app as make_web
-
-        if (
-            not args.facts_every
-        ):  # with the facts loop here, facts.sqlite is local already
-            store.follow([(facts.store.path(), facts.FACTS_KEY)])
 
         # as govbot-web: no access log, which would hold visitors' IPs
         configs.append(

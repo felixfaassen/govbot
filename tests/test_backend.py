@@ -156,3 +156,21 @@ def test_the_process_exits_when_the_first_facts_download_fails(monkeypatch, tmp_
     backend.facts_loop(never, 3600, exit=exits.append)
     assert exits == [1]
     assert not (tmp_path / "facts.sqlite").exists()
+
+
+@pytest.mark.parametrize(
+    ("web", "facts_every", "follows_facts"),
+    [
+        (True, None, True),
+        (True, 3600, False),
+        (False, 3600, False),
+        (False, None, False),
+    ],
+)
+def test_facts_sqlite_has_one_downloader(web, facts_every, follows_facts):
+    from govbot import facts
+
+    keys = [key for _, key in backend.followed(["nl", "eu"], web, facts_every)]
+    assert len(keys) == len(set(keys))
+    assert {"nl/laws.sqlite", "nl/votes.sqlite", "eu/laws.sqlite"} <= set(keys)
+    assert (facts.FACTS_KEY in keys) is follows_facts
