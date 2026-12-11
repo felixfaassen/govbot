@@ -8,6 +8,7 @@ from datetime import date
 import httpx
 import pytest
 
+from countries.nl import parliament
 from countries.nl import votes_index as counting
 from govbot.core import http
 from govbot.core.errors import GovbotError, InvalidInput, SourceUnavailable
@@ -399,6 +400,7 @@ def test_half_built_index_is_not_served(tmp_path, monkeypatch):
     source = Source()
     source.fail_after_first_page = True
     adapter = make_adapter("nl", httpx.MockTransport(source), tmp_path / "votes.sqlite")
+    monkeypatch.setattr(parliament, "INDEX_WAITS", ())
     adapter.INDEX_PAGE = 1  # one vote a page, and no smaller page to fall back to
     with pytest.raises(SourceUnavailable):
         asyncio.run(adapter.refresh_index())
@@ -407,11 +409,42 @@ def test_half_built_index_is_not_served(tmp_path, monkeypatch):
         asyncio.run(adapter.count_votes({}))
 
 
+def test_build_waits_out_a_short_outage(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(http, "RETRY_DELAY", 0)
+    monkeypatch.setattr(parliament, "INDEX_WAITS", (0, 0, 0))
+    source = Source()
+    # failed requests after the first page: the core tries each request twice
+    down = {"left": 6}
+
+    def flaky(request):
+        if "Id gt " in request.url.params.get("$filter", "") and down["left"]:
+            down["left"] -= 1
+            return httpx.Response(503)
+        return source(request)
+
+    adapter = make_adapter("nl", httpx.MockTransport(flaky), tmp_path / "votes.sqlite")
+    adapter.INDEX_PAGE = 1
+    asyncio.run(adapter.refresh_index(full=True))
+    assert adapter.index.count() == (2, 4)
+    waits = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    waits = [line for line in waits if line["event"] == "votes_index_wait"]
+    assert [w["attempt"] for w in waits] == [1, 2, 3]
+
+    # a source that stays down ends the build after the last wait
+    source.fail_after_first_page = True
+    adapter = make_adapter("nl", httpx.MockTransport(source), tmp_path / "two.sqlite")
+    adapter.INDEX_PAGE = 1
+    with pytest.raises(SourceUnavailable):
+        asyncio.run(adapter.refresh_index(full=True))
+    assert capsys.readouterr().out.count('"votes_index_wait"') == 3
+
+
 def test_resumed_build_refreshes_from_its_first_start(tmp_path, monkeypatch):
     monkeypatch.setattr(http, "RETRY_DELAY", 0)
     source = Source()
     source.fail_after_first_page = True
     adapter = make_adapter("nl", httpx.MockTransport(source), tmp_path / "votes.sqlite")
+    monkeypatch.setattr(parliament, "INDEX_WAITS", ())
     adapter.INDEX_PAGE = 1
     with pytest.raises(SourceUnavailable):
         asyncio.run(adapter.refresh_index())
