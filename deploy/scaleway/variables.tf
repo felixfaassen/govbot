@@ -112,10 +112,11 @@ variable "trusted_proxies" {
   description = <<-EOT
     GOVBOT_TRUSTED_PROXIES. Every request reaches the container through Scaleway's edge, which adds
     the client's address to X-Forwarded-For followed by two internal hops in the shared address
-    space 100.64.0.0/10; the website skips those from the right (docs/deploy.md, "Client address").
+    space 100.64.0.0/10. The container's peer is inside Scaleway's network too, so every private
+    and shared range counts; the website skips those from the right (docs/deploy.md, "Client address").
   EOT
   type        = string
-  default     = "100.64.0.0/10"
+  default     = "100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
 }
 
 variable "plausible_script" {
