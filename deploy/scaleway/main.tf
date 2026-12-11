@@ -46,8 +46,9 @@ resource "scaleway_container" "govbot" {
     http {
       path = "/healthz"
     }
-    failure_threshold = 60
-    interval          = "10s"
+    # Scaleway allows failure_threshold 3 to 50: 30 checks every 20s keep a 10-minute start window.
+    failure_threshold = 30
+    interval          = "20s"
     timeout           = "5s"
   }
   liveness_probe {
