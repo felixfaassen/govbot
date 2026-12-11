@@ -117,3 +117,9 @@ variable "trusted_proxies" {
   type        = string
   default     = "0.0.0.0/0,::/0"
 }
+
+variable "plausible_script" {
+  description = "GOVBOT_PLAUSIBLE_SCRIPT: the Plausible script that counts visits; empty counts none."
+  type        = string
+  default     = "https://plausible.io/js/pa-H1dgZinD1xnp4O4OlUxKL.js"
+}

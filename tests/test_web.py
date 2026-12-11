@@ -480,6 +480,14 @@ def test_about_follows_the_model_settings(monkeypatch):
     assert "OpenAI" not in text and "privacy policy" not in text
 
 
+def test_plausible_counts_visits_only_when_set(client, monkeypatch):
+    script = "https://plausible.io/js/pa-test.js"
+    assert "plausible" not in client.get("/en/").text.split("</head>")[0]
+    monkeypatch.setenv("GOVBOT_PLAUSIBLE_SCRIPT", script)
+    head = TestClient(make_app(agent=fake_agent.answer)).get("/nl/facts").text
+    assert f'<script async src="{script}"></script>' in head.split("</head>")[0]
+
+
 @pytest.mark.parametrize(
     "lang, notice",
     [
