@@ -1297,8 +1297,9 @@ and the facts agent call the servers directly, so their calls never count agains
 limit. The public deployment on Scaleway is in [deploy.md](deploy.md).
 
 **Client.** The client is the IP address in `X-Forwarded-For`, taken only when the request comes
-from an address in `GOVBOT_TRUSTED_PROXIES` (the reverse proxy), and then the rightmost entry,
-which that proxy added. From any other address, the socket's peer address counts and the header
+from an address in `GOVBOT_TRUSTED_PROXIES` (the reverse proxy). The website walks the header from
+the right, skips every entry inside a trusted network and takes the first one outside (the leftmost
+if all are trusted). From any other address, the socket's peer address counts and the header
 is ignored.
 
 **Limit.** Per client (hashed IP, in memory, in the website process) and per server, counted in
@@ -1388,7 +1389,7 @@ Every setting is an environment variable; none is required to start the servers.
 | `GOVBOT_LLM_PROVIDER_NAME`, `GOVBOT_LLM_PROVIDER_REGION_NL`, `GOVBOT_LLM_PROVIDER_REGION_EN` | website | `Scaleway`, `Parijs, Frankrijk`, `Paris, France` | What the About page says about the model's provider; it names the model from `GOVBOT_AGENT_LLM_MODEL` or `GOVBOT_LLM_MODEL`, default `gpt-oss-120b`, and quotes Scaleway's privacy policy only while the provider is Scaleway |
 | `GOVBOT_WEB_LIMIT_HOUR` | website | 20 | Chat questions per visitor per hour |
 | `GOVBOT_PUBLIC_LIMIT_HOUR`, `GOVBOT_PUBLIC_LIMIT_DAY` | website | 60, 300 | Tool calls per client on each public MCP endpoint |
-| `GOVBOT_TRUSTED_PROXIES` | website | none | Comma-separated addresses or networks of the reverse proxy whose `X-Forwarded-For` and `X-Forwarded-Proto` count |
+| `GOVBOT_TRUSTED_PROXIES` | website | none | Comma-separated addresses or networks of the reverse proxies: from such a peer `X-Forwarded-Proto` counts, and `X-Forwarded-For` too, skipping trusted hops from the right |
 | `GOVBOT_PLAUSIBLE_SCRIPT` | website | none | The Plausible script URL that counts visits; every page loads it in `<head>` when set, none when unset |
 | `GOVBOT_PUBLIC_URL` | website | the request's origin | The public address the developers page shows, without a trailing slash |
 | `GOVBOT_FACTS_DB` | website, facts agent | `data/facts.sqlite` | The facts database |

@@ -290,6 +290,37 @@ def test_client_ip_rule():
     assert client_ip(via_proxy, []) == "10.0.0.2"
 
 
+def test_client_ip_behind_scaleway_edge():
+    import ipaddress
+
+    trusted = [ipaddress.ip_network("100.64.0.0/10")]
+    peer = "100.96.3.3"
+    plain = "185.31.231.137, 100.96.28.194, 100.96.49.229"
+    assert client_ip(FakeRequest(peer, plain), trusted) == "185.31.231.137"
+    spoofed = "203.0.113.7,185.31.231.137, 100.96.30.15, 100.96.32.126"
+    assert client_ip(FakeRequest(peer, spoofed), trusted) == "185.31.231.137"
+    assert client_ip(FakeRequest("9.9.9.9", plain), trusted) == "9.9.9.9"
+    assert (
+        client_ip(FakeRequest(peer, "100.96.1.1, 100.96.2.2"), trusted) == "100.96.1.1"
+    )
+    ipv6 = "2001:db8::1, 100.96.1.1, 100.96.2.2"
+    assert client_ip(FakeRequest(peer, ipv6), trusted) == "2001:db8::1"
+    assert client_ip(FakeRequest(peer, "junk, 100.96.1.1"), trusted) == "junk"
+
+
+def test_untrusted_proxy_warns_once(monkeypatch, capsys):
+    import ipaddress
+
+    from govbot.web import app as web_app
+
+    monkeypatch.setattr(web_app, "_warned_untrusted", False)
+    trusted = [ipaddress.ip_network("100.64.0.0/10")]
+    for _ in range(3):
+        assert client_ip(FakeRequest("9.9.9.9", "1.2.3.4"), trusted) == "9.9.9.9"
+    out = capsys.readouterr().out
+    assert out.count("untrusted_proxy") == 1 and "9.9.9.9" in out
+
+
 def stream_turn(client, question, history="[]"):
     response = client.post(
         "/nl/chat",

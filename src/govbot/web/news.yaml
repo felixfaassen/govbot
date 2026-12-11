@@ -8,6 +8,12 @@
 # that is no positive whole number.
 
 - date: 2026-12-11
+  kind: fixed
+  pr: 116
+  nl: Het maximum aantal vragen per bezoeker telt nu elke bezoeker apart.
+  en: The limit of questions per visitor now counts each visitor apart.
+
+- date: 2026-12-11
   kind: new
   pr: 108
   nl: Govbot telt nu bezoeken, met Plausible, zonder cookies. Meer staat bij Privacy op de pagina Over.
