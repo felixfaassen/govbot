@@ -952,18 +952,10 @@ def main() -> None:
     )
     parser.add_argument("--days", type=int, default=BACKFILL_DAYS)
     args = parser.parse_args()
-    config = load(args.country)
-    laws_index = Path(config.section("laws")["index"]["path"])
     try:
-        write = partial(llm.chat, llm.settings("FACTS"))
+        once = runner(args.country, args.days)
     except llm.ModelError as e:
         raise SystemExit(f"govbot-facts: {e}") from None
-
-    async def once(db: sqlite3.Connection) -> None:
-        async with Tools() as tools:
-            await run(
-                db, tools.call, write, config.today(), laws_index, config.tz, args.days
-            )
 
     if args.dry_run:
         with closing(store.connect(":memory:")) as db:
@@ -972,8 +964,29 @@ def main() -> None:
             print(json.dumps(dump(db), ensure_ascii=False, indent=2))
         return
 
-    async def forever() -> None:
-        with closing(store.connect(store.path())) as db:
-            await repeat(partial(once, db), args.every)
+    asyncio.run(forever(once, args.every))
 
-    asyncio.run(forever())
+
+def runner(
+    country: str, days: int = BACKFILL_DAYS, servers: dict[str, Any] | None = None
+) -> Callable[[sqlite3.Connection], Awaitable[None]]:
+    """One run against `servers` (default_servers() without them). Raises llm.ModelError when
+    the model is not configured."""
+    config = load(country)
+    laws_index = Path(config.section("laws")["index"]["path"])
+    write = partial(llm.chat, llm.settings("FACTS"))
+
+    async def once(db: sqlite3.Connection) -> None:
+        async with Tools(servers) as tools:
+            await run(
+                db, tools.call, write, config.today(), laws_index, config.tz, days
+            )
+
+    return once
+
+
+async def forever(
+    once: Callable[[sqlite3.Connection], Awaitable[None]], every: int | None
+) -> None:
+    with closing(store.connect(store.path())) as db:
+        await repeat(partial(once, db), every)
