@@ -1,8 +1,11 @@
 name: Deploy
 
-# Applies deploy/scaleway with the image of one commit on main (see docs/deploy.md). Run by hand
-# from Actions; an older commit is a rollback. Deploys queue one at a time.
+# Applies deploy/scaleway with the image of one commit on main (see docs/deploy.md). A tag v* on
+# main deploys its commit; the Deploy button in Actions stays for emergencies, and an older commit
+# is a rollback. Deploys queue one at a time.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       ref:
@@ -16,6 +19,8 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # holds the deploy secrets; usable from main and tags v* only (docs/maintaining.md)
+    environment: production
     concurrency:
       group: deploy
       cancel-in-progress: false
@@ -35,11 +40,10 @@ jobs:
       TF_VAR_store_application_id: ${{ vars.GOVBOT_STORE_APPLICATION_ID }}
       TF_VAR_domain: ${{ vars.GOVBOT_DOMAIN }}
       GH_TOKEN: ${{ github.token }}
-      REF: ${{ inputs.ref }}
+      REF: ${{ inputs.ref || github.sha }}
     steps:
-      # GitHub Free has no environment protection rules for a private repository; at launch an
-      # environment `production` with the owner as reviewer replaces this (docs/launch-checklist.md)
-      # shortcut: stops mistakes only; anyone with write access can edit this file on a branch, until the secrets live in the production environment
+      # the production environment already keeps the secrets from other branches and tags; this adds
+      # that only the owner may press the button or push the tag, whoever else has write access
       - name: Only the repository owner deploys
         run: |
           if [ "$GITHUB_TRIGGERING_ACTOR" != "$GITHUB_REPOSITORY_OWNER" ]; then
@@ -63,11 +67,24 @@ jobs:
             echo "::error::no commit or branch '$REF' in $GITHUB_REPOSITORY"
             exit 1
           fi
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if ! docker manifest inspect "ghcr.io/felixfaassen/govbot:$sha" > /dev/null; then
-            echo "::error::no image ghcr.io/felixfaassen/govbot:$sha; only commits on main have one, once CI's publish job has run"
+          # identical or behind: the commit is main or an ancestor of it
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$sha" --jq .status)
+          if [ "$status" != identical ] && [ "$status" != behind ]; then
+            echo "::error::$sha ($REF) is not on main; only commits on main are deployed"
             exit 1
           fi
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # a tag pushed right after a merge waits for CI's publish job, up to 30 minutes
+          tries=1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then tries=60; fi
+          until docker manifest inspect "ghcr.io/felixfaassen/govbot:$sha" > /dev/null; do
+            tries=$((tries - 1))
+            if [ "$tries" -le 0 ]; then
+              echo "::error::no image ghcr.io/felixfaassen/govbot:$sha; only commits on main have one, once CI's publish job has run"
+              exit 1
+            fi
+            sleep 30
+          done
           echo "::notice::deploying $sha ($REF)"
           echo "TF_VAR_image_tag=$sha" >> "$GITHUB_ENV"
       # the tofu files of the deployed commit, so a rollback applies its own infrastructure too
