@@ -244,17 +244,15 @@ def follow(files: Files, store: Store | None = None) -> None:
 
 
 @contextmanager
-def synced(
-    files: Files, reads: Files = (), store: Store | None = None
-) -> Iterator[None]:
-    """For a writer: download `files` and `reads`, run the body, and upload `files` when it
-    succeeded and changed them. A download that fails stops the run, so no run builds on a
+def synced(files: Files, store: Store | None = None) -> Iterator[None]:
+    """For a writer: download `files`, run the body, and upload them when it succeeded and
+    changed them. A download that fails stops the run, so no run builds on a
     missing copy and uploads a worse file."""
     store = store or Store.from_env()
     if not store:
         yield
         return
-    for local, key in [*files, *reads]:
+    for local, key in files:
         store.download(local, key)
     before = {key: _stamp(local) for local, key in files}
     yield

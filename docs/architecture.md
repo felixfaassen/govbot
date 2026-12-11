@@ -1414,11 +1414,12 @@ containers and jobs share them. Without it, every process reads and writes its l
   their copy, and a newer object goes to a temporary file that a rename swaps in. Every tool call
   opens its own SQLite connection, so the next call reads the new file. A store that is down
   leaves the local copy in use; with no copy, the tools answer that the index is not built.
-- **Writers.** `govbot-laws-index`, `govbot-parliament-index` and `govbot-facts` download their
-  file first (a missing object means a first build), run as without the store, and upload the
-  file only after a run that succeeded and changed it. A download that fails stops the run, so
-  the EU refresh never runs without the old index that its failed-lookup limit protects.
-  `govbot-facts` downloads the laws index too, before each run, for its refresh reports.
+- **Writers.** `govbot-laws-index` and `govbot-parliament-index` download their index first (a
+  missing object means a first build), run as without the store, and upload the index only
+  after a run that succeeded and changed it. A download that fails stops the run, so the EU
+  refresh never runs without the old index that its failed-lookup limit protects.
+  `govbot-facts` downloads `facts.sqlite` once at start and the laws index before each run, for
+  its refresh reports, and uploads `facts.sqlite` after every run that succeeded.
 - **One writer per object.** Each object has exactly one writer job, and the schedule keeps them
   apart; two writers on one object would lose the update of the one that uploads first.
 
