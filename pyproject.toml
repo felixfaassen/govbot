@@ -27,6 +27,7 @@ govbot-parliament-index = "govbot.servers.parliament:index_main"
 govbot-eval = "govbot.agent.eval:main"
 govbot-web = "govbot.web.app:main"
 govbot-facts = "govbot.facts:main"
+govbot-backend = "govbot.servers.backend:main"
 
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
