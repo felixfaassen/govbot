@@ -203,18 +203,27 @@ tofu sets every setting; the table names the ones that differ from the defaults.
 | `GOVBOT_AGENT` | the container | `govbot.agent:answer` |
 | `GOVBOT_FACTS_DB` | the container | `/facts/facts.sqlite` |
 | `GOVBOT_PUBLIC_URL` | the container | `https://gov-bot.org` once `GOVBOT_DOMAIN` is set |
-| `GOVBOT_TRUSTED_PROXIES` | the container | `0.0.0.0/0,::/0` (see below) |
+| `GOVBOT_TRUSTED_PROXIES` | the container | `100.64.0.0/10` (see below) |
 | `GOVBOT_PLAUSIBLE_SCRIPT` | the container | `https://plausible.io/js/pa-H1dgZinD1xnp4O4OlUxKL.js` (tofu variable `plausible_script`) |
 | `GOVBOT_LLM_BASE_URL` | the container | `https://api.scaleway.ai/v1` |
 | `GOVBOT_LLM_MODEL` | the container | `mistral-medium-3.5-128b` |
 | `GOVBOT_LLM_API_KEY` | the container | the GitHub secret `GOVBOT_LLM_API_KEY` (secret) |
 
-**Client address.** Every request reaches the website through Scaleway's edge, which adds the
-client's address as the last `X-Forwarded-For` entry (and sets `X-Real-IP`). Scaleway documents no
-address range for its edge, and the container has no other way in (no private endpoint), so the
-website trusts every peer as the proxy and takes the last `X-Forwarded-For` entry, which the edge wrote. Check after the first
-deploy that two visitors from different addresses count apart; if the edge adds a hop of its own,
-the last entry is that hop, and `trusted_proxies` needs its range instead.
+**Client address.** Every request reaches the website through Scaleway's edge. Measured with an
+echo container behind the same edge, the edge appends the client's address to `X-Forwarded-For`,
+followed by two hops inside Scaleway that change per request:
+
+```
+x-forwarded-for: 185.31.231.137, 100.96.28.194, 100.96.49.229
+x-real-ip: 185.31.231.137
+```
+
+A value the client sends itself stays at the left (`203.0.113.7,185.31.231.137, 100.96.…`), and
+`X-Real-IP` holds the same address as the client entry. The internal hops lie in `100.64.0.0/10`,
+the shared address space Scaleway uses inside its network, so `trusted_proxies` is that range. The
+website walks `X-Forwarded-For` from the right, skips every entry inside a trusted network and takes
+the first one outside: the client. It does so only when the peer is itself in that range; check
+after the deploy that two visitors from different addresses count apart.
 
 ## How to deploy
 

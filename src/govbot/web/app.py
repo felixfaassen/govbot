@@ -76,12 +76,20 @@ def from_proxy(request: Request, trusted: list) -> bool:
 
 
 def client_ip(request: Request, trusted: list) -> str:
-    """The X-Forwarded-For rightmost entry when the peer is a trusted proxy, else the peer."""
+    """When the peer is a trusted proxy, the rightmost X-Forwarded-For entry outside the trusted
+    networks (the leftmost if all are trusted), else the peer."""
     peer = request.client.host if request.client else ""
     forwarded = request.headers.get("x-forwarded-for")
-    if from_proxy(request, trusted) and forwarded:
-        return forwarded.split(",")[-1].strip()
-    return peer
+    if not (from_proxy(request, trusted) and forwarded):
+        return peer
+    hops = [h.strip() for h in forwarded.split(",")]
+    for hop in reversed(hops):
+        try:
+            if not any(ipaddress.ip_address(hop) in net for net in trusted):
+                return hop
+        except ValueError:
+            return hop  # no IP address: untrusted, and left of the real client
+    return hops[0]
 
 
 def public_origin(request: Request, trusted: list) -> str:

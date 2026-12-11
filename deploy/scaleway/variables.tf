@@ -111,11 +111,11 @@ variable "llm_api_key" {
 variable "trusted_proxies" {
   description = <<-EOT
     GOVBOT_TRUSTED_PROXIES. Every request reaches the container through Scaleway's edge, which adds
-    the client's address as the last X-Forwarded-For entry, and Scaleway documents no address
-    range for the edge; so every peer counts as the proxy (docs/deploy.md, "Client address").
+    the client's address to X-Forwarded-For followed by two internal hops in the shared address
+    space 100.64.0.0/10; the website skips those from the right (docs/deploy.md, "Client address").
   EOT
   type        = string
-  default     = "0.0.0.0/0,::/0"
+  default     = "100.64.0.0/10"
 }
 
 variable "plausible_script" {
