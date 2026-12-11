@@ -149,7 +149,7 @@ that is why the store key is made here by hand, and tofu only uses it.
    - variable `GOVBOT_DOMAIN`, set only once DNS resolves (see "DNS at TransIP").
 5. **The first deploy**: run the Deploy workflow with the button (see "How to deploy"). It makes the registry,
    copies the image there, and applies everything else. Until the secrets and variables are set,
-   it skips with a notice and stays green.
+   it fails with an error that names them, and deploys nothing.
 
 `tofu apply` by hand does the same; it needs the deploy key in `SCW_ACCESS_KEY` and
 `SCW_SECRET_KEY`, the same key in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the state
@@ -227,7 +227,7 @@ optionally give a `ref`: a commit or branch, `main` by default. Both run in the 
 (`.github/workflows/deploy.yml`):
 
 1. fails unless the person who pushed the tag or pressed the button is the repository owner;
-2. skips with a notice, green, when one of the secrets or variables of "Bootstrap", step 4, except
+2. fails, and deploys nothing, when one of the secrets or variables of "Bootstrap", step 4, except
    `GOVBOT_DOMAIN`, is not set;
 3. resolves `ref` (or the tag) to a commit, fails when that commit is not on main, and fails when
    `ghcr.io/felixfaassen/govbot:<sha>` does not exist; for a tag it first waits up to 30 minutes

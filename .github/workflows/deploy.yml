@@ -50,18 +50,15 @@ jobs:
             echo "::error::only $GITHUB_REPOSITORY_OWNER may deploy; $GITHUB_TRIGGERING_ACTOR ran this"
             exit 1
           fi
-      - id: check
-        name: Check the secrets
+      - name: Check the secrets
         run: |
           if [ -z "$SCW_ACCESS_KEY" ] || [ -z "$SCW_SECRET_KEY" ] || [ -z "$TF_VAR_llm_api_key" ] ||
             [ -z "$TF_VAR_store_access_key" ] || [ -z "$TF_VAR_store_secret_key" ] ||
             [ -z "$TF_VAR_deploy_application_id" ] || [ -z "$TF_VAR_store_application_id" ]; then
-            echo "::notice::a secret (SCW_ACCESS_KEY, SCW_SECRET_KEY, GOVBOT_LLM_API_KEY, GOVBOT_STORE_ACCESS_KEY, GOVBOT_STORE_SECRET_KEY) or a variable (GOVBOT_DEPLOY_APPLICATION_ID, GOVBOT_STORE_APPLICATION_ID) is not set; nothing deployed"
-            exit 0
+            echo "::error::a secret (SCW_ACCESS_KEY, SCW_SECRET_KEY, GOVBOT_LLM_API_KEY, GOVBOT_STORE_ACCESS_KEY, GOVBOT_STORE_SECRET_KEY) in the environment production or a variable (GOVBOT_DEPLOY_APPLICATION_ID, GOVBOT_STORE_APPLICATION_ID) is not set; nothing deployed"
+            exit 1
           fi
-          echo "go=true" >> "$GITHUB_OUTPUT"
-      - if: steps.check.outputs.go
-        name: Resolve the ref and find its image
+      - name: Resolve the ref and find its image
         run: |
           if ! sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha); then
             echo "::error::no commit or branch '$REF' in $GITHUB_REPOSITORY"
@@ -88,12 +85,10 @@ jobs:
           echo "::notice::deploying $sha ($REF)"
           echo "TF_VAR_image_tag=$sha" >> "$GITHUB_ENV"
       # the tofu files of the deployed commit, so a rollback applies its own infrastructure too
-      - if: steps.check.outputs.go
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ env.TF_VAR_image_tag }}
-      - if: steps.check.outputs.go
-        name: Check that the state bucket keeps the store key out
+      - name: Check that the state bucket keeps the store key out
         run: |
           fail() {
             echo "::error::$1; see docs/deploy.md, Bootstrap step 3"
@@ -107,23 +102,18 @@ jobs:
           if grep -qF "$TF_VAR_store_application_id" <<< "$policy"; then
             fail "the state bucket's policy names the store application (GOVBOT_STORE_APPLICATION_ID)"
           fi
-      - if: steps.check.outputs.go
-        uses: opentofu/setup-opentofu@v1
+      - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version: "1.13.11"
           tofu_wrapper: false
-      - if: steps.check.outputs.go
-        run: tofu -chdir=deploy/scaleway init -input=false
+      - run: tofu -chdir=deploy/scaleway init -input=false
       # the registry first: on the first deploy it does not exist yet; later this changes nothing
-      - if: steps.check.outputs.go
-        run: tofu -chdir=deploy/scaleway apply -auto-approve -input=false -target=scaleway_registry_namespace.govbot
-      - if: steps.check.outputs.go
-        name: Copy the image to the Scaleway registry
+      - run: tofu -chdir=deploy/scaleway apply -auto-approve -input=false -target=scaleway_registry_namespace.govbot
+      - name: Copy the image to the Scaleway registry
         run: |
           registry=$(tofu -chdir=deploy/scaleway output -raw registry)
           echo "$SCW_SECRET_KEY" | docker login "${registry%%/*}" -u nologin --password-stdin
           docker pull "ghcr.io/felixfaassen/govbot:$TF_VAR_image_tag"
           docker tag "ghcr.io/felixfaassen/govbot:$TF_VAR_image_tag" "$registry/govbot:$TF_VAR_image_tag"
           docker push "$registry/govbot:$TF_VAR_image_tag"
-      - if: steps.check.outputs.go
-        run: tofu -chdir=deploy/scaleway apply -auto-approve -input=false
+      - run: tofu -chdir=deploy/scaleway apply -auto-approve -input=false
