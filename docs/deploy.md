@@ -91,7 +91,11 @@ that is why the store key is made here by hand, and tofu only uses it.
    - secrets `GOVBOT_STORE_ACCESS_KEY` and `GOVBOT_STORE_SECRET_KEY` (the store key);
    - secret `GOVBOT_LLM_API_KEY` (a Generative APIs key);
    - variables `GOVBOT_DEPLOY_APPLICATION_ID` and `GOVBOT_STORE_APPLICATION_ID` (the two
-     application IDs, for the store bucket's policy);
+     application IDs, for the store bucket's policy). A wrong ID writes a policy that locks the
+     deploy key out of the store bucket, and CI cannot repair that: the project owner then
+     removes the bucket policy with their own key (`aws s3api delete-bucket-policy
+     --bucket govbot-store-b05dbfee --endpoint-url https://s3.fr-par.scw.cloud`), fixes the
+     variable, and re-runs the deploy;
    - leave the variable `GOVBOT_DOMAIN` unset for now.
 5. **The first deploy**: merge to main, or re-run the CI workflow of the latest main commit. CI
    makes the registry, pushes the image, and applies everything else. Until the secrets and variables are

@@ -60,11 +60,24 @@ variable "store_bucket" {
 variable "deploy_application_id" {
   description = "The IAM application govbot-deploy, whose key tofu runs with; the store bucket's policy keeps it in."
   type        = string
+  # a wrong ID writes a bucket policy that locks tofu out of the store bucket (docs/deploy.md)
+  validation {
+    condition     = can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.deploy_application_id))
+    error_message = "deploy_application_id must be the UUID of the application govbot-deploy."
+  }
+  validation {
+    condition     = var.deploy_application_id != var.store_application_id
+    error_message = "deploy_application_id and store_application_id must be two different applications."
+  }
 }
 
 variable "store_application_id" {
   description = "The IAM application govbot-store, made in the bootstrap; the store bucket's policy gives it the objects."
   type        = string
+  validation {
+    condition     = can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.store_application_id))
+    error_message = "store_application_id must be the UUID of the application govbot-store."
+  }
 }
 
 variable "store_access_key" {
