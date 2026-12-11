@@ -94,7 +94,13 @@ that is why the store key is made here by hand, and tofu only uses it.
 
    Then lock it with a bucket policy. The state holds the LLM key and the store key, and the
    store key's IAM rights cover every bucket in the project, so the policy admits only the deploy
-   application and your own user. Put this in `state-policy.json`:
+   application and your own user. Your user ID is on an API key of your own:
+
+   ```sh
+   scw iam api-key get <your access key> -o json | jq -r .APIKey.user_id
+   ```
+
+   Put this in `state-policy.json`:
 
    ```json
    {
