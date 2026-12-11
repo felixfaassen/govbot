@@ -80,3 +80,27 @@ def test_web_reaches_a_route_by_its_path_url(servers, monkeypatch):
     response = asyncio.run(list_tools())
     assert response.status_code == 200, response.text
     assert '"search_laws"' in response.text
+
+
+def test_with_web_the_public_port_serves_web_and_healthz_only(servers):
+    public = backend.public_app(make_web(agent=fake_agent.answer))
+    with TestClient(public) as client:
+        assert client.get("/healthz").status_code == 200
+        assert client.get("/nl/").status_code == 200
+        for path in PATHS:
+            response = client.post(
+                f"/{path}/mcp",
+                json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+                headers={"accept": "application/json, text/event-stream"},
+            )
+            assert response.status_code in (404, 405), path
+
+
+def test_server_urls_name_the_country_and_the_other_packs(monkeypatch):
+    monkeypatch.delenv("GOVBOT_COUNTRY", raising=False)
+    assert backend.server_urls(["nl", "eu"], "http://127.0.0.1:8081") == {
+        "GOVBOT_LAWS_URL": "http://127.0.0.1:8081/nl/laws/mcp",
+        "GOVBOT_PARLIAMENT_URL": "http://127.0.0.1:8081/nl/parliament/mcp",
+        "GOVBOT_EU_LAWS_URL": "http://127.0.0.1:8081/eu/laws/mcp",
+        "GOVBOT_EU_PARLIAMENT_URL": "http://127.0.0.1:8081/eu/parliament/mcp",
+    }

@@ -1,6 +1,7 @@
 """govbot-backend: the laws and parliament servers of every pack, and optionally the facts
 loop, in one process on one port. Each server answers at /<pack>/<server>/mcp, as
-govbot-laws --http or govbot-parliament --http does at /mcp; /healthz answers 200."""
+govbot-laws --http or govbot-parliament --http does at /mcp; /healthz answers 200. With --web the same process
+serves the website on --host/--port and the servers on 127.0.0.1:--mcp-port only."""
 
 import argparse
 import asyncio
@@ -62,6 +63,29 @@ def make_app(servers: dict[str, ToolServer], host: str = "127.0.0.1") -> Starlet
     )
 
 
+def public_app(web: Starlette) -> Starlette:
+    """Web with /healthz, for --web: the MCP routes stay on the internal port, so web's
+    rate-limited /mcp/{server} proxy is the only public way to the servers."""
+
+    async def healthz(request):
+        return PlainTextResponse("ok")
+
+    return Starlette(routes=[Route("/healthz", healthz), Mount("/", app=web)])
+
+
+def server_urls(packs: list[str], base: str) -> dict[str, str]:
+    """The GOVBOT_*_URL settings that point web and the agent at `base`: the country's own
+    servers as GOVBOT_LAWS_URL, another pack's as GOVBOT_<PACK>_LAWS_URL."""
+    country = os.environ.get("GOVBOT_COUNTRY", "nl")
+    return {
+        f"GOVBOT_{'' if pack == country else pack.upper() + '_'}{kind.upper()}_URL": (
+            f"{base}/{pack}/{kind}/mcp"
+        )
+        for pack in packs
+        for kind in KINDS
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="govbot-backend", description=__doc__)
     parser.add_argument("--port", type=int, default=8080)
@@ -74,16 +98,38 @@ def main() -> None:
         type=int,
         help="run the facts loop for GOVBOT_COUNTRY (default nl) every this many seconds",
     )
+    parser.add_argument(
+        "--web",
+        action="store_true",
+        help="serve the website on --host/--port; the MCP servers move to 127.0.0.1:--mcp-port",
+    )
+    parser.add_argument("--mcp-port", type=int, default=8081)
     args = parser.parse_args()
     packs = args.packs.split(",") if args.packs else all_packs()
-    app = make_app(make_servers(packs), args.host)
+    mcp_host, mcp_port = (
+        ("127.0.0.1", args.mcp_port) if args.web else (args.host, args.port)
+    )
+    base = f"http://127.0.0.1:{mcp_port}"
+    configs = [(make_app(make_servers(packs), mcp_host), mcp_host, mcp_port, {})]
+    if args.web:
+        os.environ.update(server_urls(packs, base))  # before make_app reads them
+        from govbot.web.app import make_app as make_web
+
+        # as govbot-web: no access log, which would hold visitors' IPs
+        configs.append(
+            (
+                public_app(make_web()),
+                args.host,
+                args.port,
+                {"access_log": False, "proxy_headers": False},
+            )
+        )
 
     if args.facts_every:
         country = os.environ.get("GOVBOT_COUNTRY", "nl")
         if country not in packs:
             raise SystemExit(f"govbot-backend: facts needs pack {country} in --packs")
-        base = f"http://127.0.0.1:{args.port}/{country}"
-        servers = {kind: f"{base}/{kind}/mcp" for kind in KINDS}
+        servers = {kind: f"{base}/{country}/{kind}/mcp" for kind in KINDS}
         try:
             once = facts.runner(country, servers=servers)
         except llm.ModelError as e:
@@ -98,4 +144,17 @@ def main() -> None:
 
     import uvicorn
 
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    async def serve() -> None:
+        # one event loop for both servers; uvicorn stops each on SIGTERM
+        await asyncio.gather(
+            *(
+                uvicorn.Server(
+                    uvicorn.Config(
+                        app, host=host, port=port, log_level="warning", **extra
+                    )
+                ).serve()
+                for app, host, port, extra in configs
+            )
+        )
+
+    asyncio.run(serve())
