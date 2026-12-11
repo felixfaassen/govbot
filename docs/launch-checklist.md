@@ -10,6 +10,12 @@ repository on the free plan.
   - the status checks `python`, `image`, `accessibility` and `pr-title` must pass;
   - every conversation resolved;
   - no force push and no deletion.
+- **An environment `production`** with the owner as required reviewer, and the `deploy` job in
+  `.github/workflows/deploy.yml` pointed at it (`environment: production`), and the deploy secrets
+  (`SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `GOVBOT_STORE_ACCESS_KEY`, `GOVBOT_STORE_SECRET_KEY`,
+  `GOVBOT_LLM_API_KEY`) moved from repository secrets into that environment. Until then the
+  workflow's first step lets only the repository owner deploy, as GitHub Free has no environment
+  protection rules for a private repository.
 - **Private vulnerability reporting** on (Settings, Code security), as [SECURITY.md](../SECURITY.md)
   promises.
 - **The community profile complete** (Insights, Community standards): description, README, code
