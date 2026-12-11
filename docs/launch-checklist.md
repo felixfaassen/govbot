@@ -21,8 +21,12 @@ repository on the free plan.
 - Done: mail to any address @gov-bot.org reaches the maintainer, so `conduct@gov-bot.org`, as
   [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) names it, works.
 - The package `ghcr.io/felixfaassen/govbot` public (Package settings, Change visibility), so
-  anyone can pull the image.
-- The Sliplane steps in [docs/deploy.md](deploy.md): Setup by hand and After the first deploy.
+  anyone can pull the image; the deployment pulls from its own Scaleway registry.
+- The Scaleway steps in [docs/deploy.md](deploy.md): Bootstrap (the deploy key on project Gov-bot
+  only, the store key, the state bucket, the GitHub secrets and variables, and the first deploy), First run, and DNS at TransIP with the repository
+  variable `GOVBOT_DOMAIN`.
+- After the first deploy: two visitors from different addresses count apart in the rate limit
+  (docs/deploy.md, "Client address").
 - At launch, update the README, [docs/running.md](running.md) and the rest of the docs to say
   gov-bot.org is live, and list the public MCP endpoints `/mcp/laws` and `/mcp/parliament` as
   available.

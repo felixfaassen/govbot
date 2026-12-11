@@ -147,6 +147,18 @@ def test_upload_only_after_a_run_that_succeeded_and_changed_the_file(s3, tmp_pat
     assert ("PUT", "k") not in s3.calls
 
 
+def test_only_a_build_makes_a_file_from_nothing(s3, tmp_path):
+    files = [(tmp_path / "f.sqlite", "k")]
+    with pytest.raises(SystemExit) as stopped, store.synced(files, store=s3.store()):
+        pytest.fail("a refresh must not build the missing file")
+    assert stopped.value.code == 0
+    assert "k" not in s3.objects
+
+    with store.synced(files, store=s3.store(), build=True):
+        files[0][0].write_bytes(database("built"))
+    assert s3.objects["k"] == files[0][0].read_bytes()
+
+
 def test_a_writer_stops_when_the_store_is_down(s3, tmp_path):
     s3.down = True
     files = [(tmp_path / "f.sqlite", "k")]

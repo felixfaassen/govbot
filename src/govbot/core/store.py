@@ -244,16 +244,24 @@ def follow(files: Files, store: Store | None = None) -> None:
 
 
 @contextmanager
-def synced(files: Files, store: Store | None = None) -> Iterator[None]:
+def synced(
+    files: Files, store: Store | None = None, build: bool = False
+) -> Iterator[None]:
     """For a writer: download `files`, run the body, and upload them when it succeeded and
     changed them. A download that fails stops the run, so no run builds on a
-    missing copy and uploads a worse file."""
+    missing copy and uploads a worse file. Only a `build` makes a file from nothing: any
+    other run on a missing file exits 0 without running, so an hourly refresh never
+    races the first build of the same file."""
     store = store or Store.from_env()
     if not store:
         yield
         return
     for local, key in files:
         store.download(local, key)
+    missing = [key for local, key in files if not local.is_file()]
+    if missing and not build:
+        log("info", "store_not_built", keys=missing)
+        raise SystemExit(0)
     before = {key: _stamp(local) for local, key in files}
     yield
     # Lost update: two writers on one object would lose the update of the one that uploads

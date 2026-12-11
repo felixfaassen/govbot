@@ -440,6 +440,7 @@ def test_spoken_answer_has_no_markdown():
                 "open-weight-model van OpenAI",
                 "in een datacenter in Parijs, Frankrijk.",
                 "3 oktober 2025",
+                "opzoeken draaien bij Scaleway, in Parijs.",
             ],
         ),
         (
@@ -449,6 +450,7 @@ def test_spoken_answer_has_no_markdown():
                 "open-weight model by OpenAI",
                 "in a data centre in Paris, France.",
                 "3 October 2025",
+                "votes run at Scaleway, in Paris.",
             ],
         ),
     ],
@@ -458,7 +460,6 @@ def test_about_names_the_model_and_where_it_runs(client, lang, words):
     for word in words + [
         "gpt-oss-120b",
         "Scaleway",
-        "Sliplane",
         "prompts/agent.md",
     ]:
         assert word in text
@@ -476,7 +477,7 @@ def test_about_follows_the_model_settings(monkeypatch):
         "<strong>mistral-small</strong>. The model runs at Elders, "
         "in a data centre in Amsterdam, the Netherlands."
     ) in text
-    assert "OpenAI" not in text and "Scaleway" not in text
+    assert "OpenAI" not in text and "privacy policy" not in text
 
 
 @pytest.mark.parametrize(

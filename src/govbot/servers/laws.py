@@ -112,8 +112,9 @@ def index_main() -> None:
     parser.add_argument("command", choices=["build", "refresh"])
     args = parser.parse_args()
     adapter = make_adapter(args.country)
-    with store.synced(store.index_files(adapter.config, "laws")):
-        report = asyncio.run(adapter.refresh_index(full=args.command == "build"))
+    build = args.command == "build"
+    with store.synced(store.index_files(adapter.config, "laws"), build=build):
+        report = asyncio.run(adapter.refresh_index(full=build))
     summary = {
         key: len(value) if isinstance(value, list) else value
         for key, value in report.as_json().items()
