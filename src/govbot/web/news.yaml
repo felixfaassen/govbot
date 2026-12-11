@@ -9,6 +9,7 @@
 
 - date: 2026-12-11
   kind: new
+  pr: 108
   nl: Govbot telt nu bezoeken, met Plausible, zonder cookies. Meer staat bij Privacy op de pagina Over.
   en: Govbot now counts visits, with Plausible, without cookies. More under Privacy on the About page.
 
