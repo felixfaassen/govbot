@@ -163,6 +163,7 @@ def test_answer_cites_numbered_sources():
     ]
     assert set(sources[0]) == {"n", *source(1)}
     assert trace["dropped"] == 1 and trace["usage"]["prompt_tokens"] == 20
+    assert events[-1]["prompt_tokens"] == 20 and events[-1]["completion_tokens"] == 10
     assert trace["removed"] == ["Artikel 12 gaat over de woning [7]."]
     # the model saw the result with numbered sources and source refs
     result = json.loads(model.seen[1]["messages"][-1]["content"])

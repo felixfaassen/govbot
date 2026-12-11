@@ -216,6 +216,22 @@ def test_agent_failure_shows_reference_and_logs_no_question(capsys):
     assert "geheime" not in out
 
 
+def test_answer_log_carries_token_counts(capsys):
+    async def counted(messages, language):
+        yield {
+            "type": "done",
+            "request_id": "abc",
+            "prompt_tokens": 20,
+            "completion_tokens": 10,
+        }
+
+    TestClient(make_app(agent=counted)).post("/en/chat", data={"q": QUESTION})
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    answer = next(line for line in lines if line["event"] == "answer")
+    assert (answer["prompt_tokens"], answer["completion_tokens"]) == (20, 10)
+    assert QUESTION not in json.dumps(lines)
+
+
 def test_agent_error_event_is_shown():
     async def failing(messages, language):
         yield {

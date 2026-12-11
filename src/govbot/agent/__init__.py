@@ -794,6 +794,7 @@ async def answer(
             "code": code,
             "message": MESSAGES[code][language],
             "request_id": request_id,
+            **trace["usage"],
         }
 
     try:
@@ -1045,4 +1046,4 @@ async def answer(
         "votes": votes,
         "counts": cited_counts(trace["tool_calls"], numbering.sources, cited),
     }
-    yield {"type": "done", "request_id": request_id}
+    yield {"type": "done", "request_id": request_id, **trace["usage"]}
