@@ -33,7 +33,7 @@ resource "scaleway_secret" "store_secret_key" {
 
 resource "scaleway_secret_version" "store_secret_key" {
   secret_id = scaleway_secret.store_secret_key.id
-  data      = scaleway_iam_api_key.store.secret_key
+  data      = var.store_secret_key
 }
 
 resource "scaleway_job_definition" "scheduled" {
@@ -45,7 +45,7 @@ resource "scaleway_job_definition" "scheduled" {
   memory_limit           = 1024
   local_storage_capacity = 2048
   timeout                = "3600s"
-  env                    = merge(local.store, { AWS_ACCESS_KEY_ID = scaleway_iam_api_key.store.access_key })
+  env                    = merge(local.store, { AWS_ACCESS_KEY_ID = var.store_access_key })
 
   cron {
     schedule = each.value.schedule
@@ -68,7 +68,7 @@ resource "scaleway_job_definition" "build" {
   memory_limit           = 1024
   local_storage_capacity = 2048
   timeout                = "10800s"
-  env                    = merge(local.store, { AWS_ACCESS_KEY_ID = scaleway_iam_api_key.store.access_key })
+  env                    = merge(local.store, { AWS_ACCESS_KEY_ID = var.store_access_key })
 
   secret_reference {
     secret_id      = scaleway_secret.store_secret_key.id

@@ -68,8 +68,8 @@ resource "scaleway_container" "govbot" {
     GOVBOT_LLM_MODEL       = var.llm_model
   })
   secret_environment_variables = {
-    AWS_ACCESS_KEY_ID     = scaleway_iam_api_key.store.access_key
-    AWS_SECRET_ACCESS_KEY = scaleway_iam_api_key.store.secret_key
+    AWS_ACCESS_KEY_ID     = var.store_access_key
+    AWS_SECRET_ACCESS_KEY = var.store_secret_key
     GOVBOT_LLM_API_KEY    = var.llm_api_key
   }
 }

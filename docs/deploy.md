@@ -40,33 +40,62 @@ the old one while it downloads: about 1.6 GB. Ephemeral disk is free, at least 1
 size, so `disk_gb` is 2, which holds the 1.6 GB. If an apply at 1 GB memory accepts more, raise
 it. Jobs get 2 GB disk (their maximum is 10 GB).
 
-**The store key.** An IAM application of its own (`govbot-store`), whose API key the container
-and the jobs get as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. IAM lets it list buckets only; the
-bucket policy of the store bucket gives it its objects, so it cannot read the state bucket. The
-policy also names the key tofu runs with, so tofu keeps managing the bucket. The container gets
-the secret as a secret environment variable, the jobs from Secret Manager.
+**The store key.** An IAM application of its own (`govbot-store`), made by hand in the bootstrap,
+whose API key the container and the jobs get as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+IAM lets it list buckets only; the bucket policy of the store bucket gives it its objects, so it
+cannot read the state bucket. The policy also names the deploy application, so tofu keeps
+managing the bucket. The container gets the secret as a secret environment variable, the jobs
+from Secret Manager.
 
 ## Bootstrap
 
-Once, by the maintainer, with the `scw` CLI and OpenTofu installed:
+Once, by the maintainer, with the `scw` CLI and OpenTofu installed. The deploy key has rights on
+project Gov-bot only, so a leaked CI key cannot touch IAM or the organization's other projects;
+that is why the store key is made here by hand, and tofu only uses it.
 
-1. **The deploy key.** In the Scaleway console, an IAM application `govbot-deploy` with a policy of
-   two rules: `AllProductsFullAccess` on the Gov-bot project, and `IAMManager` on the organization
-   (tofu makes the store application, its policy and its key). Then an API key for it, with
-   Gov-bot as its default project.
-2. **The state bucket**, with versioning, so a broken state can be restored:
+1. **The deploy key.** An IAM application `govbot-deploy` with one policy rule,
+   `AllProductsFullAccess` on the Gov-bot project, and an API key for it with Gov-bot as its
+   default project (the containers, jobs, registry, Object Storage, Secret Manager and the domain
+   all fall under it):
+
+   ```sh
+   scw iam application create name=govbot-deploy
+   scw iam policy create name=govbot-deploy application-id=<deploy application id> \
+     rules.0.permission-set-names.0=AllProductsFullAccess \
+     rules.0.project-ids.0=b05dbfee-17f5-42b2-8b7f-f2980fae04ab
+   scw iam api-key create application-id=<deploy application id> \
+     default-project-id=b05dbfee-17f5-42b2-8b7f-f2980fae04ab description=github-actions
+   ```
+
+2. **The store key.** An IAM application `govbot-store` that may list buckets in Gov-bot, and an
+   API key for it. The bucket policy that tofu sets gives it the store bucket's objects.
+
+   ```sh
+   scw iam application create name=govbot-store
+   scw iam policy create name=govbot-store application-id=<store application id> \
+     rules.0.permission-set-names.0=ObjectStorageBucketsRead \
+     rules.0.project-ids.0=b05dbfee-17f5-42b2-8b7f-f2980fae04ab
+   scw iam api-key create application-id=<store application id> \
+     default-project-id=b05dbfee-17f5-42b2-8b7f-f2980fae04ab description=GOVBOT_STORE_URL
+   ```
+
+3. **The state bucket**, with versioning, so a broken state can be restored:
 
    ```sh
    scw object bucket create name=govbot-tofu-state-b05dbfee region=fr-par \
      project-id=b05dbfee-17f5-42b2-8b7f-f2980fae04ab enable-versioning=true
    ```
 
-3. **GitHub secrets** (Settings, Secrets and variables, Actions): `SCW_ACCESS_KEY` and
-   `SCW_SECRET_KEY` (the deploy key), and `GOVBOT_LLM_API_KEY` (a Generative APIs key). Leave the
-   variable `GOVBOT_DOMAIN` unset for now.
-4. **The first deploy**: merge to main, or re-run the CI workflow of the latest main commit. CI
-   makes the registry, pushes the image, and applies everything else. Until the secrets are set,
-   the deploy job skips with a notice and stays green.
+4. **GitHub secrets and variables** (Settings, Secrets and variables, Actions):
+   - secrets `SCW_ACCESS_KEY` and `SCW_SECRET_KEY` (the deploy key);
+   - secrets `GOVBOT_STORE_ACCESS_KEY` and `GOVBOT_STORE_SECRET_KEY` (the store key);
+   - secret `GOVBOT_LLM_API_KEY` (a Generative APIs key);
+   - variables `GOVBOT_DEPLOY_APPLICATION_ID` and `GOVBOT_STORE_APPLICATION_ID` (the two
+     application IDs, for the store bucket's policy);
+   - leave the variable `GOVBOT_DOMAIN` unset for now.
+5. **The first deploy**: merge to main, or re-run the CI workflow of the latest main commit. CI
+   makes the registry, pushes the image, and applies everything else. Until the secrets and variables are
+   set, the deploy job skips with a notice and stays green.
 
 `tofu apply` by hand does the same; it needs the deploy key in `SCW_ACCESS_KEY` and
 `SCW_SECRET_KEY`, the same key in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the state
@@ -74,8 +103,9 @@ bucket, and:
 
 ```sh
 tofu -chdir=deploy/scaleway init
-tofu -chdir=deploy/scaleway apply -var image_tag=<sha> \
-  -var llm_api_key=... -var deploy_access_key="$SCW_ACCESS_KEY"
+tofu -chdir=deploy/scaleway apply -var image_tag=<sha> -var llm_api_key=... \
+  -var deploy_application_id=... -var store_application_id=... \
+  -var store_access_key=... -var store_secret_key=...
 ```
 
 Add `-var domain=gov-bot.org` exactly when the repository variable `GOVBOT_DOMAIN` is set, so a
@@ -136,8 +166,8 @@ On a push to main, after the tests, the image build and the accessibility check 
 
 1. `publish`: builds the image and pushes `ghcr.io/felixfaassen/govbot:<sha>` and `:latest`.
 2. `deploy`:
-   - skips with a notice, green, when `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` or
-     `GOVBOT_LLM_API_KEY` is not set, and when main has moved past this commit, so an older commit
+   - skips with a notice, green, when one of the secrets or variables of "Bootstrap", step 4,
+     except `GOVBOT_DOMAIN`, is not set, and when main has moved past this commit, so an older commit
      never deploys over a newer one (deploys also queue one at a time);
    - applies the registry, copies the image there as `govbot:<sha>`, and runs
      `tofu apply -auto-approve` with `image_tag=<sha>`.

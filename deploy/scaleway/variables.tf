@@ -4,12 +4,6 @@ variable "project_id" {
   default     = "b05dbfee-17f5-42b2-8b7f-f2980fae04ab"
 }
 
-variable "organization_id" {
-  description = "The organization of the project, for the IAM application."
-  type        = string
-  default     = "6506bad4-9584-40b4-9088-8b18d6c8a3d7"
-}
-
 variable "region" {
   description = "One region for containers, jobs and buckets: the region of the Generative APIs."
   type        = string
@@ -60,9 +54,29 @@ variable "store_bucket" {
   default     = "govbot-store-b05dbfee"
 }
 
-variable "deploy_access_key" {
-  description = "The access key tofu runs with (SCW_ACCESS_KEY); the store bucket's policy keeps it in."
+# The deploy key has no IAM rights, so it cannot look up applications: both IDs come in as
+# variables, in CI from the repository variables GOVBOT_DEPLOY_APPLICATION_ID and
+# GOVBOT_STORE_APPLICATION_ID.
+variable "deploy_application_id" {
+  description = "The IAM application govbot-deploy, whose key tofu runs with; the store bucket's policy keeps it in."
   type        = string
+}
+
+variable "store_application_id" {
+  description = "The IAM application govbot-store, made in the bootstrap; the store bucket's policy gives it the objects."
+  type        = string
+}
+
+variable "store_access_key" {
+  description = "The store key's access key (AWS_ACCESS_KEY_ID); in CI from the secret GOVBOT_STORE_ACCESS_KEY."
+  type        = string
+  sensitive   = true
+}
+
+variable "store_secret_key" {
+  description = "The store key's secret key (AWS_SECRET_ACCESS_KEY); in CI from the secret GOVBOT_STORE_SECRET_KEY."
+  type        = string
+  sensitive   = true
 }
 
 variable "llm_base_url" {
