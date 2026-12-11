@@ -1,6 +1,7 @@
 # The private bucket the SQLite files sync through (GOVBOT_STORE_URL). Its key belongs to the IAM
-# application govbot-store, made by hand in the bootstrap (docs/deploy.md): IAM lets it list
-# buckets only, and this bucket's policy gives it the objects, so it cannot read the state bucket.
+# application govbot-store, made by hand in the bootstrap (docs/deploy.md). IAM gives it bucket
+# read and object read and write on the whole project; a request needs both that and a bucket
+# policy that admits it. This policy admits it; the state bucket's policy leaves it out.
 
 resource "scaleway_object_bucket" "store" {
   name = var.store_bucket
