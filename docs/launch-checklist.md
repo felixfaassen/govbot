@@ -29,7 +29,7 @@ repository on the free plan.
 - The package `ghcr.io/felixfaassen/govbot` public (Package settings, Change visibility), so
   anyone can pull the image; the deployment pulls from its own Scaleway registry.
 - The Scaleway steps in [docs/deploy.md](deploy.md): Bootstrap (the deploy key on project Gov-bot
-  only, the store key, the state bucket, the GitHub secrets and variables, and the first deploy), First run, and DNS at TransIP with the repository
+  only, the store key, the state bucket and its policy, the GitHub secrets and variables, and the first deploy), First run, and DNS at TransIP with the repository
   variable `GOVBOT_DOMAIN`.
 - After the first deploy: two visitors from different addresses count apart in the rate limit
   (docs/deploy.md, "Client address").
