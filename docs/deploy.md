@@ -1,111 +1,184 @@
-# Deployment on Sliplane
+# Deployment on Scaleway
 
-The public Govbot at https://gov-bot.org runs on [Sliplane](https://sliplane.io): one server, one
-project, nine services from one image, deployed by CI on every merge to main. The language model
-runs at Scaleway Generative APIs. The decisions are on issues #8 and #75.
+The public Govbot at https://gov-bot.org runs on Scaleway Serverless in fr-par, project Gov-bot.
+Every resource is declared in [`deploy/scaleway/`](../deploy/scaleway/) (OpenTofu, Scaleway
+provider), and CI applies it on every merge to main. The language model runs at Scaleway
+Generative APIs in the same region. The decisions are on issues #8 and #75.
 
 ## Layout
 
-One server, so that the services reach each other on Sliplane's private network
-(`<service>.internal`, same server only) and share volumes (server-bound). Server: Medium (3 vCPU,
-4 GB RAM, 20 GB disk) in Germany, billed monthly.
+All containers and jobs run one image, `govbot:<commit sha>`, from the project's Container
+Registry. The SQLite files sync through one private Object Storage bucket (`GOVBOT_STORE_URL`, see
+"Object storage" in [architecture.md](architecture.md)), so nothing keeps a volume.
 
-Every service runs `ghcr.io/felixfaassen/govbot:<commit sha>` with the command below.
-
-| Service | Exposure | Command | Volumes |
+| Name | Kind | Command | Size |
 | --- | --- | --- | --- |
-| web | public HTTP, gov-bot.org, health check `/` | `govbot-web --host 0.0.0.0 --port 8000` | facts:/facts |
-| laws | private | `govbot-laws --country nl --http --host 0.0.0.0 --port 8001` | laws-index:/data |
-| parliament | private | `govbot-parliament --country nl --http --host 0.0.0.0 --port 8002` | votes-index:/data |
-| eu-laws | private | `govbot-laws --country eu --http --host 0.0.0.0 --port 8003` | eu-index:/data |
-| eu-parliament | private | `govbot-parliament --country eu --http --host 0.0.0.0 --port 8004` | |
-| facts | private | `govbot-facts --country nl --every 3600` | laws-index:/data, facts:/facts |
-| laws-refresh | private | `sh -c "while true; do govbot-laws-index --country nl refresh && sleep 86400 || sleep 600; done"` | laws-index:/data |
-| votes-refresh | private | `sh -c "while true; do govbot-parliament-index --country nl refresh && sleep 3600 || sleep 600; done"` | votes-index:/data |
-| eu-laws-refresh | private | `sh -c "while true; do govbot-laws-index --country eu refresh && sleep 86400 || sleep 600; done"` | eu-index:/data |
+| web | container, public, gov-bot.org | `govbot-web --host 0.0.0.0 --port 8000` | 512 MB, 0.28 vCPU |
+| laws | container, private | `govbot-laws --country nl --http …` | 1 GB, 0.56 vCPU, 2 GB disk |
+| parliament | container, private | `govbot-parliament --country nl --http …` | 512 MB, 0.28 vCPU |
+| eu-laws | container, private | `govbot-laws --country eu --http …` | 512 MB, 0.28 vCPU |
+| eu-parliament | container, private | `govbot-parliament --country eu --http …` | 512 MB, 0.28 vCPU |
+| facts | container, private | `govbot-facts --country nl --every 3600` | 1 GB, 0.56 vCPU, 2 GB disk |
+| votes-refresh | job, cron `5 * * * *` | `govbot-parliament-index --country nl refresh` | 1 GB, 0.5 vCPU |
+| laws-refresh | job, cron `15 3 * * *` | `govbot-laws-index --country nl refresh` | 1 GB, 0.5 vCPU |
+| eu-laws-refresh | job, cron `45 3 * * *` | `govbot-laws-index --country eu refresh` | 1 GB, 0.5 vCPU |
+| laws-index, votes-index, eu-laws-index | job, no cron | `govbot-…-index --country … build` | 1 GB, 0.5 vCPU |
 
-The four volumes are laws-index, votes-index, eu-index and facts. A refresh on an empty index
-builds it and resumes an interrupted build, so the refreshers do the first builds (laws about 15
-minutes, votes about an hour, EU about three minutes); until then `search_laws` answers `internal`
-and vote counts are empty. Sliplane has no one-off jobs; `sliplane ssh` opens a shell in a service
-for a manual run.
+Every container runs with `min_scale` and `max_scale` 1: always warm, and web keeps its rate
+limits in memory, so it may run only once. The cron times are Europe/Amsterdam.
 
-The public MCP endpoints `/mcp/laws` and `/mcp/parliament` come from the web service, which applies
-the rate limit and passes each request to the laws or parliament service (see "Public endpoints and
-self-hosting" in [architecture.md](architecture.md)). Sliplane gives one domain per service, so the
-website is the only public service.
+**Private network.** The containers join one Private Network. The four MCP servers and facts have
+no public endpoint, only a private one (`http://<container id>.<private network id>.internal`),
+so the one way in from outside is web's rate-limited `/mcp/laws` and `/mcp/parliament` proxy. web
+finds the servers through `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL`, `GOVBOT_EU_LAWS_URL` and
+`GOVBOT_EU_PARLIAMENT_URL`, which tofu sets to those endpoints.
+
+**Facts as a container.** Serverless Jobs cannot join a Private Network, and the facts agent calls
+the laws and parliament servers, so it runs as a container that repeats itself every hour, as in
+`compose.yaml`. A container must listen on its port, so a bare HTTP server on an empty folder
+answers there, on the private endpoint only.
+
+**Sizes.** Memory and vCPU come in pairs (512 MB with 0.28 vCPU, 1 GB with 0.56 vCPU), and the
+ephemeral disk (at least 1 GB, at most 24 GB) is free, with a maximum that grows with memory. Locally
+the services use 65 to 150 MB of memory. laws holds its 650 MB index and, while a newer copy
+downloads, that copy beside it: 1.3 GB, so it gets 1 GB memory and 2 GB disk. facts downloads the
+laws index too. The votes index (125 MB) and the EU index (40 MB) fit the 512 MB pair with its
+default disk. Scaleway does not publish the disk maximum per memory size; if an apply refuses the
+2 GB disk, raise laws and facts to the next pair. Jobs get 2 GB disk (their maximum is 10 GB).
+
+**The store key.** An IAM application of its own (`govbot-store`), whose API key the containers
+and jobs get as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. IAM lets it list buckets only; the
+bucket policy of the store bucket gives it its objects, so it cannot read the state bucket. The
+policy also names the key tofu runs with, so tofu keeps managing the bucket. Containers get the
+secret as a secret environment variable, jobs from Secret Manager.
+
+## Bootstrap
+
+Once, by the maintainer, with the `scw` CLI and OpenTofu installed:
+
+1. **The deploy key.** In the Scaleway console, an IAM application `govbot-deploy` with a policy of
+   two rules: `AllProductsFullAccess` on the Gov-bot project, and `IAMManager` on the organization
+   (tofu makes the store application, its policy and its key). Then an API key for it, with
+   Gov-bot as its default project.
+2. **The state bucket**, with versioning, so a broken state can be restored:
+
+   ```sh
+   scw object bucket create name=govbot-tofu-state-b05dbfee region=fr-par \
+     project-id=b05dbfee-17f5-42b2-8b7f-f2980fae04ab enable-versioning=true
+   ```
+
+3. **GitHub secrets** (Settings, Secrets and variables, Actions): `SCW_ACCESS_KEY` and
+   `SCW_SECRET_KEY` (the deploy key), and `GOVBOT_LLM_API_KEY` (a Generative APIs key). Leave the
+   variable `GOVBOT_DOMAIN` unset for now.
+4. **The first deploy**: merge to main, or re-run the CI workflow of the latest main commit. CI
+   makes the registry, pushes the image, and applies everything else. Until the secrets are set,
+   the deploy job skips with a notice and stays green.
+
+`tofu apply` by hand does the same; it needs the deploy key in `SCW_ACCESS_KEY` and
+`SCW_SECRET_KEY`, the same key in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` for the state
+bucket, and:
+
+```sh
+tofu -chdir=deploy/scaleway init
+tofu -chdir=deploy/scaleway apply -var image_tag=<sha> \
+  -var llm_api_key=... -var deploy_access_key="$SCW_ACCESS_KEY" -var domain=gov-bot.org
+```
+
+The image `<sha>` must be in the registry: CI pushes every commit on main.
+
+## First run
+
+After the first deploy, build the three indexes once, with the same environment as above:
+
+```sh
+deploy/scaleway/first-run.sh
+```
+
+It starts the laws, votes and EU laws builds side by side and waits for them: EU laws about three
+minutes, laws about 15, votes about an hour. The servers pick each file up from the bucket within
+`GOVBOT_STORE_EVERY` minutes (10). Until then `search_laws` answers `internal` and vote counts are
+empty. After that the refresh jobs keep the indexes current; facts writes its first facts within the
+hour.
+
+## DNS at TransIP
+
+`tofu output dns_record` prints the record, such as
+`gov-bot.org. ALIAS <web container host>.`. At TransIP, set it on the apex (`@`, type ALIAS) and,
+if wanted, `www` as a CNAME to the same host. Once it resolves, set the repository variable
+`GOVBOT_DOMAIN` to `gov-bot.org` and re-run the deploy: tofu attaches the domain to web (Scaleway
+issues the certificate) and sets `GOVBOT_PUBLIC_URL` to `https://gov-bot.org`. Before that, web
+answers at the address `tofu output web_url` prints, and the developers page shows that origin.
 
 ## Settings
 
-web:
+tofu sets every setting; the table names the ones that differ from the defaults.
 
-| Setting | Value |
-| --- | --- |
-| `PORT` | `8000` |
-| `GOVBOT_AGENT` | `govbot.agent:answer` |
-| `GOVBOT_LAWS_URL` | `http://laws.internal:8001/mcp` |
-| `GOVBOT_PARLIAMENT_URL` | `http://parliament.internal:8002/mcp` |
-| `GOVBOT_EU_LAWS_URL` | `http://eu-laws.internal:8003/mcp` |
-| `GOVBOT_EU_PARLIAMENT_URL` | `http://eu-parliament.internal:8004/mcp` |
-| `GOVBOT_FACTS_DB` | `/facts/facts.sqlite` |
-| `GOVBOT_TRUSTED_PROXIES` | Sliplane's proxy addresses (see "After the first deploy") |
-| `GOVBOT_PUBLIC_URL` | `https://gov-bot.org` (no trailing slash; the address the developers page shows) |
-| `GOVBOT_LLM_BASE_URL` | `https://api.scaleway.ai/v1` |
-| `GOVBOT_LLM_MODEL` | `mistral-medium-3.5-128b` |
-| `GOVBOT_LLM_API_KEY` | secret: the Scaleway key |
+| Setting | Containers | Value |
+| --- | --- | --- |
+| `GOVBOT_STORE_URL` | all, and the jobs | `s3://govbot-store-b05dbfee` |
+| `GOVBOT_STORE_ENDPOINT` | all, and the jobs | `https://s3.fr-par.scw.cloud` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | all, and the jobs | the store key (secret) |
+| `GOVBOT_AGENT` | web | `govbot.agent:answer` |
+| `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` | web, facts | the private endpoints |
+| `GOVBOT_EU_LAWS_URL`, `GOVBOT_EU_PARLIAMENT_URL` | web | the private endpoints |
+| `GOVBOT_FACTS_DB` | web, facts | `/facts/facts.sqlite` |
+| `GOVBOT_PUBLIC_URL` | web | `https://gov-bot.org` once `GOVBOT_DOMAIN` is set |
+| `GOVBOT_TRUSTED_PROXIES` | web | `0.0.0.0/0,::/0` (see below) |
+| `GOVBOT_LLM_BASE_URL` | web, facts | `https://api.scaleway.ai/v1` |
+| `GOVBOT_LLM_MODEL` | web, facts | `mistral-medium-3.5-128b` |
+| `GOVBOT_LLM_API_KEY` | web, facts | the GitHub secret `GOVBOT_LLM_API_KEY` (secret) |
 
-facts: `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` and `GOVBOT_FACTS_DB` as for web, and the three
-`GOVBOT_LLM_*` settings. The other services need no settings.
+**Client address.** Every request reaches web through Scaleway's edge, which adds the client's
+address as the last `X-Forwarded-For` entry (and sets `X-Real-IP`). Scaleway documents no address
+range for its edge, and web has no other way in (no private endpoint), so web trusts every peer
+as the proxy and takes the last `X-Forwarded-For` entry, which the edge wrote. Check after the first
+deploy that two visitors from different addresses count apart; if the edge adds a hop of its own,
+the last entry is that hop, and `trusted_proxies` needs its range instead.
 
-The Scaleway key is a dedicated API key with only Generative APIs rights. It is set by hand in the
-Sliplane dashboard as a secret variable and appears nowhere else.
-
-## Deploys
+## What a merge does
 
 On a push to main, after the tests, the image build and the accessibility check pass, CI:
 
-1. `publish`: builds the image and pushes `ghcr.io/felixfaassen/govbot:<sha>` and `:latest` with
-   the workflow's own `GITHUB_TOKEN`.
-2. `deploy`: calls each service's deploy hook with the new tag
-   (`curl --get --data-urlencode tag=<sha> <hook>`). The hooks are in the repository secret
-   `SLIPLANE_DEPLOY_HOOKS`, one URL per line, nine lines. The job prints only a hook's number, and
-   skips when the secret is empty.
+1. `publish`: builds the image and pushes `ghcr.io/felixfaassen/govbot:<sha>` and `:latest`.
+2. `deploy`:
+   - skips with a notice, green, when `SCW_ACCESS_KEY`, `SCW_SECRET_KEY` or
+     `GOVBOT_LLM_API_KEY` is not set, and when main has moved past this commit, so an older commit
+     never deploys over a newer one (deploys also queue one at a time);
+   - applies the registry, copies the image there as `govbot:<sha>`, and runs
+     `tofu apply -auto-approve` with `image_tag=<sha>`.
 
-A failed deploy keeps the previous version running. Services with a volume stop briefly during a
-deploy while the volume moves to the new container.
+The containers roll to the new image one by one; Scaleway keeps the old instance until the new one
+listens. The jobs run the new image from their next run.
 
-A deploy hook URL deploys its service to anyone who has it: keep it in the secret only, and rotate
-it in the service settings when it leaks.
+## Roll back
 
-## Setup by hand
+Apply an older commit's image, which is still in the registry:
 
-1. Sliplane: payment method on the team.
-2. Project `govbot`, server `govbot-ger`, the four volumes and the nine services from the table
-   (Claude can create these with the Sliplane MCP, after a go).
-3. Scaleway: a Generative APIs key, set as `GOVBOT_LLM_API_KEY` on web and facts.
-4. GitHub: after the first `publish`, set the package `govbot` to public (Package settings, Change
-   visibility), so Sliplane pulls it without a registry credential.
-5. GitHub: the nine deploy hook URLs, one per line, in the repository secret
-   `SLIPLANE_DEPLOY_HOOKS`.
-6. DNS for gov-bot.org: add the domain to the web service, then at the registrar the apex `@` as
-   ALIAS/ANAME to the web service's `*.sliplane.app` host, or A and AAAA records with the
-   addresses Sliplane shows in the domain settings. `www`, if wanted, as a CNAME.
+```sh
+tofu -chdir=deploy/scaleway apply -var image_tag=<older sha> ...
+```
 
-## After the first deploy
-
-- **Client address.** Check that requests reach web with `X-Forwarded-For` from Sliplane's proxy
-  and from which addresses, then set `GOVBOT_TRUSTED_PROXIES` to them. Until then every visitor
-  counts as the proxy's address and shares one limit.
-- **Volumes.** The image runs as uid 10001: check that `/data` and `/facts` are writable on the new
-  volumes (the refresher logs show it).
-- **Private services.** The refreshers and facts serve no HTTP: check that Sliplane keeps them
-  running.
-- **Streaming.** Call `/mcp/laws` through gov-bot.org with `tools/list` and one `tools/call`, and
-  ask a question in the chat: both stream through Sliplane's proxy.
-- **Internal names.** Check the internal hostnames in each service's settings against the URLs
-  above.
+with the variables of "Bootstrap". The next merge deploys its own commit again; to stay on the
+old version, revert on main instead, which deploys like any merge.
 
 ## Cost
 
-EUR 28.80 a month excluding VAT for the server; volumes, their daily backups and traffic come with
-it. Scaleway bills the model calls per use.
+An estimate from Scaleway's public prices for fr-par (December 2026), excluding VAT. Containers
+and jobs pay €0.00001 per vCPU-second and €0.000002 per GB-second, with 200,000 vCPU-s and
+400,000 GB-s free a month; an instance kept warm by `min_scale` pays for its whole allocation.
+A month is 730 hours (2,628,000 seconds).
+
+| Item | Basis | € a month |
+| --- | --- | --- |
+| Containers, vCPU | 2.24 vCPU always on (two × 0.56, four × 0.28): 5,886,720 vCPU-s, minus 200,000 free | 56.87 |
+| Containers, memory | 4 GB always on (two × 1 GB, four × 512 MB): 10,512,000 GB-s, minus 400,000 free | 20.22 |
+| Jobs | votes hourly (about 2 minutes), laws and EU daily: about 55,000 vCPU-s and 110,000 GB-s, inside the free tier | 0.00 |
+| Object Storage | about 1 GB (the indexes, facts, the state) at €0.016 per GB | 0.02 |
+| Container Registry | private, €0.027 per GB; a few GB of images, as layers are shared between tags | 0.10 |
+| Secret Manager | one secret version | 0.05 |
+| VPC and Private Network | free | 0.00 |
+| Ephemeral disk, traffic | free | 0.00 |
+| **Total** | | **about 77** |
+
+The model calls are billed per use on top. vCPU is most of the cost: the four 512 MB containers
+idle almost all the time, and the pairs fix their vCPU.

@@ -63,7 +63,8 @@ A deployment runs four servers: `nl` laws and parliament (ports 8001 and 8002) a
 parliament (8003 and 8004), the website (8000), the facts agent, and three refreshers: the `nl`
 laws index daily, the votes index hourly and the `eu` laws index daily. `compose.yaml` holds these
 services, plus the one-off builds `laws-index`, `votes-index` and `eu-laws-index` in the profile
-`index`; [deploy.md](deploy.md) runs the same nine services on Sliplane.
+`index`; [deploy.md](deploy.md) runs the same services and builds on Scaleway Serverless, as
+containers and jobs.
 
 Everything is Python 3.12. The servers use the official MCP Python SDK (`mcp`) and `httpx` for
 outbound requests; the website runs on Starlette with Jinja templates. The core holds no country
@@ -1293,7 +1294,7 @@ below and streams each request through to `GOVBOT_LAWS_URL` or `GOVBOT_PARLIAMEN
 addresses its agent uses, with the MCP headers (`Content-Type`, `Accept`, `Mcp-Session-Id`,
 `Mcp-Protocol-Version`, `Last-Event-ID`) and nothing else, such as cookies. The agent in the website
 and the facts agent call the servers directly, so their calls never count against a visitor's
-limit. The public deployment on Sliplane is in [deploy.md](deploy.md).
+limit. The public deployment on Scaleway is in [deploy.md](deploy.md).
 
 **Client.** The client is the IP address in `X-Forwarded-For`, taken only when the request comes
 from an address in `GOVBOT_TRUSTED_PROXIES` (the reverse proxy), and then the rightmost entry,

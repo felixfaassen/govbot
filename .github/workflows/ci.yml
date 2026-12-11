@@ -48,7 +48,7 @@ jobs:
       - run: timeout 30 sh -c 'until curl -sf http://localhost:8000/nl/ > /dev/null; do sleep 1; done'
       - run: npx --yes pa11y-ci@5.0.0 --config tests/a11y/pa11yci.json
 
-  # on main only: the image every Sliplane service runs, tagged with the commit
+  # on main only: the public image, tagged with the commit; deploy copies it to Scaleway
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [python, image, accessibility]
@@ -62,27 +62,63 @@ jobs:
       - run: docker build --tag ghcr.io/felixfaassen/govbot:${{ github.sha }} --tag ghcr.io/felixfaassen/govbot:latest .
       - run: docker push --all-tags ghcr.io/felixfaassen/govbot
 
-  # each line of SLIPLANE_DEPLOY_HOOKS is one service's deploy hook URL (see docs/deploy.md)
+  # Applies deploy/scaleway with the new tag (see docs/deploy.md). Deploys queue one at a time,
+  # and one whose commit is no longer the head of main skips, so an older commit never deploys
+  # over a newer one.
   deploy:
     needs: publish
     runs-on: ubuntu-latest
-    concurrency: deploy
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
     env:
-      HOOKS: ${{ secrets.SLIPLANE_DEPLOY_HOOKS }}
+      SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+      SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      # the state bucket takes the same key
+      AWS_ACCESS_KEY_ID: ${{ secrets.SCW_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.SCW_SECRET_KEY }}
+      TF_VAR_llm_api_key: ${{ secrets.GOVBOT_LLM_API_KEY }}
+      TF_VAR_image_tag: ${{ github.sha }}
+      TF_VAR_deploy_access_key: ${{ secrets.SCW_ACCESS_KEY }}
+      TF_VAR_domain: ${{ vars.GOVBOT_DOMAIN }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Deploy the new image to every Sliplane service
+      - id: check
+        name: Check the secrets and the head of main
         run: |
-          # deploy jobs run in the order their publish jobs finish; an older commit never deploys
-          head=$(git ls-remote https://github.com/${{ github.repository }} refs/heads/main | cut -f1)
-          [ -n "$head" ] || { echo "could not read main"; exit 1; }
-          [ "$head" = "${{ github.sha }}" ] || { echo "main has moved on; skip"; exit 0; }
-          if [ -z "$HOOKS" ]; then echo "SLIPLANE_DEPLOY_HOOKS is not set; nothing to deploy"; exit 0; fi
-          n=0
-          while IFS= read -r hook; do
-            [ -z "$hook" ] && continue
-            n=$((n + 1))
-            # -s keeps the hook URL out of the log, even when curl fails
-            curl -fsS -o /dev/null --get --data-urlencode "tag=${{ github.sha }}" "$hook" \
-              || { echo "deploy hook $n failed"; exit 1; }
-          done <<< "$HOOKS"
-          echo "deployed ${{ github.sha }} to $n services"
+          if [ -z "$SCW_SECRET_KEY" ] || [ -z "$TF_VAR_llm_api_key" ]; then
+            echo "::notice::SCW_ACCESS_KEY, SCW_SECRET_KEY or GOVBOT_LLM_API_KEY is not set; nothing deployed"
+            exit 0
+          fi
+          head=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
+          if [ "$head" != "${{ github.sha }}" ]; then
+            echo "::notice::main has moved on to $head; skip"
+            exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.go
+        uses: actions/checkout@v4
+      - if: steps.check.outputs.go
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: "1.13.11"
+          tofu_wrapper: false
+      - if: steps.check.outputs.go
+        run: tofu -chdir=deploy/scaleway init -input=false
+      # the registry first: on the first deploy it does not exist yet; later this changes nothing
+      - if: steps.check.outputs.go
+        run: tofu -chdir=deploy/scaleway apply -auto-approve -input=false -target=scaleway_registry_namespace.govbot
+      - if: steps.check.outputs.go
+        name: Copy the image to the Scaleway registry
+        run: |
+          registry=$(tofu -chdir=deploy/scaleway output -raw registry)
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "$SCW_SECRET_KEY" | docker login "${registry%%/*}" -u nologin --password-stdin
+          docker pull "ghcr.io/felixfaassen/govbot:${{ github.sha }}"
+          docker tag "ghcr.io/felixfaassen/govbot:${{ github.sha }}" "$registry/govbot:${{ github.sha }}"
+          docker push "$registry/govbot:${{ github.sha }}"
+      - if: steps.check.outputs.go
+        run: tofu -chdir=deploy/scaleway apply -auto-approve -input=false
