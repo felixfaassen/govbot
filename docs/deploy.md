@@ -251,6 +251,10 @@ back.
 
 Run Deploy with an older commit on main as `ref`: its image is still on ghcr.io. It stays until
 the next deploy. The workflow checks out that commit too, so the image and the tofu files match.
+That also undoes every change in `deploy/scaleway` made after that commit, and deletes the
+resources added since. Check `git log <sha>..main -- deploy/scaleway` first. If it shows changes,
+apply the old image with today's files by hand instead (`tofu apply -var image_tag=<sha>`, see
+"Bootstrap").
 
 After a crash loop Scaleway sets the container to status `error`. Once the cause is fixed,
 restart it with `scw container container redeploy <id> region=fr-par`.
