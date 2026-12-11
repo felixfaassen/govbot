@@ -136,3 +136,23 @@ def test_facts_in_the_backend_syncs_facts_but_leaves_the_index_to_follow(
     once = facts.runner("nl", servers={}, fetch_index=False)
     asyncio.run(facts.forever(once, None))
     assert s3.calls == [("GET", "facts.sqlite"), ("PUT", "facts.sqlite")]
+
+
+def test_the_process_exits_when_the_first_facts_download_fails(monkeypatch, tmp_path):
+    from govbot import facts
+    from govbot.core.store import StoreError
+
+    class Broken:
+        def download(self, local, key):
+            raise StoreError("GET facts.sqlite: 500")
+
+    monkeypatch.setattr(facts.object_store.Store, "from_env", lambda: Broken())
+    monkeypatch.setenv("GOVBOT_FACTS_DB", str(tmp_path / "facts.sqlite"))
+    exits = []
+
+    async def never(db):
+        raise AssertionError("no run before facts.sqlite is downloaded")
+
+    backend.facts_loop(never, 3600, exit=exits.append)
+    assert exits == [1]
+    assert not (tmp_path / "facts.sqlite").exists()

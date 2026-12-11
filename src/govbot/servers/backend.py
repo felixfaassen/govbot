@@ -19,6 +19,7 @@ from govbot import facts
 from govbot.agent import llm
 from govbot.core import store
 from govbot.core.config import countries_dir, load
+from govbot.core.log import log
 from govbot.core.server import ToolServer
 from govbot.servers import laws, parliament
 
@@ -31,6 +32,24 @@ def all_packs() -> list[str]:
         for p in countries_dir().iterdir()
         if not p.name.startswith("_") and (p / "country.yaml").is_file()
     )
+
+
+async def healthz(request):
+    return PlainTextResponse("ok")
+
+
+def facts_loop(once, every: int, exit=os._exit) -> None:
+    """The facts loop, for its own thread. It runs until the process stops, so its end is a
+    failure, such as a first download of facts.sqlite that fails: then the whole process
+    exits, as govbot-facts would, and the platform restarts it. Carrying on would start from
+    an empty facts.sqlite and upload it over the good copy."""
+    try:
+        asyncio.run(facts.forever(once, every))
+        log("error", "facts_loop_ended")
+    except BaseException as e:  # noqa: BLE001 - any end takes the process down
+        log("error", "facts_loop_ended", exception=type(e).__name__, detail=str(e))
+    finally:
+        exit(1)
 
 
 def make_servers(packs: list[str]) -> dict[str, ToolServer]:
@@ -56,9 +75,6 @@ def make_app(servers: dict[str, ToolServer], host: str = "127.0.0.1") -> Starlet
                 await stack.enter_async_context(sub.router.lifespan_context(sub))
             yield
 
-    async def healthz(request):
-        return PlainTextResponse("ok")
-
     return Starlette(
         routes=[Route("/healthz", healthz)]
         + [Mount(f"/{path}", app=sub) for path, sub in apps.items()],
@@ -69,10 +85,6 @@ def make_app(servers: dict[str, ToolServer], host: str = "127.0.0.1") -> Starlet
 def public_app(web: Starlette) -> Starlette:
     """Web with /healthz, for --web: the MCP routes stay on the internal port, so web's
     rate-limited /mcp/{server} proxy is the only public way to the servers."""
-
-    async def healthz(request):
-        return PlainTextResponse("ok")
-
     return Starlette(routes=[Route("/healthz", healthz), Mount("/", app=web)])
 
 
@@ -153,9 +165,7 @@ def main() -> None:
         # its own thread and loop, so a slow run never holds up a tool call; a failed run,
         # such as the first one before the port listens, is tried again by facts.repeat
         threading.Thread(
-            target=asyncio.run,
-            args=(facts.forever(once, args.facts_every),),
-            daemon=True,
+            target=facts_loop, args=(once, args.facts_every), daemon=True
         ).start()
 
     import uvicorn

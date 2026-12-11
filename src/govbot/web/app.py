@@ -42,7 +42,7 @@ from govbot.agent import default_servers, pack_of
 from govbot.core import config as country_config
 from govbot.core import store as object_store
 from govbot.core.log import log
-from govbot.facts import MONTHS, store
+from govbot.facts import FACTS_KEY, MONTHS, store
 from govbot.web.counts import clean_counts, figure
 from govbot.web.text import TEXT
 
@@ -982,7 +982,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--host", default="127.0.0.1")
     args = parser.parse_args()
-    object_store.follow([(store.path(), "facts.sqlite")])
+    object_store.follow([(store.path(), FACTS_KEY)])
     # no access log: it would hold visitors' IPs; proxy headers follow GOVBOT_TRUSTED_PROXIES
     uvicorn.run(
         make_app(),
