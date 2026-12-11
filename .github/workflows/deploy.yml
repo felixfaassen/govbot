@@ -39,10 +39,11 @@ jobs:
     steps:
       # GitHub Free has no environment protection rules for a private repository; at launch an
       # environment `production` with the owner as reviewer replaces this (docs/launch-checklist.md)
+      # shortcut: stops mistakes only; anyone with write access can edit this file on a branch, until the secrets live in the production environment
       - name: Only the repository owner deploys
         run: |
-          if [ "$GITHUB_ACTOR" != "$GITHUB_REPOSITORY_OWNER" ]; then
-            echo "::error::only $GITHUB_REPOSITORY_OWNER may deploy; $GITHUB_ACTOR ran this"
+          if [ "$GITHUB_TRIGGERING_ACTOR" != "$GITHUB_REPOSITORY_OWNER" ]; then
+            echo "::error::only $GITHUB_REPOSITORY_OWNER may deploy; $GITHUB_TRIGGERING_ACTOR ran this"
             exit 1
           fi
       - id: check
@@ -69,8 +70,11 @@ jobs:
           fi
           echo "::notice::deploying $sha ($REF)"
           echo "TF_VAR_image_tag=$sha" >> "$GITHUB_ENV"
+      # the tofu files of the deployed commit, so a rollback applies its own infrastructure too
       - if: steps.check.outputs.go
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TF_VAR_image_tag }}
       - if: steps.check.outputs.go
         name: Check that the state bucket keeps the store key out
         run: |

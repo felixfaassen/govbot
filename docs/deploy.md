@@ -204,7 +204,7 @@ back.
 ## Roll back
 
 Run Deploy with an older commit on main as `ref`: its image is still on ghcr.io. It stays until
-the next deploy.
+the next deploy. The workflow checks out that commit too, so the image and the tofu files match.
 
 ## Cost
 
