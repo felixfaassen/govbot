@@ -104,3 +104,35 @@ def test_server_urls_name_the_country_and_the_other_packs(monkeypatch):
         "GOVBOT_EU_LAWS_URL": "http://127.0.0.1:8081/eu/laws/mcp",
         "GOVBOT_EU_PARLIAMENT_URL": "http://127.0.0.1:8081/eu/parliament/mcp",
     }
+
+
+def test_facts_in_the_backend_syncs_facts_but_leaves_the_index_to_follow(
+    monkeypatch, tmp_path
+):
+    from test_store import FakeS3
+
+    from govbot import facts
+
+    s3 = FakeS3()
+    monkeypatch.setattr(facts.object_store.Store, "from_env", lambda: s3.store())
+    monkeypatch.setattr(facts.llm, "settings", lambda component: {})
+    monkeypatch.setenv("GOVBOT_FACTS_DB", str(tmp_path / "facts.sqlite"))
+
+    class NoTools:
+        def __init__(self, servers):
+            self.call = None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            pass
+
+    async def no_run(*args):
+        pass
+
+    monkeypatch.setattr(facts, "Tools", NoTools)
+    monkeypatch.setattr(facts, "run", no_run)
+    once = facts.runner("nl", servers={}, fetch_index=False)
+    asyncio.run(facts.forever(once, None))
+    assert s3.calls == [("GET", "facts.sqlite"), ("PUT", "facts.sqlite")]

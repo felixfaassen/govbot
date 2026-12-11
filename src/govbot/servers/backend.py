@@ -1,7 +1,9 @@
 """govbot-backend: the laws and parliament servers of every pack, and optionally the facts
 loop, in one process on one port. Each server answers at /<pack>/<server>/mcp, as
-govbot-laws --http or govbot-parliament --http does at /mcp; /healthz answers 200. With --web the same process
-serves the website on --host/--port and the servers on 127.0.0.1:--mcp-port only."""
+govbot-laws --http or govbot-parliament --http does at /mcp; /healthz answers 200. With
+--web the same process serves the website on --host/--port and the servers on
+127.0.0.1:--mcp-port only. With the store set (GOVBOT_STORE_URL) it follows every index its
+servers read, and the facts loop syncs facts.sqlite as govbot-facts does."""
 
 import argparse
 import asyncio
@@ -15,7 +17,8 @@ from starlette.routing import Mount, Route
 
 from govbot import facts
 from govbot.agent import llm
-from govbot.core.config import countries_dir
+from govbot.core import store
+from govbot.core.config import countries_dir, load
 from govbot.core.server import ToolServer
 from govbot.servers import laws, parliament
 
@@ -106,6 +109,14 @@ def main() -> None:
     parser.add_argument("--mcp-port", type=int, default=8081)
     args = parser.parse_args()
     packs = args.packs.split(",") if args.packs else all_packs()
+    store.follow(
+        [
+            f
+            for pack in packs
+            for kind in KINDS
+            for f in store.index_files(load(pack), kind)
+        ]
+    )
     mcp_host, mcp_port = (
         ("127.0.0.1", args.mcp_port) if args.web else (args.host, args.port)
     )
@@ -114,6 +125,11 @@ def main() -> None:
     if args.web:
         os.environ.update(server_urls(packs, base))  # before make_app reads them
         from govbot.web.app import make_app as make_web
+
+        if (
+            not args.facts_every
+        ):  # with the facts loop here, facts.sqlite is local already
+            store.follow([(facts.store.path(), facts.FACTS_KEY)])
 
         # as govbot-web: no access log, which would hold visitors' IPs
         configs.append(
@@ -131,7 +147,7 @@ def main() -> None:
             raise SystemExit(f"govbot-backend: facts needs pack {country} in --packs")
         servers = {kind: f"{base}/{country}/{kind}/mcp" for kind in KINDS}
         try:
-            once = facts.runner(country, servers=servers)
+            once = facts.runner(country, servers=servers, fetch_index=False)
         except llm.ModelError as e:
             raise SystemExit(f"govbot-backend: {e}") from None
         # its own thread and loop, so a slow run never holds up a tool call; a failed run,
