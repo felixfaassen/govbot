@@ -1,7 +1,7 @@
 # The index writers, one per object (see "Object storage" in docs/architecture.md): the refreshes
 # on a schedule, as compose.yaml runs them, and the one-off builds that first-run.sh starts. Each
-# job downloads its file, runs, and uploads it. The facts agent, the other writer, is a container
-# (main.tf). Jobs take secrets from Secret Manager only.
+# job downloads its file, runs, and uploads it. The facts agent, the other writer, runs in the
+# backend container (main.tf). Jobs take secrets from Secret Manager only.
 
 locals {
   # cron in Europe/Amsterdam; a build and the refresh of the same index never overlap, as long as

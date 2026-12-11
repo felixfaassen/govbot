@@ -63,8 +63,9 @@ A deployment runs four servers: `nl` laws and parliament (ports 8001 and 8002) a
 parliament (8003 and 8004), the website (8000), the facts agent, and three refreshers: the `nl`
 laws index daily, the votes index hourly and the `eu` laws index daily. `compose.yaml` holds these
 services, plus the one-off builds `laws-index`, `votes-index` and `eu-laws-index` in the profile
-`index`; [deploy.md](deploy.md) runs the same services and builds on Scaleway Serverless, as
-containers and jobs.
+`index`; [deploy.md](deploy.md) runs them on Scaleway Serverless: the website in one container,
+the four servers and the facts agent in one backend container, and the refreshers and builds as
+jobs.
 
 Everything is Python 3.12. The servers use the official MCP Python SDK (`mcp`) and `httpx` for
 outbound requests; the website runs on Starlette with Jinja templates. The core holds no country
