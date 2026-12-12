@@ -24,9 +24,12 @@ from govbot.core.server import ToolServer
 from govbot.servers import council, laws, parliament
 
 KINDS = {"laws": laws, "parliament": parliament, "council": council}
-# shortcut: web and the agent get no council URL until its tools answer (step 7 of #15); then
-# server_urls covers every kind
-PUBLISHED = ("laws", "parliament")
+
+
+def published(kind: str) -> bool:
+    """Whether web and the agent reach this kind: council only with GOVBOT_COUNCIL=1, the
+    switch the release turns on; until then a deploy serves council to nobody but itself."""
+    return kind != "council" or os.environ.get("GOVBOT_COUNCIL") == "1"
 
 
 def kinds(pack: str) -> list[str]:
@@ -122,7 +125,8 @@ def server_urls(packs: list[str], base: str) -> dict[str, str]:
             f"{base}/{pack}/{kind}/mcp"
         )
         for pack in packs
-        for kind in PUBLISHED
+        for kind in kinds(pack)
+        if published(kind)
     }
 
 

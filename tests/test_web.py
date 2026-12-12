@@ -121,7 +121,7 @@ def test_developers_page_lists_council_only_when_its_url_is_set(client, monkeypa
     assert "<code>govbot-council --country nl --http --port 8005</code>" in page
     assert f"{SERVES['council']['en'][1:]}." in page
     assert "<code>search_council_motions</code>" in page
-    assert "<code>/mcp/council</code>" not in page  # no public endpoint yet
+    assert "<code>/mcp/council</code>" in page
 
 
 def test_developers_page_shows_default_ports_not_the_deployments(client, monkeypatch):
@@ -1291,6 +1291,22 @@ def test_mcp_limit_counts_only_tool_calls(upstream):
     # each server counts on its own, and a list call still passes
     assert client.post("/mcp/parliament", json=TOOLS_CALL).status_code == 200
     assert client.post("/mcp/laws", json=TOOLS_LIST).status_code == 200
+
+
+def test_mcp_council_is_public_only_with_its_url(upstream, monkeypatch):
+    client, seen = upstream
+    assert client.post("/mcp/council", json=TOOLS_CALL).status_code == 404
+    monkeypatch.setenv("GOVBOT_COUNCIL_URL", "http://council.internal:8005/mcp")
+    with_council = TestClient(
+        make_app(
+            agent=fake_agent.answer,
+            mcp_transport=httpx.MockTransport(
+                lambda r: seen.append(r) or httpx.Response(200)
+            ),
+        )
+    )
+    assert with_council.post("/mcp/council", json=TOOLS_CALL).status_code == 200
+    assert str(seen[-1].url) == "http://council.internal:8005/mcp"
 
 
 def test_mcp_unknown_server_and_batch(upstream):

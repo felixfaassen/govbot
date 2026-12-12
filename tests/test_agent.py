@@ -1340,7 +1340,22 @@ def test_an_unreachable_added_pack_is_skipped(tmp_path, monkeypatch):
     assert model.seen[0]["messages"][0]["content"] == "Base prompt."
 
 
-def test_an_unreachable_council_server_is_skipped():
+def test_the_council_prompt_comes_with_the_council_server():
+    from govbot.agent import prompt, prompt_parts
+
+    assert prompt_parts(["laws", "parliament", "eu-laws", "council"]) == [
+        "council",
+        "eu",
+    ]
+    assert "council_coverage" in prompt(["council"])
+    assert "council_coverage" not in prompt(prompt_parts(["laws", "parliament"]))
+
+
+def test_an_unreachable_council_server_is_skipped(tmp_path, monkeypatch):
+    """Its tools and its prompt text are left out."""
+    (tmp_path / "agent.md").write_text("Base prompt.")
+    (tmp_path / "agent-council.md").write_text("Council prompt.")
+    monkeypatch.setenv("GOVBOT_PROMPTS", str(tmp_path))
     model = fake({"content": "x"})
     events, _ = run(
         model,
@@ -1351,6 +1366,7 @@ def test_an_unreachable_council_server_is_skipped():
         "search_laws",
         "get_law",
     }
+    assert model.seen[0]["messages"][0]["content"] == "Base prompt."
 
 
 def test_an_unreachable_own_server_fails_with_an_added_pack_up():
@@ -1728,9 +1744,10 @@ def test_a_found_document_with_only_a_file_comes_with_an_offer_when_files_are_re
 
 
 def test_every_tool_has_a_step_label_in_both_languages():
-    from govbot.servers import laws, parliament
+    from govbot.servers import council, laws, parliament
 
     tools = {
+        *council.DESCRIPTIONS,
         *laws.DESCRIPTIONS,
         *laws.EXTRA_DESCRIPTIONS,
         *parliament.DESCRIPTIONS,
@@ -1740,7 +1757,13 @@ def test_every_tool_has_a_step_label_in_both_languages():
     assert without == [], f"tools without a step label: {without}"
     # each template reads only arguments its tool's schema has
     for tool, by_language in STEPS.items():
-        names = {"law", "document", "vote", "report"}  # the titles of id arguments
+        names = {
+            "law",
+            "document",
+            "vote",
+            "report",
+            "motion",
+        }  # the titles of id arguments
         for path in Path("schemas").glob(f"*.{tool}.input.json"):
             names |= set(json.loads(path.read_text())["properties"])
         for templates in by_language.values():
@@ -1762,6 +1785,9 @@ def test_every_tool_has_a_step_label_in_both_languages():
         ("search_laws", {"query": "x" * 80}, "nl", f"Zoekt in de wetten naar “{'x' * 59}…”"),
         ("new_tool", {"query": "y"}, "nl", "Gebruikt new_tool"),
         ("get_law", {"law_id": "32019L1024"}, "en", "Reads a law"),
+        ("search_council_motions", {"body": "Utrecht", "query": "fiets"}, "nl", "Zoekt moties in Utrecht over “fiets”"),
+        ("council_coverage", {"body": "Waterschap Rivierenland"}, "en", "Checks what Govbot holds on Waterschap Rivierenland"),
+        ("get_council_motion", {"motion_id": "m1"}, "nl", "Leest een motie en de stemming"),
     ],
 )  # fmt: skip
 def test_step_labels(tool, args, language, label):
@@ -1781,6 +1807,7 @@ def test_a_packs_step_names_the_pack():
         ("search_votes", json.dumps({"results": [], "total": 0}), "no results"),
         ("count_votes", json.dumps({"counted": 40, "parties": []}), "40 votes counted"),
         ("count_votes", json.dumps({"counted": 1, "parties": []}), "1 vote counted"),
+        ("count_council_votes", json.dumps({"counted": 7, "parties": []}), "7 votes counted"),
         ("get_vote", json.dumps({"vote_id": "x"}), ""),
         ("search_votes", f"Error in search_votes: {UNREACHABLE}", "source not reachable"),
         ("search_votes", _failed("search_votes"), "source not reachable"),
@@ -1789,6 +1816,15 @@ def test_a_packs_step_names_the_pack():
 )  # fmt: skip
 def test_step_outcomes(tool, result, outcome):
     assert step_outcome(tool, result, "en") == outcome
+
+
+@pytest.mark.parametrize("votes", [None, False])
+def test_a_council_result_whose_votes_is_a_flag_teaches_its_title(votes):
+    titles = {}
+    learn_titles(
+        json.dumps({"motion_id": "m1", "title": "Motie fiets", "votes": votes}), titles
+    )
+    assert titles == {("motion_id", "m1"): "Motie fiets"}
 
 
 def test_a_step_names_what_an_earlier_result_called_an_id():

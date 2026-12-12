@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 from govbot.agent import MESSAGES
@@ -121,6 +122,7 @@ def test_question_set_is_complete():
     assert len({q["id"] for q in questions}) == len(questions)
     assert kinds.count("law") >= 15 and kinds.count("vote") >= 15
     assert {"why", "offer", "read", "figures", "none", "decline"} <= set(kinds)
+    assert kinds.count("local") >= 10
     assert any(q["id"].endswith("-en") for q in questions)
     for q in questions:
         assert q["kind"] in (
@@ -130,6 +132,7 @@ def test_question_set_is_complete():
             "offer",
             "read",
             "figures",
+            "local",
             "none",
             "decline",
         )
@@ -410,6 +413,17 @@ def test_figures_wrong_for_another_selection_or_figure():
     assert not score(FIGURES, "Er waren 40 stemmingen.", [], trace(COUNT))["right"]
 
 
+def test_local_right_when_a_council_source_is_cited_and_the_body_named():
+    local = {"id": "l", "kind": "local", "says": "Houten"}
+    coverage = call("council_coverage", {"covered": True, "sources": [{"n": 1}]})
+    text = "De gemeenteraad van Houten nam de motie aan [1]."
+    assert score(local, text, [A], trace(coverage))["pass"]
+    assert not score(local, text, [A], trace(SEARCH))["right"]  # not a council source
+    assert not score(local, "De raad nam de motie aan [1].", [A], trace(coverage))[
+        "right"
+    ]
+
+
 def test_the_answer_language_is_scored_apart_from_the_answer():
     q = {"id": "w-en", "kind": "none", "language": "en"}
     dutch = "Ik vond geen wet die het houden van een eenhoorn regelt, en ook geen regels [1]."
@@ -442,3 +456,19 @@ def test_listed_tools_must_be_called():
     assert s["right"] and not s["tools_called"] and not s["pass"]
     got = trace(SEARCH, call("get_article", {}))
     assert score(q, "Artikel 10 regelt dit [1].", [B], got)["pass"]
+
+
+def test_without_the_council_server_the_local_questions_are_skipped(
+    monkeypatch, capsys
+):
+    from govbot.agent import eval as agent_eval
+
+    async def never(q):
+        raise AssertionError(f"{q['id']} ran without the council server")
+
+    monkeypatch.delenv("GOVBOT_COUNCIL_URL", raising=False)
+    monkeypatch.setattr(agent_eval, "run_one", never)
+    monkeypatch.setattr("sys.argv", ["govbot-eval", "--only", "local-"])
+    with pytest.raises(SystemExit, match="no questions to run"):
+        agent_eval.main()
+    assert "skipped 10 local questions" in capsys.readouterr().err

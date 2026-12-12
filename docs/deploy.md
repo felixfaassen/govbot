@@ -220,6 +220,7 @@ tofu sets every setting; the table names the ones that differ from the defaults.
 | `GOVBOT_PLAUSIBLE_SCRIPT` | the container | `https://plausible.io/js/pa-H1dgZinD1xnp4O4OlUxKL.js` (tofu variable `plausible_script`) |
 | `GOVBOT_PLAUSIBLE_DASHBOARD` | the container | `https://plausible.io/gov-bot.org` (tofu variable `plausible_dashboard`) |
 | `GOVBOT_READ_FILES` | the container | `1`: `get_document` reads a document's PDF or Word file when the visitor asks (see the architecture document) |
+| `GOVBOT_COUNCIL` | the container | `0` (tofu variable `council`, default `false`): visitors and `/mcp/council` reach the council tools only once the release sets it to `true` |
 | `GOVBOT_LLM_BASE_URL` | the container | `https://api.scaleway.ai/v1` |
 | `GOVBOT_LLM_MODEL` | the container | `mistral-medium-3.5-128b` |
 | `GOVBOT_LLM_API_KEY` | the container | the GitHub secret `GOVBOT_LLM_API_KEY` (secret) |
