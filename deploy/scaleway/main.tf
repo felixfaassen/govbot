@@ -33,7 +33,9 @@ resource "scaleway_container" "govbot" {
 
   cpu_limit                 = var.cpu
   memory_limit_bytes        = var.memory_mb * 1024 * 1024
-  local_storage_limit_bytes = var.disk_gb * 1024 * 1024 * 1024
+  # decimal GB: Scaleway caps the disk at about 4 x the memory in its own MB (4292 MB at 1073 MB),
+  # so 4 GiB is just over the cap at 1 GB memory and 4 GB is under it
+  local_storage_limit_bytes = var.disk_gb * 1000 * 1000 * 1000
   min_scale                 = 1
   # the rate limits live in the process's memory, and it is the only writer of facts.sqlite
   max_scale = 1
