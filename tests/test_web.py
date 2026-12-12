@@ -494,6 +494,7 @@ def test_about_names_the_model_and_where_it_runs(client, lang, words):
         "prompts/agent.md",
     ]:
         assert word in text
+    assert "GPT-NL" not in text
 
 
 def test_about_follows_the_model_settings(monkeypatch):
@@ -509,6 +510,8 @@ def test_about_follows_the_model_settings(monkeypatch):
         "in a data centre in Amsterdam, the Netherlands."
     ) in text
     assert "OpenAI" not in text and "privacy policy" not in text
+    assert "a model by Mistral AI" in text
+    assert '<a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>' in text
 
 
 def test_plausible_counts_visits_only_when_set(client, monkeypatch):

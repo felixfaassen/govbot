@@ -68,9 +68,13 @@
       <div class="wrap prose">
         {% set gpt_oss = llm.model.startswith("gpt-oss") %}
         {% set scaleway = llm.provider == "Scaleway" %}
+        {% set mistral = llm.model.startswith("mistral") %}
         {% if lang == "nl" %}
         <h2 id="model">Het taalmodel</h2>
         <p>De antwoorden komen van het taalmodel <strong>{{ llm.model }}</strong>{% if gpt_oss %}, een open-weight-model van OpenAI: iedereen kan het downloaden en zelf draaien{% endif %}. Het model draait bij {{ llm.provider }}, in een datacenter in {{ llm.region[lang] }}. De website en de servers die wetten en stemmingen opzoeken draaien bij Scaleway, in Parijs.</p>
+        {% if mistral %}
+        <p>Govbot gebruikt een model van Mistral AI, een Europees bedrijf uit Frankrijk. Liever gebruiken we <a href="https://gpt-nl.nl">GPT-NL</a>, het Nederlandse taalmodel. Dat model is nog niet geschikt voor Govbot en nog niet beschikbaar. Zodra dat kan, stappen we over op GPT-NL.</p>
+        {% endif %}
         <p>Om een antwoord te maken gaan je vraag en wat Govbot in de bronnen vindt naar {{ llm.provider }}. Govbot zelf bewaart geen gesprekken en schrijft je vraag niet in een logboek.</p>
         {% if scaleway %}
         <p>Wat Scaleway met je vraag doet, volgens het privacybeleid van Scaleway voor Generative APIs (bijgewerkt op 3 oktober 2025):</p>
@@ -86,6 +90,9 @@
         {% else %}
         <h2 id="model">The language model</h2>
         <p>The answers come from the language model <strong>{{ llm.model }}</strong>{% if gpt_oss %}, an open-weight model by OpenAI: anyone can download it and run it themselves{% endif %}. The model runs at {{ llm.provider }}, in a data centre in {{ llm.region[lang] }}. The website and the servers that look up laws and votes run at Scaleway, in Paris.</p>
+        {% if mistral %}
+        <p>Govbot uses a model by Mistral AI, a European company from France. We would rather use <a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>, the Dutch language model. That model is not yet suitable for Govbot and not yet available. As soon as it is, we will switch to GPT-NL.</p>
+        {% endif %}
         <p>To make an answer, your question and what Govbot finds in the sources go to {{ llm.provider }}. Govbot itself stores no conversations and writes no question to a log.</p>
         {% if scaleway %}
         <p>What Scaleway does with your question, according to Scaleway's privacy policy for Generative APIs (reviewed on 3 October 2025):</p>
@@ -112,7 +119,7 @@
           <p>Daar komt het schouwspel bij. Elk debat wordt gefilmd, en de felste dertig seconden gaan rond op sociale media. Politici weten dat, en spreken steeds vaker voor de camera in plaats van met elkaar. Wie scoort met een oneliner, wordt gezien. Het geduldige werk aan een wet, een amendement of een compromis haalt zelden het scherm. Ik wil dat iedereen dat werk zelf kan vinden: wat er besloten is, wie waarvoor stemde en wat er precies in de wet staat.</p>
           <p>De bronnen liggen er: elke stemming, elk debat en elke wet, in Nederland en in de EU, als open data. Govbot maakt ze bevraagbaar in gewone taal, met de bron bij elk antwoord. Ik bouwde de eerste versie in ongeveer 24 uur, met de AI-tools van nu, om te laten zien wat één ervaren software-engineer daarmee kan.</p>
           <h3>Wie ben ik</h3>
-          <p>Ik ben Felix Faassen, CTO bij <a href="https://rebrave.nl">Rebrave</a>. Al dertig jaar maak ik software. Bij TomTom werkte ik aan de navigatieplatforms, en met mijn eigen bedrijf maakte ik software die miljoenen mensen elke dag gebruiken. Ik richtte <a href="https://www.thequestionmark.org/">Questionmark</a> op, dat supermarkten en merken vergelijkt op gezond, duurzaam en eerlijk voedsel. Ik bedacht en maakte het Open Trip Model, een open standaard waarmee de logistieke sector ritgegevens uitwisselt. Ik maak het liefst technologie die iets betekent in het leven van mensen.</p>
+          <p>Ik ben Felix Faassen. Al dertig jaar maak ik software. Bij TomTom werkte ik aan de navigatieplatforms, en met mijn eigen bedrijf maakte ik software die miljoenen mensen elke dag gebruiken. Ik richtte <a href="https://www.thequestionmark.org/">Questionmark</a> op, dat supermarkten en merken vergelijkt op gezond, duurzaam en eerlijk voedsel. Ik bedacht en maakte het <a href="https://www.opentripmodel.org">Open Trip Model</a>, een open standaard waarmee de logistieke sector ritgegevens uitwisselt. Ik maak het liefst technologie die iets betekent in het leven van mensen.</p>
           <p>Govbot is ook een bouwpakket. De koppelingen met de bronnen zijn open. Je sluit ze aan op je eigen software of je eigen AI-model, en je voegt er je eigen land aan toe.</p>
           <p>Ik hoop dat Govbot laat zien hoe AI kan bijdragen aan een open bestuur en aan een goed geïnformeerd gesprek over waar we als samenleving naartoe willen, op basis van wat er echt gezegd en besloten is.</p>
         </div>
@@ -125,7 +132,7 @@
           <p>Then there is the spectacle. Every debate is filmed, and the fiercest thirty seconds go round on social media. Politicians know that, and more and more they speak to the camera instead of to each other. Whoever scores with a one-liner gets seen. The patient work on a law, an amendment or a compromise rarely reaches the screen. I want everyone to be able to find that work themselves: what was decided, who voted for what and what exactly the law says.</p>
           <p>The sources are there: every vote, every debate and every law, in the Netherlands and in the EU, as open data. Govbot lets you ask about them in plain language, with the source attached to every answer. I built the first version in about 24 hours, with today's AI tools, to show what one experienced software engineer can do with them.</p>
           <h3>Who I am</h3>
-          <p>I'm Felix Faassen, CTO at <a href="https://rebrave.nl" hreflang="nl">Rebrave</a>. I have been making software for thirty years. At TomTom I worked on the navigation platforms, and with my own company I made software that millions of people use every day. I founded <a href="https://www.thequestionmark.org/">Questionmark</a>, which compares supermarkets and brands on healthy, sustainable and fair food. I conceived and built the Open Trip Model, an open standard the logistics sector uses to exchange trip data. What I like best is making technology that means something in people's lives.</p>
+          <p>I'm Felix Faassen. I have been making software for thirty years. At TomTom I worked on the navigation platforms, and with my own company I made software that millions of people use every day. I founded <a href="https://www.thequestionmark.org/">Questionmark</a>, which compares supermarkets and brands on healthy, sustainable and fair food. I conceived and built the <a href="https://www.opentripmodel.org">Open Trip Model</a>, an open standard the logistics sector uses to exchange trip data. What I like best is making technology that means something in people's lives.</p>
           <p>Govbot is also a construction kit. Its connections to the sources are open. You can plug them into your own software or your own AI model, and add your own country.</p>
           <p>I hope Govbot shows how AI can help make government more open, and help us have a well-informed conversation about where we want to go as a society, based on what was actually said and decided.</p>
         </div>
