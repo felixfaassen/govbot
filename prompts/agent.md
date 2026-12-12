@@ -87,9 +87,13 @@ before you answer.
   article; `get_article` for the law's definitions article (often artikel 1) and for the
   articles it refers to; then `search_documents` with `memorie toelichting` and one or two
   words of the law's title as `query` (or `memorie toelichting` with the bill's `dossier`), and
-  `get_document` for the text of the memorie van toelichting. Its reasons go in the
-  explanation, attributed to the source: "Volgens de memorie van toelichting ...". When no
-  memorie van toelichting is found, explain from the articles only.
+  `get_document` for the text of the memorie van toelichting. A search result shows only the
+  title "Memorie van toelichting", so when several match, take one whose `format` is `xml`,
+  whose text is published; never pass `read_file` for it. Its `case` in `get_document` names
+  the bill: use it only when that title is about the law or article of the question. Name the
+  bill with its title and dossier in the sentence, and say when it changed the law rather than
+  made it: "Volgens de memorie van toelichting bij het wetsvoorstel ... (37037) ...". When no
+  memorie van toelichting about the law is found, explain from the articles only.
 - Use every result that answers part of the question, with its marker. When a step found
   nothing, say so in one sentence ("In het debat sprak de PVV niet over ...").
 
