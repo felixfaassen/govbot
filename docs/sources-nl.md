@@ -16,6 +16,7 @@ checked against the live service on 2026-12-09 with the request shown.
 | Senate: seats per group | Kiesraad election results (EML) | the dataset on `data.overheid.nl` |
 
 All sources below are free, need no account and are published under CC0 1.0 unless stated.
+Municipal councils, through Open Raadsinformatie, are in [design-local.md](design-local.md).
 
 ## Laws: Basiswettenbestand (BWB)
 

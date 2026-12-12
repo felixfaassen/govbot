@@ -78,6 +78,8 @@ More, with a call from Python, in [docs/running.md](docs/running.md#connect-an-m
   settings.
 - [docs/sources-nl.md](docs/sources-nl.md) and [docs/sources-eu.md](docs/sources-eu.md): the
   official sources of each country pack.
+- [docs/design-local.md](docs/design-local.md): the design for municipalities, with Open
+  Raadsinformatie as the first source.
 - [docs/deploy.md](docs/deploy.md): the public deployment. [docs/releasing.md](docs/releasing.md):
   how a release is made.
 - [docs/prd.md](docs/prd.md): the product requirements.
