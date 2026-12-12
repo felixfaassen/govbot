@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from mcp.client import Client
 
+from govbot.core import config
 from govbot.servers import council
 
 SCHEMAS = Path(__file__).resolve().parents[1] / "schemas"
@@ -51,3 +52,17 @@ def test_each_tool_answers_not_found(server, tool):
     error = result.structured_content["error"]
     assert error["code"] == "not_found" and error["retryable"] is False
     assert result.content[0].text.startswith(f"Error in {tool}: ")
+
+
+@pytest.mark.parametrize("section", ["council:\n", "council: {}\n"])
+def test_an_empty_council_section_is_a_config_error(tmp_path, monkeypatch, section):
+    nl = (config.countries_dir() / "nl" / "country.yaml").read_text()
+    (tmp_path / "xx").mkdir()
+    text = nl.replace("code: nl", "code: xx", 1).replace("member_of: [eu]", "")
+    start, end = text.index("\ncouncil:"), text.index("\nlinks:")
+    (tmp_path / "xx" / "country.yaml").write_text(
+        text[:start] + "\n" + section + text[end:]
+    )
+    monkeypatch.setenv("GOVBOT_COUNTRIES", str(tmp_path))
+    with pytest.raises(config.ConfigError, match="missing value council"):
+        config.load("xx")

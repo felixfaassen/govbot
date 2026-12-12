@@ -121,6 +121,7 @@ def test_developers_page_lists_council_only_when_its_url_is_set(client, monkeypa
     assert "<code>govbot-council --country nl --http --port 8005</code>" in page
     assert f"{SERVES['council']['en'][1:]}." in page
     assert "<code>search_council_motions</code>" in page
+    assert "<code>/mcp/council</code>" not in page  # no public endpoint yet
 
 
 def test_developers_page_shows_default_ports_not_the_deployments(client, monkeypatch):

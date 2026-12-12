@@ -411,17 +411,17 @@ def today(now: datetime | None = None) -> date:
 
 def default_servers(unions: bool = True) -> dict[str, str]:
     """The servers of the country GOVBOT_COUNTRY (default nl) and, with `unions`, those of each
-    pack in its member_of, named "<pack>-laws" and "<pack>-parliament". The country's council
-    server joins, last, only when GOVBOT_COUNCIL_URL is set."""
+    pack in its member_of, named "<pack>-laws" and "<pack>-parliament", and then the country's
+    council server when GOVBOT_COUNCIL_URL is set. Without `unions` it is laws and parliament
+    only, the servers the facts agent and the public endpoints use."""
     servers = {
         "laws": os.environ.get("GOVBOT_LAWS_URL", "http://localhost:8001/mcp"),
         "parliament": os.environ.get(
             "GOVBOT_PARLIAMENT_URL", "http://localhost:8002/mcp"
         ),
     }
-    council = os.environ.get("GOVBOT_COUNCIL_URL")
     if not unions:
-        return servers | ({"council": council} if council else {})
+        return servers
     country = country_config.load(os.environ.get("GOVBOT_COUNTRY", "nl"))
     for i, union in enumerate(country.member_of):
         for j, kind in enumerate(("laws", "parliament")):
@@ -429,6 +429,7 @@ def default_servers(unions: bool = True) -> dict[str, str]:
                 f"GOVBOT_{union.upper()}_{kind.upper()}_URL",
                 f"http://localhost:{8003 + 2 * i + j}/mcp",
             )
+    council = os.environ.get("GOVBOT_COUNCIL_URL")
     return servers | ({"council": council} if council else {})
 
 
@@ -832,9 +833,9 @@ async def answer(
                         client = await stack.enter_async_context(Client(target))
                         listed = (await client.list_tools()).tools
                     except Exception as e:
-                        if not pack:
+                        if name in ("laws", "parliament"):
                             raise
-                        # the country's own servers still answer; the visitor loses only this pack
+                        # laws and parliament still answer; the visitor loses only this server
                         log(
                             "warning",
                             "agent_server_skipped",
@@ -842,7 +843,8 @@ async def answer(
                             exception=type(e).__name__,
                             detail=str(e),
                         )
-                        skipped.add(pack)
+                        if pack:
+                            skipped.add(pack)
                         continue
                     label = f"{pack_name(pack)}: " if pack else ""
                     for tool in listed:

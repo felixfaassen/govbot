@@ -548,7 +548,7 @@ def mcp_servers() -> list[dict]:
                 "program": f"govbot-{kind}",
                 "country": code,
                 "port": port,
-                "public": not pack_of(name),
+                "public": name in default_servers(unions=False),
                 "serves": SERVES[name],
                 "index": f"govbot-{kind}-index"
                 if config.data[kind].get("index")

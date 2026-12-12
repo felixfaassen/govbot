@@ -1436,7 +1436,7 @@ Every setting is an environment variable; none is required to start the servers.
 | --- | --- | --- | --- |
 | `GOVBOT_COUNTRY` | website, agent | `nl` | The country whose servers the agent uses and the website serves publicly |
 | `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` | website, agent, facts agent | `http://localhost:8001/mcp`, `http://localhost:8002/mcp` | The country's own servers |
-| `GOVBOT_COUNCIL_URL` | website, agent | unset | The country's council server; unset, the agent and the website leave it out. `govbot-backend --web` does not set it yet |
+| `GOVBOT_COUNCIL_URL` | website, agent | unset | The country's council server; unset, the agent and the developers page leave it out. When it is down, the agent answers without it. It has no public endpoint yet, and `govbot-backend --web` does not set it |
 | `GOVBOT_<PACK>_LAWS_URL`, `GOVBOT_<PACK>_PARLIAMENT_URL` | agent | ports 8003 and 8004 for the first pack in `member_of` | The servers of a union pack, such as `GOVBOT_EU_LAWS_URL` |
 | `GOVBOT_AGENT` | website | `govbot.agent:answer` | The agent as `module:function`; `govbot.web.fake_agent:answer` answers without a language model |
 | `GOVBOT_LLM_*`, `GOVBOT_AGENT_LLM_*`, `GOVBOT_FACTS_LLM_*` | agent, facts agent | | The language model (see "Language-model provider") |

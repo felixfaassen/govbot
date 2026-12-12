@@ -82,7 +82,7 @@ def _check(data: Any, shape: dict[str, Any], prefix: str) -> None:
     for key, sub in shape.items():
         name = prefix + key
         if key not in data or data[key] in (None, "", [], {}):
-            if name in _OPTIONAL:
+            if name in _OPTIONAL and (key not in data or not isinstance(sub, dict)):
                 continue
             raise ConfigError(f"missing value {name}; see {SECTION}")
         if isinstance(sub, dict):
