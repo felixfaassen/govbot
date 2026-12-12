@@ -9,6 +9,7 @@
 
 - date: 2026-12-12
   kind: improved
+  pr: 143
   nl: De tekst op de pagina's Over Govbot en Bronnen begint nu aan dezelfde kant als de kop en gebruikt meer van de breedte, zodat je minder hoeft te scrollen.
   en: The text on the About and Sources pages now starts at the same edge as the heading and uses more of the width, so you scroll less.
 
