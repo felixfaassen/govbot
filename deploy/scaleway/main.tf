@@ -31,8 +31,8 @@ resource "scaleway_container" "govbot" {
   args         = ["--web", "--host", "0.0.0.0", "--port", "8080", "--facts-every", "3600"]
   port         = 8080
 
-  cpu_limit                 = var.cpu
-  memory_limit_bytes        = var.memory_mb * 1024 * 1024
+  cpu_limit          = var.cpu
+  memory_limit_bytes = var.memory_mb * 1024 * 1024
   # decimal GB: Scaleway caps the disk at about 4 x the memory in its own MB (4292 MB at 1073 MB),
   # so 4 GiB is just over the cap at 1 GB memory and 4 GB is under it
   local_storage_limit_bytes = var.disk_gb * 1000 * 1000 * 1000
