@@ -3,12 +3,14 @@
 How Govbot covers Dutch municipalities, starting with Open Raadsinformatie (ORI) as the first source
 (issue #15). The first half holds what the source offers, each fact with the request that showed
 it; the second half is the proposal: the tool contract, where it lives, live search or an index,
-how a visitor learns what is covered, and the build split. Every request was made on 2026-12-12,
-one at a time, 20 in total (see "Load on the source").
+how a visitor learns what is covered, and the build split. The maintainer's decisions on the
+open points are under "Decided". Every request was made on 2026-12-12, one at a time, 27 in total
+(see "Load on the source").
 
 ## Contents
 
 - [Summary](#summary)
+- [Decided](#decided)
 - [What ORI is today](#what-ori-is-today)
 - [What it offers](#what-it-offers)
 - [Coverage](#coverage)
@@ -34,8 +36,23 @@ one at a time, 20 in total (see "Load on the source").
   week; 8 of 12 provinces and 13 of 21 water boards. Most archives start between 2005 and 2014.
 - **Licence CC0 1.0** for metadata, structure and extracted text; 60 requests a minute per client.
 - **Proposal:** a third server kind, `council`, in the `nl` pack, with its own tool contract and a
-  required `municipality` argument. The national `laws` and `parliament` contracts stay as they
-  are. It searches ORI live per question; only counting votes over time needs an index, later.
+  required `body` argument for a municipality, province or water board. The national `laws` and
+  `parliament` contracts stay as they are. It searches ORI live per question, and a council votes
+  index of about 300 MB, refreshed daily from ORI's change feed, counts votes over time.
+
+## Decided
+
+The maintainer decided the open points of this note on 2026-12-12:
+
+1. **A new server kind `council`, with the core changes it needs.** The pack rule stays as it is
+   (see "The pack rule" below); the first build issue makes the core change once.
+2. **ORI's rate limit.** Govbot asks ORI for a higher limit only after the build, and only if the
+   60 units a minute prove too few.
+3. **User-Agent.** `Govbot (https://gov-bot.org; info@gov-bot.org)` on every request to ORI.
+4. **Scope.** Municipalities, provinces and water boards, all in the first build.
+5. **The council votes index** is part of the first build (see "The council votes index").
+6. **Pull requests** carry a neutral "AI-assisted" line, without naming a tool or vendor;
+   CONTRIBUTING.md gets the wording in its own issue (see "Build split").
 
 ## What ORI is today
 
@@ -169,6 +186,26 @@ A municipality with more sources (Amsterdam) counts once, with its newest meetin
 - **How far back.** The start year per source from `/api/dcat` (330 periods): median 2011; 181
   start in 2005–2012, 36 in 2014, 20 in 2000–2002, 13 after 2018. A re-import back to 2000 was
   running in July 2026 (migration guide, "Historische dekking").
+- **Provinces.** Imported: Fryslân, Groningen, Limburg, Noord-Holland, Overijssel, Utrecht,
+  Zuid-Holland and Flevoland; not imported: Drenthe, Gelderland, Noord-Brabant and Zeeland.
+  Flevoland's newest meeting is of 2021-12-22, so 7 provinces are current. Their archives start
+  between 2001 (Utrecht) and 2011 (Zuid-Holland); they are the largest sources, up to 253,739
+  documents (Noord-Holland).
+- **Water boards.** 13 of 21 imported, all with a meeting since 2026-11-26; their archives start
+  between 2003 (Amstel, Gooi en Vecht) and 2017 (Limburg). Not imported: Drents Overijsselse
+  Delta, Noorderzijlvest, Rijn en IJssel, Rijnland, Rivierenland, Schieland en de Krimpenerwaard,
+  De Stichtse Rijnlanden and Vallei en Veluwe.
+- **Motions of provinces and water boards** differ per body: Limburg holds 3,510 motions and
+  Delfland 131, while Noord-Holland has none dated in 2025:
+
+  ```text
+  GET /api/search?organization=provincie_limburg&entityType=Motion&limit=1
+  → totalCount 3,510; newest "Gewijzigde Motie 3354 … Maastricht Aachen Airport", 2026-11-06
+  GET /api/search?organization=hoogheemraadschap_van_delfland&entityType=Motion&limit=1
+  → totalCount 131; newest "Amendement AWP zoetwaterstrategie", 2026-11-26
+  GET /api/search?organization=noord-holland&entityType=Motion&dateFrom=2025-01-01&dateTo=2025-12-31&limit=1
+  → totalCount 0
+  ```
 - **Size.** An imported municipality holds a median of 33,056 documents (`indexedDocuments`), the
   smallest 1,212.
 
@@ -232,15 +269,16 @@ batch call. Bulk goes through `/api/export/snapshot?source=<key>` and `/api/expo
 
 ## Model: a `council` server in the `nl` pack
 
-**A municipality is an argument within the `nl` pack, not a pack of its own.** 342 packs with one
-source between them would each repeat the same adapter, and a pack is one country with its own
-laws and parliament (see "Country pack" in [architecture.md](architecture.md)). A municipality has
-neither a statute book of its own in the BWB nor a chamber in the national sense.
+**A body is an argument within the `nl` pack, not a pack of its own.** 375 packs (342
+municipalities, 12 provinces, 21 water boards) with one source between them would each repeat the
+same adapter, and a pack is one country with its own laws and parliament (see "Country pack" in
+[architecture.md](architecture.md)). A municipality has neither a statute book of its own in the
+BWB nor a chamber in the national sense.
 
 **Not a chamber of the `parliament` server.** A chamber code per municipality would fit the
 `chamber` argument, but the contract around it would not: ORI has no seats (`list_parties`,
 `get_vote` totals), no debates with speakers (`search_speeches`, `get_report`), no case types or
-cabinet appreciation, and 342 chambers would fill every description. Bending these tools would
+cabinet appreciation, and 375 chambers would fill every description. Bending these tools would
 change what the national tools promise.
 
 **A third server kind, `council`,** next to `laws` and `parliament`:
@@ -253,26 +291,37 @@ change what the national tools promise.
   `council` tools keep the server conventions (sources, errors, `limit` and `offset`, dates).
 - `schemas/council.<tool>.input.json` and `.output.json`, and a section "Tool contract:
   `council`" in architecture.md. The `laws` and `parliament` contracts do not change.
+- `council.index.path` in `country.yaml` (`data/nl/council-votes.sqlite`), followed from the
+  store like the other indexes, and `govbot-council-index build|refresh` for the job.
 
-**The `municipality` argument.** Required on every search, a name or a CBS code (`Houten`,
-`GM0321`). The server resolves it against the municipalities in ORI's `/api/status`, which it
-reads once a day (one request), and searches every source of that code (Amsterdam's 9). A name that
-matches more than one, or none, gives `invalid_input` with the candidates, so the model asks the
-visitor. An id from a result already names its municipality, so `get_` tools need no argument.
-Provinces and water boards can follow later with the same argument renamed to `body`; they are
-left out of the first build.
+**The pack rule.** countries/AGENTS.md and architecture.md say: "A pack never changes the core,
+the tools or the schemas; a need that does goes to an issue." That rule binds a pack's pull
+request, and it stays. The `council` kind is that issue: the maintainer accepted it on #15, and
+the first build issue adds it to the core once, with the optional `council:` section and
+`council.py` in the list of a pack's files. After that, a pack adds a council adapter within its
+own folder, as the rule asks.
+
+**The `body` argument.** Required on every search: a municipality, province or water board, as a
+name or its TOOI code (`Houten` or `gm0321`, `Limburg` or `pv31`, `Delfland` or `ws0372`). TOOI is
+the government's own register of bodies, and ORI gives each source's code as `dct:publisher` in
+`/api/dcat`; `/api/status` gives a CBS code for municipalities only. The server reads both once a
+day (two requests), maps each code to its sources and searches all of them (Amsterdam's 9). A name
+that matches more than one body (Limburg is a province and a water board), or none, gives
+`invalid_input` with the candidates, so the model asks the visitor. An id from a result already
+names its body, so `get_` tools need no argument.
 
 **Tools:**
 
 | Tool | Arguments | Returns, from |
 | --- | --- | --- |
-| `search_council_documents` | `municipality`, `query`, `type` (`document`, `meeting`), `date_from`, `date_to`, `limit`, `offset` | documents and meetings with a snippet and the matched page; `/api/search` |
+| `search_council_documents` | `body`, `query`, `type` (`document`, `meeting`), `date_from`, `date_to`, `limit`, `offset` | documents and meetings with a snippet and the matched page; `/api/search` |
 | `get_council_document` | `document_id`, `page` | the text in pages, its meeting and the file; `/api/entities/{id}` |
 | `get_council_meeting` | `meeting_id` | the agenda with documents per item, the motions with outcome, recordings; `/api/entities/{id}` |
-| `search_council_motions` | `municipality`, `query`, `outcome`, `party`, `date_from`, `date_to`, `limit`, `offset` | motions and amendments with outcome, submitters and whether votes are known; `/api/search` with `entityType=Motion` |
+| `search_council_motions` | `body`, `query`, `outcome`, `party`, `date_from`, `date_to`, `limit`, `offset` | motions and amendments with outcome, submitters and whether votes are known; `/api/search` with `entityType=Motion` |
 | `get_council_motion` | `motion_id` | the outcome, each member's vote and the counts per group, counted by the server from the members; its text when attached; `/api/entities/{id}` |
-| `search_council_speeches` | `municipality`, `query`, `date_from`, `date_to`, `limit` | meetings with the spoken fragment and its time in the recording; `/api/search` with `entityType=Recording`, then the meeting for the time |
-| `council_coverage` | `municipality` | whether ORI holds it, since when, the newest meeting, whether votes and recordings are published; `/api/status` and `/api/dcat`, cached for a day |
+| `search_council_speeches` | `body`, `query`, `date_from`, `date_to`, `limit` | meetings with the spoken fragment and its time in the recording; `/api/search` with `entityType=Recording`, then the meeting for the time |
+| `count_council_votes` | `body`, `query`, `party`, `view`, `date_from`, `date_to` | how groups voted over many motions, counted in code over the council votes index, with the counted motions listed, as `count_votes` does |
+| `council_coverage` | `body` | whether ORI holds it, since when, the newest meeting, whether votes and recordings are published; `/api/status` and `/api/dcat`, cached for a day |
 
 `get_council_motion` gives `by_member` only, with `voor` and `tegen`: an absence is not an
 abstention, and no total is given as seats. Each source links the ORI page (`?view=<id>`) and,
@@ -280,46 +329,101 @@ where given, the council's own page.
 
 ## Live search or an index
 
-**Live is enough for every tool above.** A question touches one municipality, ORI already holds the
+**Live is enough for every tool above but `count_council_votes`.** A question touches one body, ORI already holds the
 full-text index, a search answers within a second, and each entity is one call. The server adds
 what it does for the other sources: the cache per host and one request at a time. Spared on the
 source side: no copy of 6.6 million documents, no daily harvest.
 
-Two limits come with it:
+Two limits come with live search:
 
 - **The budget is per client, and Govbot is one client.** 60 units a minute shared by every visitor;
   a question takes two to five calls, so about 15 questions a minute before 429. The `SourceClient`
   retries once after 1 s; for ORI it should wait `Retry-After` while that fits within the tool
-  call's 30 s, and else give `source_unavailable`. Asking ORI for a higher limit, as a named
-  client, is an open point.
+  call's 30 s, and else give `source_unavailable`. Govbot asks ORI for a higher limit only if
+  this proves too few after the build.
 - **Shallow paging rules out counting.** A search reaches tens of results, so "how often did
-  party X vote for in this term" cannot be answered by paging. That question needs a votes index
-  like the national one: the motions with votes of every municipality, from the export feed
-  (`/api/export/snapshot?source=<key>&cursor=motion`, then `/api/export/changes` daily). Estimated
-  from Houten, about 355 motions in a four-year term: some 30,000 motions a year across the
-  municipalities, of which about half with votes, with on average some 25 member votes each; since
-  2018 roughly 250,000 motions and 3 million vote rows, a few hundred MB in SQLite. The estimate
-  must be measured on two or three sources before it is built. That is the last issue of the
-  build, after the live tools have shown how visitors ask.
+  party X vote for in this term" cannot be answered by paging. That question needs the council
+  votes index below.
+
+### The council votes index
+
+**What it holds.** Every motion and amendment of every source: its id, body, title, kind, outcome,
+date, meeting, attached document, tally and submitting parties, and per member the vote with
+their group. Members and groups are stored once each and referred to by number; the title is in
+an FTS5 table, so `count_council_votes` can count "on a subject".
+
+**Measured.** One export page of Houten's motions, 200 records, 899 KB of NDJSON:
+
+```text
+GET /api/export/snapshot?source=houten&cursor=motion&limit=200
+→ 200 Motion records, ids motion:ibabs:gemeente:houten:00101dbb… to …2d7e70c0…;
+  112 with votes, on average 28.7 member votes each; X-Has-More true, X-Changes-Cursor 40386
+```
+
+Loaded into SQLite with the schema above, the 200 motions and their 3,212 votes take 196,608 bytes
+after `VACUUM`: about 1 KB per motion. The ids are random, so the page covers 0x2d7e/0xffff, 18%
+of the id range, and Houten holds about 1,100 motions in all, from 2018.
+
+**How big.** Motions per year, from the search's `totalCount`, which is approximate: Ameland 18
+(2025), Houten about 90 (355 in the term 2022–2026), Amsterdam with its stadsdelen 632 (2025);
+Limburg province 3,510 since 2005, Delfland water board 131. With about 100 a year per municipality
+that is some 31,000 motions a year over the 313 imported bodies, and since 2018 about 280,000
+motions. At 1 KB each: **about 300 MB, between 200 and 450 MB.** The first build measures it
+exactly and puts the figure in docs/deploy.md.
+
+**Build.** Per source, `/api/export/snapshot?source=<key>&cursor=motion&limit=1000` until a record
+is no longer a motion (ids sort by type, so the motions come after the documents and meetings and
+before the recordings), one request at a time. That is about 300 to 600 pages and some 1.3 GB of
+NDJSON once, about 4.6 KB per motion; at one request every 2 s it takes 10 to 20 minutes and well
+under the 60 units a minute. It runs as a job, like `votes-index`, and keeps each source's
+`X-Changes-Cursor` from the first page.
+
+**Refresh.** Daily, after ORI's nightly import: per source `/api/export/changes?source=<key>&cursor=<kept>&limit=1000`,
+which gives every change since the cursor, documents included, with deletions as `op: "delete"`.
+The job applies the motion records and skips the rest, then keeps `X-Next-Cursor`. Measured for
+Houten:
+
+```text
+GET /api/export/changes?source=houten&cursor=40300&limit=100
+→ 86 records from 2026-12-09 to 2026-12-12: 74 document upserts, 7 document deletes,
+  5 motion upserts; 168 KB; X-Has-More false, X-Next-Cursor 40386
+```
+
+So a daily refresh is one request per source, about 320 requests and some 20 MB, and the index
+is uploaded to the store when it changed.
+
+**Disk.** The container's disk is 2 GB (`disk_gb`). The indexes take about 810 MB today, and about
+1.5 GB while a new copy of the laws index downloads beside the old one. The store follower
+downloads one file at a time, so the peak is the larger of the two moments:
+
+| Moment | Today | With the council index (300 MB) | With 450 MB |
+| --- | --- | --- | --- |
+| Steady | 810 MB | 1.11 GB | 1.26 GB |
+| New laws index downloading | 1.5 GB | 1.8 GB | 1.95 GB |
+| New council index downloading | | 1.41 GB | 1.71 GB |
+
+At the estimate it fits within 2 GB with 0.2 GB to spare; at the upper bound with 0.05 GB, which
+is too little. The build measures the index first: above 350 MB it needs `disk_gb` 3. The job has
+2 GB of its own, which holds the index and one export page at a time.
 
 ## Coverage shown to the visitor
 
-- **Per answer.** Every search source names the municipality and the date of ORI's newest meeting
+- **Per answer.** Every search source names the body and the date of ORI's newest meeting
   for it, as the national sources carry the date of the data. A search with no hits returns the
-  municipality's collection as source, so "nothing found" is checkable.
-- **When not covered.** For a municipality ORI does not import, every council tool returns an empty
+  body's collection as source, so "nothing found" is checkable.
+- **When not covered.** For a body ORI does not import, every council tool returns an empty
   result whose source is the ORI status page, and `council_coverage` says why ("awaits municipality
   approval"). The prompt tells the model to say that Govbot has no council information for that
-  municipality and to point to the council's own site; it never answers from memory.
+  body and to point to the council's own site; it never answers from memory.
 - **When stale or partial.** `council_coverage` gives the newest meeting and the first year;
   the prompt has the model name these when the newest meeting is more than a month old, and say
-  when a municipality publishes no votes (Notubiz) instead of suggesting nobody voted.
-- **On the website.** A page "Gemeenten" lists each municipality with: covered or not, from which
-  year, newest meeting, votes yes or no. It is built from `/api/status` and `/api/dcat` once a day.
+  when a body publishes no votes (Notubiz) instead of suggesting nobody voted.
+- **On the website.** A page "Gemeenten, provincies en waterschappen" lists each body with:
+  covered or not, from which year, newest meeting, votes yes or no. It is built from `/api/status` and `/api/dcat` once a day.
 
 ## Other countries
 
-The `council` kind is not Dutch: its tools take a municipality and return meetings, documents,
+The `council` kind is not Dutch: its tools take a local or regional body and return meetings, documents,
 motions and votes, which councils everywhere have. Another country adds `council:` to its own pack
 with its own adapter. Germany has a standard API for council information systems, OParl
 (`oparl.org`), not verified here. Regions with their own legislature and statute book (German
@@ -333,31 +437,40 @@ In this order; each issue is one PR.
 
 1. **Council tool contract.** The `council` server kind, its schemas and the section in
    architecture.md; config, `govbot-council`, `govbot-backend` and the agent connect it, with an
-   adapter that raises `NotFound` everywhere.
-2. **ORI client rules.** `Retry-After` on 429 within the 30 s budget, a User-Agent with name and
-   contact, the cache TTL for `openbesluitvorming.nl`; `docs/sources-nl.md` gets an ORI section.
-3. **Municipalities and coverage.** Resolving `municipality` from `/api/status` (daily, cached) and
-   `council_coverage`; recorded fixtures and examples for a covered, a stale and an uncovered one.
+   adapter that raises `NotFound` everywhere; countries/AGENTS.md lists `council.py`.
+2. **ORI client rules.** `Retry-After` on 429 within the 30 s budget, the User-Agent
+   `Govbot (https://gov-bot.org; info@gov-bot.org)`, the cache TTL for `openbesluitvorming.nl`;
+   `docs/sources-nl.md` gets an ORI section.
+3. **Bodies and coverage.** Resolving `body` (municipality, province, water board) from
+   `/api/dcat` and `/api/status`, daily and cached, and `council_coverage`; fixtures for a covered,
+   a stale and an uncovered body of each kind.
 4. **Documents and meetings.** `search_council_documents`, `get_council_document` and
    `get_council_meeting` on ORI, with reader links checked in a browser.
 5. **Motions and votes.** `search_council_motions` and `get_council_motion`, counts per group from
    member votes, the Notubiz case without votes.
-6. **The agent on local questions.** Prompt lines for municipality, coverage and missing votes;
-   step labels; ten local questions in `tests/questions/nl.yaml`.
-7. **Coverage page.** The website page "Gemeenten" from the daily status, in Dutch and English,
-   and a news entry.
-8. **Spoken word.** `search_council_speeches` with the time in the recording, marked as machine
+6. **Council votes index.** `govbot-council-index build|refresh` from the export feed, its job
+   and daily schedule, `count_council_votes`; the measured size in docs/deploy.md, and `disk_gb`
+   3 if the index passes 350 MB.
+7. **The agent on local questions.** Prompt lines for the body, coverage and missing votes; step
+   labels; ten local questions in `tests/questions/nl.yaml`, provinces and water boards included.
+8. **Coverage page.** The website page "Gemeenten, provincies en waterschappen" from the daily
+   status, in Dutch and English, and a news entry.
+9. **Spoken word.** `search_council_speeches` with the time in the recording, marked as machine
    transcript without speakers.
-9. **Website text (#120).** Names Open Raadsinformatie among the sources once 4 and 5 are live.
-10. **Council votes index.** Measure the export feed on a few sources, then a votes index and
-    `count_council_votes`, if visitors ask for counts.
+10. **Website text (#120).** Names Open Raadsinformatie among the sources once 4 to 6 are live.
+11. **CONTRIBUTING: a neutral AI line.** "Say so" asks to name the tool. Proposed wording: "One
+    line in the pull request says the change is AI-assisted and how you checked it, such as
+    'AI-assisted, reviewed and tested by me'."
 
 Local regulations (CVDR) and municipal gazettes, the other sources issue #15 names, belong to the
 `laws` side and get their own design once the council server runs.
 
 ## Load on the source
 
-20 requests to ORI's hosts, one at a time with a pause, no bulk download: 4 for the documentation
-(the docs page, its script, `/API.md`, the migration guide), 3 aggregate calls (`/api/stats`,
-`/api/status`, `/api/dcat`), 7 searches with `limit` 1 to 5, `/api/stats` once more on the old domain, 4 entities,
-and 1 to the old Classic API, which did not connect. The operator's GitHub repository was read through the GitHub API.
+27 requests to ORI's hosts, one at a time with a pause, no bulk download. 4 fetched the
+documentation (the docs page, its script, `/API.md`, the migration guide), 3 were aggregate calls
+(`/api/stats`, `/api/status`, `/api/dcat`), 12 were searches with `limit` 1 to 5, 1 checked
+`/api/stats` on the old domain, 4 fetched entities, 2 read the export (one snapshot page of 200
+motions, one page of changes) and 1 went to the old Classic API, which did not connect. The last 7
+(the two export pages and five searches) were sent with the decided User-Agent. The operator's GitHub
+repository was read through the GitHub API.
