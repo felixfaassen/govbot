@@ -135,8 +135,9 @@ variable "plausible_dashboard" {
 variable "council" {
   description = <<-EOT
     GOVBOT_COUNCIL: true lets the agent, /mcp/council and the developers page use the council
-    server of municipalities, provinces and water boards. Off until the release turns it on.
+    server of municipalities, provinces and water boards, and shows them on the site. On
+    since the release that brought them; false turns it all off again.
   EOT
   type        = bool
-  default     = false
+  default     = true
 }

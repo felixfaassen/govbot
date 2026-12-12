@@ -8,6 +8,11 @@
 # that is no positive whole number.
 
 - date: 2026-12-12
+  kind: new
+  nl: Govbot zoekt nu ook in de vergaderingen, stukken, moties en besluiten van gemeenten, provincies en waterschappen. Op de pagina Gemeenten, provincies en waterschappen zie je of de jouwe erbij staat.
+  en: Govbot now also searches the meetings, documents, motions and decisions of municipalities, provinces and water boards. The page Municipalities, provinces and water boards shows whether yours is included.
+
+- date: 2026-12-12
   kind: improved
   pr: 143
   nl: De tekst op de pagina's Over Govbot en Bronnen begint nu aan dezelfde kant als de kop en gebruikt meer van de breedte, zodat je minder hoeft te scrollen.
