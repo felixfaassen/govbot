@@ -7,6 +7,12 @@
 # tests/test_web.py fails when an entry lacks a language, a valid date or a valid kind, or has a pr
 # that is no positive whole number.
 
+- date: 2026-12-12
+  kind: new
+  pr: 118
+  nl: Govbot kan nu een brief, rapport of bijlage van de Tweede Kamer voor je lezen, als je daarom vraagt.
+  en: Govbot can now read a letter, report or annex of the House of Representatives for you, when you ask for it.
+
 - date: 2026-12-11
   kind: fixed
   pr: 116
