@@ -184,7 +184,8 @@ A municipality with more sources (Amsterdam) counts once, with its newest meetin
 - **Complete.** The weekly check compares the supplier's own list of documents for the last year
   with what ORI holds: for 308 sources the median share held is 0.998, 293 hold 95% or more,
   3 less than 80%.
-- **Amsterdam** is 9 sources: the city and 8 stadsdelen (`amsterdam_noord` …).
+- **Amsterdam** is 9 sources with the code GM0363: the city (`amsterdam`) and 8 stadsdelen, Weesp
+  among them (`amsterdam_noord` … `amsterdam_weesp`, "Stadsgebied Weesp").
 - **How far back.** The start year per source from `/api/dcat` (330 periods): median 2011; 181
   start in 2005–2012, 36 in 2014, 20 in 2000–2002, 13 after 2018. A re-import back to 2000 was
   running in July 2026 (migration guide, "Historische dekking").
@@ -307,7 +308,11 @@ own folder, as the rule asks.
 name or its TOOI code (`Houten` or `gm0321`, `Limburg` or `pv31`, `Delfland` or `ws0372`). TOOI is
 the government's own register of bodies, and ORI gives each source's code as `dct:publisher` in
 `/api/dcat`; `/api/status` gives a CBS code for municipalities only. The server reads both once a
-day (two requests) and maps each code to its main source. A name
+day (two requests) and maps each code to its main source. Several sources can share a code:
+Amsterdam's 9 all carry `gm0363` in `/api/dcat`. The main source is then the one the others are
+part of or merged into, the relation ORI itself uses to widen a key (`organizationSourceKeys`,
+below), which for `gm0363` is `amsterdam`. A stadsdeel has no TOOI code of its own; it resolves by
+its source name from `/api/status` (`Amsterdam Noord`, with a hyphen or a space). A name
 that matches more than one body (Limburg is a province and a water board), or none, gives
 `invalid_input` with the candidates, so the model asks the visitor. An id from a result already
 names its body, so `get_` tools need no argument.
@@ -323,7 +328,7 @@ GET /api/search?query=begroting&organization=amsterdam_noord&organization=amster
 
 The key `amsterdam` already covers the city council and Weesp, old and new (ORI widens a key to
 the sources merged into it or marked part of it, `organizationSourceKeys` in `web/search_api.ts`);
-the seven stadsdelen keep keys of their own. So a search on Amsterdam is one call on `amsterdam`,
+the other seven stadsdelen keep keys of their own and no such relation. So a search on Amsterdam is one call on `amsterdam`,
 and a stadsdeel is searched instead only when the visitor names it (`body` `Amsterdam-Noord`).
 
 **Tools:**
@@ -467,7 +472,8 @@ In this order; each issue is one PR.
    `docs/sources-nl.md` gets an ORI section.
 3. **Bodies and coverage.** Resolving `body` (municipality, province, water board) from
    `/api/dcat` and `/api/status`, daily and cached, and `council_coverage`; fixtures for a covered,
-   a stale and an uncovered body of each kind.
+   a stale and an uncovered body of each kind, and for `Amsterdam` (main source `amsterdam`) and
+   `Amsterdam-Noord` (the stadsdeel).
 4. **Documents and meetings.** `search_council_documents`, `get_council_document` and
    `get_council_meeting` on ORI, with reader links checked in a browser.
 5. **Motions and votes.** `search_council_motions` and `get_council_motion`, counts per group from
