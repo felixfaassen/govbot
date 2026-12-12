@@ -7,6 +7,7 @@ of docs/design-local.md (issue #15)."""
 import asyncio
 import difflib
 import json
+import os
 import re
 import time
 import unicodedata
@@ -34,8 +35,10 @@ from govbot.core.log import log
 from govbot.core.sources import Sources, make_source
 
 NOT_YET = "Council information is not available yet."
+SITE = os.environ.get("GOVBOT_PUBLIC_URL", "https://gov-bot.org").rstrip("/")
 ORI = "https://openbesluitvorming.nl"
 BODIES_TTL = 24 * 3600  # ORI reads the councils once a day
+BODIES_RETRY = 300  # seconds after a failed fetch of the bodies without a new try
 KINDS = {
     "gemeente": "municipality",
     "provincie": "province",
@@ -67,6 +70,9 @@ class Body:
     newest_meeting: str | None
     supplier: str
     url: str
+    part_of: str | None = None  # a stadsdeel's municipality, by its TOOI code
+    merged_into: str | None = None  # a former municipality's successor
+    merged_year: int | None = None
 
 
 def _plain(text: str) -> str:
@@ -126,6 +132,7 @@ class Bodies:
             elif source.get("cbsId"):  # a municipality's CBS code is its TOOI code
                 code = source["cbsId"].lower()
             newest = source.get("latestPastContentDate")
+            ended = source.get("state") == "discontinued" and source.get("succeededBy")
             body = Body(
                 key=key,
                 name=source["label"],
@@ -139,6 +146,12 @@ class Bodies:
                 url=f"{ORI}/?organization={key}"
                 if dataset is not None
                 else f"{ORI}/api/status",
+                part_of=code if part else None,
+                # a former municipality, its archive kept up to the merger (as CBS lists it)
+                merged_into=ended.get("label") if ended else None,
+                merged_year=int(source["discontinuedAt"][:4])
+                if ended and source.get("discontinuedAt")
+                else None,
             )
             self.bodies[key] = body
             for name in _names(*names):
@@ -176,6 +189,19 @@ class Bodies:
             f"No municipality, province or water board is called {wanted!r}.{hint} Give a "
             "name or a TOOI code such as gm0321, pv31 or ws0372."
         )
+
+    @staticmethod
+    def plain(text: str) -> str:
+        """A name in the form names are sorted in: as _plain, without a kind word in front,
+        so Hoogheemraadschap van Delfland sorts under D."""
+        return PREFIX.sub("", _plain(text))
+
+    @staticmethod
+    def matches(query: str, name: str) -> bool:
+        """Whether a search finds a name: the query without a kind word in front, within the
+        full name, so "gemeente Houten" finds Houten and "hoogheemraadschap" finds
+        Hoogheemraadschap van Delfland."""
+        return PREFIX.sub("", _plain(query)) in _plain(name)
 
     @staticmethod
     def _label(body: Body) -> str:
@@ -225,6 +251,9 @@ class Adapter:
         self.index = council_index.CouncilIndex(Path(index["path"])) if index else None
         self._bodies: Bodies | None = None
         self._loaded_at = 0.0
+        self.failed_at: float | None = (
+            None  # the last failed fetch, None after a good one
+        )
         self._lock = asyncio.Lock()
 
     async def _json(
@@ -243,16 +272,40 @@ class Adapter:
             raise SourceError(f"unreadable JSON: {e}", url=response.url) from e
 
     async def bodies(self) -> Bodies:
-        """The bodies, read from /api/dcat and /api/status at most once a day."""
+        """The bodies, read from /api/dcat and /api/status at most once a day. After a failed
+        fetch no new one for BODIES_RETRY seconds, so an outage brings no request per question
+        or page view: meanwhile the last good copy serves, its date telling its age, or
+        without one source_unavailable."""
         async with self._lock:
-            if self._bodies is None or time.monotonic() - self._loaded_at > BODIES_TTL:
+            now = time.monotonic()
+            if self._bodies is not None and now - self._loaded_at <= BODIES_TTL:
+                return self._bodies
+            if self.failed_at is not None and now - self.failed_at < BODIES_RETRY:
+                if self._bodies is not None:
+                    return self._bodies
+                raise SourceUnavailable(
+                    "Open Besluitvorming could not be reached a moment ago.",
+                    url=f"{ORI}/api/status",
+                )
+            try:
                 dcat, _ = await self._json("/api/dcat")
                 status, response = await self._json("/api/status")
                 try:
-                    self._bodies = Bodies(dcat, status, response.retrieved_at)
+                    bodies = Bodies(dcat, status, response.retrieved_at)
                 except (KeyError, TypeError, ValueError) as e:
                     raise SourceError(f"unexpected catalogue: {e!r}") from e
-                self._loaded_at = time.monotonic()
+            except asyncio.CancelledError:
+                # a hanging source outlasts the tool's time limit: pause all the same
+                self.failed_at = now
+                log("warning", "council_bodies_failed", code="cancelled")
+                raise
+            except GovbotError as e:
+                self.failed_at = now
+                log("warning", "council_bodies_failed", code=e.code)
+                if self._bodies is not None:
+                    return self._bodies
+                raise
+            self._bodies, self._loaded_at, self.failed_at = bodies, now, None
             return self._bodies
 
     async def body(self, wanted: str) -> Body:
@@ -765,6 +818,12 @@ class Adapter:
             # Notubiz publishes no member votes; the others only with iBabs' voting module
             "votes": False if body.supplier == "notubiz" else None,
             "recordings": None,  # not in /api/status or /api/dcat
+            "merged_into": body.merged_into,
+            "merged_year": body.merged_year,
+            # the website's page on what Govbot holds per council, for the visitor to check
+            "page": None
+            if body.covered
+            else f"{SITE}/{args.get('language', 'nl')}/councils#{quote(body.key)}",
             "source": 0,
             "sources": [source],
         }

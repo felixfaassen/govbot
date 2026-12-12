@@ -470,7 +470,7 @@ The council schemas share the definitions `body`, `outcome` (`adopted`, `rejecte
 | `get_council_motion` | The outcome, the text or file, whether member votes are published (`votes`, as in `council_coverage`), each member's vote (`for` or `against`) and the counts per group, counted from the members; `method` is always `by_member`, since an absence is not an abstention and no total is given as seats |
 | `search_council_speeches` | Fragments of a machine transcript, without speakers, with their time in the recording |
 | `count_council_votes` | How groups voted over many motions, counted in code over the council votes index, with the counted motions |
-| `council_coverage` | Whether the source holds the body, since when, its newest meeting, and whether it publishes votes and recordings |
+| `council_coverage` | Whether the source holds the body, since when, its newest meeting, and whether it publishes votes and recordings; for a former municipality the one it merged into and the year; for a body not covered the link to the website's councils page, in the visitor's `language` |
 
 Schemas: `schemas/council.<tool>.input.json` and `.output.json`.
 

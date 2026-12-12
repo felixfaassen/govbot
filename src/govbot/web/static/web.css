@@ -178,3 +178,12 @@ aside.rebrave-band .rebrave-wordmark { height: clamp(3rem, 2.4rem + 2vw, 4.25rem
 .site-footer .heart { color: var(--gov-accent); }
 /* The licence of a source, small at the foot of its card */
 .card .licence { margin-top: auto; font-size: var(--text-sm); }
+
+/* The councils page: one line of facts per body, a stadsdeel indented under its city */
+.councils { list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
+.councils li { padding-block: var(--space-3); border-top: 1px solid var(--gov-line); }
+.councils li > p { margin: 0; overflow-wrap: anywhere; }
+.councils .councils { margin-top: var(--space-2); padding-left: var(--space-4); }
+.councils .label { margin-right: var(--space-1); }
+.councils .old { color: var(--gov-ink); }
+form[role="search"] { margin-top: var(--space-4); }

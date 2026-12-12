@@ -12,6 +12,9 @@
     "newest_meeting",
     "votes",
     "recordings",
+    "merged_into",
+    "merged_year",
+    "page",
     "source",
     "sources"
   ],
@@ -70,6 +73,28 @@
         "null"
       ],
       "description": "Whether recordings are published"
+    },
+    "merged_into": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "For a former municipality: the municipality it merged into; the source keeps its archive up to the merger"
+    },
+    "merged_year": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "For a former municipality: the year of the merger"
+    },
+    "page": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "description": "For a body not covered: Govbot's page on what it holds per council, in the visitor's language"
     },
     "source": {
       "$ref": "#/$defs/source_ref"

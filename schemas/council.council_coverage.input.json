@@ -8,6 +8,13 @@
   "properties": {
     "body": {
       "$ref": "#/$defs/body"
+    },
+    "language": {
+      "enum": [
+        "nl",
+        "en"
+      ],
+      "description": "The visitor's language, for the link to the website's page on a body Govbot does not cover; default nl"
     }
   },
   "$defs": {

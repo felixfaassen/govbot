@@ -155,15 +155,21 @@ def main() -> None:
         ("127.0.0.1", args.mcp_port) if args.web else (args.host, args.port)
     )
     base = f"http://127.0.0.1:{mcp_port}"
-    configs = [(make_app(make_servers(packs), mcp_host), mcp_host, mcp_port, {})]
+    servers = make_servers(packs)
+    configs = [(make_app(servers, mcp_host), mcp_host, mcp_port, {})]
     if args.web:
         os.environ.update(server_urls(packs, base))  # before make_app reads them
         from govbot.web.app import make_app as make_web
 
+        # the councils page reads the council server's own adapter: one daily fetch for both
+        country = os.environ.get("GOVBOT_COUNTRY", "nl")
+        council = servers.get(f"{country}/council")
+        council = council.handlers["council_coverage"].__self__ if council else None
+
         # as govbot-web: no access log, which would hold visitors' IPs
         configs.append(
             (
-                public_app(make_web()),
+                public_app(make_web(council=council)),
                 args.host,
                 args.port,
                 {"access_log": False, "proxy_headers": False},

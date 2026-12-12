@@ -976,8 +976,9 @@ async def answer(
                         clients[named] = client
                         server_of[named] = name
                         remote[named] = tool.name
-                        if pack and "language" in tool.input_schema.get(
-                            "properties", {}
+                        # an added pack's text, and council_coverage's link to the page
+                        if (pack or name == "council") and "language" in (
+                            tool.input_schema.get("properties", {})
                         ):
                             fills_language.add(named)
                         tools.append(
@@ -1087,9 +1088,7 @@ async def answer(
                     elif calls > MAX_TOOL_CALLS:
                         content = "No more tool calls: answer with what you have."
                     else:
-                        if (
-                            name in fills_language
-                        ):  # an added pack's text in the page language
+                        if name in fills_language:  # in the page language
                             args.setdefault("language", language)
                         steps += 1
                         events.put_nowait(

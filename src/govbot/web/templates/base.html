@@ -52,6 +52,9 @@
       <a class="logo logo-small" href="/{{ lang }}/"><img class="logo-mark" src="/static/favicon.svg" alt="" width="32" height="32">gov<span>bot</span></a>
       <ul>
         <li><a href="/{{ lang }}/sources">{{ t.sources }}</a></li>
+        {% if councils %}
+        <li><a href="/{{ lang }}/councils"{% if page == "councils" %} aria-current="page"{% endif %}>{{ t.councils }}</a></li>
+        {% endif %}
         <li><a href="/{{ lang }}/about#privacy">{{ t.privacy }}</a></li>
         <li><a href="https://github.com/felixfaassen/govbot">{{ t.code }}</a></li>
         <li><a href="/{{ lang }}/sponsors">{{ t.sponsors }}</a></li>

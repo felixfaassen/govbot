@@ -552,6 +552,53 @@
     "@value": "2026-12-09",
     "@type": "xsd:date"
    }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#weesp",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Gemeente Weesp",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van de gemeente Weesp, zoals gepubliceerd in het vergadersysteem Notubiz, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron. Gemeente Weesp is per 24 maart 2022 opgeheven bij een herindeling; er komen geen nieuwe stukken meer bij.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0457"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=weesp"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#weesp-period"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0457",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Gemeente Weesp",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#weesp-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2009-01-21",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2022-07-12",
+    "@type": "xsd:date"
+   }
   }
  ]
 }
