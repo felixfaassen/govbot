@@ -7,6 +7,7 @@ of docs/design-local.md (issue #15)."""
 import asyncio
 import difflib
 import json
+import os
 import re
 import time
 import unicodedata
@@ -34,6 +35,7 @@ from govbot.core.log import log
 from govbot.core.sources import Sources, make_source
 
 NOT_YET = "Council information is not available yet."
+SITE = os.environ.get("GOVBOT_PUBLIC_URL", "https://gov-bot.org").rstrip("/")
 ORI = "https://openbesluitvorming.nl"
 BODIES_TTL = 24 * 3600  # ORI reads the councils once a day
 BODIES_RETRY = 300  # seconds after a failed fetch of the bodies without a new try
@@ -69,6 +71,8 @@ class Body:
     supplier: str
     url: str
     part_of: str | None = None  # a stadsdeel's municipality, by its TOOI code
+    merged_into: str | None = None  # a former municipality's successor
+    merged_year: int | None = None
 
 
 def _plain(text: str) -> str:
@@ -128,6 +132,7 @@ class Bodies:
             elif source.get("cbsId"):  # a municipality's CBS code is its TOOI code
                 code = source["cbsId"].lower()
             newest = source.get("latestPastContentDate")
+            ended = source.get("state") == "discontinued" and source.get("succeededBy")
             body = Body(
                 key=key,
                 name=source["label"],
@@ -142,6 +147,11 @@ class Bodies:
                 if dataset is not None
                 else f"{ORI}/api/status",
                 part_of=code if part else None,
+                # a former municipality, its archive kept up to the merger (as CBS lists it)
+                merged_into=ended.get("label") if ended else None,
+                merged_year=int(source["discontinuedAt"][:4])
+                if ended and source.get("discontinuedAt")
+                else None,
             )
             self.bodies[key] = body
             for name in _names(*names):
@@ -790,6 +800,12 @@ class Adapter:
             # Notubiz publishes no member votes; the others only with iBabs' voting module
             "votes": False if body.supplier == "notubiz" else None,
             "recordings": None,  # not in /api/status or /api/dcat
+            "merged_into": body.merged_into,
+            "merged_year": body.merged_year,
+            # the website's page on what Govbot holds per council, for the visitor to check
+            "page": None
+            if body.covered
+            else f"{SITE}/{args.get('language', 'nl')}/councils#{quote(body.key)}",
             "source": 0,
             "sources": [source],
         }

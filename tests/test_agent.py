@@ -1892,3 +1892,28 @@ def test_the_agent_labels_a_law_by_the_title_its_search_gave():
         "Zoekt in de wetten naar “privacy”",
         "Leest de Grondwet",
     ]
+
+
+def test_council_coverage_gets_the_visitors_language_for_its_page_link():
+    from govbot.servers import council
+
+    files = Path(__file__).resolve().parent / "files"
+    recorded = {"/api/dcat": "ori-dcat.json", "/api/status": "ori-status.json"}
+
+    def handler(request):
+        return httpx.Response(
+            200, content=(files / recorded[request.url.path]).read_bytes()
+        )
+
+    adapter = council.make_adapter("nl", transport=httpx.MockTransport(handler))
+    model = fake(
+        tool_call("council_coverage", {"body": "Alphen aan den Rijn"}, 0),
+        {"content": "Govbot has no council information for Alphen aan den Rijn [1]."},
+    )
+    run(
+        model,
+        language="en",
+        servers=servers() | {"council": council.make_server(adapter).server},
+    )
+    result = model.seen[1]["messages"][-1]["content"]
+    assert "https://gov-bot.org/en/councils#alphen_aan_den_rijn" in result

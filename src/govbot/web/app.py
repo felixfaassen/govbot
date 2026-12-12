@@ -500,13 +500,15 @@ def fresh_news(news: list[dict], today: date) -> dict | None:
 # --- councils --------------------------------------------------------------------------------
 
 COUNCIL_KINDS = ("municipality", "province", "water_board")
+# the page's blocks: a former municipality, merged into another, in an archive block of its own
+COUNCIL_BLOCKS = (*COUNCIL_KINDS, "former")
 # as the prompt: a newest meeting older than this is named
 OLD_MEETING = timedelta(days=31)
 
 
 def council_page(bodies, query: str = "") -> dict:
-    """The bodies of the councils page by kind, a stadsdeel under its city, the totals per kind
-    over all bodies, and only the bodies whose name holds the query (a city shows with a
+    """The bodies of the councils page by kind, a stadsdeel under its city and the former
+    municipalities in a block of their own; the totals per kind over all current bodies; and only the bodies whose name holds the query (a city shows with a
     matching stadsdeel). Each row holds the body, whether its newest meeting is old, and its
     stadsdelen."""
 
@@ -523,28 +525,32 @@ def council_page(bodies, query: str = "") -> dict:
             parts.setdefault(city, []).append(b)
 
     def row(b, districts):
-        old = bool(b.newest_meeting) and (
-            today - date.fromisoformat(b.newest_meeting) > OLD_MEETING
+        old = (
+            not b.merged_into  # an archive is old by nature
+            and bool(b.newest_meeting)
+            and today - date.fromisoformat(b.newest_meeting) > OLD_MEETING
         )
         # as council_coverage: Notubiz publishes no member votes, the others only with
         # iBabs' voting module, so None is "only where the council votes digitally"
         votes = False if b.supplier == "notubiz" else None
         return {"body": b, "old": old, "votes": votes, "districts": districts}
 
-    groups = {kind: [] for kind in COUNCIL_KINDS}
+    groups = {block: [] for block in COUNCIL_BLOCKS}
     for b in everyone:
-        if b.kind not in groups:
+        if b.kind not in COUNCIL_KINDS:
             continue
         districts = parts.get(b.key, [])
         if wanted not in plain(b.name):
             districts = [d for d in districts if wanted in plain(d.name)]
             if not districts:
                 continue
-        groups[b.kind].append(row(b, [row(d, []) for d in districts]))
+        block = "former" if b.merged_into else b.kind
+        groups[block].append(row(b, [row(d, []) for d in districts]))
+    current = [b for b in everyone if not b.merged_into]
     totals = {
         kind: (
-            sum(b.covered for b in everyone if b.kind == kind),
-            sum(b.kind == kind for b in everyone),
+            sum(b.covered for b in current if b.kind == kind),
+            sum(b.kind == kind for b in current),
         )
         for kind in COUNCIL_KINDS
     }

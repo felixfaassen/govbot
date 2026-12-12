@@ -169,3 +169,47 @@ def test_during_an_outage_the_last_good_copy_serves(on, calls):
     assert "Dit is de stand van zaterdag 12 december 2026." in text(response)
     assert "Houten" in response.text
     assert len(calls) == tried  # within the window: no new request
+
+
+def test_former_municipalities_have_an_archive_block(on, calls, monkeypatch):
+    client = site(calls)
+    nl = client.get("/nl/councils")
+    page = text(nl)
+    # ORI's status names the merger, as CBS lists it: Weesp into Amsterdam on 24 March 2022
+    archive = page.index("Voormalige gemeenten (archief)")
+    assert page.index("Waterschappen") < archive < page.index("Weesp Opgegaan in")
+    assert "Weesp Opgegaan in Amsterdam in 2022. Sinds 2009." in page
+    assert "4 van de 5 gemeenten" in page  # the totals count current bodies only
+    assert "Former municipalities (archive)" in text(client.get("/en/councils"))
+    found = text(client.get("/nl/councils", params={"q": "weesp"}))
+    assert "Weesp Opgegaan in Amsterdam" in found  # the archive stays findable
+    assert "Stadsdeel Stadsgebied Weesp" in found
+    # no archive block when no former municipality matches
+    assert "archief" not in text(client.get("/nl/councils", params={"q": "houten"}))
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_the_footer_links_to_the_page_only_when_council_is_on(monkeypatch, lang):
+    monkeypatch.delenv("GOVBOT_COUNCIL_URL", raising=False)
+    off = TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/about").text
+    assert "/councils" not in off
+    monkeypatch.setenv("GOVBOT_COUNCIL_URL", "http://council/mcp")
+    on = site([]).get(f"/{lang}/about").text
+    assert f'href="/{lang}/councils"' in on
+
+
+def test_coverage_names_a_merger_and_links_the_page_for_an_uncovered_body(calls):
+    adapter = outage_adapter(calls, [False])
+    weesp = asyncio.run(adapter.council_coverage({"body": "Weesp"}))
+    assert weesp["kind"] == "municipality" and weesp["covered"] is True
+    assert (weesp["merged_into"], weesp["merged_year"]) == ("Amsterdam", 2022)
+    assert weesp["page"] is None
+    alphen = asyncio.run(
+        adapter.council_coverage({"body": "Alphen aan den Rijn", "language": "en"})
+    )
+    assert alphen["page"] == "https://gov-bot.org/en/councils#alphen_aan_den_rijn"
+    assert alphen["merged_into"] is None
+    houten = asyncio.run(adapter.council_coverage({"body": "Houten"}))
+    assert houten["page"] is None and houten["merged_year"] is None
+    drenthe = asyncio.run(adapter.council_coverage({"body": "Drenthe"}))
+    assert drenthe["page"].startswith("https://gov-bot.org/nl/councils#")

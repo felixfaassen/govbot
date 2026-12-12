@@ -4,6 +4,7 @@
   "municipality": ("Gemeenten", "gemeenten") if nl else ("Municipalities", "municipalities"),
   "province": ("Provincies", "provincies") if nl else ("Provinces", "provinces"),
   "water_board": ("Waterschappen", "waterschappen") if nl else ("Water boards", "water boards"),
+  "former": ("Voormalige gemeenten (archief)", "voormalige gemeenten") if nl else ("Former municipalities (archive)", "former municipalities"),
 } %}
 {% macro body_row(row, district=False) %}
 {% set b = row.body %}
@@ -12,6 +13,9 @@
     {% if district %}<span class="label">{{ "Stadsdeel" if nl else "District" }}</span> {% endif %}
     {% if b.covered %}<a href="{{ b.url }}">{{ b.name }}</a>{% else %}<strong>{{ b.name }}</strong>{% endif %}
   </p>
+  {% if b.merged_into %}
+  <p>{{ "Opgegaan in" if nl else "Merged into" }} {{ b.merged_into }} {{ "in" }} {{ b.merged_year }}.</p>
+  {% endif %}
   {% if b.covered %}
   <p class="muted">
     {%- if b.first_year %}{{ "Sinds" if nl else "Since" }} {{ b.first_year }}. {% endif %}
@@ -45,8 +49,9 @@
         <p class="empty">{% if nl %}Open Besluitvorming is nu niet bereikbaar. Dit is de stand van {{ date | long_date(lang) }}.{% else %}Open Besluitvorming cannot be reached right now. This is the state of {{ date | long_date(lang) }}.{% endif %}</p>
         {% endif %}
         <ul class="figures">
-          {% for kind, (title, plural) in kinds.items() %}
-          {% set covered, total = totals[kind] %}
+          {% for kind, total in totals.items() %}
+          {% set covered, total = total %}
+          {% set plural = kinds[kind][1] %}
           <li><strong>{{ covered }}</strong> <a href="#{{ kind }}">{{ ("van de " ~ total ~ " " ~ plural) if nl else ("of the " ~ total ~ " " ~ plural) }}</a></li>
           {% endfor %}
         </ul>
@@ -62,7 +67,7 @@
       </div>
     </section>
     {% if not failed %}
-    {% for kind, (title, plural) in kinds.items() %}
+    {% for kind, (title, plural) in kinds.items() if kind != "former" or groups.former %}
     <section aria-labelledby="{{ kind }}">
       <div class="wrap">
         <h2 id="{{ kind }}">{{ title }}</h2>

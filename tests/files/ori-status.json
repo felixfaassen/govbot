@@ -223,6 +223,28 @@
    "latestPastContentDate": "2026-12-10T00:00:00.000Z",
    "lastIndexedAt": "2026-12-10T02:40:43.000Z",
    "indexedDocuments": 6673
+  },
+  {
+   "sourceKey": "weesp",
+   "sourceRef": "notubiz:gemeente:weesp",
+   "label": "Weesp",
+   "supplier": "notubiz",
+   "organizationType": "gemeente",
+   "cbsId": "GM0457",
+   "state": "discontinued",
+   "lastSuccessAt": "2026-12-12T07:31:55.189Z",
+   "lastRunAt": "2026-12-12T01:00:00.578Z",
+   "lastRunStatus": "queued",
+   "latestContentDate": "2022-07-12T18:00:00.000Z",
+   "latestPastContentDate": "2022-07-12T18:00:00.000Z",
+   "lastIndexedAt": "2026-11-17T21:13:20.000Z",
+   "indexedDocuments": 19688,
+   "discontinuedAt": "2022-03-24",
+   "succeededBy": {
+    "cbsId": "GM0363",
+    "label": "Amsterdam",
+    "sourceKey": "amsterdam"
+   }
   }
  ]
 }
