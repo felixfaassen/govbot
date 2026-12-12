@@ -33,7 +33,9 @@ public on 2026-12-11 and gov-bot.org runs on Scaleway (a soft launch).
 - [ ] First run in [docs/deploy.md](deploy.md): the three indexes built once.
 - [ ] After the first deploy: two visitors from different addresses count apart in the rate limit
   (docs/deploy.md, "Client address"). Measured: the edge puts the client third from the right in
-  `X-Forwarded-For`, after two hops in `100.64.0.0/10`; v0.1.1 skips those. Still to check live.
+  `X-Forwarded-For`, after two hops in `100.64.0.0/10`; v0.1.1 skips those. After that deploy the
+  `untrusted_proxy` warning showed the peer: a local proxy on loopback (`127.0.0.1`). v0.1.2 trusts
+  loopback too. Still to check live.
 - [ ] At launch, update the README, [docs/running.md](running.md) and the rest of the docs to say
   gov-bot.org is live, and list the public MCP endpoints `/mcp/laws` and `/mcp/parliament` as
   available.

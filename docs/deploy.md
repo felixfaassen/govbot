@@ -203,7 +203,7 @@ tofu sets every setting; the table names the ones that differ from the defaults.
 | `GOVBOT_AGENT` | the container | `govbot.agent:answer` |
 | `GOVBOT_FACTS_DB` | the container | `/facts/facts.sqlite` |
 | `GOVBOT_PUBLIC_URL` | the container | `https://gov-bot.org` once `GOVBOT_DOMAIN` is set |
-| `GOVBOT_TRUSTED_PROXIES` | the container | `100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7` (see below) |
+| `GOVBOT_TRUSTED_PROXIES` | the container | `100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,127.0.0.0/8,::1/128` (see below) |
 | `GOVBOT_PLAUSIBLE_SCRIPT` | the container | `https://plausible.io/js/pa-H1dgZinD1xnp4O4OlUxKL.js` (tofu variable `plausible_script`) |
 | `GOVBOT_LLM_BASE_URL` | the container | `https://api.scaleway.ai/v1` |
 | `GOVBOT_LLM_MODEL` | the container | `mistral-medium-3.5-128b` |
@@ -220,11 +220,13 @@ x-real-ip: 185.31.231.137
 
 A value the client sends itself stays at the left (`203.0.113.7,185.31.231.137, 100.96.…`), and
 `X-Real-IP` holds the same address as the client entry. The internal hops lie in `100.64.0.0/10`,
-the shared address space Scaleway uses inside its network. The container's peer also sits inside
-Scaleway's network, at an address the measurement did not show, so `trusted_proxies` trusts every
-private and shared range: `100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`. That is safe: such addresses can only be Scaleway's own hops, a
-client cannot put an entry to the right of its real address because the edge appends after it, and
-no client reaches the container from a private address. The website walks `X-Forwarded-For` from the
+the shared address space Scaleway uses inside its network. The container's peer is `127.0.0.1`, a
+local proxy inside the container sandbox, as the `untrusted_proxy` warning showed after the first
+deploy; it passes the edge's headers on unchanged. So `trusted_proxies` trusts loopback and every
+private and shared range: `100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,127.0.0.0/8,::1/128`. That is safe: only a process inside the container can
+connect from loopback, the other addresses can only be Scaleway's own hops, a client cannot put an
+entry to the right of its real address because the edge appends after it, and no client reaches
+the container from a private address. The website walks `X-Forwarded-For` from the
 right, skips every entry inside a trusted network and takes the first one outside: the client. A
 peer outside `trusted_proxies` that sends `X-Forwarded-For` logs one `untrusted_proxy` warning per
 process, with the peer's address; after a deploy, no such line in the logs means the peer is trusted.
