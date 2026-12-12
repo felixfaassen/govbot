@@ -14,6 +14,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from countries.nl import council as council_pack
+from countries.nl import council_index
 from govbot.core.errors import GovbotError, SourceUnavailable
 from govbot.servers import council
 from govbot.web import fake_agent
@@ -28,7 +29,7 @@ def calls():
     return []
 
 
-def site(calls, broken=False):
+def site(calls, broken=False, index_path=None):
     def handler(request):
         calls.append(request.url.path)
         if broken:
@@ -37,7 +38,9 @@ def site(calls, broken=False):
             200, content=(FILES / RECORDED[request.url.path]).read_bytes()
         )
 
-    adapter = council.make_adapter("nl", transport=httpx.MockTransport(handler))
+    adapter = council.make_adapter(
+        "nl", transport=httpx.MockTransport(handler), index_path=index_path
+    )
     return TestClient(make_app(agent=fake_agent.answer, council=adapter))
 
 
@@ -325,3 +328,24 @@ def test_the_home_card_links_to_the_councils_page(on):
     assert (
         '<a class="more" href="/nl/councils">Staat jouw gemeente erbij? →</a>' in home
     )
+
+
+def test_the_page_says_yes_where_the_index_holds_member_votes(on, calls, tmp_path):
+    index = council_index.CouncilIndex(tmp_path / "council.sqlite")
+    index.create()
+    vote = {"option": "voor", "voter": "p1", "voter_name": "A", "group": "g1"}
+    index.put(
+        [
+            {
+                "entity_id": "motion:ibabs:gemeente:houten:1",
+                "source_key": "houten",
+                "payload": {"name": "Motie", "result": "aangenomen", "votes": [vote]},
+            }
+        ]
+    )
+    client = site(calls, index_path=index.path)
+    houten = (
+        "Nieuwste vergadering: donderdag 10 december 2026. Stemmen per raadslid: ja."
+    )
+    assert houten in text(client.get("/nl/councils"))
+    assert "2026. Votes per member: yes." in text(client.get("/en/councils"))

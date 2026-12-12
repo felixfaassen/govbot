@@ -192,6 +192,17 @@ class CouncilIndex:
             votes = db.execute("SELECT count(*) FROM votes").fetchone()[0]
         return motions, votes
 
+    def voting_sources(self) -> set[str]:
+        """The sources with at least one member vote. Blocks: call it in a thread."""
+        with closing(self.connect()) as db:
+            return {
+                r[0]
+                for r in db.execute(
+                    "SELECT DISTINCT source FROM motions m"
+                    " WHERE EXISTS (SELECT 1 FROM votes WHERE motion = m.id)"
+                )
+            }
+
     def lookup(self, ids: list[str]) -> dict[str, dict]:
         """Outcome, kind and submitters of the motions among ids that the index holds."""
         if not ids or not self.exists():

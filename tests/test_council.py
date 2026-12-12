@@ -238,8 +238,28 @@ def test_coverage_validates_against_its_schema(adapter, body, covered, newest):
 
 
 def test_a_notubiz_council_publishes_no_votes(adapter):
+    assert not adapter.index.exists()  # without the index, as before it
     assert coverage(adapter, "Amsterdam")["votes"] is False
     assert coverage(adapter, "Houten")["votes"] is None
+
+
+def motion_record(key, votes):
+    return {
+        "entity_id": f"motion:ibabs:gemeente:{key}:1",
+        "source_key": key,
+        "payload": {"name": "Motie", "result": "aangenomen", "votes": votes},
+    }
+
+
+def test_member_votes_in_the_index_say_votes_exist(adapter):
+    adapter.index.create()
+    assert coverage(adapter, "Houten")["votes"] is None  # no index rows
+    vote = {"option": "voor", "voter": "p1", "voter_name": "A", "group": "g1"}
+    adapter.index.put([motion_record("houten", [vote]), motion_record("rijnland", [])])
+    assert coverage(adapter, "Houten")["votes"] is True
+    assert coverage(adapter, "Rijnland")["votes"] is None  # a motion without votes
+    assert coverage(adapter, "Delfland")["votes"] is None
+    assert coverage(adapter, "Amsterdam")["votes"] is False
 
 
 def test_the_bodies_are_read_once_a_day(adapter, calls, monkeypatch):

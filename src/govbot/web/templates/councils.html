@@ -22,7 +22,7 @@
     {%- if b.newest_meeting %}{{ "Nieuwste vergadering:" if nl else "Newest meeting:" }} <time datetime="{{ b.newest_meeting }}">{{ b.newest_meeting | long_date(lang) }}</time>
       {%- if row.old %} <strong class="old">{{ "langer dan een maand geleden" if nl else "more than a month ago" }}</strong>{% endif %}. {% endif %}
     {{- "Stemmen per raadslid:" if nl else "Votes per member:" }}
-    {% if row.votes is false %}{{ "nee" if nl else "no" }}{% else %}{{ "alleen als de raad digitaal stemt" if nl else "only where the council votes digitally" }}{% endif %}.
+    {% if row.votes is true %}{{ "ja" if nl else "yes" }}{% elif row.votes is false %}{{ "nee" if nl else "no" }}{% else %}{{ "alleen als de raad digitaal stemt" if nl else "only where the council votes digitally" }}{% endif %}.
   </p>
   {% else %}
   <p class="muted">{{ "Govbot heeft hier niets over: Open Besluitvorming haalt deze raad niet op." if nl else "Govbot holds nothing on this council: Open Besluitvorming does not import it." }}
