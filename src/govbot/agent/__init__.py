@@ -397,7 +397,9 @@ def learn_titles(whole: str, titles: dict[tuple[str, str], str]) -> None:
         return  # a failed call
     if not isinstance(result, dict):
         return
-    for item in [result, *result.get("results", []), *result.get("votes", [])]:
+    # a council result's votes is a flag (null or false), not a list
+    lists = [result.get(k) for k in ("results", "votes")]
+    for item in [result, *(i for v in lists if isinstance(v, list) for i in v)]:
         if not isinstance(item, dict):
             continue
         title = item.get("title") or (item.get("case") or {}).get("title")

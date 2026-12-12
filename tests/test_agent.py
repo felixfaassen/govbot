@@ -1818,6 +1818,15 @@ def test_step_outcomes(tool, result, outcome):
     assert step_outcome(tool, result, "en") == outcome
 
 
+@pytest.mark.parametrize("votes", [None, False])
+def test_a_council_result_whose_votes_is_a_flag_teaches_its_title(votes):
+    titles = {}
+    learn_titles(
+        json.dumps({"motion_id": "m1", "title": "Motie fiets", "votes": votes}), titles
+    )
+    assert titles == {("motion_id", "m1"): "Motie fiets"}
+
+
 def test_a_step_names_what_an_earlier_result_called_an_id():
     titles = {}
     learn_titles(
