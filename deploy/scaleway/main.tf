@@ -68,6 +68,7 @@ resource "scaleway_container" "govbot" {
     GOVBOT_LLM_BASE_URL     = var.llm_base_url
     GOVBOT_LLM_MODEL        = var.llm_model
     GOVBOT_PLAUSIBLE_SCRIPT = var.plausible_script
+    GOVBOT_READ_FILES       = "1"
   })
   secret_environment_variables = {
     AWS_ACCESS_KEY_ID     = var.store_access_key
