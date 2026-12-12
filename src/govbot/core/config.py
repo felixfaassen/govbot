@@ -47,6 +47,14 @@ _SHAPE: dict[str, Any] = {
         "cache_ttl": None,
         "files": {"hosts": None},
         "index": {"path": None},
+        "skip_tools": None,
+    },
+    "council": {
+        "adapter": None,
+        "publisher": None,
+        "licence": None,
+        "cache_ttl": None,
+        "index": {"path": None},
     },
     "links": {"pattern_only": None},
 }
@@ -57,6 +65,9 @@ _OPTIONAL = {
     "laws.extra_tools",
     "parliament.files",
     "parliament.index",
+    "parliament.skip_tools",
+    "council",
+    "council.index",
 }
 
 
@@ -73,7 +84,7 @@ def _check(data: Any, shape: dict[str, Any], prefix: str) -> None:
     for key, sub in shape.items():
         name = prefix + key
         if key not in data or data[key] in (None, "", [], {}):
-            if name in _OPTIONAL:
+            if name in _OPTIONAL and (key not in data or not isinstance(sub, dict)):
                 continue
             raise ConfigError(f"missing value {name}; see {SECTION}")
         if isinstance(sub, dict):
@@ -106,6 +117,9 @@ class CountryConfig:
 
     def extra_tools(self, server: str) -> list[str]:
         return self.data[server].get("extra_tools") or []
+
+    def skip_tools(self, server: str) -> list[str]:
+        return (self.data.get(server) or {}).get("skip_tools") or []
 
     @property
     def member_of(self) -> list[str]:

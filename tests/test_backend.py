@@ -14,19 +14,28 @@ from govbot.servers import backend
 from govbot.web import fake_agent
 from govbot.web.app import make_app as make_web
 
-PATHS = ["nl/laws", "nl/parliament", "eu/laws", "eu/parliament"]
+PATHS = ["nl/laws", "nl/parliament", "nl/council", "eu/laws", "eu/parliament"]
 
 
 @pytest.fixture
 def servers(tmp_path):
-    """The servers of nl and eu, each with an empty index of its own."""
+    """The servers of nl and eu, each with an empty index of its own; council has none."""
     return {
-        f"{pack}/{kind}": module.make_server(
-            module.make_adapter(pack, index_path=tmp_path / f"{pack}-{kind}.sqlite")
+        f"{pack}/{kind}": backend.KINDS[kind].make_server(
+            backend.KINDS[kind].make_adapter(pack)
+            if kind == "council"
+            else backend.KINDS[kind].make_adapter(
+                pack, index_path=tmp_path / f"{pack}-{kind}.sqlite"
+            )
         )
         for pack in ("nl", "eu")
-        for kind, module in backend.KINDS.items()
+        for kind in backend.kinds(pack)
     }
+
+
+def test_a_pack_serves_council_only_with_its_section():
+    assert backend.kinds("nl") == ["laws", "parliament", "council"]
+    assert backend.kinds("eu") == ["laws", "parliament"]
 
 
 def test_all_packs_holds_nl_and_eu():
@@ -57,6 +66,7 @@ def test_each_route_lists_the_tools_of_its_server(servers):
     assert found == {p: [t.name for t in servers[p].tools] for p in PATHS}
     assert "count_votes" in found["nl/parliament"]
     assert "search_laws" in found["eu/laws"]
+    assert "council_coverage" in found["nl/council"]
 
 
 def test_web_reaches_a_route_by_its_path_url(servers, monkeypatch):
@@ -98,12 +108,24 @@ def test_with_web_the_public_port_serves_web_and_healthz_only(servers):
 
 def test_server_urls_name_the_country_and_the_other_packs(monkeypatch):
     monkeypatch.delenv("GOVBOT_COUNTRY", raising=False)
+    monkeypatch.delenv("GOVBOT_COUNCIL", raising=False)
     assert backend.server_urls(["nl", "eu"], "http://127.0.0.1:8081") == {
         "GOVBOT_LAWS_URL": "http://127.0.0.1:8081/nl/laws/mcp",
         "GOVBOT_PARLIAMENT_URL": "http://127.0.0.1:8081/nl/parliament/mcp",
         "GOVBOT_EU_LAWS_URL": "http://127.0.0.1:8081/eu/laws/mcp",
         "GOVBOT_EU_PARLIAMENT_URL": "http://127.0.0.1:8081/eu/parliament/mcp",
     }
+
+
+def test_council_reaches_web_and_the_agent_only_with_its_switch(monkeypatch):
+    monkeypatch.delenv("GOVBOT_COUNTRY", raising=False)
+    base = "http://127.0.0.1:8081"
+    monkeypatch.setenv("GOVBOT_COUNCIL", "0")
+    assert "GOVBOT_COUNCIL_URL" not in backend.server_urls(["nl", "eu"], base)
+    monkeypatch.setenv("GOVBOT_COUNCIL", "1")
+    urls = backend.server_urls(["nl", "eu"], base)
+    assert urls["GOVBOT_COUNCIL_URL"] == f"{base}/nl/council/mcp"
+    assert "GOVBOT_EU_COUNCIL_URL" not in urls  # eu has no council section
 
 
 def test_facts_in_the_backend_syncs_facts_but_leaves_the_index_to_follow(

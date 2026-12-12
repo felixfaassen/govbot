@@ -1,0 +1,169 @@
+{
+ "entityId": "meeting:ibabs:gemeente:houten:aa31465e-2018-45ed-a022-228d03110021",
+ "entityType": "Meeting",
+ "entityTypeLabel": "Vergadering",
+ "title": "Gemeenteraad",
+ "organization": "Houten",
+ "date": "8 december 2026",
+ "sortDate": "2026-12-08T19:00:00Z",
+ "sourceUrl": "https://houten.bestuurlijkeinformatie.nl/Agenda/Index/aa31465e-2018-45ed-a022-228d03110021",
+ "agenda": [
+  {
+   "description": "Hierbij nodig ik u uit voor de vergadering van de gemeenteraad op 8 december om 20.00 uur in de Raadszaal. In onderstaande agenda staan de onderwerpen vermeld die tijdens deze vergadering behandeld zullen worden.",
+   "id": "agenda_item:ibabs:gemeente:houten:80ba74ab-b298-4a5f-9562-b6d7a4633691",
+   "order": 1,
+   "title": "Opening"
+  },
+  {
+   "id": "agenda_item:ibabs:gemeente:houten:5676c319-96d1-4c43-a769-fdc34372b16c",
+   "order": 2,
+   "title": "Vaststellen agenda"
+  },
+  {
+   "documents": [
+    {
+     "file_name": "Vragenhalfuur raad 8 december 2026.pdf",
+     "id": "document:ibabs:gemeente:houten:fc8269d4-7f45-4264-be24-0eda7ffcab8c",
+     "name": "Vragenhalfuur raad 8 december 2026",
+     "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=fc8269d4-7f45-4264-be24-0eda7ffcab8c",
+     "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Afc8269d4-7f45-4264-be24-0eda7ffcab8c/pdf"
+    }
+   ],
+   "id": "agenda_item:ibabs:gemeente:houten:a3e4c6fe-96cd-4cb1-9c6d-00fa37aa34d3",
+   "order": 3,
+   "title": "Vragen halfuur"
+  },
+  {
+   "documents": [
+    {
+     "file_name": "Raadsvoorstel aanpak complexe problematiek sociaal domein def.pdf",
+     "id": "document:ibabs:gemeente:houten:ef6f6c05-e362-444f-9272-839c94d67b3d",
+     "name": "Raadsvoorstel aanpak complexe problematiek sociaal domein def",
+     "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=ef6f6c05-e362-444f-9272-839c94d67b3d",
+     "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Aef6f6c05-e362-444f-9272-839c94d67b3d/pdf"
+    },
+    {
+     "file_name": "1.pdf",
+     "id": "document:ibabs:gemeente:houten:063ca347-7966-485b-95b3-8a66d8387740",
+     "name": "1. Aanpak complexe probelmatiek in het sociaal domein def",
+     "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=063ca347-7966-485b-95b3-8a66d8387740",
+     "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A063ca347-7966-485b-95b3-8a66d8387740/pdf"
+    },
+    {
+     "file_name": "2.pdf",
+     "id": "document:ibabs:gemeente:houten:16eb083e-0e5d-493b-a4bb-4f62c97474c7",
+     "name": "2. Rapport Op Koers Hogeschool Utrecht",
+     "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=16eb083e-0e5d-493b-a4bb-4f62c97474c7",
+     "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A16eb083e-0e5d-493b-a4bb-4f62c97474c7/pdf"
+    },
+    {
+     "file_name": "061-2026 GEWIJZIGDE Motie PRO Van ambitie naar uitvoering grip op complexe problematiek.pdf",
+     "id": "document:ibabs:gemeente:houten:660a7e0b-1a54-4f42-92a5-b51064a4b4e2",
+     "name": "061-2026 GEWIJZIGDE Motie PRO Van ambitie naar uitvoering grip op complexe problematiek",
+     "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=660a7e0b-1a54-4f42-92a5-b51064a4b4e2",
+     "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A660a7e0b-1a54-4f42-92a5-b51064a4b4e2/pdf"
+    },
+    {
+     "file_name": "OUD 061-2026 Motie PRO Van ambitie naar uitvoering grip op complexe problematiek.pdf",
+     "id": "document:ibabs:gemeente:houten:021179f9-7025-4a46-b843-1cdcb0719450",
+     "name": "OUD 061-2026 Motie PRO Van ambitie naar uitvoering grip op complexe problematiek",
+     "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=021179f9-7025-4a46-b843-1cdcb0719450",
+     "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A021179f9-7025-4a46-b843-1cdcb0719450/pdf"
+    }
+   ],
+   "id": "agenda_item:ibabs:gemeente:houten:a9df29ed-e85d-4c94-b8fc-2065b7870900",
+   "order": 4,
+   "title": "Aanpak complexe problematiek sociaal domein"
+  },
+  {
+   "documents": [
+    {
+     "file_name": "060-2026 GEWIJZIGDE GECORRIGEERDE Motie Vreemd Houtense VVD Het hart van Houten moet blijv.pdf",
+     "id": "document:ibabs:gemeente:houten:cb8c6b4b-6e7d-4b8e-ac36-4cddffe1e3f4",
+     "name": "060-2026 GEWIJZIGDE GECORRIGEERDE Motie Vreemd Houtense VVD Het hart van Houten moet blijv",
+     "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=cb8c6b4b-6e7d-4b8e-ac36-4cddffe1e3f4",
+     "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Acb8c6b4b-6e7d-4b8e-ac36-4cddffe1e3f4/pdf"
+    },
+    {
+     "file_name": "OUD 060-2026 GECORRIGEERDE Motie Vreemd Houtense VVD Het hart van Houten moet blijven kloppen.pdf",
+     "id": "document:ibabs:gemeente:houten:d9da9f9a-025e-48c8-8d56-cb4cfe59a222",
+     "name": "OUD 060-2026 GECORRIGEERDE Motie Vreemd Houtense VVD Het hart van Houten moet blijven kloppen",
+     "original_url": "https://api1.ibabs.eu/publicdownload.aspx?site=Houten&id=d9da9f9a-025e-48c8-8d56-cb4cfe59a222",
+     "downloadUrl": "/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3Ad9da9f9a-025e-48c8-8d56-cb4cfe59a222/pdf"
+    }
+   ],
+   "id": "agenda_item:ibabs:gemeente:houten:f748ecb2-196f-4448-99ff-b0ff9e22c666",
+   "order": 5,
+   "title": "Motie Vreemd 'Het hart van Houten moet blijven kloppen!'"
+  },
+  {
+   "id": "agenda_item:ibabs:gemeente:houten:f665a992-b89f-446b-822d-cec9d8f10b1e",
+   "order": 6,
+   "title": "Schorsing"
+  }
+ ],
+ "motions": [
+  {
+   "id": "motion:ibabs:gemeente:houten:a80c794b-0607-4daa-9c85-04261a4706f4",
+   "name": "Motie Vreemd Gewijzigd VVD Het Hart van Houten moet blijven kloppen!",
+   "motion_type": "Moties",
+   "status": "aangenomen",
+   "result": "aangenomen",
+   "votes": [
+    {
+     "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+     "group_name": "Partij ITH",
+     "option": "voor",
+     "voter": "person:ibabs:gemeente:houten:4fe947d1-0416-4ac8-a643-0108becad458",
+     "voter_name": "Kasius, S."
+    },
+    {
+     "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+     "group_name": "Partij D66",
+     "option": "voor",
+     "voter": "person:ibabs:gemeente:houten:53e521c7-c6cc-4b2f-afec-01145b0c01f7",
+     "voter_name": "Beugen, B. van"
+    }
+   ],
+   "tally": {
+    "against": 0,
+    "in_favour": 31
+   },
+   "agenda_item_hint": "Gemeenteraad 8-12-2026\\n7.a Motie Vreemd 'Het hart van Houten moet blijven kloppen!'",
+   "attachment_id": "document:ibabs:gemeente:houten:8c1938a4-91c0-4d49-a61d-2fc182a2e622",
+   "download_url": "https://fsn1.your-objectstorage.com/woozi-dev/documents/ibabs/gemeente/houten/8c1938a4-91c0-4d49-a61d-2fc182a2e622/v0-unknown/060-2026 aangenomen GEWIJZIGDE GECORRIGEERDE Motie Vreemd Houtense VVD Het hart van Houten moet blijv.pdf",
+   "attachment_is_pdf": true
+  },
+  {
+   "id": "motion:ibabs:gemeente:houten:de64a594-7f04-4fbb-a3c9-19d597ab3d9f",
+   "name": "Motie Gewijzigd PRO Van ambitie naar uitvoering grip op complexe problematiek",
+   "motion_type": "Moties",
+   "status": "aangenomen",
+   "result": "aangenomen",
+   "votes": [
+    {
+     "group": "party:ibabs:gemeente:houten:a93295fa-e591-47b0-9385-157d4103574d",
+     "group_name": "Partij ITH",
+     "option": "voor",
+     "voter": "person:ibabs:gemeente:houten:4fe947d1-0416-4ac8-a643-0108becad458",
+     "voter_name": "Kasius, S."
+    },
+    {
+     "group": "party:ibabs:gemeente:houten:1b485836-d84a-4f63-8a10-d6d6d3bab6f3",
+     "group_name": "Partij D66",
+     "option": "voor",
+     "voter": "person:ibabs:gemeente:houten:53e521c7-c6cc-4b2f-afec-01145b0c01f7",
+     "voter_name": "Beugen, B. van"
+    }
+   ],
+   "tally": {
+    "against": 0,
+    "in_favour": 31
+   },
+   "agenda_item": "agenda_item:ibabs:gemeente:houten:a9df29ed-e85d-4c94-b8fc-2065b7870900",
+   "attachment_id": "document:ibabs:gemeente:houten:ee2ca1c9-0453-4ae6-857a-caf3da910839",
+   "download_url": "https://fsn1.your-objectstorage.com/woozi-dev/documents/ibabs/gemeente/houten/ee2ca1c9-0453-4ae6-857a-caf3da910839/v0-unknown/061-2026 aangenomen GEWIJZIGDE Motie PRO Van ambitie naar uitvoering grip op complexe problematiek.pdf",
+   "attachment_is_pdf": true
+  }
+ ]
+}

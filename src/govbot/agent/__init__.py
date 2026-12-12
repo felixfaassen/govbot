@@ -281,6 +281,84 @@ STEPS = {
             "Counts the votes per party",
         ],
     },
+    "council_coverage": {
+        "nl": ["Kijkt wat Govbot heeft over {body}", "Kijkt welke raden Govbot heeft"],
+        "en": [
+            "Checks what Govbot holds on {body}",
+            "Checks which councils Govbot holds",
+        ],
+    },
+    "search_council_documents": {
+        "nl": [
+            "Zoekt in de stukken van {body} naar “{query}”",
+            "Zoekt in de stukken van {body}",
+            "Zoekt raadsstukken",
+        ],
+        "en": [
+            "Searches the papers of {body} for “{query}”",
+            "Searches the papers of {body}",
+            "Searches council papers",
+        ],
+    },
+    "get_council_document": {
+        "nl": ["Leest “{document}”", "Leest een raadsstuk"],
+        "en": ["Reads “{document}”", "Reads a council paper"],
+    },
+    "get_council_meeting": {
+        "nl": ["Leest de agenda van een vergadering"],
+        "en": ["Reads the agenda of a meeting"],
+    },
+    "search_council_motions": {
+        "nl": [
+            "Zoekt moties van {party} in {body} over “{query}”",
+            "Zoekt moties in {body} over “{query}”",
+            "Zoekt moties van {party} in {body}",
+            "Zoekt moties in {body}",
+            "Zoekt moties",
+        ],
+        "en": [
+            "Searches motions of {party} in {body} on “{query}”",
+            "Searches motions in {body} on “{query}”",
+            "Searches motions of {party} in {body}",
+            "Searches motions in {body}",
+            "Searches motions",
+        ],
+    },
+    "get_council_motion": {
+        "nl": [
+            "Leest de stemming over “{motion}”",
+            "Leest een motie en de stemming",
+        ],
+        "en": ["Reads the vote on “{motion}”", "Reads a motion and its vote"],
+    },
+    "search_council_speeches": {
+        "nl": [
+            "Zoekt in de vergaderingen van {body} naar “{query}”",
+            "Zoekt in de vergaderingen van {body}",
+            "Zoekt in vergaderingen",
+        ],
+        "en": [
+            "Searches the meetings of {body} for “{query}”",
+            "Searches the meetings of {body}",
+            "Searches meetings",
+        ],
+    },
+    "count_council_votes": {
+        "nl": [
+            "Telt de stemmen van {party} in {body} over “{query}”",
+            "Telt de stemmen in {body} over “{query}”",
+            "Telt de stemmen van {party} in {body}",
+            "Telt de stemmen per fractie in {body}",
+            "Telt de stemmen per fractie",
+        ],
+        "en": [
+            "Counts the votes of {party} in {body} on “{query}”",
+            "Counts the votes in {body} on “{query}”",
+            "Counts the votes of {party} in {body}",
+            "Counts the votes per group in {body}",
+            "Counts the votes per group",
+        ],
+    },
 }
 UNKNOWN_STEP = {"nl": "Gebruikt {tool}", "en": "Uses {tool}"}
 OUTCOMES = {
@@ -306,6 +384,7 @@ TITLED = {
     "document_id": "document",
     "vote_id": "vote",
     "report_id": "report",
+    "motion_id": "motion",
 }
 
 
@@ -318,7 +397,9 @@ def learn_titles(whole: str, titles: dict[tuple[str, str], str]) -> None:
         return  # a failed call
     if not isinstance(result, dict):
         return
-    for item in [result, *result.get("results", []), *result.get("votes", [])]:
+    # a council result's votes is a flag (null or false), not a list
+    lists = [result.get(k) for k in ("results", "votes")]
+    for item in [result, *(i for v in lists if isinstance(v, list) for i in v)]:
         if not isinstance(item, dict):
             continue
         title = item.get("title") or (item.get("case") or {}).get("title")
@@ -373,7 +454,9 @@ def step_outcome(tool: str, whole: str, language: str) -> str:
         result = json.loads(whole)
     except ValueError:
         return ""  # another error message: the model corrects its call
-    if tool == "count_votes" and isinstance(result.get("counted"), int):
+    if tool in ("count_votes", "count_council_votes") and isinstance(
+        result.get("counted"), int
+    ):
         n = result["counted"]
         return words["counted_one" if n == 1 else "counted"].format(n=n)
     if isinstance(result.get("results"), list):
@@ -386,8 +469,15 @@ def step_outcome(tool: str, whole: str, language: str) -> str:
 Model = Callable[[list[dict], list[dict] | None], Awaitable[tuple[dict, dict]]]
 
 
+def prompt_parts(servers) -> list[str]:
+    """What prompt() adds for these servers: each added pack, and "council" for the council
+    server."""
+    return sorted({pack_of(name) or name for name in servers} - {"laws", "parliament"})
+
+
 def prompt(packs: list[str] | tuple[str, ...] = ()) -> str:
-    """prompts/agent.md, followed by prompts/agent-<pack>.md of each added pack that has one."""
+    """prompts/agent.md, followed by prompts/agent-<pack>.md of each added pack that has one,
+    and prompts/agent-council.md with "council"."""
     # shortcut: prompts/ sits next to src/ and is not in the wheel; GOVBOT_PROMPTS overrides
     folder = Path(
         os.environ.get("GOVBOT_PROMPTS")
@@ -411,7 +501,9 @@ def today(now: datetime | None = None) -> date:
 
 def default_servers(unions: bool = True) -> dict[str, str]:
     """The servers of the country GOVBOT_COUNTRY (default nl) and, with `unions`, those of each
-    pack in its member_of, named "<pack>-laws" and "<pack>-parliament"."""
+    pack in its member_of, named "<pack>-laws" and "<pack>-parliament", and then the country's
+    council server when GOVBOT_COUNCIL_URL is set. Without `unions` it is laws and parliament
+    only, the servers the facts agent uses."""
     servers = {
         "laws": os.environ.get("GOVBOT_LAWS_URL", "http://localhost:8001/mcp"),
         "parliament": os.environ.get(
@@ -427,7 +519,8 @@ def default_servers(unions: bool = True) -> dict[str, str]:
                 f"GOVBOT_{union.upper()}_{kind.upper()}_URL",
                 f"http://localhost:{8003 + 2 * i + j}/mcp",
             )
-    return servers
+    council = os.environ.get("GOVBOT_COUNCIL_URL")
+    return servers | ({"council": council} if council else {})
 
 
 @functools.cache
@@ -453,6 +546,40 @@ def _failed(tool: str) -> str:
 HIDDEN = {"count_votes": {"votes"}}
 
 
+def _titled(item: dict) -> bool:
+    """An item that names what it is: a title of its own, or one level down (case.title)."""
+    return any(
+        k.endswith("title") and isinstance(v, str) and v.strip()
+        for d in [item, *(v for v in item.values() if isinstance(v, dict))]
+        for k, v in d.items()
+    )
+
+
+def slim_sources(seen: dict) -> list[dict]:
+    """The sources as the model sees them: the number to cite and the date, and the title only
+    of a source that no titled item cites, such as get_vote's motion paper. The url goes: the
+    website links each cited source from the full numbering."""
+    named: set[int] = set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            if isinstance(value.get("source"), int) and _titled(value):
+                named.add(value["source"])
+            for k, v in value.items():
+                if k != "sources":
+                    walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+
+    walk(seen)
+    return [
+        {"n": s["n"], "date": s["date"]}
+        | ({} if s["n"] in named else {"title": s["title"]})
+        for s in seen["sources"]
+    ]
+
+
 async def _call(
     client: Client, tool: str, args: dict, numbering: Numbering, remote: str = ""
 ) -> tuple[str, str]:
@@ -476,6 +603,7 @@ async def _call(
     hidden = HIDDEN.get(remote or tool, set())
     numbered = numbering.number(data, hidden)
     seen = {k: v for k, v in numbered.items() if k not in hidden}
+    seen["sources"] = slim_sources(seen)
     return (
         json.dumps(seen, ensure_ascii=False),
         json.dumps(numbered, ensure_ascii=False),
@@ -775,7 +903,7 @@ async def answer(
     trace = trace if trace is not None else {}
     trace.update(
         tool_calls=[],
-        usage={"prompt_tokens": 0, "completion_tokens": 0},
+        usage={"prompt_tokens": 0, "completion_tokens": 0, "cached_tokens": 0},
         raw="",
         dropped=0,
     )
@@ -799,7 +927,7 @@ async def answer(
     try:
         model = model or partial(llm.chat, llm.settings("AGENT"))
         servers = servers or default_servers()
-        system = prompt(sorted({pack_of(name) for name in servers} - {""}))
+        system = prompt(prompt_parts(servers))
     except (llm.ModelError, OSError, country_config.ConfigError):
         yield error("internal")
         return
@@ -830,9 +958,9 @@ async def answer(
                         client = await stack.enter_async_context(Client(target))
                         listed = (await client.list_tools()).tools
                     except Exception as e:
-                        if not pack:
+                        if name in ("laws", "parliament"):
                             raise
-                        # the country's own servers still answer; the visitor loses only this pack
+                        # laws and parliament still answer; the visitor loses only this server
                         log(
                             "warning",
                             "agent_server_skipped",
@@ -840,7 +968,7 @@ async def answer(
                             exception=type(e).__name__,
                             detail=str(e),
                         )
-                        skipped.add(pack)
+                        skipped.add(pack or name)
                         continue
                     label = f"{pack_name(pack)}: " if pack else ""
                     for tool in listed:
@@ -848,8 +976,9 @@ async def answer(
                         clients[named] = client
                         server_of[named] = name
                         remote[named] = tool.name
-                        if pack and "language" in tool.input_schema.get(
-                            "properties", {}
+                        # an added pack's text, and council_coverage's link to the page
+                        if (pack or name == "council") and "language" in (
+                            tool.input_schema.get("properties", {})
                         ):
                             fills_language.add(named)
                         tools.append(
@@ -867,23 +996,35 @@ async def answer(
                 events.put_nowait(error("tools_unavailable"))
                 return None
 
-            # no prompt text about the tools of a skipped pack
-            connected = {pack_of(name) for name in servers} - {""} - skipped
+            # no prompt text about the tools of a skipped pack or council server
             conversation = [
                 {
                     "role": "system",
-                    "content": prompt(sorted(connected)) if skipped else system,
-                },
-                {
-                    "role": "system",
-                    "content": f"Today is {today().isoformat()}. The website page is in "
-                    f"{'Dutch' if language == 'nl' else 'English'}.",
+                    "content": prompt(
+                        [p for p in prompt_parts(servers) if p not in skipped]
+                    )
+                    if skipped
+                    else system,
                 },
             ] + [
                 {"role": m["role"], "content": strip_markers(m["content"])}
                 for m in messages
                 if m.get("role") in ("user", "assistant")
             ]
+            # in front of the question, the model's copy only: out of the system prompt, which
+            # the chat template puts before the tools, a prefix that is cached only while fixed;
+            # in the question itself, as some chat templates refuse two user turns in a row
+            day = (
+                f"Today is {today().isoformat()}. The website page is in "
+                f"{'Dutch' if language == 'nl' else 'English'}."
+            )
+            asked = next(
+                (m for m in reversed(conversation) if m["role"] == "user"), None
+            )
+            if asked:
+                asked["content"] = f"{day}\n\n{asked['content']}"
+            else:
+                conversation.append({"role": "user", "content": day})
             calls = steps = 0
             titles: dict[tuple[str, str], str] = {}  # for the step labels
             text = ""
@@ -947,9 +1088,7 @@ async def answer(
                     elif calls > MAX_TOOL_CALLS:
                         content = "No more tool calls: answer with what you have."
                     else:
-                        if (
-                            name in fills_language
-                        ):  # an added pack's text in the page language
+                        if name in fills_language:  # in the page language
                             args.setdefault("language", language)
                         steps += 1
                         events.put_nowait(

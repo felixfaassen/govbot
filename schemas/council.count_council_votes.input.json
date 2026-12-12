@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "body"
+  ],
+  "properties": {
+    "body": {
+      "$ref": "#/$defs/body"
+    },
+    "query": {
+      "$ref": "#/$defs/query",
+      "description": "Words in the motion's title"
+    },
+    "party": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Needed for view agreement"
+    },
+    "view": {
+      "enum": [
+        "parties",
+        "agreement",
+        "over_time"
+      ],
+      "default": "parties"
+    },
+    "date_from": {
+      "$ref": "#/$defs/date",
+      "description": "Default one year before date_to"
+    },
+    "date_to": {
+      "$ref": "#/$defs/date",
+      "description": "Default today"
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "query": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "body": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 100,
+      "description": "A municipality, province or water board, as a name or its TOOI code, such as Houten or gm0321, Limburg or pv31, Delfland or ws0372; a stadsdeel by its name, such as Amsterdam-Noord"
+    }
+  }
+}

@@ -31,11 +31,11 @@ variable "cpu" {
 variable "disk_gb" {
   description = <<-EOT
     The container's ephemeral disk in GB: the indexes plus one copy of the laws index while it
-    downloads need about 1.6 GB. Scaleway does not publish the maximum per memory size; raise
-    this if an apply at 1 GB memory accepts more.
+    downloads need about 1.6 GB with the council index. Scaleway ties the maximum to memory: at
+    1 GB memory the disk may be at most 4292 MB, so 4 fits and 5 needs memory_mb 2048.
   EOT
   type        = number
-  default     = 2
+  default     = 4
 }
 
 variable "domain" {
@@ -124,4 +124,19 @@ variable "plausible_script" {
   description = "GOVBOT_PLAUSIBLE_SCRIPT: the Plausible script that counts visits; empty counts none."
   type        = string
   default     = "https://plausible.io/js/pa-H1dgZinD1xnp4O4OlUxKL.js"
+}
+
+variable "plausible_dashboard" {
+  description = "GOVBOT_PLAUSIBLE_DASHBOARD: the public Plausible dashboard the About page links to; empty links none."
+  type        = string
+  default     = "https://plausible.io/gov-bot.org"
+}
+
+variable "council" {
+  description = <<-EOT
+    GOVBOT_COUNCIL: true lets the agent, /mcp/council and the developers page use the council
+    server of municipalities, provinces and water boards. Off until the release turns it on.
+  EOT
+  type        = bool
+  default     = false
 }

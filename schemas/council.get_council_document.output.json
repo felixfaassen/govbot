@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "document_id",
+    "title",
+    "date",
+    "body",
+    "meeting",
+    "file_url",
+    "page",
+    "pages",
+    "text",
+    "source",
+    "sources"
+  ],
+  "properties": {
+    "document_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "The day of the meeting the source links it to; null when none"
+    },
+    "body": {
+      "$ref": "#/$defs/body_name"
+    },
+    "meeting": {
+      "$ref": "#/$defs/meeting_ref"
+    },
+    "file_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "description": "The document's file at the council"
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The page of the text, 20,000 characters each"
+    },
+    "pages": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The pages of the text, 20,000 characters each"
+    },
+    "text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The text of this page; null when none"
+    },
+    "source": {
+      "$ref": "#/$defs/source_ref"
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "identifier",
+        "date",
+        "retrieved_at",
+        "licence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title a reader recognises, in the source language"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organisation that publishes the source"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Page a person can open in a browser"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the document or the version"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server fetched the data, UTC"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Licence of the data, such as CC0 1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "source_ref": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index into sources"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "body_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The body as the source names it"
+    },
+    "meeting_ref": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "meeting_id",
+        "date"
+      ],
+      "properties": {
+        "meeting_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day of the meeting the source links it to; null when none"
+        }
+      },
+      "description": "The meeting the document belongs to; its title is in get_council_meeting"
+    }
+  }
+}

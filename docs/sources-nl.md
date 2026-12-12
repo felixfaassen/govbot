@@ -14,6 +14,7 @@ checked against the live service on 2026-12-09 with the request shown.
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
 | Senate: papers, votes, decisions, debates, speeches | Officiële bekendmakingen SRU (`kst-…`, `h-ek-…`) | idem |
 | Senate: seats per group | Kiesraad election results (EML) | the dataset on `data.overheid.nl` |
+| Municipalities, provinces and water boards | Open Besluitvorming API | `openbesluitvorming.nl/?organization=<source key>&view=<id>` (checked in a browser) |
 
 All sources below are free, need no account and are published under CC0 1.0 unless stated.
 
@@ -305,6 +306,151 @@ the groups with `seats` null and a `seats_note`, and names the election's seats 
 the Kiesraad source's title. The same holds for a vote
 before June 2015, for which no election is loaded, and for
 a result sentence that names no groups for or against. A new election's file is added to the YAML by hand.
+
+## Municipalities, provinces and water boards: Open Besluitvorming
+
+**What and who.** Open Besluitvorming (`openbesluitvorming.nl`) is the successor of Open
+Raadsinformatie: the meetings, documents, motions, votes and recordings of Dutch councils, read
+daily from the councils' own systems (Notubiz, iBabs, GemeenteOplossingen, Parlaeus). Ontola builds
+and runs it for the VNG; VNG Realisatie with IPO and UvW stand behind the information model. The
+council server (`countries/nl/council.py`) reads it. `council_coverage`,
+`search_council_documents`, `get_council_document`, `get_council_meeting`,
+`search_council_motions`, `get_council_motion`, `count_council_votes` and
+`search_council_speeches` work. The full design is in [design-local.md](design-local.md).
+
+**Spoken word.** `search_council_speeches` searches `entityType=Recording` in one body, at most
+24 hits (one unit); a hit is the meeting with the spoken fragment as `summary`, without a time.
+The time is only in the meeting's `recordings[].segments` (`/api/entities/<meeting id>`, each
+segment with `start_seconds`), one request per meeting, so the server leaves `start_seconds` null
+and links the meeting's page. The players could not start at a time anyway: `player_url` has no
+documented time parameter, and Notubiz serves `media_url` as an attachment (checked 2026-12-12).
+The transcript is speech recognition without speakers.
+
+**Bodies.** The server reads `/api/dcat` and `/api/status` at most once a day (two requests) and
+resolves `body` from them. A body is a source of `/api/status`; `/api/dcat` adds its TOOI code
+(`dct:publisher`) and first year (`dct:temporal`) for the imported ones, and `cbsId` gives the code
+of a municipality not imported. Of the sources that share a code, the one whose `/api/dcat`
+description says another is "onderdeel van" it is the main source: `gm0363` is `amsterdam`, and
+`gm0882` is `landgraaf`, not `landgraaf_ibabs`. A part such as Amsterdam Noord is a `district`
+without a code of its own and resolves by its name. `Limburg` and `Groningen` each name two bodies;
+the server then asks which one. Recorded on 2026-12-12 (`tests/files/ori-*.json`, trimmed):
+
+```text
+GET https://openbesluitvorming.nl/api/dcat     → 200 application/ld+json, 332 datasets
+GET https://openbesluitvorming.nl/api/status   → 200 application/json, 394 sources
+```
+
+**Documents and meetings.** A search is one `GET /api/search` on the body's source key, so a
+search on Amsterdam stays on `amsterdam` and a stadsdeel is searched only by its own name. It
+sorts by `relevance`, or by `date_desc` without words, and asks for at least 24 hits, the most one unit buys, so the motions and
+recordings it drops are filled from the spare hits. A document or meeting is one `GET /api/entities/{id}`; a missing id answers 404 with
+`entity_not_found`. A document's `markdownText` is cut into pages of 20,000 characters, as the
+parliament `get_document` does. The text has no page breaks, so a hit's `matchedPage`, a page
+of the PDF, is passed on as `pdf_page` and cannot be mapped to a page of text. Each result links the reader's page `?organization=<source key>&view=<id>`. That page first runs a search with its URL's filters, and since 2026-10-14 the API refuses a search with neither `query` nor `organization` (400 `missing_query`), so a bare `?view=<id>` opens only the home page. The key is the searched body's, so a stadsdeel's hit carries its own; for a single item it is the key in the id. The maintainer checked such links in a browser. Recorded on
+2026-12-12 (`tests/files/ori-search-houten.json`, `ori-document-houten.json`,
+`ori-meeting-*.json`, trimmed):
+
+```text
+GET https://openbesluitvorming.nl/api/search?query=begroting&organization=houten&limit=4
+→ 200, 3 documents and 1 meeting; totalCount 5410 (approximate), reachableCount 5
+GET https://openbesluitvorming.nl/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A0b10f0fa-…
+→ 200, "Bijlage 4 Verordening leges 2027 NIEUW", markdownText 91,183 characters, meetingId
+GET https://openbesluitvorming.nl/api/entities/meeting%3Aibabs%3Agemeente%3Ahouten%3Aaa31465e-…
+→ 200, "Gemeenteraad", 2026-12-08, 25 agenda items with documents, 2 motions with votes
+GET https://openbesluitvorming.nl/api/entities/meeting%3Anotubiz%3Agemeente%3Aputten%3A1571034
+→ 200, agenda items with a number, 1 recording with player_url
+```
+
+The reader's page is a single-page application: `curl` gets the same 948-byte shell for every
+id, so a link is confirmed in a browser only.
+
+**Motions.** `search_council_motions` is the same search with `entityType=Motion`; `query` may be
+left out, as `organization` alone is enough. A hit carries only the id, title, date and summary:
+no outcome, type, submitters or votes, and the search has no filter on them. The server joins each
+hit on its id against the council votes index (below) for outcome, kind and submitters, and the
+`outcome` and `party` filters drop the hits that do not match; a motion newer than the index's
+last refresh has outcome `null` and its kind read from the title. `get_council_motion` gives the
+rest. That is one `GET /api/entities/{id}`:
+`motion.result` is the outcome, `motion.votes` the members with `option` `voor` or `tegen` and
+their `group_name`, from which the server counts the groups; it ignores `tally`. `parties` are
+the submitters. A Notubiz motion has no member votes, so `votes` is `false`, as in
+`council_coverage`, and the few councils that write the vote down as free text have it passed on
+verbatim as `vote_summary`; an iBabs motion without votes gives `null`, since the voting module may be
+unused or the motion withdrawn. The text is the attached document's `markdownText`, its first
+20,000 characters, with `pdfEntityId` for the rest. Recorded on 2026-12-12
+(`tests/files/ori-search-motions-houten.json`, `ori-motion-*.json`):
+
+```text
+GET https://openbesluitvorming.nl/api/search?query=woningbouw&organization=houten&entityType=Motion&sort=relevance&limit=24
+→ 200, 24 motions and amendments; totalCount 25, reachableCount 25; no outcome in the hits
+GET https://openbesluitvorming.nl/api/entities/motion%3Aibabs%3Agemeente%3Ahouten%3A46eea4d8-…
+→ 200, result "aangenomen", 28 votes in 9 groups, markdownText 2,891 characters
+GET https://openbesluitvorming.nl/api/entities/motion%3Anotubiz%3Agemeente%3Aputten%3A1220508
+→ 200, result "verworpen", parties ["PRO"], no votes, no text
+GET https://openbesluitvorming.nl/api/entities/motion%3Aibabs%3Agemeente%3Ahouten%3Aa8414259-…
+→ 200, an amendment whose summary says "Ingetrokken", without result or meetingId
+```
+
+**Export (the council votes index).** `govbot-council-index build` reads, per covered source,
+`/api/export/snapshot?source=<key>&cursor=motion&limit=1000` page by page with `X-Next-Cursor`,
+until `X-Has-More` is false or a record is no longer a motion (ids sort by type), and keeps the
+`X-Changes-Cursor` of the first page. `refresh` reads `/api/export/changes?source=<key>&cursor=<kept>&limit=1000`
+until `X-Has-More` is false, applies the motion upserts and deletes and skips the rest. A source
+not read before gets its snapshot. One request every 2 s, not cached; a page that times out is
+asked again with a quarter of the records. A source that still fails is logged
+(`council_source_failed`) and keeps its cursor for the next run, and the others go on; when more
+than half fail, the run fails and uploads nothing. Each source keeps the moment it was last read in
+full (`refreshed:<key>`): `count_council_votes` gives it as `data_until`, a source never read
+answers `source_unavailable`, and older than three days the count's source title says how old the
+data is; the motion search's `outcome` and `party` filters check the same. A record's `payload` holds `name`, `motion_type`,
+`result`, `votes` (with `voter`, `voter_name`, `group`, `group_name` and `option`), `tally`,
+`meeting`, `attachment`, `last_discussed_at`, and on Notubiz `parties` and `proposers`; an iBabs
+record has no submitters. Recorded on 2026-12-12 (`tests/files/ori-export-*.ndjson`, trimmed):
+
+```text
+GET https://openbesluitvorming.nl/api/export/snapshot?source=houten&cursor=motion&limit=100
+→ 200, 466 KB, 100 motions, 57 with votes; X-Has-More true, X-Changes-Cursor 40414
+GET https://openbesluitvorming.nl/api/export/snapshot?source=putten&cursor=motion&limit=40
+→ 200, 34 KB, 40 motions, none with votes, each with parties; X-Changes-Cursor 41325
+GET https://openbesluitvorming.nl/api/export/changes?source=houten&cursor=40300&limit=60
+→ 200, 123 KB, 48 document upserts, 7 document deletes, 5 motion upserts; X-Has-More true, X-Next-Cursor 40360
+GET https://openbesluitvorming.nl/api/export/changes?source=houten&cursor=40360&limit=60
+→ 200, 87 KB, 54 document upserts; X-Has-More false, X-Next-Cursor 40414
+```
+
+**Licence.** CC0 1.0 for the metadata, the structure and the extracted text. The documents
+themselves stay the public information of the body that published them, which remains responsible
+for their content and any copyright on single documents.
+
+**Rate limit.** 60 units a minute per client, a token bucket: a search with `limit` up to 24
+costs 1. Govbot is one client, so every visitor shares those 60 units, about 15 questions a
+minute. Past the limit the source answers 429 with `Retry-After`; the server retries once after
+1 s and then answers `source_unavailable` (retryable). It never waits for `Retry-After`, because
+that wait would hold the host's lock for every other visitor. The cache keeps an answer for an hour
+(`cache_ttl` in `country.yaml`): the source itself is up to a day behind the councils.
+
+**User-Agent.** Every request carries `Govbot (https://gov-bot.org; info@gov-bot.org)`, a project
+name and contact address as the source asks of its clients. Checked on 2026-12-12:
+
+```text
+GET https://openbesluitvorming.nl/api/stats   User-Agent: Govbot (https://gov-bot.org; info@gov-bot.org)
+→ 200 application/json
+```
+
+**Coverage** (`/api/stats` and `/api/status`, 2026-12-12):
+
+| Body | In the catalogue | Imported | Newest meeting within 7 days | Within 31 days | Older or none |
+| --- | --- | --- | --- | --- | --- |
+| Municipality | 342 | 292 | 258 | 20 | 14 |
+| Province | 12 | 8 | 6 | 1 | 1 |
+| Water board | 21 | 13 | 8 | 5 | 0 |
+
+- 6,582,471 documents across 327 organisations.
+- The 50 municipalities not imported await their own approval through a VNG form.
+- Archives start at a median of 2011 (330 sources); an imported municipality holds a median of
+  33,056 documents.
+- Per-member votes exist only where a council votes with iBabs' digital module: 67 of 142
+  municipalities measured on 2026-07-31.
 
 ## LiDO
 

@@ -10,6 +10,11 @@
 .empty { border: 2px dashed var(--gov-line-strong); border-radius: var(--radius); padding: var(--space-5); max-width: var(--measure); }
 .prose { display: grid; gap: var(--space-4); max-width: var(--measure); }
 .prose h2 { margin-top: var(--space-4); }
+/* A text page's sections keep the page width, so they start at the hero's left edge; each block
+   inside keeps a readable line, a little wider than the measure, and the sections less padding */
+.wrap.prose { max-width: var(--page); }
+.wrap.prose > * { max-width: 75ch; }
+section:has(> .wrap.prose) { padding-block: var(--space-5); }
 .prose pre { background: var(--gov-surface); border: 1px solid var(--gov-line); border-radius: var(--radius-sm); padding: var(--space-3); overflow-x: auto; font-size: var(--text-sm); }
 .prose ul, .prose ol { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-2); }
 /* Markdown in answers: a wide table scrolls inside its own region, which takes keyboard focus */
@@ -85,7 +90,8 @@
 /* The maker's photo on the About page: round, above the text on a narrow screen; on a wider one the
    text flows around it and then under it at the full prose width */
 .maker { display: flow-root; }
-.maker p + p { margin-top: var(--space-4); }
+.maker p + p, .maker h3 { margin-top: var(--space-4); }
+.maker h3 + p { margin-top: var(--space-2); }
 .maker-photo { display: block; border-radius: 50%; margin-bottom: var(--space-4); }
 @media (min-width: 30rem) { .maker-photo { float: left; margin: 0.25rem var(--space-5) var(--space-3) 0; } }
 /* Key figures on the home page: the number in bold above what it counts, a real list */
@@ -172,3 +178,12 @@ aside.rebrave-band .rebrave-wordmark { height: clamp(3rem, 2.4rem + 2vw, 4.25rem
 .site-footer .heart { color: var(--gov-accent); }
 /* The licence of a source, small at the foot of its card */
 .card .licence { margin-top: auto; font-size: var(--text-sm); }
+
+/* The councils page: one line of facts per body, a stadsdeel indented under its city */
+.councils { list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
+.councils li { padding-block: var(--space-3); border-top: 1px solid var(--gov-line); }
+.councils li > p { margin: 0; overflow-wrap: anywhere; }
+.councils .councils { margin-top: var(--space-2); padding-left: var(--space-4); }
+.councils .label { margin-right: var(--space-1); }
+.councils .old { color: var(--gov-ink); }
+form[role="search"] { margin-top: var(--space-4); }

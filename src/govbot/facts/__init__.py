@@ -873,7 +873,7 @@ async def run(
             (first.isoformat(),),
         )
     }
-    usage = {"prompt_tokens": 0, "completion_tokens": 0}
+    usage = {"prompt_tokens": 0, "completion_tokens": 0, "cached_tokens": 0}
 
     async def counted(messages: list[dict]) -> tuple[dict, dict]:
         message, used = await write(messages)

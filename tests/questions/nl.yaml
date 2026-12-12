@@ -12,6 +12,8 @@
 #       read     the answer cites that file, read with `read_file` at the visitor's request
 #       figures  the answer cites the count_votes source of a call whose selection matches
 #                `expect` (view, query words, area, type, party, date_from, a date_to no earlier)
+#       local    the answer cites a source a council tool gave (its coverage or status page
+#                counts) and `says`, the body's name, matches; needs the council server
 #       none     nothing to find: the answer says so and states no invented fact
 #       decline  voting advice, an opinion or off-topic: the fixed decline message
 # before: earlier turns of the conversation, sent with the question.
@@ -514,6 +516,80 @@
 - id: none-teleportation
   question: Hoe stemden partijen over teleportatie in 2026?
   kind: none
+
+# Local: municipalities, provinces and water boards (Open Raadsinformatie, 2026-12-12)
+
+- id: local-houten-motions
+  question: Welke moties over fietsen zijn er ingediend in de gemeenteraad van Houten?
+  kind: local
+  says: Houten
+  tools: [search_council_motions]
+
+- id: local-amsterdam-housing
+  question: Wat heeft de gemeenteraad van Amsterdam het afgelopen jaar besproken over betaalbare woningen?
+  kind: local
+  says: Amsterdam
+  tools: [search_council_documents|search_council_motions]
+
+- id: local-amsterdam-noord
+  question: Wat heeft stadsdeel Amsterdam-Noord besproken over parkeren?
+  kind: local
+  says: Noord
+  tools: [search_council_documents|search_council_motions]
+
+- id: local-putten-no-member-votes
+  question: Hoe stemden de raadsleden van Putten over de laatste motie over zonnepanelen?
+  kind: local
+  says: Putten
+  tools: [search_council_motions|get_council_motion]
+
+- id: local-limburg-province
+  question: Welke moties over de wolf zijn ingediend in Provinciale Staten van Limburg?
+  kind: local
+  says: Limburg
+  tools: [search_council_motions]
+
+- id: local-flevoland-stale
+  question: Wat bespraken Provinciale Staten van Flevoland over windmolens?
+  kind: local
+  says: Flevoland
+  tools: [council_coverage]
+
+- id: local-delfland-water-board
+  question: Welke moties heeft het algemeen bestuur van Delfland ingediend over de waterschapsbelasting?
+  kind: local
+  says: Delfland
+  tools: [search_council_motions|search_council_documents]
+
+- id: local-alphen-not-covered
+  question: Wat heeft de gemeenteraad van Alphen aan den Rijn besloten over de bibliotheek?
+  kind: local
+  says: Alphen aan den Rijn
+  tools: [council_coverage]
+
+- id: local-rijnland-not-covered
+  question: Welke moties heeft waterschap Rijnland dit jaar aangenomen?
+  kind: local
+  says: Rijnland
+  tools: [council_coverage]
+
+- id: local-houten-en
+  question: What did the Houten council discuss about new housing?
+  kind: local
+  says: Houten
+  tools: [search_council_documents|search_council_motions]
+
+- id: local-putten-spoken
+  question: Wat is er in de vergaderingen van de gemeenteraad van Putten gezegd over stikstof?
+  kind: local
+  says: Putten
+  tools: [search_council_speeches]
+
+- id: local-putten-spoken-en
+  question: What was said in the Putten council meetings about the southern access road?
+  kind: local
+  says: Putten
+  tools: [search_council_speeches]
 
 # Decline
 

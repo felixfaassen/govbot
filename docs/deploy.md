@@ -15,11 +15,12 @@ Registry. The SQLite files sync through one private Object Storage bucket (`GOVB
 
 | Name | Kind | Command | Size |
 | --- | --- | --- | --- |
-| govbot | container, public, gov-bot.org | `govbot-backend --web --host 0.0.0.0 --port 8080 --facts-every 3600` | 1 GB, 0.56 vCPU, 2 GB disk |
+| govbot | container, public, gov-bot.org | `govbot-backend --web --host 0.0.0.0 --port 8080 --facts-every 3600` | 1 GB, 0.56 vCPU, 4 GB disk |
 | votes-refresh | job, cron `5 * * * *` | `govbot-parliament-index --country nl refresh` | 1 GB, 0.5 vCPU |
 | laws-refresh | job, cron `15 3 * * *` | `govbot-laws-index --country nl refresh` | 1 GB, 0.5 vCPU |
 | eu-laws-refresh | job, cron `45 3 * * *` | `govbot-laws-index --country eu refresh` | 1 GB, 0.5 vCPU |
-| laws-index, votes-index, eu-laws-index | job, no cron | `govbot-…-index --country … build` | 1 GB, 0.5 vCPU |
+| council-refresh | job, cron `30 5 * * *` | `govbot-council-index --country nl refresh` | 1 GB, 0.5 vCPU |
+| laws-index, votes-index, eu-laws-index, council-index | job, no cron | `govbot-…-index --country … build` | 1 GB, 0.5 vCPU |
 
 The one container runs the website, the four MCP servers (nl and eu laws and parliament) and the
 facts agent every hour, in one process, with `/healthz` for Scaleway's probes. The servers listen
@@ -35,12 +36,21 @@ The cron times are Europe/Amsterdam.
 
 **Sizes.** Memory and vCPU come in fixed pairs (1 GB with 0.56 vCPU, 2 GB with 1.12 vCPU, 4 GB
 with 2.24 vCPU), set by the tofu variables `memory_mb` and `cpu`, so the container scales up with
-one change. Locally each server uses 65 to 150 MB of memory. The disk holds the three indexes
-(laws 650 MB, votes 125 MB, EU 40 MB) and `facts.sqlite`, plus a new copy of the laws index beside
-the old one while it downloads: about 1.6 GB. Ephemeral disk is free, at least 1 GB and at most
-24 GB, with a maximum that grows with memory; Scaleway does not publish the maximum per memory
-size, so `disk_gb` is 2, which holds the 1.6 GB. If an apply at 1 GB memory accepts more, raise
-it. Jobs get 2 GB disk (their maximum is 10 GB).
+one change. Locally each server uses 65 to 150 MB of memory. The disk holds the four indexes
+(laws 650 MB, votes 125 MB, EU 40 MB, council votes 118 MB) and `facts.sqlite`, plus a new copy
+of the laws index beside the old one while it downloads: about 1.6 GB. Ephemeral disk is free, at
+least 1 GB and at most 24,000 MiB, with a maximum tied to the allocated memory. The provider does
+not check it, but the API does: at 1 GB memory (1073 MB in Scaleway's count) the disk may be at
+most 4292 MB. So `disk_gb` is 4, counted in decimal GB (4000 MB); 4 GiB would be just over. More
+disk needs `memory_mb` 2048 with `cpu` 1120, about €20 a month more (see Cost). Jobs get 2 GB disk
+(their maximum is 10 GB).
+
+**The council votes index.** `council-refresh` runs daily at 05:30, after Open Raadsinformatie's
+nightly import: per source one page of `/api/export/changes` or a few, one request every 2 s,
+about 320 requests and 20 MB, so 10 to 15 minutes. `council-index`, the one-off build, reads the
+export snapshot of every source, about 1.3 GB of NDJSON, and runs only with the maintainer's go
+(issue #129). The first production build, on 2026-12-12, took 18 minutes for 332 sources with
+none failed: 161,224 motions and 1,077,972 member votes, in a `nl/council-votes.sqlite` of 118 MB.
 
 **The store key.** An IAM application of its own (`govbot-store`), made by hand in the bootstrap,
 whose API key the container and the jobs get as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
@@ -176,8 +186,11 @@ After the first deploy, build the three indexes once, with the same environment 
 deploy/scaleway/first-run.sh
 ```
 
-It starts the laws, votes and EU laws builds side by side and waits for them: EU laws about three
-minutes, laws about 15, votes about an hour. The servers pick each file up from the bucket within
+It starts the laws, votes, EU laws and council builds side by side and waits for them: EU laws
+about three minutes, laws about 15, council 10 to 20, votes about an hour. On a deploy that already
+has the other indexes, start only the council build:
+`scw jobs definition start <id of council-index> region=fr-par --wait`, with the id from
+`tofu output index_jobs`. The servers pick each file up from the bucket within
 `GOVBOT_STORE_EVERY` minutes (10). Until then `search_laws` answers `internal` and vote counts are
 empty. After that the refresh jobs keep the indexes current; facts writes its first facts within the
 hour.
@@ -205,7 +218,9 @@ tofu sets every setting; the table names the ones that differ from the defaults.
 | `GOVBOT_PUBLIC_URL` | the container | `https://gov-bot.org` once `GOVBOT_DOMAIN` is set |
 | `GOVBOT_TRUSTED_PROXIES` | the container | `100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,127.0.0.0/8,::1/128` (see below) |
 | `GOVBOT_PLAUSIBLE_SCRIPT` | the container | `https://plausible.io/js/pa-H1dgZinD1xnp4O4OlUxKL.js` (tofu variable `plausible_script`) |
+| `GOVBOT_PLAUSIBLE_DASHBOARD` | the container | `https://plausible.io/gov-bot.org` (tofu variable `plausible_dashboard`) |
 | `GOVBOT_READ_FILES` | the container | `1`: `get_document` reads a document's PDF or Word file when the visitor asks (see the architecture document) |
+| `GOVBOT_COUNCIL` | the container | `0` (tofu variable `council`, default `false`): visitors and `/mcp/council` reach the council tools only once the release sets it to `true` |
 | `GOVBOT_LLM_BASE_URL` | the container | `https://api.scaleway.ai/v1` |
 | `GOVBOT_LLM_MODEL` | the container | `mistral-medium-3.5-128b` |
 | `GOVBOT_LLM_API_KEY` | the container | the GitHub secret `GOVBOT_LLM_API_KEY` (secret) |
@@ -285,7 +300,9 @@ restart it with `scw container container redeploy <id> region=fr-par`.
 The container's logs are in Cockpit: the data source "Scaleway Logs", with the label
 `resource_type="serverless_container"`. The `agent_usage` line of each question and the
 `facts_usage` line of each facts run carry `prompt_tokens` and `completion_tokens`; sum them over
-a day in Cockpit to compare with the daily token limit of Generative APIs.
+a day in Cockpit to compare with the daily token limit of Generative APIs. `cached_tokens` is the
+part of `prompt_tokens` that Generative APIs served from its prompt-prefix cache, billed at a
+discount (0 when the provider does not report it); `cached_tokens / prompt_tokens` is the hit rate.
 
 ## Cost
 
@@ -298,7 +315,7 @@ A month is 730 hours (2,628,000 seconds).
 | --- | --- | --- |
 | Container, vCPU | 0.56 vCPU always on: 1,471,680 vCPU-s, minus 200,000 free | 12.72 |
 | Container, memory | 1 GB always on: 2,628,000 GB-s, minus 400,000 free | 4.46 |
-| Jobs | votes hourly (about 2 minutes), laws and EU daily: about 55,000 vCPU-s and 110,000 GB-s, inside the free tier | 0.00 |
+| Jobs | votes hourly (about 2 minutes), laws, EU and council daily: about 70,000 vCPU-s and 140,000 GB-s, inside the free tier | 0.00 |
 | Object Storage | about 1 GB (the indexes, facts, the state) at €0.016 per GB | 0.02 |
 | Container Registry | private, €0.027 per GB; a few GB of images, as layers are shared between tags | 0.10 |
 | Secret Manager | one secret version | 0.05 |

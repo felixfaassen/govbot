@@ -41,14 +41,17 @@ from starlette.staticfiles import StaticFiles
 from govbot.agent import default_servers, pack_of
 from govbot.core import config as country_config
 from govbot.core import store as object_store
+from govbot.core.errors import GovbotError
 from govbot.core.log import log
 from govbot.facts import FACTS_KEY, MONTHS, store
+from govbot.servers import council as council_server
 from govbot.web.counts import clean_counts, figure
 from govbot.web.text import TEXT
 
 LANGUAGES = ("nl", "en")
 PAGES = ("facts", "sources", "developers", "about", "sponsors", "new")
 MAX_QUESTION = 1000
+MAX_QUERY = 100  # the councils page's search
 MAX_HISTORY_MESSAGES = 40
 MAX_HISTORY_BYTES = 200_000
 HERE = Path(__file__).resolve().parent
@@ -493,6 +496,61 @@ def fresh_news(news: list[dict], today: date) -> dict | None:
     return None
 
 
+# --- councils --------------------------------------------------------------------------------
+
+COUNCIL_KINDS = ("municipality", "province", "water_board")
+# the page's blocks: a former municipality, merged into another, in an archive block of its own
+COUNCIL_BLOCKS = (*COUNCIL_KINDS, "former")
+# as the prompt: a newest meeting older than this is named
+OLD_MEETING = timedelta(days=31)
+
+
+def council_page(bodies, query: str = "") -> dict:
+    """The bodies of the councils page by kind, a stadsdeel under its city and the former
+    municipalities in a block of their own; the totals per kind over all current bodies; and only the bodies whose name holds the query (a city shows with a
+    matching stadsdeel). Each row holds the body, whether its newest meeting is old, and its
+    stadsdelen."""
+
+    today = date.fromisoformat(bodies.date)
+    everyone = sorted(bodies.bodies.values(), key=lambda b: bodies.plain(b.name))
+    parts: dict[str, list] = {}
+    for b in everyone:
+        if b.kind == "district" and (city := bodies.by_code.get(b.part_of)):
+            parts.setdefault(city, []).append(b)
+
+    def row(b, districts):
+        old = (
+            not b.merged_into  # an archive is old by nature
+            and bool(b.newest_meeting)
+            and today - date.fromisoformat(b.newest_meeting) > OLD_MEETING
+        )
+        # as council_coverage: Notubiz publishes no member votes, the others only with
+        # iBabs' voting module, so None is "only where the council votes digitally"
+        votes = False if b.supplier == "notubiz" else None
+        return {"body": b, "old": old, "votes": votes, "districts": districts}
+
+    groups = {block: [] for block in COUNCIL_BLOCKS}
+    for b in everyone:
+        if b.kind not in COUNCIL_KINDS:
+            continue
+        districts = parts.get(b.key, [])
+        if not bodies.matches(query, b.name):
+            districts = [d for d in districts if bodies.matches(query, d.name)]
+            if not districts:
+                continue
+        block = "former" if b.merged_into else b.kind
+        groups[block].append(row(b, [row(d, []) for d in districts]))
+    current = [b for b in everyone if not b.merged_into]
+    totals = {
+        kind: (
+            sum(b.covered for b in current if b.kind == kind),
+            sum(b.kind == kind for b in current),
+        )
+        for kind in COUNCIL_KINDS
+    }
+    return {"groups": groups, "totals": totals, "date": bodies.date}
+
+
 # --- answering -------------------------------------------------------------------------------
 
 
@@ -511,10 +569,21 @@ SERVES = {
         "en": "search and read EU legislation, and see how the Netherlands transposes it",
     },
     "eu-parliament": {
-        "nl": "stemmingen en documenten van het Europees Parlement",
-        "en": "votes and documents of the European Parliament",
+        "nl": "stemmingen en besluiten van het Europees Parlement",
+        "en": "votes and decisions of the European Parliament",
+    },
+    # listed only when GOVBOT_COUNCIL_URL is set, as default_servers() has it
+    "council": {
+        "nl": "vergaderingen, stukken, moties en stemmingen van gemeenten, provincies en waterschappen",
+        "en": "meetings, documents, motions and votes of municipalities, provinces and water boards",
     },
 }
+
+
+def public_servers() -> dict[str, str]:
+    """The country's own servers, public at /mcp/<name>: laws, parliament and council when
+    GOVBOT_COUNCIL_URL is set (govbot-backend --web sets it with GOVBOT_COUNCIL=1)."""
+    return {name: url for name, url in default_servers().items() if not pack_of(name)}
 
 
 def server_tools(kind: str, config) -> list[tuple[str, str]]:
@@ -523,7 +592,11 @@ def server_tools(kind: str, config) -> list[tuple[str, str]]:
     module = importlib.import_module(f"govbot.servers.{kind}")
     extra = getattr(module, "EXTRA_DESCRIPTIONS", {})
     texts = module.DESCRIPTIONS | {t: extra[t] for t in config.extra_tools(kind)}
-    return [(tool, re.split(r"(?<=\.)\s", text)[0]) for tool, text in texts.items()]
+    return [
+        (tool, re.split(r"(?<=\.)\s", text)[0])
+        for tool, text in texts.items()
+        if tool not in config.skip_tools(kind)
+    ]
 
 
 @functools.cache
@@ -543,7 +616,7 @@ def mcp_servers() -> list[dict]:
                 "program": f"govbot-{kind}",
                 "country": code,
                 "port": port,
-                "public": not pack_of(name),
+                "public": name in public_servers(),
                 "serves": SERVES[name],
                 "index": f"govbot-{kind}-index"
                 if config.data[kind].get("index")
@@ -698,13 +771,21 @@ def make_app(
     agent=None,
     limit_per_hour: int | None = None,
     mcp_transport: httpx.AsyncBaseTransport | None = None,
+    council=None,
 ) -> Starlette:
+    """council: the council adapter whose daily bodies the councils page shows; govbot-backend
+    --web passes its server's, so both share one daily fetch. Without it web makes its own."""
     agent = agent or load_agent()
     trusted = trusted_proxies()
     limit = Limit(limit_per_hour or int(os.environ.get("GOVBOT_WEB_LIMIT_HOUR", "20")))
     news = load_news()
-    # the country's own servers, public at /mcp/<name>, each with its own hour and day limit
-    upstreams = default_servers(unions=False)
+    # each with its own hour and day limit
+    upstreams = public_servers()
+    # the councils page and its links exist only while council is on
+    if "council" not in upstreams:
+        council = None
+    elif council is None:
+        council = council_server.make_adapter(os.environ.get("GOVBOT_COUNTRY", "nl"))
     per_hour = int(os.environ.get("GOVBOT_PUBLIC_LIMIT_HOUR", "60"))
     per_day = int(os.environ.get("GOVBOT_PUBLIC_LIMIT_DAY", "300"))
     mcp_limits = {name: (Limit(per_hour), Limit(per_day, 86400)) for name in upstreams}
@@ -720,6 +801,7 @@ def make_app(
     # the header's megaphone counts the entries added since the visitor's last visit to /new (news.js)
     env.globals["news_dates"] = [e["date"].isoformat() for e in news]
     env.globals["news_days"] = NEWS_DAYS
+    env.globals["councils"] = council is not None
     env.filters["footnoted"] = footnoted
     env.filters["nice_date"] = nice_date
     env.filters["chart"] = chart
@@ -729,6 +811,9 @@ def make_app(
     env.filters["safe_url"] = safe_url
     # unset in local runs, CI and other deployments, so only the live site counts visits
     env.globals["plausible_script"] = os.environ.get("GOVBOT_PLAUSIBLE_SCRIPT", "")
+    env.globals["plausible_dashboard"] = os.environ.get(
+        "GOVBOT_PLAUSIBLE_DASHBOARD", ""
+    )
     # what the About page says about the language model, from the settings that choose it
     env.globals["llm"] = {
         "model": os.environ.get("GOVBOT_AGENT_LLM_MODEL")
@@ -802,6 +887,18 @@ def make_app(
 
     async def static_page(request: Request):
         lang, name = request.path_params["lang"], request.path_params["page"]
+        if lang in LANGUAGES and name == "councils" and council is not None:
+            query = request.query_params.get("q", "").strip()[:MAX_QUERY]
+            try:
+                bodies = await council.bodies()
+            except GovbotError as e:
+                log("error", "councils_unavailable", exception=type(e).__name__)
+                return page(name, lang, status=503, failed=True, q=query)
+            # a failed fetch since: the page shows the last good copy and says so
+            behind = council.failed_at is not None
+            return page(
+                name, lang, q=query, behind=behind, **council_page(bodies, query)
+            )
         if lang not in LANGUAGES or name not in PAGES:
             return not_found(request)
         if name == "facts":

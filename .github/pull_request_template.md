@@ -2,7 +2,7 @@ What changes for whom:
 
 Closes #
 
-AI assistance: none / tool and how
+AI assistance: none / AI-assisted, and how you checked it
 
 - [ ] The title is `type(scope): summary`, as in CONTRIBUTING.md, for example `fix(web): …`.
 - [ ] I have tested this change, read the diff, and can explain what it does and why.

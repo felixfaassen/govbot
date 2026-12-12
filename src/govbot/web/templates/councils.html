@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% set nl = lang == "nl" %}
+{% set kinds = {
+  "municipality": ("Gemeenten", "gemeenten") if nl else ("Municipalities", "municipalities"),
+  "province": ("Provincies", "provincies") if nl else ("Provinces", "provinces"),
+  "water_board": ("Waterschappen", "waterschappen") if nl else ("Water boards", "water boards"),
+  "former": ("Voormalige gemeenten (archief)", "voormalige gemeenten") if nl else ("Former municipalities (archive)", "former municipalities"),
+} %}
+{% macro body_row(row, district=False) %}
+{% set b = row.body %}
+<li id="{{ b.key }}">
+  <p class="council-name">
+    {% if district %}<span class="label">{{ "Stadsdeel" if nl else "District" }}</span> {% endif %}
+    {% if b.covered %}<a href="{{ b.url }}">{{ b.name }}</a>{% else %}<strong>{{ b.name }}</strong>{% endif %}
+  </p>
+  {% if b.merged_into %}
+  <p>{{ "Opgegaan in" if nl else "Merged into" }} {{ b.merged_into }} {{ "in" }} {{ b.merged_year }}.</p>
+  {% endif %}
+  {% if b.covered %}
+  <p class="muted">
+    {%- if b.first_year %}{{ "Sinds" if nl else "Since" }} {{ b.first_year }}. {% endif %}
+    {%- if b.newest_meeting %}{{ "Nieuwste vergadering:" if nl else "Newest meeting:" }} <time datetime="{{ b.newest_meeting }}">{{ b.newest_meeting | long_date(lang) }}</time>
+      {%- if row.old %} <strong class="old">{{ "langer dan een maand geleden" if nl else "more than a month ago" }}</strong>{% endif %}. {% endif %}
+    {{- "Stemmen per raadslid:" if nl else "Votes per member:" }}
+    {% if row.votes is false %}{{ "nee" if nl else "no" }}{% else %}{{ "alleen als de raad digitaal stemt" if nl else "only where the council votes digitally" }}{% endif %}.
+  </p>
+  {% else %}
+  <p class="muted">{{ "Govbot heeft hier niets over: Open Besluitvorming haalt deze raad niet op." if nl else "Govbot holds nothing on this council: Open Besluitvorming does not import it." }}
+    {% if b.reason %}{{ "Reden:" if nl else "Reason:" }} <span{% if nl %} lang="en"{% endif %}>{{ b.reason }}</span>{% endif %}</p>
+  {% endif %}
+  {% if row.districts %}
+  <ul class="councils">
+    {% for d in row.districts %}{{ body_row(d, True) }}{% endfor %}
+  </ul>
+  {% endif %}
+</li>
+{% endmacro %}
+{% block title %}{{ t.councils }} – Govbot{% endblock %}
+{% block main %}
+  <main id="content">
+    <section>
+      <div class="wrap">
+        <h1>{{ t.councils }}</h1>
+        {% if failed %}
+        <p class="lead">{{ "De lijst is tijdelijk niet beschikbaar: Open Besluitvorming is niet bereikbaar. Probeer het over een paar minuten opnieuw." if nl else "The list is temporarily unavailable: Open Besluitvorming cannot be reached. Try again in a few minutes." }}</p>
+        {% else %}
+        <p class="lead">{% if nl %}Wat Govbot heeft over jouw gemeente, provincie of waterschap: vergaderingen, stukken, moties en stemmingen uit <a href="https://openbesluitvorming.nl">Open Besluitvorming</a>, bijgewerkt op {{ date | long_date(lang) }}.{% else %}What Govbot holds on your municipality, province or water board: meetings, documents, motions and votes from <a href="https://openbesluitvorming.nl">Open Besluitvorming</a>, updated on {{ date | long_date(lang) }}.{% endif %}</p>
+        {% if behind %}
+        <p class="empty">{% if nl %}Open Besluitvorming is nu niet bereikbaar. Dit is de stand van {{ date | long_date(lang) }}.{% else %}Open Besluitvorming cannot be reached right now. This is the state of {{ date | long_date(lang) }}.{% endif %}</p>
+        {% endif %}
+        <ul class="figures">
+          {% for kind, total in totals.items() %}
+          {% set covered, total = total %}
+          {% set plural = kinds[kind][1] %}
+          <li><strong>{{ covered }}</strong> <a href="#{{ kind }}">{{ ("van de " ~ total ~ " " ~ plural) if nl else ("of the " ~ total ~ " " ~ plural) }}</a></li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        <form class="ask" method="get" role="search">
+          <label class="visually-hidden" for="q">{{ "Zoek een gemeente, provincie of waterschap" if nl else "Find a municipality, province or water board" }}</label>
+          <input id="q" name="q" type="search" value="{{ q }}" placeholder="{{ 'Bijvoorbeeld Utrecht' if nl else 'For example Utrecht' }}">
+          <button class="button" type="submit">{{ "Zoek" if nl else "Find" }}</button>
+        </form>
+        {% if q and not failed %}
+        <p><a href="?">{{ "Toon alles" if nl else "Show all" }}</a></p>
+        {% endif %}
+      </div>
+    </section>
+    {% if not failed %}
+    {% for kind, (title, plural) in kinds.items() if kind != "former" or groups.former %}
+    <section aria-labelledby="{{ kind }}">
+      <div class="wrap">
+        <h2 id="{{ kind }}">{{ title }}</h2>
+        {% if groups[kind] %}
+        <ul class="councils">
+          {% for row in groups[kind] %}{{ body_row(row) }}{% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted">{{ ("Geen " ~ plural ~ " met “" ~ q ~ "” in de naam.") if nl else ("No " ~ plural ~ " with “" ~ q ~ "” in their name.") }}</p>
+        {% endif %}
+      </div>
+    </section>
+    {% endfor %}
+    {% endif %}
+  </main>
+{% endblock %}

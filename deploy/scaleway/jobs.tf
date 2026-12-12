@@ -19,11 +19,18 @@ locals {
       command  = ["govbot-laws-index", "--country", "eu", "refresh"]
       schedule = "45 3 * * *"
     }
+    # after Open Raadsinformatie's nightly import: about 320 requests, one every 2 s
+    council-refresh = {
+      command  = ["govbot-council-index", "--country", "nl", "refresh"]
+      schedule = "30 5 * * *"
+    }
   }
   builds = {
     laws-index    = ["govbot-laws-index", "--country", "nl", "build"]
     votes-index   = ["govbot-parliament-index", "--country", "nl", "build"]
     eu-laws-index = ["govbot-laws-index", "--country", "eu", "build"]
+    # reads the whole export snapshot, about 1.3 GB: start it only with the maintainer's go
+    council-index = ["govbot-council-index", "--country", "nl", "build"]
   }
 }
 

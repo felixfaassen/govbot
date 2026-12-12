@@ -63,7 +63,8 @@ release notes from the pull request titles, so they read as a list of features a
 
 - **The format** is `type(scope): summary`.
 - **The types:** `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci` and `chore`.
-- **The scope** is optional: `web`, `agent`, `facts`, `laws`, `parliament`, `nl`, `eu` or `deps`.
+- **The scope** is optional: `web`, `agent`, `facts`, `laws`, `parliament`, `council`, `nl`, `eu`
+  or `deps`.
 - **The summary** is imperative, lowercase after the colon, and has no full stop.
 - **The body** says why.
 - **A breaking change** to a tool contract gets a `!` before the colon, or a `BREAKING CHANGE:`
@@ -114,8 +115,8 @@ of them as of any contribution:
   what the change needs, without generated filler or abstractions for later. Write or edit the
   pull request description yourself: short, saying what changes for whom and how you checked it.
   The same goes for issues and review replies.
-- **Say so.** One line in the pull request names the tool and how it helped, such as "written with
-  Claude Code, reviewed and tested by me". It helps reviewers know where to look.
+- **Say so.** One line in the pull request says the change is AI-assisted and how you checked it,
+  such as "AI-assisted, reviewed and tested by me". It helps reviewers know where to look.
 
 A pull request that falls short of this may be closed without a full review, with a short note
 why.

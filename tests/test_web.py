@@ -98,6 +98,8 @@ def test_developers_page_lists_every_server(client, lang):
         for tool, line in mcp_servers()[list(default_servers()).index(name)]["tools"]:
             assert f"<code>{tool}</code>" in tools and line in tools, (name, tool)
     for schema in (Path(__file__).parents[1] / "schemas").glob("*.input.json"):
+        if schema.name.startswith("council."):  # listed only with GOVBOT_COUNCIL_URL
+            continue
         assert f"<code>{schema.name.split('.')[1]}</code>" in page, schema.name
     assert "<code>govbot-parliament-index --country nl build</code>" in page
     assert "govbot-parliament-index --country eu" not in page
@@ -108,6 +110,18 @@ def test_developers_page_lists_every_server(client, lang):
         in page
     )
     assert "pip install govbot" not in page
+
+
+def test_developers_page_lists_council_only_when_its_url_is_set(client, monkeypatch):
+    assert "govbot-council" not in client.get("/en/developers").text
+    monkeypatch.setenv("GOVBOT_COUNCIL_URL", "http://council/mcp")
+    mcp_servers.cache_clear()
+    page = html_unescape(client.get("/en/developers").text)
+    mcp_servers.cache_clear()
+    assert "<code>govbot-council --country nl --http --port 8005</code>" in page
+    assert f"{SERVES['council']['en'][1:]}." in page
+    assert "<code>search_council_motions</code>" in page
+    assert "<code>/mcp/council</code>" in page
 
 
 def test_developers_page_shows_default_ports_not_the_deployments(client, monkeypatch):
@@ -494,6 +508,7 @@ def test_about_names_the_model_and_where_it_runs(client, lang, words):
         "prompts/agent.md",
     ]:
         assert word in text
+    assert "GPT-NL" not in text
 
 
 def test_about_follows_the_model_settings(monkeypatch):
@@ -509,6 +524,22 @@ def test_about_follows_the_model_settings(monkeypatch):
         "in a data centre in Amsterdam, the Netherlands."
     ) in text
     assert "OpenAI" not in text and "privacy policy" not in text
+    assert "a model by Mistral AI" in text
+    assert '<a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>' in text
+
+
+def test_about_links_the_plausible_dashboard_only_when_set(monkeypatch):
+    dashboard = "https://plausible.io/example.org"
+    monkeypatch.setenv("GOVBOT_PLAUSIBLE_SCRIPT", "https://plausible.io/js/pa-test.js")
+    unset = TestClient(make_app(agent=fake_agent.answer)).get("/nl/about").text
+    assert "Plausible" in unset and "openbare dashboard" not in unset
+    monkeypatch.setenv("GOVBOT_PLAUSIBLE_DASHBOARD", dashboard)
+    client = TestClient(make_app(agent=fake_agent.answer))
+    assert (
+        f'<a href="{dashboard}" hreflang="en">openbare dashboard</a>'
+        in client.get("/nl/about").text
+    )
+    assert f'<a href="{dashboard}">public dashboard</a>' in client.get("/en/about").text
 
 
 def test_plausible_counts_visits_only_when_set(client, monkeypatch):
@@ -1260,6 +1291,22 @@ def test_mcp_limit_counts_only_tool_calls(upstream):
     # each server counts on its own, and a list call still passes
     assert client.post("/mcp/parliament", json=TOOLS_CALL).status_code == 200
     assert client.post("/mcp/laws", json=TOOLS_LIST).status_code == 200
+
+
+def test_mcp_council_is_public_only_with_its_url(upstream, monkeypatch):
+    client, seen = upstream
+    assert client.post("/mcp/council", json=TOOLS_CALL).status_code == 404
+    monkeypatch.setenv("GOVBOT_COUNCIL_URL", "http://council.internal:8005/mcp")
+    with_council = TestClient(
+        make_app(
+            agent=fake_agent.answer,
+            mcp_transport=httpx.MockTransport(
+                lambda r: seen.append(r) or httpx.Response(200)
+            ),
+        )
+    )
+    assert with_council.post("/mcp/council", json=TOOLS_CALL).status_code == 200
+    assert str(seen[-1].url) == "http://council.internal:8005/mcp"
 
 
 def test_mcp_unknown_server_and_batch(upstream):

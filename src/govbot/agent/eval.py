@@ -274,6 +274,18 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         )
         right = bool(found & cited) and (kind == "read" or bool(OFFER.search(text)))
         invented = False
+    elif kind == "local":
+        # a council source is cited and the answer names the body
+        council_calls = [c for c in trace["tool_calls"] if "council" in c["tool"]]
+        found = set(
+            source_texts(
+                {"sources": trace.get("sources", {}), "tool_calls": council_calls}
+            )
+        )
+        right = bool(found & cited) and bool(
+            re.search(q.get("says", ""), text, re.IGNORECASE)
+        )
+        invented = False
     elif kind == "none":
         collections = all(
             COLLECTION.fullmatch(s.get("identifier", "")) for s in sources
@@ -506,11 +518,21 @@ def main() -> None:
         q.setdefault("language", "en" if q["id"].endswith("-en") else "nl")
     if args.only:
         questions = [q for q in questions if q["id"].startswith(args.only)]
+    if not args.rescore and not os.environ.get("GOVBOT_COUNCIL_URL"):
+        local = [q for q in questions if q["kind"] == "local"]
+        questions = [q for q in questions if q["kind"] != "local"]
+        if local:
+            print(
+                f"skipped {len(local)} local questions: GOVBOT_COUNCIL_URL is unset",
+                file=sys.stderr,
+            )
     rows = []
     stored = {}
     if args.rescore:
         stored = {r["id"]: r for r in json.loads(args.rescore.read_text("utf-8"))}
         questions = [q for q in questions if q["id"] in stored]
+    if not questions:
+        sys.exit("no questions to run")
     for q in questions:
         if args.rescore:
             rows.append(rescore(q, stored[q["id"]]))

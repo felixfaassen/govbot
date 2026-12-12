@@ -31,9 +31,11 @@ resource "scaleway_container" "govbot" {
   args         = ["--web", "--host", "0.0.0.0", "--port", "8080", "--facts-every", "3600"]
   port         = 8080
 
-  cpu_limit                 = var.cpu
-  memory_limit_bytes        = var.memory_mb * 1024 * 1024
-  local_storage_limit_bytes = var.disk_gb * 1024 * 1024 * 1024
+  cpu_limit          = var.cpu
+  memory_limit_bytes = var.memory_mb * 1024 * 1024
+  # decimal GB: Scaleway caps the disk at about 4 x the memory in its own MB (4292 MB at 1073 MB),
+  # so 4 GiB is just over the cap at 1 GB memory and 4 GB is under it
+  local_storage_limit_bytes = var.disk_gb * 1000 * 1000 * 1000
   min_scale                 = 1
   # the rate limits live in the process's memory, and it is the only writer of facts.sqlite
   max_scale = 1
@@ -61,14 +63,16 @@ resource "scaleway_container" "govbot" {
   }
 
   environment_variables = merge(local.store, {
-    GOVBOT_AGENT            = "govbot.agent:answer"
-    GOVBOT_PUBLIC_URL       = var.domain == "" ? "" : "https://${var.domain}"
-    GOVBOT_TRUSTED_PROXIES  = var.trusted_proxies
-    GOVBOT_FACTS_DB         = "/facts/facts.sqlite"
-    GOVBOT_LLM_BASE_URL     = var.llm_base_url
-    GOVBOT_LLM_MODEL        = var.llm_model
-    GOVBOT_PLAUSIBLE_SCRIPT = var.plausible_script
-    GOVBOT_READ_FILES       = "1"
+    GOVBOT_AGENT               = "govbot.agent:answer"
+    GOVBOT_PUBLIC_URL          = var.domain == "" ? "" : "https://${var.domain}"
+    GOVBOT_TRUSTED_PROXIES     = var.trusted_proxies
+    GOVBOT_FACTS_DB            = "/facts/facts.sqlite"
+    GOVBOT_LLM_BASE_URL        = var.llm_base_url
+    GOVBOT_LLM_MODEL           = var.llm_model
+    GOVBOT_PLAUSIBLE_SCRIPT    = var.plausible_script
+    GOVBOT_PLAUSIBLE_DASHBOARD = var.plausible_dashboard
+    GOVBOT_READ_FILES          = "1"
+    GOVBOT_COUNCIL             = var.council ? "1" : "0"
   })
   secret_environment_variables = {
     AWS_ACCESS_KEY_ID     = var.store_access_key

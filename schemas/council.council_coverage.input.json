@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "body"
+  ],
+  "properties": {
+    "body": {
+      "$ref": "#/$defs/body"
+    },
+    "language": {
+      "enum": [
+        "nl",
+        "en"
+      ],
+      "description": "The visitor's language, for the link to the website's page on a body Govbot does not cover; default nl"
+    }
+  },
+  "$defs": {
+    "body": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 100,
+      "description": "A municipality, province or water board, as a name or its TOOI code, such as Houten or gm0321, Limburg or pv31, Delfland or ws0372; a stadsdeel by its name, such as Amsterdam-Noord"
+    }
+  }
+}

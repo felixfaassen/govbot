@@ -26,8 +26,12 @@ def where(rule: int, section: str, tool: str, args: dict) -> str:
     )
 
 
-def tools() -> set[str]:
-    return {p.name.split(".")[1] for p in SCHEMAS.glob(f"{SERVER}.*.input.json")}
+def tools(pack: Path) -> set[str]:
+    """The tools of schemas/ less those the pack lists under parliament.skip_tools."""
+    skip = country_config.load(pack.name).skip_tools(SERVER)
+    return {p.name.split(".")[1] for p in SCHEMAS.glob(f"{SERVER}.*.input.json")} - set(
+        skip
+    )
 
 
 def check_totals(data: dict, label: str) -> None:
@@ -80,9 +84,9 @@ def test_rule1_tools(pack, parliament_server):
             return (await client.list_tools()).tools
 
     listed = {t.name: t for t in asyncio.run(listing())}
-    assert set(listed) == tools(), (
+    assert set(listed) == tools(pack), (
         f"Rule 1 ({DOC}, Contract tests), server {SERVER}: tools {sorted(listed)}, "
-        f"expected {sorted(tools())} from schemas/"
+        f"expected {sorted(tools(pack))} from schemas/"
     )
     for name, tool in listed.items():
         for direction, advertised in (
@@ -180,7 +184,7 @@ def test_rule5_not_found(pack, parliament_server):
 
 def test_rule5_invalid_input(pack, parliament_server):
     server, _ = parliament_server(pack)
-    for tool in tools():
+    for tool in tools(pack):
         args = {"govbot_unknown_argument": 1}
         check_error(
             call(server, tool, args),
@@ -209,7 +213,7 @@ def test_rule5_source_unavailable(pack, parliament_server):
 
 
 def test_rule6_empty_search(pack, parliament_server):
-    for tool in sorted(t for t in tools() if t.startswith("search_")):
+    for tool in sorted(t for t in tools(pack) if t.startswith("search_")):
         server, fixtures = parliament_server(pack)  # one per event loop
         args = {"query": NO_HITS}
         label = where(6, "Contract tests", tool, args)
@@ -224,7 +228,7 @@ def test_rule6_empty_search(pack, parliament_server):
 
 def test_examples_cover_every_tool(pack):
     found = examples(pack, SERVER)
-    assert len(found) >= 10 and tools() <= {e["tool"] for e in found}, (
+    assert len(found) >= 10 and tools(pack) <= {e["tool"] for e in found}, (
         f"Rule 2 ({DOC}, Contract tests): countries/{pack.name}/examples.yaml needs ten or "
-        f"more {SERVER} examples with at least one per tool {sorted(tools())}"
+        f"more {SERVER} examples with at least one per tool {sorted(tools(pack))}"
     )
