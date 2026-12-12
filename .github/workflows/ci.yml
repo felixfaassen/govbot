@@ -40,6 +40,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.12.9"
+          # govbot-web below keeps running and holds uv's cache lock, so the post-step prune would
+          # wait 300 s for it and fail the job
+          prune-cache: false
       - run: uv sync --locked --no-dev
       # vote facts from the recorded votes, so the facts pages show their charts
       - run: uv run --no-sync python tests/a11y/facts_db.py data/facts.sqlite
