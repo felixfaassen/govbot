@@ -82,10 +82,17 @@
 /* With abstentions the legend has four entries: on a narrow screen they wrap, each on one line */
 .chart .legend { flex-wrap: wrap; column-gap: var(--space-4); row-gap: var(--space-1); }
 .chart .legend span { white-space: nowrap; }
-/* The maker's photo on the About page: round, above the text on a narrow screen, beside it on a wide one */
-.maker { display: grid; gap: var(--space-4); }
-.maker-photo { border-radius: 50%; }
-@media (min-width: 40rem) { .maker { grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-5); align-items: start; } }
+/* The maker's photo on the About page: round, above the text on a narrow screen; on a wider one the
+   text flows around it and then under it at the full prose width */
+.maker { display: flow-root; }
+.maker p + p, .maker h3 { margin-top: var(--space-4); }
+.maker h3 + p { margin-top: var(--space-2); }
+.maker-photo { display: block; border-radius: 50%; margin-bottom: var(--space-4); }
+@media (min-width: 30rem) { .maker-photo { float: left; margin: 0.25rem var(--space-5) var(--space-3) 0; } }
+/* Key figures on the home page: the number in bold above what it counts, a real list */
+.figures-band { padding-block: var(--space-5); }
+.figures { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); list-style: none; padding: 0; margin: 0 0 var(--space-4); }
+.figures strong { display: block; font-size: var(--text-xl); line-height: 1.1; letter-spacing: -0.02em; }
 /* what's new: the page's entries, and one quiet line on the home page */
 .news { list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
 .news li + li { margin-top: var(--space-3); }
@@ -157,3 +164,12 @@
 .trail li { overflow-wrap: anywhere; }
 .trail li::before { content: "○\00a0" / ""; font-family: var(--font-mono); color: var(--gov-ink-soft); }
 .trail li.done::before { content: "✓\00a0" / ""; color: var(--gov-accent-ink); }
+/* The footer's Rebrave band: a clear rule above, more room and a larger wordmark so the sponsor
+   stands out. Only the footer aside; the sponsors page has its own section.rebrave-band. */
+aside.rebrave-band { padding-block: var(--space-5); border-top: var(--rule) solid var(--gov-line-strong); }
+aside.rebrave-band .wrap > div:first-child { flex-direction: column; text-align: center; }
+aside.rebrave-band .rebrave-wordmark { height: clamp(3rem, 2.4rem + 2vw, 4.25rem); margin-left: 0; }
+.site-footer .made { margin-top: var(--space-2); }
+.site-footer .heart { color: var(--gov-accent); }
+/* The licence of a source, small at the foot of its card */
+.card .licence { margin-top: auto; font-size: var(--text-sm); }

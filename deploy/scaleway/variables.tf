@@ -125,3 +125,9 @@ variable "plausible_script" {
   type        = string
   default     = "https://plausible.io/js/pa-H1dgZinD1xnp4O4OlUxKL.js"
 }
+
+variable "plausible_dashboard" {
+  description = "GOVBOT_PLAUSIBLE_DASHBOARD: the public Plausible dashboard the About page links to; empty links none."
+  type        = string
+  default     = "https://plausible.io/gov-bot.org"
+}

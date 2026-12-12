@@ -494,6 +494,7 @@ def test_about_names_the_model_and_where_it_runs(client, lang, words):
         "prompts/agent.md",
     ]:
         assert word in text
+    assert "GPT-NL" not in text
 
 
 def test_about_follows_the_model_settings(monkeypatch):
@@ -509,6 +510,22 @@ def test_about_follows_the_model_settings(monkeypatch):
         "in a data centre in Amsterdam, the Netherlands."
     ) in text
     assert "OpenAI" not in text and "privacy policy" not in text
+    assert "a model by Mistral AI" in text
+    assert '<a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>' in text
+
+
+def test_about_links_the_plausible_dashboard_only_when_set(monkeypatch):
+    dashboard = "https://plausible.io/example.org"
+    monkeypatch.setenv("GOVBOT_PLAUSIBLE_SCRIPT", "https://plausible.io/js/pa-test.js")
+    unset = TestClient(make_app(agent=fake_agent.answer)).get("/nl/about").text
+    assert "Plausible" in unset and "openbare dashboard" not in unset
+    monkeypatch.setenv("GOVBOT_PLAUSIBLE_DASHBOARD", dashboard)
+    client = TestClient(make_app(agent=fake_agent.answer))
+    assert (
+        f'<a href="{dashboard}" hreflang="en">openbare dashboard</a>'
+        in client.get("/nl/about").text
+    )
+    assert f'<a href="{dashboard}">public dashboard</a>' in client.get("/en/about").text
 
 
 def test_plausible_counts_visits_only_when_set(client, monkeypatch):
@@ -555,13 +572,13 @@ def test_chat_holds_the_avatar_that_blinks_while_busy(client):
         (
             "nl",
             "Wie maakt Govbot",
-            "Govbot is bedacht door Felix Faassen. Felix werkt bij",
+            "Govbot is bedacht door Felix Faassen. Felix is CTO bij",
             "Govbot begon met een ergernis.",
         ),
         (
             "en",
             "Who makes Govbot",
-            "Govbot was conceived by Felix Faassen. Felix works at",
+            "Govbot was conceived by Felix Faassen. Felix is CTO at",
             "Govbot started with an annoyance.",
         ),
     ],

@@ -23,7 +23,7 @@
       <input id="question" name="q" type="text" maxlength="1000" autocomplete="off" placeholder="{{ t.ask_more }}"{% if question %} value="{{ question }}" autofocus{% endif %}>
       <button class="button" type="submit">{{ t.ask }}</button>
     </form>
-    <p>{{ t.disclaimer }} {{ t.answers_from }} <a href="/{{ lang }}/about#model">{{ llm.model }}</a>.</p>
+    <p>{{ t.disclaimer }} {% if lang == "nl" %}Antwoorden komen uit de <a href="/nl/sources">bronnen</a>, via het taalmodel <a href="/nl/about#model">{{ llm.model }}</a>.{% else %}Answers come from the <a href="/en/sources">sources</a>, through the language model <a href="/en/about#model">{{ llm.model }}</a>.{% endif %}</p>
     <p class="visually-hidden" role="status" id="announce"></p>
   </div>
   <template id="avatar-busy">{{ avatar_svg }}</template>

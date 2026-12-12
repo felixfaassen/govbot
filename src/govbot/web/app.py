@@ -729,6 +729,9 @@ def make_app(
     env.filters["safe_url"] = safe_url
     # unset in local runs, CI and other deployments, so only the live site counts visits
     env.globals["plausible_script"] = os.environ.get("GOVBOT_PLAUSIBLE_SCRIPT", "")
+    env.globals["plausible_dashboard"] = os.environ.get(
+        "GOVBOT_PLAUSIBLE_DASHBOARD", ""
+    )
     # what the About page says about the language model, from the settings that choose it
     env.globals["llm"] = {
         "model": os.environ.get("GOVBOT_AGENT_LLM_MODEL")

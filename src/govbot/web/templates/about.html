@@ -32,30 +32,49 @@
         {% endif %}
       </div>
     </section>
-    <section aria-labelledby="privacy" id="privacy-section">
+    <section aria-labelledby="how">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="how">Hoe Govbot werkt</h2>
+        <p>Govbot zoekt bij elke vraag in de officiële bronnen en antwoordt alleen met wat hij daar vindt. Vraag je naar de huurtoeslag, dan leest Govbot het geldende artikel op wetten.overheid.nl en linkt hij ernaar.</p>
+        <p>Een algemene AI-chatbot antwoordt uit wat hij tijdens zijn training heeft gelezen. Zijn kennis stopt op de dag dat die training eindigde, en hij kan niet aanwijzen waar een zin vandaan komt. Govbot zoekt in bronnen die elke dag of elk uur worden bijgewerkt. Hij haalt de tekst van de wet, het debat of het stuk op zodra je het vraagt, en zet bij elk feit een voetnoot naar de officiële bron. Zo controleer je elk feit zelf.</p>
+        <p>Vindt Govbot niets, dan zegt hij dat, in plaats van te gokken.</p>
+        {% else %}
+        <h2 id="how">How Govbot works</h2>
+        <p>For every question, Govbot searches the official sources and answers only with what it finds there. Ask about the housing benefit, and Govbot reads the article in force on wetten.overheid.nl and links to it.</p>
+        <p>A general AI chatbot answers from what it read during its training. Its knowledge stops on the day that training ended, and it cannot point to where a sentence comes from. Govbot searches sources that are updated every day or every hour. It fetches the text of the law, the debate or the document as soon as you ask, and puts a footnote to the official source on every fact. So you check every fact yourself.</p>
+        <p>When Govbot finds nothing, it says so, instead of guessing.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="band" aria-labelledby="privacy" id="privacy-section">
       <div class="wrap prose">
         {% if lang == "nl" %}
         <h2 id="privacy">Privacy</h2>
         <p>Je hebt geen account nodig. Je gesprek blijft in je eigen browser: de server bewaart het niet en schrijft je vragen niet in een logboek. Om misbruik te beperken telt de server per uur hoeveel vragen er van een adres komen; dat adres houdt hij alleen als hash bij, in het geheugen.</p>
         {% if plausible_script %}
-        <p>Govbot telt bezoeken met <a href="https://plausible.io/data-policy" hreflang="en">Plausible</a>. Plausible zet geen cookies en slaat geen IP-adressen op; de gegevens blijven in de EU.</p>
+        <p>Govbot telt bezoeken met <a href="https://plausible.io/data-policy" hreflang="en">Plausible</a>. Plausible zet geen cookies en slaat geen IP-adressen op; de gegevens blijven in de EU.{% if plausible_dashboard %} Iedereen kan de bezoekcijfers zelf bekijken op het <a href="{{ plausible_dashboard }}" hreflang="en">openbare dashboard</a>.{% endif %}</p>
         {% endif %}
         {% else %}
         <h2 id="privacy">Privacy</h2>
         <p>You need no account. Your conversation stays in your own browser: the server keeps none of it and writes no questions to a log. To limit abuse, the server counts per hour how many questions come from an address; it keeps that address only hashed, in memory.</p>
         {% if plausible_script %}
-        <p>Govbot counts visits with <a href="https://plausible.io/data-policy">Plausible</a>. Plausible sets no cookies and stores no IP addresses; the data stays in the EU.</p>
+        <p>Govbot counts visits with <a href="https://plausible.io/data-policy">Plausible</a>. Plausible sets no cookies and stores no IP addresses; the data stays in the EU.{% if plausible_dashboard %} Anyone can see the visit figures on the <a href="{{ plausible_dashboard }}">public dashboard</a>.{% endif %}</p>
         {% endif %}
         {% endif %}
       </div>
     </section>
-    <section class="band" aria-labelledby="model">
+    <section aria-labelledby="model">
       <div class="wrap prose">
         {% set gpt_oss = llm.model.startswith("gpt-oss") %}
         {% set scaleway = llm.provider == "Scaleway" %}
+        {% set mistral = llm.model.startswith("mistral") %}
         {% if lang == "nl" %}
         <h2 id="model">Het taalmodel</h2>
         <p>De antwoorden komen van het taalmodel <strong>{{ llm.model }}</strong>{% if gpt_oss %}, een open-weight-model van OpenAI: iedereen kan het downloaden en zelf draaien{% endif %}. Het model draait bij {{ llm.provider }}, in een datacenter in {{ llm.region[lang] }}. De website en de servers die wetten en stemmingen opzoeken draaien bij Scaleway, in Parijs.</p>
+        {% if mistral %}
+        <p>Govbot gebruikt een model van Mistral AI, een Europees bedrijf uit Frankrijk. Liever gebruiken we <a href="https://gpt-nl.nl">GPT-NL</a>, het Nederlandse taalmodel. Dat model is nog niet geschikt voor Govbot en nog niet beschikbaar. Zodra dat kan, stappen we over op GPT-NL.</p>
+        {% endif %}
         <p>Om een antwoord te maken gaan je vraag en wat Govbot in de bronnen vindt naar {{ llm.provider }}. Govbot zelf bewaart geen gesprekken en schrijft je vraag niet in een logboek.</p>
         {% if scaleway %}
         <p>Wat Scaleway met je vraag doet, volgens het privacybeleid van Scaleway voor Generative APIs (bijgewerkt op 3 oktober 2025):</p>
@@ -71,6 +90,9 @@
         {% else %}
         <h2 id="model">The language model</h2>
         <p>The answers come from the language model <strong>{{ llm.model }}</strong>{% if gpt_oss %}, an open-weight model by OpenAI: anyone can download it and run it themselves{% endif %}. The model runs at {{ llm.provider }}, in a data centre in {{ llm.region[lang] }}. The website and the servers that look up laws and votes run at Scaleway, in Paris.</p>
+        {% if mistral %}
+        <p>Govbot uses a model by Mistral AI, a European company from France. We would rather use <a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>, the Dutch language model. That model is not yet suitable for Govbot and not yet available. As soon as it is, we will switch to GPT-NL.</p>
+        {% endif %}
         <p>To make an answer, your question and what Govbot finds in the sources go to {{ llm.provider }}. Govbot itself stores no conversations and writes no question to a log.</p>
         {% if scaleway %}
         <p>What Scaleway does with your question, according to Scaleway's privacy policy for Generative APIs (reviewed on 3 October 2025):</p>
@@ -86,33 +108,33 @@
         {% endif %}
       </div>
     </section>
-    <section aria-labelledby="maker">
+    <section class="band" aria-labelledby="maker">
       <div class="wrap prose">
         {% if lang == "nl" %}
         <h2 id="maker">Wie maakt Govbot</h2>
-        <p>Govbot is bedacht door Felix Faassen. Felix werkt bij <a href="https://rebrave.nl">Rebrave</a>, dat Govbot sponsort en host.</p>
+        <p>Govbot is bedacht door Felix Faassen. Felix is CTO bij <a href="https://rebrave.nl">Rebrave</a>, dat Govbot sponsort en host.</p>
         <div class="maker">
           <img class="maker-photo" src="/assets/felix-faassen.jpg" alt="Felix Faassen" width="120" height="120">
-          <div class="prose">
-            <p>Ik ben Felix Faassen, CTO bij <a href="https://rebrave.nl">Rebrave</a>. Al dertig jaar maak ik software. Bij TomTom werkte ik aan de navigatieplatforms, en met mijn eigen bedrijf maakte ik software die miljoenen mensen elke dag gebruiken. Ik richtte <a href="https://www.thequestionmark.org/">Questionmark</a> op, dat supermarkten en merken vergelijkt op gezond, duurzaam en eerlijk voedsel. Ik bedacht en maakte het Open Trip Model, een open standaard waarmee de logistieke sector ritgegevens uitwisselt. Ik maak het liefst technologie die iets betekent in het leven van mensen.</p>
-            <p>Govbot begon met een ergernis. Wie wil weten wat de Tweede Kamer bespreekt of besluit, krijgt dat meestal mee via een fragment op TikTok, een quote op Instagram of een kop met een frame erom. Kwaliteitskranten en onderzoeksjournalistiek gaan dieper, maar vragen tijd die de meeste mensen missen. Politiek verslaggevers kennen de weg in de stukken van Den Haag. Voor de meeste burgers is het een doolhof. Zo wordt het lastig om zelf na te gaan of klopt wat iemand over de politiek zegt.</p>
-            <p>De bronnen liggen er: elke stemming, elk debat en elke wet, in Nederland en in de EU, als open data. Govbot maakt ze bevraagbaar in gewone taal, met de bron bij elk antwoord. Ik bouwde de eerste versie in twee dagen, met de AI-tools van nu, om te laten zien wat één ervaren software-engineer daarmee kan.</p>
-            <p>Govbot is ook een bouwpakket. De koppelingen met de bronnen zijn open. Je sluit ze aan op je eigen software of je eigen AI-model, en je voegt er je eigen land aan toe.</p>
-            <p>Ik hoop dat Govbot laat zien hoe AI kan bijdragen aan een open bestuur en aan een goed geïnformeerd gesprek over waar we als samenleving naartoe willen, op basis van wat er echt gezegd en besloten is.</p>
-          </div>
+          <p>Govbot begon met een ergernis. Wie wil weten wat de Tweede Kamer bespreekt of besluit, krijgt dat meestal mee via een kort fragment op sociale media, een losse quote of een kop met een frame erom. Kwaliteitskranten en onderzoeksjournalistiek gaan dieper, maar vragen tijd die de meeste mensen missen. Politiek verslaggevers kennen de weg in de stukken van Den Haag. Voor de meeste burgers is het een doolhof. Zo wordt het lastig om zelf na te gaan of klopt wat iemand over de politiek zegt.</p>
+          <p>Daar komt het schouwspel bij. Elk debat wordt gefilmd, en de felste dertig seconden gaan rond op sociale media. Politici weten dat, en spreken steeds vaker voor de camera in plaats van met elkaar. Wie scoort met een oneliner, wordt gezien. Het geduldige werk aan een wet, een amendement of een compromis haalt zelden het scherm. Ik wil dat iedereen dat werk zelf kan vinden: wat er besloten is, wie waarvoor stemde en wat er precies in de wet staat.</p>
+          <p>De bronnen liggen er: elke stemming, elk debat en elke wet, in Nederland en in de EU, als open data. Govbot maakt ze bevraagbaar in gewone taal, met de bron bij elk antwoord. Ik bouwde de eerste versie in ongeveer 24 uur, met de AI-tools van nu, om te laten zien wat één ervaren software-engineer daarmee kan.</p>
+          <h3>Wie ben ik</h3>
+          <p>Ik ben Felix Faassen. Al dertig jaar maak ik software. Bij TomTom werkte ik aan de navigatieplatforms, en met mijn eigen bedrijf maakte ik software die miljoenen mensen elke dag gebruiken. Ik richtte <a href="https://www.thequestionmark.org/">Questionmark</a> op, dat supermarkten en merken vergelijkt op gezond, duurzaam en eerlijk voedsel. Ik bedacht en maakte het <a href="https://www.opentripmodel.org">Open Trip Model</a>, een open standaard waarmee de logistieke sector ritgegevens uitwisselt. Ik maak het liefst technologie die iets betekent in het leven van mensen.</p>
+          <p>Govbot is ook een bouwpakket. De koppelingen met de bronnen zijn open. Je sluit ze aan op je eigen software of je eigen AI-model, en je voegt er je eigen land aan toe.</p>
+          <p>Ik hoop dat Govbot laat zien hoe AI kan bijdragen aan een open bestuur en aan een goed geïnformeerd gesprek over waar we als samenleving naartoe willen, op basis van wat er echt gezegd en besloten is.</p>
         </div>
         {% else %}
         <h2 id="maker">Who makes Govbot</h2>
-        <p>Govbot was conceived by Felix Faassen. Felix works at <a href="https://rebrave.nl" hreflang="nl">Rebrave</a>, which sponsors and hosts Govbot.</p>
+        <p>Govbot was conceived by Felix Faassen. Felix is CTO at <a href="https://rebrave.nl" hreflang="nl">Rebrave</a>, which sponsors and hosts Govbot.</p>
         <div class="maker">
           <img class="maker-photo" src="/assets/felix-faassen.jpg" alt="Felix Faassen" width="120" height="120">
-          <div class="prose">
-            <p>I'm Felix Faassen, CTO at <a href="https://rebrave.nl" hreflang="nl">Rebrave</a>. I have been making software for thirty years. At TomTom I worked on the navigation platforms, and with my own company I made software that millions of people use every day. I founded <a href="https://www.thequestionmark.org/">Questionmark</a>, which compares supermarkets and brands on healthy, sustainable and fair food. I conceived and built the Open Trip Model, an open standard the logistics sector uses to exchange trip data. What I like best is making technology that means something in people's lives.</p>
-            <p>Govbot started with an annoyance. If you want to know what the Dutch House of Representatives discusses or decides, you usually learn it from a clip on TikTok, a quote on Instagram or a headline with a frame around it. Quality newspapers and investigative journalism go deeper, but they take time most people lack. Political reporters know their way through the papers of The Hague. For most citizens they are a maze. That makes it hard to check for yourself whether what someone says about politics is true.</p>
-            <p>The sources are there: every vote, every debate and every law, in the Netherlands and in the EU, as open data. Govbot lets you ask about them in plain language, with the source attached to every answer. I built the first version in two days, with today's AI tools, to show what one experienced software engineer can do with them.</p>
-            <p>Govbot is also a construction kit. Its connections to the sources are open. You can plug them into your own software or your own AI model, and add your own country.</p>
-            <p>I hope Govbot shows how AI can help make government more open, and help us have a well-informed conversation about where we want to go as a society, based on what was actually said and decided.</p>
-          </div>
+          <p>Govbot started with an annoyance. If you want to know what the Dutch House of Representatives discusses or decides, you usually learn it from a short clip on social media, a quote out of context or a headline with a frame around it. Quality newspapers and investigative journalism go deeper, but they take time most people lack. Political reporters know their way through the papers of The Hague. For most citizens they are a maze. That makes it hard to check for yourself whether what someone says about politics is true.</p>
+          <p>Then there is the spectacle. Every debate is filmed, and the fiercest thirty seconds go round on social media. Politicians know that, and more and more they speak to the camera instead of to each other. Whoever scores with a one-liner gets seen. The patient work on a law, an amendment or a compromise rarely reaches the screen. I want everyone to be able to find that work themselves: what was decided, who voted for what and what exactly the law says.</p>
+          <p>The sources are there: every vote, every debate and every law, in the Netherlands and in the EU, as open data. Govbot lets you ask about them in plain language, with the source attached to every answer. I built the first version in about 24 hours, with today's AI tools, to show what one experienced software engineer can do with them.</p>
+          <h3>Who I am</h3>
+          <p>I'm Felix Faassen. I have been making software for thirty years. At TomTom I worked on the navigation platforms, and with my own company I made software that millions of people use every day. I founded <a href="https://www.thequestionmark.org/">Questionmark</a>, which compares supermarkets and brands on healthy, sustainable and fair food. I conceived and built the <a href="https://www.opentripmodel.org">Open Trip Model</a>, an open standard the logistics sector uses to exchange trip data. What I like best is making technology that means something in people's lives.</p>
+          <p>Govbot is also a construction kit. Its connections to the sources are open. You can plug them into your own software or your own AI model, and add your own country.</p>
+          <p>I hope Govbot shows how AI can help make government more open, and help us have a well-informed conversation about where we want to go as a society, based on what was actually said and decided.</p>
         </div>
         {% endif %}
       </div>

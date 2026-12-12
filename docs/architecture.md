@@ -1394,6 +1394,7 @@ Every setting is an environment variable; none is required to start the servers.
 | `GOVBOT_PUBLIC_LIMIT_HOUR`, `GOVBOT_PUBLIC_LIMIT_DAY` | website | 60, 300 | Tool calls per client on each public MCP endpoint |
 | `GOVBOT_TRUSTED_PROXIES` | website | none | Comma-separated addresses or networks of the reverse proxies: from such a peer `X-Forwarded-Proto` counts, and `X-Forwarded-For` too, skipping trusted hops from the right |
 | `GOVBOT_PLAUSIBLE_SCRIPT` | website | none | The Plausible script URL that counts visits; every page loads it in `<head>` when set, none when unset |
+| `GOVBOT_PLAUSIBLE_DASHBOARD` | website | none | The public Plausible dashboard; the About page links to it under Privacy when set, and to none when unset |
 | `GOVBOT_PUBLIC_URL` | website | the request's origin | The public address the developers page shows, without a trailing slash |
 | `GOVBOT_FACTS_DB` | website, facts agent | `data/facts.sqlite` | The facts database |
 | `GOVBOT_FACTS_SPEECHES` | facts agent | off | `1` turns on facts that quote a member in the debate on a vote |

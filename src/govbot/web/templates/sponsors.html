@@ -1,24 +1,26 @@
 {% extends "base.html" %}
 {% set s = {
   "nl": {"lead": "Govbot is open source en van iedereen. Deze organisaties maken het mogelijk.",
-         "about": "Rebrave steekt mensen, tijd en hosting in Govbot. Zo blijft Govbot open en gratis voor iedereen.",
+         "about": "Rebrave betaalt de hosting en het taalmodel, en steekt er mensen en tijd in. Zo blijft Govbot gratis, zonder account en zonder advertenties.",
          "open_data": "Draait op open data",
-         "partners": [["tweedekamer.nl", "Gegevensmagazijn van de Tweede Kamer", "Stemmingen, debatten en Kamerstukken."],
-                      ["wetten.overheid.nl", "Basiswettenbestand", "De wetten en regelingen die nu gelden."],
-                      ["officielebekendmakingen.nl", "Officiële bekendmakingen", "Kamerstukken van de Tweede Kamer."],
-                      ["eur-lex.europa.eu", "EUR-Lex", "De EU-wetgeving die nu geldt."],
-                      ["data.europarl.europa.eu", "Europees Parlement", "Stemmingen in het Europees Parlement."]],
+         "partners": [["tweedekamer.nl", "Gegevensmagazijn van de Tweede Kamer", "Stemmingen, debatten en Kamerstukken.", "https://opendata.tweedekamer.nl"],
+                      ["wetten.overheid.nl", "Basiswettenbestand", "De wetten en regelingen die nu gelden.", "https://wetten.overheid.nl"],
+                      ["officielebekendmakingen.nl", "Officiële bekendmakingen", "Kamerstukken van de Tweede Kamer.", "https://www.officielebekendmakingen.nl"],
+                      ["eur-lex.europa.eu", "EUR-Lex", "De EU-wetgeving die nu geldt.", "https://eur-lex.europa.eu"],
+                      ["data.europarl.europa.eu", "Europees Parlement", "Stemmingen in het Europees Parlement.", "https://data.europarl.europa.eu"],
+                      ["data.overheid.nl", "Verkiezingsuitslagen van de Kiesraad", "De zetels per fractie in de Eerste Kamer.", "https://data.overheid.nl"]],
          "support": "Gesteund door", "slot": "Hier komt jouw naam.",
          "slot_text": "Steun Govbot met geld, tijd of hosting. Je naam staat hier, met een link.",
          "become": "Word sponsor"},
   "en": {"lead": "Govbot is open source and belongs to everyone. These organisations make it possible.",
-         "about": "Rebrave puts people, time and hosting into Govbot. That keeps Govbot open and free for everyone.",
+         "about": "Rebrave pays for the hosting and the language model, and puts people and time into Govbot. That keeps Govbot free, without an account and without ads.",
          "open_data": "Powered by open data",
-         "partners": [["tweedekamer.nl", "House of Representatives data warehouse", "Votes, debates and parliamentary papers."],
-                      ["wetten.overheid.nl", "Basiswettenbestand", "The laws and regulations in force today."],
-                      ["officielebekendmakingen.nl", "Official publications", "Parliamentary papers of the House of Representatives."],
-                      ["eur-lex.europa.eu", "EUR-Lex", "EU law in force today."],
-                      ["data.europarl.europa.eu", "European Parliament", "Votes in the European Parliament."]],
+         "partners": [["tweedekamer.nl", "House of Representatives data warehouse", "Votes, debates and parliamentary papers.", "https://opendata.tweedekamer.nl"],
+                      ["wetten.overheid.nl", "Basiswettenbestand", "The laws and regulations in force today.", "https://wetten.overheid.nl"],
+                      ["officielebekendmakingen.nl", "Official publications", "Parliamentary papers of the House of Representatives.", "https://www.officielebekendmakingen.nl"],
+                      ["eur-lex.europa.eu", "EUR-Lex", "EU law in force today.", "https://eur-lex.europa.eu"],
+                      ["data.europarl.europa.eu", "European Parliament", "Votes in the European Parliament.", "https://data.europarl.europa.eu"],
+                      ["data.overheid.nl", "Election results of the Electoral Council", "Seats per group in the Senate.", "https://data.overheid.nl"]],
          "support": "Supported by", "slot": "Your name goes here.",
          "slot_text": "Support Govbot with money, time or hosting. Your name appears here, with a link.",
          "become": "Become a sponsor"}
@@ -51,8 +53,8 @@
       <div class="wrap">
         <h2 id="open-data" class="section-head">{{ s.open_data }}</h2>
         <ul class="cards partners">
-          {% for kicker, title, text in s.partners %}
-          <li class="card"><span class="kicker">{{ kicker }}</span><h3>{{ title }}</h3><p>{{ text }}</p></li>
+          {% for kicker, title, text, url in s.partners %}
+          <li class="card"><a class="kicker" href="{{ url }}">{{ kicker }}</a><h3>{{ title }}</h3><p>{{ text }}</p></li>
           {% endfor %}
         </ul>
       </div>

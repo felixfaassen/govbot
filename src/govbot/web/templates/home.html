@@ -3,7 +3,7 @@
   "nl": {
     "title": "Govbot – De democratie is openbaar. Govbot maakt haar leesbaar.",
     "h1": "De democratie is openbaar. Govbot maakt haar", "mark": "leesbaar.",
-    "lead": "Wie wil weten wat de politiek doet, moet spitten in wetteksten, moties, stemuitslagen en debatverslagen. Govbot zoekt het voor je op in de Nederlandse en Europese bronnen: wat de wet zegt, hoe partijen stemmen over een thema en wat politici zeggen in debatten. Met de bron bij elk antwoord.",
+    "lead": "Wie wil weten wat de politiek doet, moet spitten in wetteksten, moties, stemuitslagen en debatverslagen. Govbot zoekt het voor je op in de officiële bronnen van Nederland en de EU: wat de wet zegt, hoe partijen stemmen en wat politici zeggen. Bij elk feit staat de bron.",
     "placeholder": "Stel je vraag over een wet of een besluit…", "button": "Stel je vraag",
     "try": "Probeer:",
     "tries": ["Hoe stemden de partijen over open data?", "Wat zegt de Grondwet over privacy?", "Wat zei de minister over de huurgrens?", "Welke Nederlandse wet voert de Europese drinkwaterrichtlijn uit?"],
@@ -17,15 +17,18 @@
     "empty": "Hier komen de nieuwste wetten, stemmingen en debatten, elk met de bron erbij.",
     "how": "Zo werkt het",
     "steps": [["Je vraagt", "Over een wet, een stemming of een debat. Gewoon in je eigen woorden."],
-              ["Govbot zoekt in de bronnen", "In de Nederlandse en Europese wetten en de stukken van de Kamer. Open data van de overheid."],
-              ["Je leest het antwoord met de bron erbij", "Elk feit heeft een voetnoot. Klik en lees het zelf na."]],
+              ["Govbot zoekt in de bronnen", "In de Nederlandse en Europese wetten en de stukken van de Kamer, elke dag of elk uur bijgewerkt. De tekst zelf haalt Govbot op zodra je vraagt."],
+              ["Je leest het antwoord met de bron erbij", "Elk feit heeft een voetnoot. Klik en lees het zelf na. Vindt Govbot niets, dan zegt hij dat."]],
+    "figures_head": "Waar Govbot in zoekt",
+    "figures": [["ruim 22.000", "wetten"], ["ruim 360.000", "artikelen"], ["ruim 65.000", "stemmingen sinds 2008"], ["ruim 47.000", "EU-wetten"]],
+    "where": "Govbot zoekt in de bronnen van wetten.overheid.nl, de Tweede Kamer, de Eerste Kamer, EUR-Lex en het Europees Parlement.",
     "cta": "Open source. Bouw mee.",
     "cta_text": "Govbot is open, eerlijk en controleerbaar. De code is van iedereen. Voeg je land toe of maak het beter.",
     "build": "Bouw mee", "country": "Voeg je land toe"},
   "en": {
     "title": "Govbot – Democracy is public. Govbot makes it readable.",
     "h1": "Democracy is public. Govbot makes it", "mark": "readable.",
-    "lead": "To know what politics does, you dig through legal texts, motions, vote counts and debate records. Govbot looks it up for you in the Dutch and European sources: what the law says, how parties vote on a theme and what politicians say in debates. With the source in every answer.",
+    "lead": "To know what politics does, you dig through legal texts, motions, vote counts and debate records. Govbot looks it up for you in the official sources of the Netherlands and the EU: what the law says, how parties vote and what politicians say. Every fact comes with its source.",
     "placeholder": "Ask about a law or a decision…", "button": "Ask your question",
     "try": "Try:",
     "tries": ["How did the parties vote on open data?", "What does the Constitution say about privacy?", "What did the minister say about the rent limit?", "Which Dutch law implements the EU drinking water directive?"],
@@ -39,8 +42,11 @@
     "empty": "The newest laws, votes and debates appear here, each with its source.",
     "how": "How it works",
     "steps": [["You ask", "About a law, a vote or a debate. In your own words."],
-              ["Govbot searches the sources", "Dutch and EU laws and the papers of parliament. Open government data."],
-              ["You read the answer with the source attached", "Every fact has a footnote. Click and read it yourself."]],
+              ["Govbot searches the sources", "Dutch and EU law and the papers of parliament, updated every day or every hour. Govbot fetches the text itself as soon as you ask."],
+              ["You read the answer with the source attached", "Every fact has a footnote. Click and read it yourself. When Govbot finds nothing, it says so."]],
+    "figures_head": "What Govbot searches",
+    "figures": [["over 22,000", "laws"], ["over 360,000", "articles"], ["over 65,000", "votes since 2008"], ["over 47,000", "EU acts"]],
+    "where": "Govbot searches the sources of wetten.overheid.nl, the House of Representatives, the Senate, EUR-Lex and the European Parliament.",
     "cta": "Open source. Build with us.",
     "cta_text": "Govbot is open, fair and verifiable. The code belongs to everyone. Add your country or make it better.",
     "build": "Build with us", "country": "Add your country"}
@@ -71,6 +77,17 @@
           {{ artwork }}
           <figcaption><strong>Govbot</strong>, {{ s.caption | safe }}</figcaption>
         </figure>
+      </div>
+    </section>
+
+    <section class="band figures-band" aria-label="{{ s.figures_head }}">
+      <div class="wrap">
+        <ul class="figures">
+          {% for number, what in s.figures %}
+          <li><strong>{{ number }}</strong> {{ what }}</li>
+          {% endfor %}
+        </ul>
+        <p class="muted">{{ s.where }}</p>
       </div>
     </section>
 

@@ -24,7 +24,6 @@ TEXT = {
         "code": "Code",
         "licence": "Licentie EUPL-1.2.",
         "sponsored_by": "Gesponsord en gehost door",
-        "read_sponsors": "Lees over onze sponsors",
         "your_question": "Je vraag",
         "ask": "Vraag",
         "ask_more": "Stel nog een vraag…",
@@ -39,7 +38,6 @@ TEXT = {
         "Ik zoek het op en geef je de bron erbij.",
         "disclaimer": "Govbot is AI en kan fouten maken. "
         "Lees de bron na voor je iets besluit.",
-        "answers_from": "Antwoorden komen van",
         "reference": "Referentie",
         "busy": "Govbot zoekt…",
         "steps_one": "Zo zocht Govbot (1 stap)",
@@ -125,7 +123,6 @@ TEXT = {
         "code": "Code",
         "licence": "Licence EUPL-1.2.",
         "sponsored_by": "Sponsored and hosted by",
-        "read_sponsors": "Read about our sponsors",
         "your_question": "Your question",
         "ask": "Ask",
         "ask_more": "Ask another question…",
@@ -140,7 +137,6 @@ TEXT = {
         "I look it up and give you the source.",
         "disclaimer": "Govbot is AI and can make mistakes. "
         "Check the source before you decide anything.",
-        "answers_from": "Answers come from",
         "reference": "Reference",
         "busy": "Govbot is searching…",
         "steps_one": "How Govbot searched (1 step)",
