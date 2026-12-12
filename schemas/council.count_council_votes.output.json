@@ -76,6 +76,7 @@
           "took_part",
           "for",
           "against",
+          "split",
           "for_pct",
           "against_pct"
         ],
@@ -85,7 +86,8 @@
           },
           "took_part": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Motions with a side: for, against or split"
           },
           "for": {
             "type": "integer",
@@ -94,6 +96,11 @@
           "against": {
             "type": "integer",
             "minimum": 0
+          },
+          "split": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Motions in which its members voted apart"
           },
           "for_pct": {
             "type": [

@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 import jsonschema
 import pytest
+from mcp.client import Client
 
 from countries.nl import council as council_pack
 from govbot.core.errors import GovbotError, InvalidInput, NotFound, SourceUnavailable
@@ -195,11 +196,11 @@ def test_count_council_votes_validates_and_counts_the_groups(adapter):
     groups = {r["party"]: r for r in result["parties"]}
     assert "Partij ITH" in groups
     for row in result["parties"]:
-        assert row["for"] + row["against"] <= row["took_part"]
+        assert row["for"] + row["against"] + row["split"] == row["took_part"]
 
 
 def test_an_ibabs_motion_counts_its_groups_from_the_members(adapter):
-    """One motion: each group's side as its members voted, a split group neither side."""
+    """One motion: each group's side as its members voted, a divided group split."""
     record = json.loads(json.dumps(ESSENKADE))
     votes = record["payload"]["votes"]
     ith = [v for v in votes if v["group_name"] == "Partij ITH"]
@@ -217,14 +218,14 @@ def test_an_ibabs_motion_counts_its_groups_from_the_members(adapter):
     for name, options in expected.items():
         row = groups[name]
         assert row["took_part"] == 1
-        assert (row["for"], row["against"]) == (
-            (1, 0)
+        assert (row["for"], row["against"], row["split"]) == (
+            (1, 0, 0)
             if options == {"voor"}
-            else (0, 1)
+            else (0, 1, 0)
             if options == {"tegen"}
-            else (0, 0)
+            else (0, 0, 1)
         )
-    assert groups["Partij ITH"]["for_pct"] == 0
+    assert groups["Partij ITH"]["split"] == 1 and groups["Partij ITH"]["for_pct"] == 0
     agreement = count(adapter, body="Houten", view="agreement", party="D66", **SPAN)
     assert all(r["party"] != "Partij ITH" for r in agreement["agreement"])
     assert {r["pct"] for r in agreement["agreement"]} <= {0, 100}
@@ -244,6 +245,19 @@ def test_a_notubiz_council_says_member_votes_are_not_available(adapter):
     # Leiden is on Notubiz in the recorded status, as Putten is
     with pytest.raises(NotFound, match="publishes no member votes"):
         asyncio.run(adapter.count_council_votes({"body": "Leiden"}))
+
+
+def test_the_notubiz_message_reaches_the_model(adapter):
+    """Through the MCP server: the error text the model reads names the missing votes."""
+
+    async def call():
+        async with Client(council.make_server(adapter).server) as client:
+            return await client.call_tool("count_council_votes", {"body": "Leiden"})
+
+    result = asyncio.run(call())
+    assert result.is_error
+    assert result.structured_content["error"]["code"] == "not_found"
+    assert "publishes no member votes" in result.content[0].text
 
 
 def test_a_count_needs_a_built_index_and_a_known_group(adapter):

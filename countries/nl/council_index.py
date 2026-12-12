@@ -325,12 +325,13 @@ def tally(
                     "took_part": took,
                     "for": for_,
                     "against": against,
+                    "split": split,
                     "for_pct": pct(for_, took),
                     "against_pct": pct(against, took),
                 }
-                for grp, took, for_, against in db.execute(
-                    "SELECT grp, count(*), sum(side = 'for'), sum(side = 'against')"
-                    " FROM side GROUP BY grp"
+                for grp, took, for_, against, split in db.execute(
+                    "SELECT grp, count(*), sum(side = 'for'), sum(side = 'against'),"
+                    " sum(side = 'split') FROM side GROUP BY grp"
                 )
             ]
             rows.sort(key=lambda r: (-(r["for_pct"] or 0), r["party"].lower()))
