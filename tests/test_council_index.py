@@ -12,6 +12,7 @@ import pytest
 from mcp.client import Client
 
 from countries.nl import council as council_pack
+from govbot.core import http as http_module
 from govbot.core.errors import GovbotError, InvalidInput, NotFound, SourceUnavailable
 from govbot.servers import council
 
@@ -55,7 +56,10 @@ def requests():
 @pytest.fixture
 def adapter(tmp_path, requests, monkeypatch):
     monkeypatch.setattr(council_pack, "EXPORT_PAUSE", 0)
+    monkeypatch.setattr(http_module, "RETRY_DELAY", 0)
     extra: list[dict] = []  # records the refresh test adds to the second change page
+    failing: set[str] = set()  # sources that answer 500
+    slow: list[int] = []  # page sizes that time out
 
     def handler(request):
         path, params = request.url.path, request.url.params
@@ -63,6 +67,10 @@ def adapter(tmp_path, requests, monkeypatch):
             name = {"/api/dcat": "ori-dcat.json", "/api/status": "ori-status.json"}
             return httpx.Response(200, content=(FILES / name[path]).read_bytes())
         requests.append((path, dict(params)))
+        if params.get("source") in failing:
+            return httpx.Response(500)
+        if int(params.get("limit", 0)) in slow:
+            raise httpx.ReadTimeout("too slow", request=request)
         if path == "/api/export/snapshot" and params["source"] == "putten":
             return httpx.Response(
                 200,
@@ -102,7 +110,7 @@ def adapter(tmp_path, requests, monkeypatch):
         transport=httpx.MockTransport(handler),
         index_path=tmp_path / "council.sqlite",
     )
-    found.extra = extra
+    found.extra, found.failing, found.slow = extra, failing, slow
     return found
 
 
@@ -319,3 +327,63 @@ def test_the_party_filter_needs_submitters(adapter):
 def test_a_filter_without_index_is_an_error(adapter):
     with pytest.raises(GovbotError, match="missing"):
         search_hits(adapter, [ESSENKADE], outcome="adopted")
+
+
+def test_one_failing_source_stops_no_other_in_a_build(adapter, requests):
+    adapter.failing.add("putten")
+    report = build(adapter)
+    assert report["failed"] == ["putten"]
+    assert held(adapter, ESSENKADE["entity_id"])  # Houten's motions landed
+    assert adapter.index.meta("refreshed_at")
+    assert adapter.index.meta("changes:putten") is None
+    # the next run reads the failed source's snapshot, and Houten's changes
+    adapter.failing.clear()
+    requests.clear()
+    report = build(adapter)
+    assert report["failed"] == [] and report["snapshot_motions"] == 10
+    assert adapter.index.meta("changes:putten") == "41325"
+
+
+def test_one_failing_source_stops_no_other_in_a_refresh(adapter, requests):
+    build(adapter)
+    adapter.failing.add("houten")
+    requests.clear()
+    report = build(adapter)
+    assert report["failed"] == ["houten"]
+    assert adapter.index.meta("changes:houten") == "40300"  # retried next run
+    assert ("/api/export/changes", "putten") in [(p, q["source"]) for p, q in requests]
+
+
+def test_more_than_half_of_the_sources_failing_fails_the_run(adapter):
+    adapter.failing.update({"houten", "putten"})
+    with pytest.raises(GovbotError, match="2 of 2 sources failed"):
+        build(adapter)
+    assert adapter.index.meta("refreshed_at") is None
+
+
+def test_a_page_that_times_out_is_asked_again_smaller(adapter, requests):
+    adapter.slow.append(1000)
+    build(adapter, ["houten"])
+    # the client retries once on its own, then the page comes in a quarter of the size
+    assert [q["limit"] for _, q in requests[:3]] == ["1000", "1000", "250"]
+    assert held(adapter, ESSENKADE["entity_id"])
+
+
+def test_a_renamed_group_keeps_one_line(adapter):
+    """ "Fractie D66" in one term and "D66" in the next count as one group."""
+    first = json.loads(json.dumps(ESSENKADE))
+    second = json.loads(json.dumps(ESSENKADE))
+    second["entity_id"] += "-later"
+    for v in second["payload"]["votes"]:
+        if v["group_name"] == "Partij D66":
+            v["group"] += "-renamed"
+            v["group_name"] = "D66"
+    adapter.index.create()
+    adapter.index.put([first, second])
+    adapter.index.set_meta(refreshed_at="2026-12-12T06:00:00+01:00")
+    result = count(adapter, body="Houten", **SPAN)
+    d66 = [r for r in result["parties"] if r["party"] in ("D66", "Partij D66")]
+    assert len(d66) == 1 and d66[0]["party"] == "D66" and d66[0]["took_part"] == 2
+    for party in ("D66", "Partij D66", "fractie d66"):
+        found = count(adapter, body="Houten", view="agreement", party=party, **SPAN)
+        assert {r["both"] for r in found["agreement"]} == {2}

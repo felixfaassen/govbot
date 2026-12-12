@@ -45,6 +45,7 @@ SEARCH_UNIT = 24  # the most hits one unit of the rate limit buys
 TYPES = {"document": "Document", "meeting": "Meeting"}
 EXPORT_PAGE = 1000  # export records per request
 EXPORT_PAUSE = 2.0  # seconds between export requests, well under the 60 units a minute
+FAILED_SHARE = 0.5  # more sources failing than this fails the run: the API is broken
 MOTIONS_LISTED = 500
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 # words a visitor may leave off a body's name: "Delfland" for Hoogheemraadschap van Delfland
@@ -437,14 +438,15 @@ class Adapter:
         outcome, party = args.get("outcome"), args.get("party")
         if outcome or party:
             self._index_ready()
-        known: dict[str, dict] = {}
 
         def row(hit, body):
             if hit.get("entityType") != "Motion":
                 return None
-            if hit["entityId"] not in known and self.index is not None:
-                known.update(self.index.lookup([hit["entityId"]]))
-            held = known.get(hit["entityId"], {})
+            held = (
+                self.index.lookup([hit["entityId"]]).get(hit["entityId"], {})
+                if self.index
+                else {}
+            )
             if outcome and held.get("outcome") != outcome:
                 return None
             if party and party.casefold() not in {
@@ -691,19 +693,31 @@ class Adapter:
         bodies = await self.bodies()
         keys = sources or sorted(k for k, b in bodies.bodies.items() if b.covered)
         snapshots = changes = 0
+        failed = []
         for key in keys:
-            cursor = self.index.meta(f"changes:{key}")
-            if cursor:
-                changes += await self._changes(key, cursor)
-            else:
-                snapshots += await self._snapshot(key)
+            # one source that fails keeps its cursor for the next run and stops no other
+            try:
+                cursor = self.index.meta(f"changes:{key}")
+                if cursor:
+                    changes += await self._changes(key, cursor)
+                else:
+                    snapshots += await self._snapshot(key)
+            except (GovbotError, KeyError, TypeError, ValueError) as e:
+                failed.append(key)
+                log("warning", "council_source_failed", source=key, error=repr(e))
+                continue
             log("info", "council_index_progress", source=key)
+        if len(failed) > FAILED_SHARE * len(keys):
+            raise GovbotError(
+                f"{len(failed)} of {len(keys)} sources failed, such as {failed[0]}"
+            )
         self.index.set_meta(refreshed_at=started.isoformat())
         motions, votes = self.index.count()
         return {
             "sources": len(keys),
             "snapshot_motions": snapshots,
             "changed_motions": changes,
+            "failed": failed,
             "motions": motions,
             "votes": votes,
         }

@@ -390,7 +390,9 @@ until `X-Has-More` is false or a record is no longer a motion (ids sort by type)
 `X-Changes-Cursor` of the first page. `refresh` reads `/api/export/changes?source=<key>&cursor=<kept>&limit=1000`
 until `X-Has-More` is false, applies the motion upserts and deletes and skips the rest. A source
 not read before gets its snapshot. One request every 2 s, not cached; a page that times out is
-asked again with a quarter of the records. A record's `payload` holds `name`, `motion_type`,
+asked again with a quarter of the records. A source that still fails is logged
+(`council_source_failed`) and keeps its cursor for the next run, and the others go on; when more
+than half fail, the run fails and uploads nothing. A record's `payload` holds `name`, `motion_type`,
 `result`, `votes` (with `voter`, `voter_name`, `group`, `group_name` and `option`), `tally`,
 `meeting`, `attachment`, `last_discussed_at`, and on Notubiz `parties` and `proposers`; an iBabs
 record has no submitters. Recorded on 2026-12-12 (`tests/files/ori-export-*.ndjson`, trimmed):

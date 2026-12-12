@@ -143,14 +143,7 @@ class CouncilIndex:
 
     def set_meta(self, **values: str | None) -> None:
         """Store these values; None deletes the key."""
-        with closing(self.connect()) as db, db:
-            for key, value in values.items():
-                if value is None:
-                    db.execute("DELETE FROM meta WHERE key = ?", (key,))
-                else:
-                    db.execute(
-                        "INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value)
-                    )
+        self.put([], **values)
 
     def put(self, records: list[dict], **meta: str | None) -> None:
         """Apply export records in order, upserts and deletes of motions, and store meta in
@@ -240,10 +233,11 @@ def _plain(group: str) -> str:
 
 
 # The side of each group per selected motion: split when its members voted both ways;
-# members who were absent leave the side of the others.
+# members who were absent leave the side of the others. A group is its plain name, so
+# "Fractie D66" and "D66" are one line over terms; it shows the first of its names.
 SIDE = """
 CREATE TEMP TABLE side AS
-SELECT v.motion, g.name AS grp,
+SELECT v.motion, plain(g.name) AS grp, min(g.name) AS name,
   CASE
     WHEN max(v.position = 'for') AND max(v.position = 'against') THEN 'split'
     WHEN max(v.position = 'for') THEN 'for'
@@ -251,7 +245,7 @@ SELECT v.motion, g.name AS grp,
   END AS side
 FROM votes v JOIN groups g ON g.id = v.grp
 WHERE v.motion IN sel
-GROUP BY v.motion, g.name
+GROUP BY v.motion, plain(g.name)
 """
 
 
@@ -266,7 +260,7 @@ def tally(
     listed: int = 500,
 ) -> dict[str, Any]:
     """Count the motions with member votes of one source in one view. Groups are counted by
-    name, so a group keeps its line over terms. Blocks: call it in a thread. An unknown party
+    plain name, so a group keeps its line over terms. Blocks: call it in a thread. An unknown party
     raises InvalidInput."""
     where = [
         "source = ?",
@@ -284,15 +278,16 @@ def tally(
             f"INSERT INTO sel SELECT id FROM motions WHERE {' AND '.join(where)}",
             params,
         )
+        db.create_function("plain", 1, _plain, deterministic=True)
         db.execute(SIDE)
+        names = dict(db.execute("SELECT grp, min(name) FROM side GROUP BY grp"))
         target = None
         if party:
-            names = [r[0] for r in db.execute("SELECT DISTINCT grp FROM side")]
-            target = next((n for n in names if _plain(n) == _plain(party)), None)
-            if target is None:
+            target = _plain(party)
+            if target not in names:
                 raise InvalidInput(
                     f"The group {party!r} did not vote in the motions counted; the groups"
-                    f" are: {', '.join(sorted(names)) or 'none'}."
+                    f" are: {', '.join(sorted(names.values())) or 'none'}."
                 )
             if view == "over_time":  # only the motions the group voted on
                 db.execute("DELETE FROM sel WHERE id NOT IN"
@@ -321,7 +316,7 @@ def tally(
         elif view == "parties":
             rows = [
                 {
-                    "party": grp,
+                    "party": names[grp],
                     "took_part": took,
                     "for": for_,
                     "against": against,
@@ -338,7 +333,12 @@ def tally(
             found["parties"] = rows
         elif view == "agreement":
             rows = [
-                {"party": grp, "same": same, "both": both, "pct": pct(same, both)}
+                {
+                    "party": names[grp],
+                    "same": same,
+                    "both": both,
+                    "pct": pct(same, both),
+                }
                 for grp, same, both in db.execute(
                     "SELECT s.grp, sum(s.side = o.side), count(*) FROM side s"
                     " JOIN side o ON o.motion = s.motion AND o.grp = ?"
