@@ -242,3 +242,51 @@ def test_the_bodies_are_read_once_a_day(adapter, calls, monkeypatch):
     clock[0] += 2 * 3600
     coverage(adapter, "Houten")
     assert calls == ["/api/dcat", "/api/status"] * 2
+
+
+def bodies_with(*sources, datasets=()):
+    """The recorded bodies, with extra /api/status sources and /api/dcat datasets."""
+    dcat = json.loads((FILES / "ori-dcat.json").read_text())
+    status = json.loads((FILES / "ori-status.json").read_text())
+    status["sources"] += list(sources)
+    dcat["@graph"] += list(datasets)
+    return council_pack.Bodies(dcat, status, None)
+
+
+def source(key, label, kind, **fields):
+    return {
+        "sourceKey": key,
+        "label": label,
+        "organizationType": kind,
+        "supplier": "ibabs",
+        "state": "not_implemented",
+        **fields,
+    }
+
+
+def test_an_unimported_body_resolves_by_its_kind_and_name():
+    # made up: no unimported body shares its name with another on 2026-12-12
+    bodies = bodies_with(source("drenthe_gm", "Drenthe", "gemeente", cbsId="GM9999"))
+    assert bodies.resolve("Provincie Drenthe").key == "drenthe"
+    assert bodies.resolve("Gemeente Drenthe").key == "drenthe_gm"
+    with pytest.raises(InvalidInput, match="more than one body"):
+        bodies.resolve("Drenthe")
+
+
+def test_an_odd_source_is_skipped_and_logged(capsys):
+    dataset = {
+        "@id": "https://openbesluitvorming.nl/api/dcat#zonder_publisher",
+        "@type": ["dcat:Dataset"],
+    }
+    bodies = bodies_with(
+        source("regio", "Regio Foodvalley", "gemeenschappelijke_regeling"),
+        source("zonder_publisher", "Zonder Publisher", "gemeente"),
+        datasets=[dataset],
+    )
+    assert "regio" not in bodies.bodies and "zonder_publisher" not in bodies.bodies
+    assert bodies.resolve("Houten").key == "houten"
+    logged = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    skipped = [
+        line["source"] for line in logged if line["event"] == "council_source_skipped"
+    ]
+    assert skipped == ["regio", "zonder_publisher"]

@@ -16,6 +16,7 @@ from typing import Any
 from govbot.core.config import CountryConfig
 from govbot.core.errors import InvalidInput, NotFound, SourceError
 from govbot.core.http import SourceClient
+from govbot.core.log import log
 from govbot.core.sources import make_source
 
 NOT_YET = "Council information is not available yet."
@@ -76,11 +77,22 @@ class Bodies:
             key = source["sourceKey"]
             dataset = datasets.get(key)
             part = dataset is not None and "onderdeel van" in _description(dataset)
+            kind = "district" if part else KINDS.get(source.get("organizationType"))
+            publisher = (dataset or {}).get("dct:publisher", {}).get("@id")
+            if kind is None or (dataset is not None and not publisher):
+                # one source the server cannot place must not take down every other body
+                log(
+                    "warning",
+                    "council_source_skipped",
+                    source=key,
+                    label=source.get("label"),
+                )
+                continue
             code = None
-            names = [source["label"]]
+            # "Provincie Utrecht" also for a province ORI has not imported
+            names = [source["label"], f"{source['organizationType']} {source['label']}"]
             first_year = None
             if dataset is not None:
-                publisher = dataset["dct:publisher"]["@id"]
                 code = publisher.rsplit("/", 1)[1]
                 if not part:  # a stadsdeel's publisher is its municipality
                     names.append(
@@ -95,7 +107,7 @@ class Bodies:
             body = Body(
                 key=key,
                 name=source["label"],
-                kind="district" if part else KINDS[source["organizationType"]],
+                kind=kind,
                 code=None if part else code,  # a stadsdeel has no code of its own
                 covered=dataset is not None,
                 reason=None if dataset is not None else source.get("lastErrorMessage"),
