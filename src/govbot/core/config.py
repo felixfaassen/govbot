@@ -48,6 +48,13 @@ _SHAPE: dict[str, Any] = {
         "files": {"hosts": None},
         "index": {"path": None},
     },
+    "council": {
+        "adapter": None,
+        "publisher": None,
+        "licence": None,
+        "cache_ttl": None,
+        "index": {"path": None},
+    },
     "links": {"pattern_only": None},
 }
 _OPTIONAL = {
@@ -57,6 +64,8 @@ _OPTIONAL = {
     "laws.extra_tools",
     "parliament.files",
     "parliament.index",
+    "council",
+    "council.index",
 }
 
 

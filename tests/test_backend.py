@@ -14,19 +14,28 @@ from govbot.servers import backend
 from govbot.web import fake_agent
 from govbot.web.app import make_app as make_web
 
-PATHS = ["nl/laws", "nl/parliament", "eu/laws", "eu/parliament"]
+PATHS = ["nl/laws", "nl/parliament", "nl/council", "eu/laws", "eu/parliament"]
 
 
 @pytest.fixture
 def servers(tmp_path):
-    """The servers of nl and eu, each with an empty index of its own."""
+    """The servers of nl and eu, each with an empty index of its own; council has none."""
     return {
-        f"{pack}/{kind}": module.make_server(
-            module.make_adapter(pack, index_path=tmp_path / f"{pack}-{kind}.sqlite")
+        f"{pack}/{kind}": backend.KINDS[kind].make_server(
+            backend.KINDS[kind].make_adapter(pack)
+            if kind == "council"
+            else backend.KINDS[kind].make_adapter(
+                pack, index_path=tmp_path / f"{pack}-{kind}.sqlite"
+            )
         )
         for pack in ("nl", "eu")
-        for kind, module in backend.KINDS.items()
+        for kind in backend.kinds(pack)
     }
+
+
+def test_a_pack_serves_council_only_with_its_section():
+    assert backend.kinds("nl") == ["laws", "parliament", "council"]
+    assert backend.kinds("eu") == ["laws", "parliament"]
 
 
 def test_all_packs_holds_nl_and_eu():
@@ -57,6 +66,7 @@ def test_each_route_lists_the_tools_of_its_server(servers):
     assert found == {p: [t.name for t in servers[p].tools] for p in PATHS}
     assert "count_votes" in found["nl/parliament"]
     assert "search_laws" in found["eu/laws"]
+    assert "council_coverage" in found["nl/council"]
 
 
 def test_web_reaches_a_route_by_its_path_url(servers, monkeypatch):

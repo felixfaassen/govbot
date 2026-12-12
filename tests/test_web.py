@@ -98,6 +98,8 @@ def test_developers_page_lists_every_server(client, lang):
         for tool, line in mcp_servers()[list(default_servers()).index(name)]["tools"]:
             assert f"<code>{tool}</code>" in tools and line in tools, (name, tool)
     for schema in (Path(__file__).parents[1] / "schemas").glob("*.input.json"):
+        if schema.name.startswith("council."):  # listed only with GOVBOT_COUNCIL_URL
+            continue
         assert f"<code>{schema.name.split('.')[1]}</code>" in page, schema.name
     assert "<code>govbot-parliament-index --country nl build</code>" in page
     assert "govbot-parliament-index --country eu" not in page
@@ -108,6 +110,17 @@ def test_developers_page_lists_every_server(client, lang):
         in page
     )
     assert "pip install govbot" not in page
+
+
+def test_developers_page_lists_council_only_when_its_url_is_set(client, monkeypatch):
+    assert "govbot-council" not in client.get("/en/developers").text
+    monkeypatch.setenv("GOVBOT_COUNCIL_URL", "http://council/mcp")
+    mcp_servers.cache_clear()
+    page = html_unescape(client.get("/en/developers").text)
+    mcp_servers.cache_clear()
+    assert "<code>govbot-council --country nl --http --port 8005</code>" in page
+    assert f"{SERVES['council']['en'][1:]}." in page
+    assert "<code>search_council_motions</code>" in page
 
 
 def test_developers_page_shows_default_ports_not_the_deployments(client, monkeypatch):

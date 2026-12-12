@@ -411,15 +411,17 @@ def today(now: datetime | None = None) -> date:
 
 def default_servers(unions: bool = True) -> dict[str, str]:
     """The servers of the country GOVBOT_COUNTRY (default nl) and, with `unions`, those of each
-    pack in its member_of, named "<pack>-laws" and "<pack>-parliament"."""
+    pack in its member_of, named "<pack>-laws" and "<pack>-parliament". The country's council
+    server joins, last, only when GOVBOT_COUNCIL_URL is set."""
     servers = {
         "laws": os.environ.get("GOVBOT_LAWS_URL", "http://localhost:8001/mcp"),
         "parliament": os.environ.get(
             "GOVBOT_PARLIAMENT_URL", "http://localhost:8002/mcp"
         ),
     }
+    council = os.environ.get("GOVBOT_COUNCIL_URL")
     if not unions:
-        return servers
+        return servers | ({"council": council} if council else {})
     country = country_config.load(os.environ.get("GOVBOT_COUNTRY", "nl"))
     for i, union in enumerate(country.member_of):
         for j, kind in enumerate(("laws", "parliament")):
@@ -427,7 +429,7 @@ def default_servers(unions: bool = True) -> dict[str, str]:
                 f"GOVBOT_{union.upper()}_{kind.upper()}_URL",
                 f"http://localhost:{8003 + 2 * i + j}/mcp",
             )
-    return servers
+    return servers | ({"council": council} if council else {})
 
 
 @functools.cache

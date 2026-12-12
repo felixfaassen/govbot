@@ -514,6 +514,11 @@ SERVES = {
         "nl": "stemmingen en documenten van het Europees Parlement",
         "en": "votes and documents of the European Parliament",
     },
+    # listed only when GOVBOT_COUNCIL_URL is set, as default_servers() has it
+    "council": {
+        "nl": "vergaderingen, stukken, moties en stemmingen van gemeenten, provincies en waterschappen",
+        "en": "meetings, documents, motions and votes of municipalities, provinces and water boards",
+    },
 }
 
 

@@ -1,0 +1,81 @@
+"""The council MCP server (govbot-council): the meetings, documents, motions and votes of a
+country's municipalities, provinces and water boards."""
+
+import argparse
+
+import httpx
+
+from govbot.core import config as country_config
+from govbot.core import store
+from govbot.core.http import SourceClient
+from govbot.core.server import ToolServer
+
+DESCRIPTIONS = {
+    "search_council_documents": (
+        "Search the documents and meetings of one council (a municipality, province or water "
+        "board) by words in their text. Each result has a snippet and the page that matched."
+    ),
+    "get_council_document": (
+        "One council document with its text in pages, its meeting and its file."
+    ),
+    "get_council_meeting": (
+        "One council meeting with its agenda and the documents per item, the motions with "
+        "their outcome, and its recordings."
+    ),
+    "search_council_motions": (
+        "Search the motions and amendments of one council by words, outcome, submitting "
+        "party and date. Each result says whether the members' votes are known."
+    ),
+    "get_council_motion": (
+        "One council motion or amendment with its outcome, each member's vote and the counts "
+        "per group, counted from the members. An absence is not an abstention."
+    ),
+    "search_council_speeches": (
+        "Search what was said in one council's meetings: fragments of a machine transcript, "
+        "without speakers, with their time in the recording."
+    ),
+    "count_council_votes": (
+        "Count how the groups of one council voted over many motions: on a subject, in a "
+        "period (default the last year). Views: parties, agreement (with party) and "
+        "over_time. The figures are counted by the server, with the counted motions listed."
+    ),
+    "council_coverage": (
+        "Whether the source holds a council, since when, its newest meeting, and whether it "
+        "publishes votes and recordings."
+    ),
+}
+
+
+def make_adapter(code: str, transport: httpx.AsyncBaseTransport | None = None):
+    config = country_config.load(code)
+    http = SourceClient(config.cache_ttl("council"), transport=transport)
+    return config.adapter_class("council")(config, http)
+
+
+def make_server(adapter) -> ToolServer:
+    return ToolServer(
+        "council",
+        {tool: (text, getattr(adapter, tool)) for tool, text in DESCRIPTIONS.items()},
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="govbot-council", description=__doc__)
+    parser.add_argument("--country", required=True, help="country pack, such as nl")
+    parser.add_argument(
+        "--http", action="store_true", help="serve streamable HTTP at /mcp"
+    )
+    parser.add_argument("--port", type=int, default=8005)
+    parser.add_argument(
+        "--host", default="127.0.0.1", help="address to bind with --http"
+    )
+    args = parser.parse_args()
+    config = country_config.load(args.country)
+    if "council" not in config.data:
+        raise SystemExit(f"govbot-council: pack {args.country} has no council section")
+    store.follow(store.index_files(config, "council"))
+    server = make_server(make_adapter(args.country))
+    if args.http:
+        server.run_http(args.host, args.port)
+    else:
+        server.run_stdio()

@@ -1226,6 +1226,15 @@ def test_default_servers_add_the_unions_of_the_country(tmp_path, monkeypatch):
         "eu-parliament": "http://ep/mcp",
     }
     assert set(default_servers(unions=False)) == {"laws", "parliament"}
+    monkeypatch.setenv("GOVBOT_COUNCIL_URL", "http://council/mcp")
+    assert list(default_servers()) == [
+        "laws",
+        "parliament",
+        "eu-laws",
+        "eu-parliament",
+        "council",
+    ]
+    assert default_servers(unions=False)["council"] == "http://council/mcp"
 
     (tmp_path / "eu" / "country.yaml").unlink()
     with pytest.raises(config.ConfigError, match="member_of 'eu'"):

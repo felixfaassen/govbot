@@ -14,6 +14,7 @@ country packs, the indexes, and the programs that use the servers. With the sche
 - [Errors](#errors)
 - [Tool contract: `laws`](#tool-contract-laws)
 - [Tool contract: `parliament`](#tool-contract-parliament)
+- [Tool contract: `council`](#tool-contract-council)
 - [Country pack](#country-pack)
 - [Full-text index for laws](#full-text-index-for-laws)
 - [Votes index](#votes-index)
@@ -52,6 +53,7 @@ flowchart LR
 | --- | --- | --- |
 | `laws` server | `govbot-laws --country <code>` | MCP server with the laws tools; reads the pack's laws index and fetches law text |
 | `parliament` server | `govbot-parliament --country <code>` | MCP server with the parliament tools |
+| `council` server | `govbot-council --country <code>` | MCP server with the council tools, for a pack with a `council` section (`nl`) |
 | Laws index | `govbot-laws-index --country <code> build\|refresh` | Builds and refreshes a pack's laws index |
 | Votes index | `govbot-parliament-index --country <code> build\|refresh` | Builds and refreshes the votes index that `count_votes` counts over (`nl` only) |
 | Agent | `govbot.agent`, a library inside the website | Answers a question with a language model and the servers |
@@ -75,7 +77,7 @@ specifics; every country-specific line lives in a country pack.
 ```text
 src/govbot/
   core/            config, adapter protocols, sources, errors, HTTP client, tool server, logging
-  servers/         laws.py, parliament.py: the server and index programs, tool descriptions
+  servers/         laws.py, parliament.py, council.py: the server and index programs, tool descriptions
   agent/           agent loop, citation and language checks, language-model client, govbot-eval
   facts/           facts agent and its store
   web/             website: app, templates, static assets, news.yaml, the fake agent
@@ -440,6 +442,39 @@ for `date_from` after `date_to`; `internal` when the pack has no votes index.
 A pack without a source for votes over time returns `counted` 0 with its votes collection as
 source.
 
+## Tool contract: `council`
+
+The council server answers about the councils below the national level: in `nl` the
+municipalities, provinces and water boards, from Open Raadsinformatie. Only a pack with a
+`council` section in `country.yaml` has one; `govbot-council --country nl` listens on port 8005
+and `govbot-backend` serves it at `/nl/council/mcp`. The agent connects to it when
+`GOVBOT_COUNCIL_URL` is set. The design, with the source and the build in ten steps, is in
+[design-local.md](design-local.md).
+
+Every search takes a required `body`: a municipality, province or water board, as a name or its
+TOOI code (`Houten` or `gm0321`), or a stadsdeel by its name (`Amsterdam-Noord`). A name that
+matches more than one body, or none, gives `invalid_input` with the candidates. An id from a
+result names its body, so the `get_` tools take the id alone. Results name their `body` as the
+source does.
+
+The council schemas share the definitions `body`, `outcome` (`adopted`, `rejected`, `withdrawn`,
+`other`), `motion_kind` (`motion` or `amendment`) and `meeting_ref`.
+
+| Tool | Returns |
+| --- | --- |
+| `search_council_documents` | Documents and meetings of one body, with a snippet and the matched page |
+| `get_council_document` | A document's text in pages, its meeting and its file |
+| `get_council_meeting` | A meeting's agenda with the documents per item, its motions with their outcome, its recordings |
+| `search_council_motions` | Motions and amendments with outcome, submitters and whether member votes are known |
+| `get_council_motion` | The outcome, each member's vote (`for` or `against`) and the counts per group, counted from the members; `method` is always `by_member`, since an absence is not an abstention and no total is given as seats |
+| `search_council_speeches` | Fragments of a machine transcript, without speakers, with their time in the recording |
+| `count_council_votes` | How groups voted over many motions, counted in code over the council votes index, with the counted motions |
+| `council_coverage` | Whether the source holds the body, since when, its newest meeting, and whether it publishes votes and recordings |
+
+Schemas: `schemas/council.<tool>.input.json` and `.output.json`.
+
+Until the `nl` adapter reaches its source, every council tool answers `not_found`.
+
 ## Country pack
 
 A country pack is a folder under `countries/` with a configuration file, one adapter per server,
@@ -516,7 +551,9 @@ value. Source URLs live in the adapter code, next to the queries that use them.
 
 `member_of` names the packs of unions the country belongs to, such as `eu`; each must be another
 pack in `countries/`. The agent then connects to that pack's servers too (see "Flows: Agent").
-A pack without the key gets its own two servers only. `laws.extra_tools` lists the tools of
+A pack without the key gets its own two servers only. The optional `council` section (`adapter`,
+`publisher`, `licence`, `cache_ttl` and an optional `index.path`) gives the pack a council server;
+a pack without it has none. `laws.extra_tools` lists the tools of
 "Tool contract: `laws`" that only some packs serve, such as `search_transpositions`.
 
 The `eu` pack is such a union pack: its laws server serves EU law from CELLAR and
@@ -571,6 +608,19 @@ class ParliamentAdapter(Protocol):
     #   async def refresh_index(self, full: bool = False) -> dict[str, Any]: ...
 
     def changes(self, cursor: str | None) -> AsyncIterator["Change"]: ...
+
+
+class CouncilAdapter(Protocol):   # only for a pack with a council section
+    def __init__(self, config: CountryConfig, http: SourceClient) -> None: ...
+
+    async def search_council_documents(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def get_council_document(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def get_council_meeting(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def search_council_motions(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def get_council_motion(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def search_council_speeches(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def count_council_votes(self, args: dict[str, Any]) -> dict[str, Any]: ...
+    async def council_coverage(self, args: dict[str, Any]) -> dict[str, Any]: ...
 
 
 # IndexReport: refreshed_at: datetime, laws_added, laws_updated, laws_removed: list[str] (law ids);
@@ -1386,6 +1436,7 @@ Every setting is an environment variable; none is required to start the servers.
 | --- | --- | --- | --- |
 | `GOVBOT_COUNTRY` | website, agent | `nl` | The country whose servers the agent uses and the website serves publicly |
 | `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` | website, agent, facts agent | `http://localhost:8001/mcp`, `http://localhost:8002/mcp` | The country's own servers |
+| `GOVBOT_COUNCIL_URL` | website, agent | unset | The country's council server; unset, the agent and the website leave it out. `govbot-backend --web` does not set it yet |
 | `GOVBOT_<PACK>_LAWS_URL`, `GOVBOT_<PACK>_PARLIAMENT_URL` | agent | ports 8003 and 8004 for the first pack in `member_of` | The servers of a union pack, such as `GOVBOT_EU_LAWS_URL` |
 | `GOVBOT_AGENT` | website | `govbot.agent:answer` | The agent as `module:function`; `govbot.web.fake_agent:answer` answers without a language model |
 | `GOVBOT_LLM_*`, `GOVBOT_AGENT_LLM_*`, `GOVBOT_FACTS_LLM_*` | agent, facts agent | | The language model (see "Language-model provider") |

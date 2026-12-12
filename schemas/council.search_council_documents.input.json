@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "body",
+    "query"
+  ],
+  "properties": {
+    "body": {
+      "$ref": "#/$defs/body"
+    },
+    "query": {
+      "$ref": "#/$defs/query"
+    },
+    "type": {
+      "enum": [
+        "document",
+        "meeting"
+      ],
+      "description": "Only documents or only meetings; default both"
+    },
+    "date_from": {
+      "$ref": "#/$defs/date"
+    },
+    "date_to": {
+      "$ref": "#/$defs/date"
+    },
+    "limit": {
+      "$ref": "#/$defs/limit"
+    },
+    "offset": {
+      "$ref": "#/$defs/offset"
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "query": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+    },
+    "body": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 100,
+      "description": "A municipality, province or water board, as a name or its TOOI code, such as Houten or gm0321, Limburg or pv31, Delfland or ws0372; a stadsdeel by its name, such as Amsterdam-Noord"
+    }
+  }
+}
