@@ -50,7 +50,8 @@ The maintainer decided the open points of this note on 2026-12-12:
    60 units a minute prove too few.
 3. **User-Agent.** `Govbot (https://gov-bot.org; info@gov-bot.org)` on every request to ORI.
 4. **Scope.** Municipalities, provinces and water boards, all in the first build.
-5. **The council votes index** is part of the first build (see "The council votes index").
+5. **The council votes index** is part of the first build (see "The council votes index"), and
+   it raises the container's `disk_gb` to 4.
 6. **Pull requests** carry a neutral "AI-assisted" line, without naming a tool or vendor;
    CONTRIBUTING.md gets the wording in its own issue (see "Build split").
 
@@ -402,9 +403,12 @@ downloads one file at a time, so the peak is the larger of the two moments:
 | New laws index downloading | 1.5 GB | 1.8 GB | 1.95 GB |
 | New council index downloading | | 1.41 GB | 1.71 GB |
 
-At the estimate it fits within 2 GB with 0.2 GB to spare; at the upper bound with 0.05 GB, which
-is too little. The build measures the index first: above 350 MB it needs `disk_gb` 3. The job has
-2 GB of its own, which holds the index and one export page at a time.
+At 2 GB that leaves 0.2 GB to spare at the estimate and 0.05 GB at the upper bound, so the index
+raises `disk_gb` to 4: about 2 GB of room for the index to grow and for the indexes that follow.
+The apply of that change confirms that Scaleway accepts 4 GB of disk at 1 GB of memory, since
+Scaleway does not publish the maximum per memory size; if it refuses, `memory_mb` goes to 2048
+(with `cpu` 1120) as well. The job has 2 GB of its own, which holds the index and one export page
+at a time.
 
 ## Coverage shown to the visitor
 
@@ -449,8 +453,8 @@ In this order; each issue is one PR.
 5. **Motions and votes.** `search_council_motions` and `get_council_motion`, counts per group from
    member votes, the Notubiz case without votes.
 6. **Council votes index.** `govbot-council-index build|refresh` from the export feed, its job
-   and daily schedule, `count_council_votes`; the measured size in docs/deploy.md, and `disk_gb`
-   3 if the index passes 350 MB.
+   and daily schedule, `count_council_votes`; the measured size in docs/deploy.md; `disk_gb` 4,
+   with the apply confirming Scaleway accepts it at 1 GB memory, else memory 2 GB as well.
 7. **The agent on local questions.** Prompt lines for the body, coverage and missing votes; step
    labels; ten local questions in `tests/questions/nl.yaml`, provinces and water boards included.
 8. **Coverage page.** The website page "Gemeenten, provincies en waterschappen" from the daily
