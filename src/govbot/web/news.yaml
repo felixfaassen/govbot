@@ -10,8 +10,8 @@
 - date: 2026-12-12
   kind: improved
   pr: 122
-  nl: De pagina's leggen nu uit dat Govbot de bronnen live opzoekt, met cijfers over wat hij doorzoekt en een link naar elke bron.
-  en: The pages now explain that Govbot looks up the sources live, with figures on what it searches and a link to every source.
+  nl: De pagina's leggen nu uit hoe Govbot de bronnen opzoekt, met cijfers over wat hij doorzoekt en een link naar elke bron.
+  en: The pages now explain how Govbot looks up the sources, with figures on what it searches and a link to every source.
 
 - date: 2026-12-12
   kind: new
