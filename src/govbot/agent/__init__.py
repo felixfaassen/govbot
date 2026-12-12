@@ -913,18 +913,25 @@ async def answer(
                     "role": "system",
                     "content": prompt(sorted(connected)) if skipped else system,
                 },
-                # a user message, so it stays out of the system prompt: the chat template puts
-                # the tools after the system prompt, and that prefix is cached only while fixed
-                {
-                    "role": "user",
-                    "content": f"Today is {today().isoformat()}. The website page is in "
-                    f"{'Dutch' if language == 'nl' else 'English'}.",
-                },
             ] + [
                 {"role": m["role"], "content": strip_markers(m["content"])}
                 for m in messages
                 if m.get("role") in ("user", "assistant")
             ]
+            # in front of the question, the model's copy only: out of the system prompt, which
+            # the chat template puts before the tools, a prefix that is cached only while fixed;
+            # in the question itself, as some chat templates refuse two user turns in a row
+            day = (
+                f"Today is {today().isoformat()}. The website page is in "
+                f"{'Dutch' if language == 'nl' else 'English'}."
+            )
+            asked = next(
+                (m for m in reversed(conversation) if m["role"] == "user"), None
+            )
+            if asked:
+                asked["content"] = f"{day}\n\n{asked['content']}"
+            else:
+                conversation.append({"role": "user", "content": day})
             calls = steps = 0
             titles: dict[tuple[str, str], str] = {}  # for the step labels
             text = ""

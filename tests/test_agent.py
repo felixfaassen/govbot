@@ -237,15 +237,29 @@ def test_tools_a_pack_skips_are_not_offered_to_the_model():
     assert skipped and not {f"eu_{t}" for t in skipped} & offered
 
 
-def test_the_system_prompt_is_the_same_for_every_question():
-    # the provider caches the prompt prefix: the system prompt, then the tools
-    firsts = []
-    for language in ("nl", "en"):
+def test_the_system_prompt_is_fixed_and_the_turns_alternate():
+    # the provider caches the prompt prefix (the system prompt, then the tools), and some
+    # chat templates refuse two messages in a row with the same role
+    one = [{"role": "user", "content": "Wat zegt de Grondwet?"}]
+    more = [
+        {"role": "user", "content": "Wat zegt de Grondwet?"},
+        {"role": "assistant", "content": "Artikel 10 gaat over privacy [1]."},
+        {"role": "user", "content": "En artikel 11?"},
+    ]
+    systems = []
+    for language, messages in (("nl", one), ("en", more)):
+        kept = copy.deepcopy(messages)
         model = fake({"content": "Geen bron."})
-        run(model, language=language)
-        firsts.append(llm.one_system(model.seen[0]["messages"])[0])
-    assert firsts[0] == firsts[1] and firsts[0]["role"] == "system"
-    assert "Today is" not in firsts[0]["content"]
+        run(model, messages, language=language)
+        sent = llm.one_system(model.seen[0]["messages"])
+        roles = [m["role"] for m in sent]
+        assert roles[0] == "system" and roles[-1] == "user"
+        assert all(a != b for a, b in zip(roles, roles[1:])), roles
+        assert sent[-1]["content"].startswith("Today is ")
+        assert sent[-1]["content"].endswith("\n\n" + messages[-1]["content"])
+        assert messages == kept  # the visitor's text stays as it was
+        systems.append(sent[0])
+    assert systems[0] == systems[1] and "Today is" not in systems[0]["content"]
 
 
 def test_answer_without_source_is_replaced():
