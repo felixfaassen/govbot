@@ -9,9 +9,9 @@
         <div>
           <h1>{{ t.developers }}</h1>
           {% if nl %}
-          <p class="lead">Open MCP-servers voor wetgeving en parlement, van Nederland en de EU. Sluit ze aan op je eigen AI-assistent of bouw ze in je eigen product.</p>
+          <p class="lead">Open MCP-servers voor wetgeving, parlement en gemeenteraad, van Nederland en de EU. Sluit ze aan op je eigen AI-assistent of bouw ze in je eigen product.</p>
           {% else %}
-          <p class="lead">Open MCP servers for law and parliament, for the Netherlands and the EU. Connect them to your own AI assistant or build them into your own product.</p>
+          <p class="lead">Open MCP servers for law, parliament and municipal councils, for the Netherlands and the EU. Connect them to your own AI assistant or build them into your own product.</p>
           {% endif %}
           <p class="actions">
             <a class="button" href="#quick-start">{{ "Snel aan de slag" if nl else "Quick start" }}</a>
@@ -109,6 +109,7 @@ pip install -e ./govbot</code></pre>
             <li class="card"><h3>Altijd met bron</h3><p>Elke uitkomst noemt titel, uitgever, datum en link. <a href="#quick-start">Voorbeeld</a></p></li>
             <li class="card"><h3>Wetgeving van NL en EU</h3><p>Wetten in werking, artikelen per datum en de omzetting van EU-recht. <a href="#endpoints">Tools</a></p></li>
             <li class="card"><h3>Stemmingen en debatten</h3><p>Kamerstukken, besluiten en stemmingen, ook van het Europees Parlement. <a href="#endpoints">Tools</a></p></li>
+            <li class="card"><h3>Gemeenteraden</h3><p>Vergaderingen, moties en besluiten van Nederlandse gemeenten, uit Open Besluitvorming. <a href="#endpoints">Tools</a></p></li>
             <li class="card"><h3>Open source</h3><p>Alle code staat op GitHub, onder de EUPL-1.2. <a href="{{ gh }}/blob/main/LICENSE">Licentie</a></p></li>
             <li class="card"><h3>Zelf te hosten</h3><p>Een eigen kopie haalt de bronnen rechtstreeks op, zonder limiet. <a href="#self-hosting">Zelf hosten</a></p></li>
             <li class="card"><h3>Elk taalmodel</h3><p>Werkt met elke OpenAI-compatibele API met tool calling. <a href="#language-model">Instellingen</a></p></li>
@@ -117,6 +118,7 @@ pip install -e ./govbot</code></pre>
             <li class="card"><h3>Always sourced</h3><p>Every result names title, publisher, date and link. <a href="#quick-start">Example</a></p></li>
             <li class="card"><h3>NL and EU law</h3><p>Laws in force, articles by date and how EU law is transposed. <a href="#endpoints">Tools</a></p></li>
             <li class="card"><h3>Votes and debates</h3><p>Parliamentary papers, decisions and votes, the European Parliament included. <a href="#endpoints">Tools</a></p></li>
+            <li class="card"><h3>Municipal councils</h3><p>Meetings, motions and decisions of Dutch municipalities, from Open Besluitvorming. <a href="#endpoints">Tools</a></p></li>
             <li class="card"><h3>Open source</h3><p>All code is on GitHub, under the EUPL-1.2. <a href="{{ gh }}/blob/main/LICENSE">Licence</a></p></li>
             <li class="card"><h3>Self-hostable</h3><p>Your own copy reaches the sources directly, without a limit. <a href="#self-hosting">Self-hosting</a></p></li>
             <li class="card"><h3>Any model</h3><p>Works with any OpenAI-compatible API with tool calling. <a href="#language-model">Settings</a></p></li>
@@ -129,41 +131,40 @@ pip install -e ./govbot</code></pre>
           <h2 id="architecture-title">{{ "Hoe het samenhangt" if nl else "How it fits together" }}</h2>
           <figure class="diagram">
             <div class="diagram-scroll" role="region" aria-labelledby="architecture-title" tabindex="0">
-              <svg viewBox="0 0 720 470" role="img" aria-labelledby="diagram-title diagram-desc" focusable="false">
+              <svg viewBox="0 0 890 470" role="img" aria-labelledby="diagram-title diagram-desc" focusable="false">
                 {% if nl %}
                 <title id="diagram-title">De opbouw van Govbot</title>
-                <desc id="diagram-desc">Bovenaan staan je eigen MCP-client en de website van Govbot met zijn agent. Beide roepen de vier MCP-servers aan: laws, parliament, eu-laws en eu-parliament. De servers lezen hun lokale indexen, die de verversers bijhouden. Servers en verversers halen hun gegevens bij de officiële bronnen: wetten.overheid.nl, de open data van de Tweede Kamer, EUR-Lex en het Europees Parlement.</desc>
+                <desc id="diagram-desc">Bovenaan staan je eigen MCP-client en de website van Govbot met zijn agent. Beide roepen de vijf MCP-servers aan: laws, parliament, council, eu-laws en eu-parliament. De servers lezen hun lokale indexen, die de verversers bijhouden. Servers en verversers halen hun gegevens bij de officiële bronnen: wetten.overheid.nl, de open data van de Tweede Kamer, Open Besluitvorming, EUR-Lex en het Europees Parlement.</desc>
                 {% else %}
                 <title id="diagram-title">How Govbot is built</title>
-                <desc id="diagram-desc">At the top are your own MCP client and the Govbot website with its agent. Both call the four MCP servers: laws, parliament, eu-laws and eu-parliament. The servers read their local indexes, which the refreshers keep up to date. Servers and refreshers fetch their data from the official sources: wetten.overheid.nl, the Tweede Kamer's open data, EUR-Lex and the European Parliament.</desc>
+                <desc id="diagram-desc">At the top are your own MCP client and the Govbot website with its agent. Both call the five MCP servers: laws, parliament, council, eu-laws and eu-parliament. The servers read their local indexes, which the refreshers keep up to date. Servers and refreshers fetch their data from the official sources: wetten.overheid.nl, the Tweede Kamer's open data, Open Besluitvorming, EUR-Lex and the European Parliament.</desc>
                 {% endif %}
                 <defs>
                   <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker>
                 </defs>
                 <g class="d-lines" marker-end="url(#arrow)">
-                  <path d="M190 80V130"/><path d="M530 80V130"/>
-                  <path d="M105 210V250"/><path d="M275 210V250"/><path d="M445 210V250"/><path d="M615 210V250"/>
-                  <path d="M105 310V370"/><path d="M275 310V370"/><path d="M445 310V370"/><path d="M615 310V370"/>
+                  <path d="M232 80V130"/><path d="M657 80V130"/>
+                  {% for x in (105, 275, 445, 615, 785) %}<path d="M{{ x }} 210V250"/><path d="M{{ x }} 310V370"/>{% endfor %}
                 </g>
                 <g class="d-client">
-                  <rect x="30" y="20" width="320" height="60" rx="12"/>
-                  <rect x="370" y="20" width="320" height="60" rx="12"/>
-                  <text x="190" y="56">{{ "Jouw MCP-client" if nl else "Your MCP client" }}</text>
-                  <text x="530" y="56">{{ "Govbot-website en agent" if nl else "Govbot website and agent" }}</text>
+                  <rect x="30" y="20" width="405" height="60" rx="12"/>
+                  <rect x="455" y="20" width="405" height="60" rx="12"/>
+                  <text x="232" y="56">{{ "Jouw MCP-client" if nl else "Your MCP client" }}</text>
+                  <text x="657" y="56">{{ "Govbot-website en agent" if nl else "Govbot website and agent" }}</text>
                 </g>
                 <g class="d-server">
-                  {% for name in ("laws", "parliament", "eu-laws", "eu-parliament") %}
+                  {% for name in ("laws", "parliament", "council", "eu-laws", "eu-parliament") %}
                   <rect x="{{ 30 + loop.index0 * 170 }}" y="130" width="150" height="80" rx="12"/>
                   <text x="{{ 105 + loop.index0 * 170 }}" y="166">{{ name }}</text>
                   <text class="small" x="{{ 105 + loop.index0 * 170 }}" y="190">MCP-server</text>
                   {% endfor %}
                 </g>
                 <g class="d-index">
-                  <rect x="30" y="250" width="660" height="60" rx="12"/>
-                  <text x="360" y="286">{{ "Lokale indexen, bijgehouden door de verversers" if nl else "Local indexes, kept fresh by the refreshers" }}</text>
+                  <rect x="30" y="250" width="830" height="60" rx="12"/>
+                  <text x="445" y="286">{{ "Lokale indexen, bijgehouden door de verversers" if nl else "Local indexes, kept fresh by the refreshers" }}</text>
                 </g>
                 <g class="d-source">
-                  {% for line1, line2 in (("wetten.", "overheid.nl"), ("Tweede Kamer", "open data"), ("EUR-Lex", ""), (("Europees" if nl else "European"), ("Parlement" if nl else "Parliament"))) %}
+                  {% for line1, line2 in (("wetten.", "overheid.nl"), ("Tweede Kamer", "open data"), ("Open Besluit-", "vorming"), ("EUR-Lex", ""), (("Europees" if nl else "European"), ("Parlement" if nl else "Parliament"))) %}
                   <rect x="{{ 30 + loop.index0 * 170 }}" y="370" width="150" height="80" rx="12"/>
                   {% if line2 %}
                   <text x="{{ 105 + loop.index0 * 170 }}" y="404">{{ line1 }}</text>
