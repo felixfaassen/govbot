@@ -4,6 +4,7 @@ import asyncio
 import copy
 import functools
 import gc
+import itertools
 import json
 import re
 import warnings
@@ -254,7 +255,7 @@ def test_the_system_prompt_is_fixed_and_the_turns_alternate():
         sent = llm.one_system(model.seen[0]["messages"])
         roles = [m["role"] for m in sent]
         assert roles[0] == "system" and roles[-1] == "user"
-        assert all(a != b for a, b in zip(roles, roles[1:])), roles
+        assert all(a != b for a, b in itertools.pairwise(roles)), roles
         assert sent[-1]["content"].startswith("Today is ")
         assert sent[-1]["content"].endswith("\n\n" + messages[-1]["content"])
         assert messages == kept  # the visitor's text stays as it was
