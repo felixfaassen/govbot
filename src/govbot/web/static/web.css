@@ -85,7 +85,8 @@
 /* The maker's photo on the About page: round, above the text on a narrow screen; on a wider one the
    text flows around it and then under it at the full prose width */
 .maker { display: flow-root; }
-.maker p + p { margin-top: var(--space-4); }
+.maker p + p, .maker h3 { margin-top: var(--space-4); }
+.maker h3 + p { margin-top: var(--space-2); }
 .maker-photo { display: block; border-radius: 50%; margin-bottom: var(--space-4); }
 @media (min-width: 30rem) { .maker-photo { float: left; margin: 0.25rem var(--space-5) var(--space-3) 0; } }
 /* Key figures on the home page: the number in bold above what it counts, a real list */
