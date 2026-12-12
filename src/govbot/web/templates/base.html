@@ -59,6 +59,7 @@
         <li><a href="https://rebrave.nl"{% if lang != "nl" %} hreflang="nl"{% endif %}>rebrave.nl</a></li>
       </ul>
       <p class="muted">{{ t.licence }}</p>
+      <p class="made">{{ "Gemaakt met" if lang == "nl" else "Made with" }} <span class="heart" aria-hidden="true">♥</span><span class="visually-hidden">{{ "liefde" if lang == "nl" else "love" }}</span> in NL, EU</p>
     </div>
   </footer>
   {% endblock %}

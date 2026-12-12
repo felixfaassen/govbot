@@ -555,13 +555,13 @@ def test_chat_holds_the_avatar_that_blinks_while_busy(client):
         (
             "nl",
             "Wie maakt Govbot",
-            "Govbot is bedacht door Felix Faassen. Felix werkt bij",
+            "Govbot is bedacht door Felix Faassen. Felix is CTO bij",
             "Govbot begon met een ergernis.",
         ),
         (
             "en",
             "Who makes Govbot",
-            "Govbot was conceived by Felix Faassen. Felix works at",
+            "Govbot was conceived by Felix Faassen. Felix is CTO at",
             "Govbot started with an annoyance.",
         ),
     ],
