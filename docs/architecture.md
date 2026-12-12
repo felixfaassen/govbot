@@ -322,10 +322,13 @@ file itself, so the reader can open it, also when it could not be read.
 
 The file is fetched without the HTTP cache, in a lane of its own per host (one file and one
 API call at a time), and its extracted text is kept per document version, so later pages need
-no second download. A file is read only when it comes from a host in `parliament.files.hosts`
-in `country.yaml`; redirects are followed first, so a file from another host is refused after
-it was downloaded. After 20 s for download and extraction together the reply stops; an
-extraction that is still running finishes in the background.
+no second download. The body is streamed and cut off past 40 MB, whatever the API announced,
+and then counts as `too_large`. A file is read only when it comes from a host in
+`parliament.files.hosts` in `country.yaml`; redirects are followed first, so a file from another
+host is refused after it was downloaded. One extraction runs at a time per process. After 20 s
+for download and extraction together the reply stops, also while it waits for another
+extraction; an extraction that is still running finishes in the background and holds the turn
+until it is done, so large files never pile up in memory.
 
 Errors: `not_found` for an unknown id; `invalid_input` for a page beyond `pages`;
 `source_error` for a file served from a host outside `parliament.files.hosts`;

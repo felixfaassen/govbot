@@ -3,6 +3,7 @@ fetched from the OData API, and get_document's host allowlist and time budget.""
 
 import asyncio
 import io
+import time
 import zipfile
 from pathlib import Path
 
@@ -144,6 +145,49 @@ def test_get_document_keeps_to_the_time_budget(monkeypatch):
     adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
     with pytest.raises(SourceUnavailable):
         asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
+
+
+def test_a_body_longer_than_its_content_length_stops_at_the_cap(monkeypatch):
+    # ContentLength says len(MOTION), the server sends far more: the read stops at the cap
+    cap = len(MOTION)
+    monkeypatch.setattr(parliament, "MAX_BYTES", cap)
+    monkeypatch.setattr(parliament_files, "MAX_BYTES", cap)
+    sent = []
+
+    async def endless():
+        yield MOTION
+        for _ in range(1000):
+            sent.append(1)
+            yield b"x" * 1000
+
+    adapter = _adapter(lambda r: httpx.Response(200, content=endless()))
+    r = asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
+    assert r["text_status"] == "too_large"
+    assert len(sent) == 1
+
+
+def test_two_reads_never_extract_at_the_same_time(monkeypatch):
+    running, overlap = [0], []
+    real = parliament_files.file_text
+
+    def slow_text(content):
+        running[0] += 1
+        overlap.append(running[0])
+        time.sleep(0.2)
+        running[0] -= 1
+        return real(content)
+
+    monkeypatch.setattr(parliament_files, "file_text", slow_text)
+    adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
+
+    async def both():
+        return await asyncio.gather(
+            adapter.get_document({"document_id": KEY, "read_file": True}),
+            adapter.get_document({"document_id": KEY, "read_file": True}),
+        )
+
+    assert [r["text_status"] for r in asyncio.run(both())] == ["ok", "ok"]
+    assert overlap == [1, 1]
 
 
 def test_get_document_accepts_a_document_number():

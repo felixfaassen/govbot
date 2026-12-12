@@ -24,7 +24,7 @@ from cachetools import LRUCache
 from countries.nl import senate
 from countries.nl import votes_index as counting
 from countries.nl.laws_index import match_expression
-from countries.nl.parliament_files import MAX_BYTES, file_text
+from countries.nl.parliament_files import MAX_BYTES, file_text_alone
 from countries.nl.parliament_xml import (
     VLOS,
     activity_turns,
@@ -1091,13 +1091,15 @@ class Adapter:
                 "pages_total": None,
             }, None
         # shortcut: the client follows redirects, so a file from another host is refused
-        # after its body is loaded, and the timeout ends the reply while pypdf may run on
-        # in its thread; fine for a trusted source that serves files directly, upgrade to
-        # checking each Location and a streamed byte cap if a source starts redirecting
+        # after its body (at most MAX_BYTES) is loaded; fine for a trusted source that
+        # serves files directly, upgrade to checking each Location if a source redirects
         try:
-            async with asyncio.timeout(FILE_SECONDS):
-                # not cached: the cache holds whole bodies
-                response = await self.http.get(url, cache=False, file=True)
+            async with asyncio.timeout(FILE_SECONDS) as budget:
+                # not cached: the cache holds whole bodies; streamed, whatever
+                # ContentLength said, and cut off past MAX_BYTES, which file_text refuses
+                response = await self.http.get(
+                    url, cache=False, file=True, max_bytes=MAX_BYTES
+                )
                 if response.status != 200:
                     raise SourceError(
                         f"HTTP {response.status}", url=url, status=response.status
@@ -1109,7 +1111,10 @@ class Adapter:
                         "country pack",
                         url=response.url,
                     )
-                found = await asyncio.to_thread(file_text, response.content)
+                # a parse past its reply's timeout runs on and holds the lock: wait for
+                # it only within the budget left
+                wait = budget.when() - asyncio.get_running_loop().time()
+                found = await asyncio.to_thread(file_text_alone, response.content, wait)
                 # the result is cached: keep the text and the retrieval time, not the file
                 return found, replace(response, content=b"")
         except TimeoutError as e:

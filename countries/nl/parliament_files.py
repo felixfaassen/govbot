@@ -2,6 +2,7 @@
 
 import io
 import re
+import threading
 import xml.etree.ElementTree as ET
 import zipfile
 from typing import Any
@@ -13,6 +14,9 @@ MAX_PAGES = 500
 MIN_PAGE_CHARS = 20  # a page with less is counted as a page without text
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+# one extraction at a time per process: a parse holds it until done, also after the reply
+# that started it timed out, so large files never stack up in memory
+_EXTRACTING = threading.Lock()
 
 
 def file_format(content: bytes) -> str | None:
@@ -114,3 +118,14 @@ def file_text(content: bytes) -> dict[str, Any]:
     if not with_text:
         return result | {"text_status": "no_text_layer"}
     return result | {"text": "\n\n".join(with_text), "text_status": "ok"}
+
+
+def file_text_alone(content: bytes, wait: float) -> dict[str, Any]:
+    """file_text, once no other extraction runs; TimeoutError when none ended within
+    wait seconds. Runs in a thread."""
+    if not _EXTRACTING.acquire(timeout=max(wait, 0)):
+        raise TimeoutError
+    try:
+        return file_text(content)
+    finally:
+        _EXTRACTING.release()
