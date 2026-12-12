@@ -192,9 +192,16 @@ class Bodies:
 
     @staticmethod
     def plain(text: str) -> str:
-        """A name in the form names are searched in: as _plain, without a kind word in
-        front, so "gemeente Houten" finds Houten."""
+        """A name in the form names are sorted in: as _plain, without a kind word in front,
+        so Hoogheemraadschap van Delfland sorts under D."""
         return PREFIX.sub("", _plain(text))
+
+    @staticmethod
+    def matches(query: str, name: str) -> bool:
+        """Whether a search finds a name: the query without a kind word in front, within the
+        full name, so "gemeente Houten" finds Houten and "hoogheemraadschap" finds
+        Hoogheemraadschap van Delfland."""
+        return PREFIX.sub("", _plain(query)) in _plain(name)
 
     @staticmethod
     def _label(body: Body) -> str:

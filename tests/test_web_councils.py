@@ -237,3 +237,26 @@ def test_a_hanging_source_also_starts_the_pause(calls):
 def test_the_search_takes_a_kind_word_in_front(on, calls, query):
     page = text(site(calls).get("/nl/councils", params={"q": query}))
     assert "Houten Sinds 2014" in page and "Leiden" not in page
+
+
+def test_the_search_finds_a_kind_word_in_the_name(on, calls):
+    client = site(calls)
+    page = text(client.get("/nl/councils", params={"q": "hoogheemraadschap"}))
+    assert "Hoogheemraadschap Van Delfland Sinds 2007" in page
+    assert "Houten" not in page
+    page = text(client.get("/nl/councils", params={"q": "Provincie Limburg"}))
+    assert "Limburg Sinds 2005" in page and "Limburg Sinds 2017" in page
+
+
+@pytest.mark.parametrize(
+    "query, name, found",
+    [
+        ("Provincie Utrecht", "Provincie Utrecht", True),
+        ("Provincie Utrecht", "Utrecht", True),
+        ("Wetterskip", "Wetterskip Fryslân", True),
+        ("gemeente Houten", "Houten", True),
+        ("gemeente Houten", "Leiden", False),
+    ],
+)
+def test_matches_strips_the_kind_word_from_the_query_only(query, name, found):
+    assert council_pack.Bodies.matches(query, name) is found

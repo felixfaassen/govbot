@@ -511,11 +511,8 @@ def council_page(bodies, query: str = "") -> dict:
     matching stadsdeel). Each row holds the body, whether its newest meeting is old, and its
     stadsdelen."""
 
-    form = bodies.plain  # the pack's name form, as the tools resolve a body
-
     today = date.fromisoformat(bodies.date)
-    wanted = form(query)
-    everyone = sorted(bodies.bodies.values(), key=lambda b: form(b.name))
+    everyone = sorted(bodies.bodies.values(), key=lambda b: bodies.plain(b.name))
     parts: dict[str, list] = {}
     for b in everyone:
         if b.kind == "district" and (city := bodies.by_code.get(b.part_of)):
@@ -537,8 +534,8 @@ def council_page(bodies, query: str = "") -> dict:
         if b.kind not in COUNCIL_KINDS:
             continue
         districts = parts.get(b.key, [])
-        if wanted not in form(b.name):
-            districts = [d for d in districts if wanted in form(d.name)]
+        if not bodies.matches(query, b.name):
+            districts = [d for d in districts if bodies.matches(query, d.name)]
             if not districts:
                 continue
         block = "former" if b.merged_into else b.kind
