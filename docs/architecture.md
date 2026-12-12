@@ -315,7 +315,7 @@ page, serves every later page from the kept text, with or without `read_file`.
 A file that cannot be read is a normal result, not an error: `text` is null and `text_status`
 says why. `no_file`: the document has neither a file nor a published text. `no_text_layer`: the
 file is a scan, or no page has 20 characters or more. `too_large`: the file is over 40 MB (known
-before download, so also without `read_file`) or over 500 pages. `unsupported_format`: the file is neither PDF nor Word, or
+before download, so also without `read_file`), over 500 pages, or a Word file whose text unpacks to more than 40 MB. `unsupported_format`: the file is neither PDF nor Word, or
 is damaged. When some PDF pages have text and others do not, `text` holds what was read and
 `pages_with_text` of `pages_total` says how much. The source of a text read from a file is the
 file itself, so the reader can open it, also when it could not be read.

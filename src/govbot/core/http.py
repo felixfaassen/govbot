@@ -31,14 +31,15 @@ def _retryable(status: int) -> bool:
 
 
 async def _capped(r: httpx.Response, max_bytes: int) -> bytes:
-    """At most max_bytes + 1 bytes of a streamed body: one byte over tells the caller."""
+    """A streamed body, read up to the first chunk that takes it past max_bytes: a body
+    longer than max_bytes tells the caller it was cut off."""
     chunks, size = [], 0
     async for chunk in r.aiter_bytes():
         chunks.append(chunk)
         size += len(chunk)
         if size > max_bytes:
             break
-    return b"".join(chunks)[: max_bytes + 1]
+    return b"".join(chunks)
 
 
 class SourceClient:
@@ -74,8 +75,9 @@ class SourceClient:
         means. A connection error, timeout, 429 or 5xx after the retry raises
         SourceUnavailable. A file download (file=True) waits only for other files on the
         host, so a slow file holds up no API call: at most one of each per host.
-        With max_bytes the body is streamed and cut off at max_bytes + 1 bytes, whatever
-        the server announced, so a caller tells a body over the cap by its length."""
+        With max_bytes the body is streamed and cut off at the first chunk past max_bytes,
+        whatever the server announced, so a caller tells a body over the cap by its
+        length."""
         # params=None would drop a query already in url, such as a next-page link
         full = httpx.URL(url, params=params) if params else httpx.URL(url)
         host = full.host

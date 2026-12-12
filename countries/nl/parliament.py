@@ -24,7 +24,7 @@ from cachetools import LRUCache
 from countries.nl import senate
 from countries.nl import votes_index as counting
 from countries.nl.laws_index import match_expression
-from countries.nl.parliament_files import MAX_BYTES, file_text_alone
+from countries.nl.parliament_files import MAX_BYTES, file_text
 from countries.nl.parliament_xml import (
     VLOS,
     activity_turns,
@@ -434,6 +434,9 @@ class Adapter:
         self._files: LRUCache = LRUCache(
             maxsize=20_000_000, getsizeof=lambda found: len(found[0]["text"] or "") + 1
         )
+        # one file extraction at a time: a parse holds it until done, also after the reply
+        # that started it timed out, so large files never pile up in memory
+        self._extracting = asyncio.Lock()
 
     # requests
 
@@ -1094,7 +1097,7 @@ class Adapter:
         # after its body (at most MAX_BYTES) is loaded; fine for a trusted source that
         # serves files directly, upgrade to checking each Location if a source redirects
         try:
-            async with asyncio.timeout(FILE_SECONDS) as budget:
+            async with asyncio.timeout(FILE_SECONDS):
                 # not cached: the cache holds whole bodies; streamed, whatever
                 # ContentLength said, and cut off past MAX_BYTES, which file_text refuses
                 response = await self.http.get(
@@ -1111,10 +1114,18 @@ class Adapter:
                         "country pack",
                         url=response.url,
                     )
-                # a parse past its reply's timeout runs on and holds the lock: wait for
-                # it only within the budget left
-                wait = budget.when() - asyncio.get_running_loop().time()
-                found = await asyncio.to_thread(file_text_alone, response.content, wait)
+                # waiting for the lock ends with the timeout; a parse that started runs on
+                # in its thread past the timeout and releases the lock when it ends
+                await self._extracting.acquire()
+                try:
+                    task = asyncio.ensure_future(
+                        asyncio.to_thread(file_text, response.content)
+                    )
+                except BaseException:
+                    self._extracting.release()
+                    raise
+                task.add_done_callback(lambda _: self._extracting.release())
+                found = await asyncio.shield(task)
                 # the result is cached: keep the text and the retrieval time, not the file
                 return found, replace(response, content=b"")
         except TimeoutError as e:

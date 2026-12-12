@@ -81,6 +81,21 @@ def test_limits(monkeypatch):
     assert file_text(MOTION)["text_status"] == "too_large"
 
 
+def test_a_docx_that_unpacks_past_the_cap_is_too_large(monkeypatch):
+    # a zip bomb in small: 2 MB of document.xml compresses to a few kB
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(
+            "word/document.xml",
+            f"<w:document {NS}><w:body>{paragraph('x' * 2_000_000)}</w:body></w:document>",
+        )
+    content = out.getvalue()
+    monkeypatch.setattr(parliament_files, "MAX_BYTES", 1_000_000)
+    assert len(content) < 1_000_000
+    r = file_text(content)
+    assert (r["format"], r["text_status"], r["text"]) == ("docx", "too_large", None)
+
+
 def test_unsupported_formats():
     assert file_format(b"<html>") is None
     assert file_text(b"<html>")["text_status"] == "unsupported_format"
@@ -177,7 +192,7 @@ def test_two_reads_never_extract_at_the_same_time(monkeypatch):
         running[0] -= 1
         return real(content)
 
-    monkeypatch.setattr(parliament_files, "file_text", slow_text)
+    monkeypatch.setattr(parliament, "file_text", slow_text)
     adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
 
     async def both():
