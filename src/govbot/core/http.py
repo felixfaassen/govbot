@@ -48,7 +48,6 @@ class SourceClient:
         cache_ttl: dict[str, int],
         *,
         transport: httpx.AsyncBaseTransport | None = None,
-        user_agent: str = "Govbot (+https://gov-bot.org)",
     ):
         size = max(1, CACHE_ENTRIES // max(1, len(cache_ttl)))
         self._caches = {
@@ -59,7 +58,7 @@ class SourceClient:
             transport=transport,
             timeout=TIMEOUT,
             follow_redirects=True,
-            headers={"User-Agent": user_agent},
+            headers={"User-Agent": "Govbot (https://gov-bot.org; info@gov-bot.org)"},
         )
 
     async def get(
