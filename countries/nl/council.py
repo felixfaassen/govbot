@@ -31,6 +31,7 @@ KINDS = {
     "provincie": "province",
     "waterschap": "water_board",
 }
+SEARCH_UNIT = 24  # the most hits one unit of the rate limit buys
 TYPES = {"document": "Document", "meeting": "Meeting"}
 OUTCOMES = {
     "aangenomen": "adopted",
@@ -257,7 +258,9 @@ class Adapter:
         params = {
             "query": args["query"],
             "organization": body.key,
-            "limit": str(limit),
+            "sort": "relevance",  # by date, the newest documents that merely hold the words
+            # a search up to 24 costs one unit: the spare hits fill what is dropped below
+            "limit": str(max(limit, SEARCH_UNIT)),
             "offset": str(offset),
         }
         if args.get("type"):
@@ -268,7 +271,12 @@ class Adapter:
             params["dateTo"] = args["date_to"]
         found, response = await self._json("/api/search", params)
         sources, results = Sources(), []
-        for hit in found.get("results", []):
+        hits = found.get("results", [])
+        used = len(hits)  # source hits read, so next_offset resumes after the last one
+        for i, hit in enumerate(hits):
+            if len(results) == limit:
+                used = i
+                break
             kind = hit.get("entityType", "").lower()
             if kind not in TYPES:  # without a type the source also returns motions
                 continue
@@ -297,11 +305,11 @@ class Adapter:
                 )
             )
         reachable = found.get("reachableCount") or 0
-        more = found.get("hasMore") and offset + limit < reachable
+        more = (used < len(hits) or found.get("hasMore")) and offset + used < reachable
         return {
             "results": results,
             "total": found.get("totalCount"),
-            "next_offset": offset + limit if more else None,
+            "next_offset": offset + used if more else None,
             "sources": sources,
         }
 

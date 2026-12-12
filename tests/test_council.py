@@ -339,6 +339,7 @@ def test_a_search_validates_and_stays_within_the_body(adapter, calls):
     result, query = searched(adapter, calls, body="gm0321", limit=4)
     jsonschema.validate(result, schema("search_council_documents", "output"))
     assert query["organization"] == "houten" and "entityType" not in query
+    assert (query["sort"], query["limit"]) == ("relevance", "24")
     assert {r["body"] for r in result["results"]} == {"Houten"}
     assert [r["type"] for r in result["results"]].count("meeting") == 1
     hit = next(r for r in result["results"] if r["id"] == HOUTEN_DOCUMENT)
@@ -351,6 +352,27 @@ def test_a_search_validates_and_stays_within_the_body(adapter, calls):
     )
     # reachableCount 5 with limit 4: one more page
     assert result["total"] == 5410 and result["next_offset"] == 4
+
+
+def test_a_page_is_cut_to_limit_and_resumes_after_the_hits_read(adapter, calls):
+    result, _ = searched(adapter, calls, body="Houten", limit=2)
+    assert [r["type"] for r in result["results"]] == ["document", "meeting"]
+    assert result["next_offset"] == 2
+    result, query = searched(adapter, calls, body="Houten", limit=2, offset=2)
+    assert query["offset"] == "2"
+
+
+def test_a_dropped_motion_is_filled_from_the_spare_hits(adapter, calls):
+    found = json.loads((FILES / "ori-search-houten.json").read_text())
+    motion = {**found["results"][0], "entityId": "motion:x", "entityType": "Motion"}
+    found["results"].insert(1, motion)
+    handler = adapter.http._client._transport.handler
+    adapter.http._client._transport.handler = lambda r: (
+        httpx.Response(200, json=found) if r.url.path == "/api/search" else handler(r)
+    )
+    result, _ = searched(adapter, calls, body="Houten", limit=2)
+    assert [r["type"] for r in result["results"]] == ["document", "meeting"]
+    assert result["next_offset"] == 3  # the motion was read and dropped
 
 
 def test_a_search_passes_type_and_dates(adapter, calls):
