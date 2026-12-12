@@ -67,6 +67,7 @@ class Body:
     newest_meeting: str | None
     supplier: str
     url: str
+    part_of: str | None = None  # a stadsdeel's municipality, by its TOOI code
 
 
 def _plain(text: str) -> str:
@@ -139,6 +140,7 @@ class Bodies:
                 url=f"{ORI}/?organization={key}"
                 if dataset is not None
                 else f"{ORI}/api/status",
+                part_of=code if part else None,
             )
             self.bodies[key] = body
             for name in _names(*names):
