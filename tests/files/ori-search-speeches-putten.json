@@ -1,0 +1,41 @@
+{
+ "results": [
+  {
+   "entityId": "meeting:notubiz:gemeente:putten:1571034",
+   "organization": "Putten",
+   "entityType": "Meeting",
+   "entityTypeLabel": "Vergadering",
+   "date": "8 december 2026",
+   "sortDate": "2026-12-08T19:45:00Z",
+   "title": "Vergadering 2026-12-08 20:45:00",
+   "summary": "quickscan op het gebied van stikstof uit te voeren aangezien stikstof een belangrijk belemmerende factor kan zijn voor de haalbaarheid van een project",
+   "summaryHtml": "quickscan op het gebied van <b>stikstof</b> uit te voeren aangezien <b>stikstof</b> een belangrijk belemmerende factor kan zijn voor de haalbaarheid van een project"
+  },
+  {
+   "entityId": "meeting:notubiz:gemeente:putten:1508788",
+   "organization": "Putten",
+   "entityType": "Meeting",
+   "entityTypeLabel": "Vergadering",
+   "date": "3 december 2026",
+   "sortDate": "2026-12-03T18:30:00Z",
+   "title": "Vergadering 2026-12-03 19:30:00",
+   "summary": "als het gaat over allerlei soorten van voorbereiding, heel veel belemmeringen ook denk aan stikstof aan de stroomvoorziening de ontsluiting. Noem het",
+   "summaryHtml": "als het gaat over allerlei soorten van voorbereiding, heel veel belemmeringen ook denk aan <b>stikstof</b> aan de stroomvoorziening de ontsluiting. Noem het"
+  },
+  {
+   "entityId": "meeting:notubiz:gemeente:putten:1154960",
+   "organization": "Putten",
+   "entityType": "Meeting",
+   "entityTypeLabel": "Vergadering",
+   "date": "7 november 2024",
+   "sortDate": "2024-11-07T15:00:00Z",
+   "title": "Vergadering 2024-11-07 16:00:00",
+   "summary": "de agrariërs thuishoren en we verwachten ook dat voor zover gedoeld wordt op mogelijke stikstof of gewenst stikstof reductie. Hebben toch wel",
+   "summaryHtml": "de agrariërs thuishoren en we verwachten ook dat voor zover gedoeld wordt op mogelijke <b>stikstof</b> of gewenst <b>stikstof</b> reductie. Hebben toch wel"
+  }
+ ],
+ "totalCount": 81,
+ "totalIsApproximate": false,
+ "reachableCount": 81,
+ "hasMore": true
+}

@@ -1,8 +1,5 @@
 """CouncilAdapter for the Dutch municipalities, provinces and water boards. See "Tool contract:
-`council`" in docs/architecture.md and "The `body` argument" in docs/design-local.md.
-
-shortcut: the speech tool raises NotFound until it is built, step by step in the build split
-of docs/design-local.md (issue #15)."""
+`council`" in docs/architecture.md and "The `body` argument" in docs/design-local.md."""
 
 import asyncio
 import difflib
@@ -34,7 +31,6 @@ from govbot.core.http import SourceClient
 from govbot.core.log import log
 from govbot.core.sources import Sources, make_source
 
-NOT_YET = "Council information is not available yet."
 SITE = os.environ.get("GOVBOT_PUBLIC_URL", "https://gov-bot.org").rstrip("/")
 ORI = "https://openbesluitvorming.nl"
 BODIES_TTL = 24 * 3600  # ORI reads the councils once a day
@@ -51,6 +47,7 @@ EXPORT_PAUSE = 2.0  # seconds between export requests, well under the 60 units a
 FAILED_SHARE = 0.5  # more sources failing than this fails the run: the API is broken
 STALE_DAYS = 3  # a source refreshed longer ago says how old its data is
 MOTIONS_LISTED = 500
+TRANSCRIPT = "machine transcript without speakers"
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 # words a visitor may leave off a body's name: "Delfland" for Hoogheemraadschap van Delfland
 PREFIX = re.compile(
@@ -577,7 +574,24 @@ class Adapter:
         }
 
     async def search_council_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
-        raise NotFound(NOT_YET)
+        def row(hit, body):
+            # a Recording hit comes back as its meeting
+            if not hit["entityId"].startswith("meeting:") or not hit.get("summary"):
+                return None
+            return {
+                "meeting_id": hit["entityId"],
+                "title": hit.get("title") or hit["entityId"],
+                "date": _day(hit),
+                "body": hit.get("organization") or body.name,
+                "fragment": hit["summary"],
+                "transcript": TRANSCRIPT,
+                # shortcut: a hit has no time, only the meeting's transcript segments have,
+                # at one request per meeting; ask ORI for the time in the hit
+                "start_seconds": None,
+                "recording_url": view_url(hit["entityId"], body.key),
+            }
+
+        return await self._search(args, "Recording", row)
 
     def _index_ready(self, body: Body) -> datetime:
         """When the index last read this body's source in full; a source that failed or

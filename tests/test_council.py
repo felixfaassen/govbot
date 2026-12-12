@@ -1,9 +1,10 @@
 """The council server of the nl pack: its tools match schemas/council.*, council_coverage resolves
-a body from Open Besluitvorming, the document and meeting tools read it, and every other tool
-answers not_found until it is built (issue #15)."""
+a body from Open Besluitvorming, the document, meeting and motion tools read it, and the speech tool
+searches what was said in the meetings."""
 
 import asyncio
 import json
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -20,8 +21,6 @@ from govbot.servers import council
 
 SCHEMAS = Path(__file__).resolve().parents[1] / "schemas"
 TOOLS = sorted(p.name.split(".")[1] for p in SCHEMAS.glob("council.*.input.json"))
-# a value for each required argument of the council tools
-ARGS = {"body": "Houten", "query": "begroting"}
 
 
 @pytest.fixture(scope="module")
@@ -43,33 +42,6 @@ def test_the_server_lists_its_tools_with_the_schemas(server):
     for tool in tools:
         assert tool.input_schema == schema(tool.name, "input"), tool.name
         assert tool.output_schema == schema(tool.name, "output"), tool.name
-
-
-BUILT = {
-    "council_coverage",
-    "search_council_documents",
-    "get_council_document",
-    "get_council_meeting",
-    "search_council_motions",
-    "get_council_motion",
-    "count_council_votes",
-}
-
-
-@pytest.mark.parametrize("tool", [t for t in TOOLS if t not in BUILT])
-def test_each_tool_not_built_answers_not_found(server, tool):
-    required = schema(tool, "input")["required"]
-    args = {name: ARGS.get(name, "made-up-id") for name in required}
-
-    async def call():
-        async with Client(server.server) as client:
-            return await client.call_tool(tool, args)
-
-    result = asyncio.run(call())
-    assert result.is_error
-    error = result.structured_content["error"]
-    assert error["code"] == "not_found" and error["retryable"] is False
-    assert result.content[0].text.startswith(f"Error in {tool}: ")
 
 
 @pytest.mark.parametrize("section", ["council:\n", "council: {}\n"])
@@ -164,6 +136,8 @@ def recorded(calls):
         name = RECORDED.get(request.url.path)
         if request.url.params.get("entityType") == "Motion":
             name = "ori-search-motions-houten.json"
+        if request.url.params.get("entityType") == "Recording":
+            name = "ori-search-speeches-putten.json"
         if name is None:
             return httpx.Response(
                 404,
@@ -631,4 +605,80 @@ def test_a_429_on_a_search_is_source_unavailable(adapter, monkeypatch):
     with pytest.raises(SourceUnavailable):
         asyncio.run(
             adapter.search_council_documents({"body": "Houten", "query": "begroting"})
+        )
+
+
+# Putten's source in /api/status of 2026-12-12, trimmed: not in the shared recordings, whose
+# counts the councils page tests read
+PUTTEN = {
+    "sourceKey": "putten",
+    "label": "Putten",
+    "supplier": "notubiz",
+    "organizationType": "gemeente",
+    "cbsId": "GM0273",
+    "latestPastContentDate": "2026-12-08T19:45:00.000Z",
+}
+
+
+@pytest.fixture
+def putten(adapter):
+    adapter._bodies = bodies_with(PUTTEN)
+    adapter._loaded_at = time.monotonic()
+    return adapter
+
+
+def test_a_speech_search_is_marked_and_stays_within_the_body(putten, calls):
+    result, query = searched(
+        putten, calls, "search_council_speeches", body="Putten", query="stikstof"
+    )
+    jsonschema.validate(result, schema("search_council_speeches", "output"))
+    assert (query["organization"], query["entityType"]) == ("putten", "Recording")
+    assert {r["body"] for r in result["results"]} == {"Putten"}
+    assert {r["transcript"] for r in result["results"]} == {
+        "machine transcript without speakers"
+    }
+    first = result["results"][0]
+    assert first["meeting_id"] == PUTTEN_MEETING and first["date"] == "2026-12-08"
+    assert "stikstof" in first["fragment"]
+    # no time, and no meeting fetched for it: one search request is one unit
+    assert {r["start_seconds"] for r in result["results"]} == {None}
+    assert first["recording_url"] == council_pack.view_url(PUTTEN_MEETING, "putten")
+    assert [c for c in calls if c.startswith("/api/entities/")] == []
+    assert result["total"] == 81 and result["next_offset"] == 3
+
+
+def test_an_undated_speech_hit_validates(putten, calls):
+    found = json.loads((FILES / "ori-search-speeches-putten.json").read_text())
+    del found["results"][0]["sortDate"]
+    handler = putten.http._client._transport.handler
+    putten.http._client._transport.handler = lambda r: (
+        httpx.Response(200, json=found) if r.url.path == "/api/search" else handler(r)
+    )
+    result, _ = searched(
+        putten, calls, "search_council_speeches", body="Putten", query="stikstof"
+    )
+    jsonschema.validate(result, schema("search_council_speeches", "output"))
+    assert result["results"][0]["date"] is None
+
+
+def test_a_speech_search_asks_at_most_one_unit():
+    limit = schema("search_council_speeches", "input")["$defs"]["limit"]
+    assert limit["maximum"] == council_pack.SEARCH_UNIT
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(
+            {"body": "Putten", "query": "stikstof", "limit": 25},
+            schema("search_council_speeches", "input"),
+        )
+
+
+def test_a_429_on_a_speech_search_is_source_unavailable(putten, monkeypatch):
+    async def sleep(seconds):
+        pass
+
+    monkeypatch.setattr(http_module.asyncio, "sleep", sleep)
+    asyncio.run(putten.bodies())
+    putten.http._client._transport.handler = lambda r: httpx.Response(429)
+    with pytest.raises(SourceUnavailable):
+        asyncio.run(
+            putten.search_council_speeches({"body": "Putten", "query": "stikstof"})
         )
