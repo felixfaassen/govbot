@@ -315,9 +315,16 @@ daily from the councils' own systems (Notubiz, iBabs, GemeenteOplossingen, Parla
 and runs it for the VNG; VNG Realisatie with IPO and UvW stand behind the information model. The
 council server (`countries/nl/council.py`) reads it. `council_coverage`,
 `search_council_documents`, `get_council_document`, `get_council_meeting`,
-`search_council_motions`, `get_council_motion` and `count_council_votes` work; until the speech
-tool is built (issue #15, step 9) it answers `not_found`. The
-full design is in [design-local.md](design-local.md).
+`search_council_motions`, `get_council_motion`, `count_council_votes` and
+`search_council_speeches` work. The full design is in [design-local.md](design-local.md).
+
+**Spoken word.** `search_council_speeches` searches `entityType=Recording` in one body; a hit is
+the meeting with the spoken fragment as `summary`, without a time. The server finds the fragment
+in the meeting's `recordings[].segments` (`/api/entities/<meeting id>`, each segment with
+`start_seconds`) for the first five hits, and links the supplier's `player_url`. That page has
+no documented time parameter, and Notubiz serves `media_url` as an attachment (checked 2026-12-12), so a link cannot
+start at the fragment; `start_seconds` gives the time instead. The transcript is speech
+recognition without speakers.
 
 **Bodies.** The server reads `/api/dcat` and `/api/status` at most once a day (two requests) and
 resolves `body` from them. A body is a source of `/api/status`; `/api/dcat` adds its TOOI code

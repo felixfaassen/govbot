@@ -4,6 +4,8 @@
   "additionalProperties": false,
   "required": [
     "results",
+    "total",
+    "next_offset",
     "sources"
   ],
   "properties": {
@@ -18,6 +20,7 @@
           "date",
           "body",
           "fragment",
+          "transcript",
           "start_seconds",
           "recording_url",
           "source"
@@ -45,7 +48,7 @@
               "null"
             ],
             "minimum": 0,
-            "description": "Where the fragment starts in the recording"
+            "description": "Where the fragment starts in the recording; null when not found"
           },
           "recording_url": {
             "type": [
@@ -53,13 +56,24 @@
               "null"
             ],
             "format": "uri",
-            "pattern": "^https://"
+            "pattern": "^https://",
+            "description": "The supplier's player page of the meeting, without the time, else the meeting's page"
           },
           "source": {
             "$ref": "#/$defs/source_ref"
+          },
+          "transcript": {
+            "const": "machine transcript without speakers",
+            "description": "Speech recognition, names often misheard: say it was said in the meeting, never who said it"
           }
         }
       }
+    },
+    "total": {
+      "$ref": "#/$defs/total"
+    },
+    "next_offset": {
+      "$ref": "#/$defs/next_offset"
     },
     "sources": {
       "$ref": "#/$defs/sources"
@@ -137,6 +151,20 @@
       "type": "string",
       "minLength": 1,
       "description": "The body as the source names it"
+    },
+    "total": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "next_offset": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
     }
   }
 }

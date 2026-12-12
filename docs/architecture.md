@@ -468,13 +468,11 @@ The council schemas share the definitions `body`, `outcome` (`adopted`, `rejecte
 | `get_council_meeting` | A meeting's agenda with the documents per item, its motions with their outcome, its recordings |
 | `search_council_motions` | Motions and amendments by words and date, optionally by outcome or submitting party, with a snippet; outcome, kind and submitters from the council votes index, since the source's search gives none |
 | `get_council_motion` | The outcome, the text or file, whether member votes are published (`votes`, as in `council_coverage`), each member's vote (`for` or `against`) and the counts per group, counted from the members; `method` is always `by_member`, since an absence is not an abstention and no total is given as seats |
-| `search_council_speeches` | Fragments of a machine transcript, without speakers, with their time in the recording |
+| `search_council_speeches` | Fragments of a machine transcript, without speakers, marked so in each result, with their time in the recording and the supplier's player page; the time comes from the meeting's transcript segments, one meeting fetch per hit for the first five hits |
 | `count_council_votes` | How groups voted over many motions, counted in code over the council votes index, with the counted motions |
 | `council_coverage` | Whether the source holds the body, since when, its newest meeting, and whether it publishes votes and recordings; for a former municipality the one it merged into and the year; for a body not covered the link to the website's councils page, in the visitor's `language` |
 
 Schemas: `schemas/council.<tool>.input.json` and `.output.json`.
-
-Until step 9 of the build, `search_council_speeches` answers `not_found`.
 
 ## Country pack
 

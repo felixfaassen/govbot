@@ -21,6 +21,9 @@
     },
     "limit": {
       "$ref": "#/$defs/limit"
+    },
+    "offset": {
+      "$ref": "#/$defs/offset"
     }
   },
   "$defs": {
@@ -44,6 +47,11 @@
       "minLength": 2,
       "maxLength": 100,
       "description": "A municipality, province or water board, as a name or its TOOI code, such as Houten or gm0321, Limburg or pv31, Delfland or ws0372; a stadsdeel by its name, such as Amsterdam-Noord"
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
     }
   }
 }

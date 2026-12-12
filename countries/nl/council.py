@@ -1,8 +1,5 @@
 """CouncilAdapter for the Dutch municipalities, provinces and water boards. See "Tool contract:
-`council`" in docs/architecture.md and "The `body` argument" in docs/design-local.md.
-
-shortcut: the speech tool raises NotFound until it is built, step by step in the build split
-of docs/design-local.md (issue #15)."""
+`council`" in docs/architecture.md and "The `body` argument" in docs/design-local.md."""
 
 import asyncio
 import difflib
@@ -34,7 +31,6 @@ from govbot.core.http import SourceClient
 from govbot.core.log import log
 from govbot.core.sources import Sources, make_source
 
-NOT_YET = "Council information is not available yet."
 SITE = os.environ.get("GOVBOT_PUBLIC_URL", "https://gov-bot.org").rstrip("/")
 ORI = "https://openbesluitvorming.nl"
 BODIES_TTL = 24 * 3600  # ORI reads the councils once a day
@@ -51,6 +47,8 @@ EXPORT_PAUSE = 2.0  # seconds between export requests, well under the 60 units a
 FAILED_SHARE = 0.5  # more sources failing than this fails the run: the API is broken
 STALE_DAYS = 3  # a source refreshed longer ago says how old its data is
 MOTIONS_LISTED = 500
+TIMED = 5  # the speech hits placed in time, each by one meeting fetch
+TRANSCRIPT = "machine transcript without speakers"
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 # words a visitor may leave off a body's name: "Delfland" for Hoogheemraadschap van Delfland
 PREFIX = re.compile(
@@ -576,8 +574,54 @@ class Adapter:
             "sources": [self._source(entity, response.retrieved_at)],
         }
 
+    async def _start(self, meeting_id: str, fragment: str) -> tuple[int | None, str]:
+        """Where a fragment starts in its meeting's recording, and the supplier's player page:
+        a search hit has no time, the meeting's transcript segments have. Without a time the
+        link is the meeting's page at Open Besluitvorming."""
+        page = view_url(meeting_id)
+        try:
+            meeting, _ = await self._entity(meeting_id, "meeting")
+        except GovbotError as e:  # the fragment stands without its time
+            log("warning", "council_speech_untimed", meeting=meeting_id, code=e.code)
+            return None, page
+        wanted = " ".join(fragment.strip(" …").split())
+        for recording in meeting.get("recordings") or []:
+            player = recording.get("player_url") or ""
+            for segment in recording.get("segments") or []:
+                start = segment.get("start_seconds")
+                if start is None or not wanted:
+                    continue
+                if wanted in " ".join((segment.get("text") or "").split()):
+                    link = player if player.startswith("https://") else page
+                    return int(start), _link(link)
+        return None, page
+
     async def search_council_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
-        raise NotFound(NOT_YET)
+        def row(hit, body):
+            # a Recording hit comes back as its meeting
+            if not hit["entityId"].startswith("meeting:") or not hit.get("summary"):
+                return None
+            return {
+                "meeting_id": hit["entityId"],
+                "title": hit.get("title") or hit["entityId"],
+                "date": _day(hit),
+                "body": hit.get("organization") or body.name,
+                "fragment": hit["summary"],
+                "transcript": TRANSCRIPT,
+            }
+
+        found = await self._search(args, "Recording", row)
+        # shortcut: one meeting fetch per hit, for the time; at most TIMED a call, so a
+        # search costs a few units of ORI's 60 a minute. Ask ORI for the time in the hit
+        # when the load grows
+        for i, result in enumerate(found["results"]):
+            start, url = (
+                await self._start(result["meeting_id"], result["fragment"])
+                if i < TIMED
+                else (None, view_url(result["meeting_id"]))
+            )
+            result["start_seconds"], result["recording_url"] = start, url
+        return found
 
     def _index_ready(self, body: Body) -> datetime:
         """When the index last read this body's source in full; a source that failed or
