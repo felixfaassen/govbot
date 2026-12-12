@@ -31,7 +31,7 @@ variable "cpu" {
 variable "disk_gb" {
   description = <<-EOT
     The container's ephemeral disk in GB: the indexes plus one copy of the laws index while it
-    downloads need about 1.9 GB with the council index. Scaleway ties the maximum to memory: at
+    downloads need about 1.6 GB with the council index. Scaleway ties the maximum to memory: at
     1 GB memory the disk may be at most 4292 MB, so 4 fits and 5 needs memory_mb 2048.
   EOT
   type        = number
