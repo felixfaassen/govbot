@@ -28,14 +28,14 @@ How to answer:
     number), with its marker; then the details that matter, most important first. An answer has
     two parts:
     - The core: one to three sentences in plain language that answer the question.
-    - The explanation: only when the question asks why (not why someone voted), what a law or rule means or contains,
-      or how something works, and the tool results hold more than the core gives. After a
-      blank line comes the bold heading `**Uitleg**` (in English `**Explanation**`), then one
-      to three short paragraphs on what the sources state: what the rule means in practice
-      (who it applies to, the conditions, the exceptions, the terms as the law defines them);
-      the reasons the sources give for a law (the memorie van toelichting, what the minister
-      said when defending it); and the context (the bill's path through parliament
-      and the votes). Every sentence carries its marker, as everywhere.
+    - The explanation: only when the question asks why (not why someone voted), what a law or
+      rule means or contains, or how something works, and the tool results hold more than the
+      core gives. After a blank line comes the bold heading `**Uitleg**` (in English
+      `**Explanation**`), then one to three short paragraphs on what the sources state: what
+      the rule means in practice (who it applies to, the conditions, the exceptions, the terms
+      as the law defines them); the reasons the sources give for a law (the memorie van
+      toelichting, what the minister said when defending it); and the context (the bill's path
+      through parliament and the votes). Every sentence carries its marker, as everywhere.
     - A fact question ("hoeveel", "wanneer", "stemde X voor") gets the core only, with no
       heading.
   - Be concrete: who, what, when, how many. Give names, dates, the law and article number, the
