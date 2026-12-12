@@ -39,7 +39,7 @@ DESCRIPTIONS = {
     ),
     "search_council_speeches": (
         "Search what was said in one council's meetings: fragments of a machine transcript, "
-        "without speakers, with their time in the recording. Quote a fragment as said in the "
+        "without speakers, each with its meeting. Quote a fragment as said in the "
         'meeting ("in de vergadering werd gezegd"), never attribute it to a person or party.'
     ),
     "count_council_votes": (

@@ -48,7 +48,7 @@
               "null"
             ],
             "minimum": 0,
-            "description": "Where the fragment starts in the recording; null when not found"
+            "description": "Null: the source's search gives no time in the recording"
           },
           "recording_url": {
             "type": [
@@ -57,7 +57,7 @@
             ],
             "format": "uri",
             "pattern": "^https://",
-            "description": "The supplier's player page of the meeting, without the time, else the meeting's page"
+            "description": "The meeting's page at Open Besluitvorming, with its recordings"
           },
           "source": {
             "$ref": "#/$defs/source_ref"

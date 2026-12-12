@@ -627,7 +627,7 @@ def putten(adapter):
     return adapter
 
 
-def test_a_speech_search_is_marked_timed_and_stays_within_the_body(putten, calls):
+def test_a_speech_search_is_marked_and_stays_within_the_body(putten, calls):
     result, query = searched(
         putten, calls, "search_council_speeches", body="Putten", query="stikstof"
     )
@@ -637,27 +637,24 @@ def test_a_speech_search_is_marked_timed_and_stays_within_the_body(putten, calls
     assert {r["transcript"] for r in result["results"]} == {
         "machine transcript without speakers"
     }
-    first, second = result["results"][:2]
+    first = result["results"][0]
     assert first["meeting_id"] == PUTTEN_MEETING and first["date"] == "2026-12-08"
     assert "stikstof" in first["fragment"]
-    # the fragment lies in the segment from 5322.9 s of the meeting's transcript
-    assert first["start_seconds"] == 5322
-    assert first["recording_url"] == (
-        "https://putten.notubiz.nl/vergadering/1571034/"
-        "Commissie+Economie%2C+Bestuur+en+Openbare+Ruimte"
-    )
-    # a meeting the source does not give: no time, the link to its page
-    assert second["start_seconds"] is None
-    assert second["recording_url"] == council_pack.view_url(second["meeting_id"])
+    # no time, and no meeting fetched for it: one search request is one unit
+    assert {r["start_seconds"] for r in result["results"]} == {None}
+    assert first["recording_url"] == council_pack.view_url(PUTTEN_MEETING, "putten")
+    assert [c for c in calls if c.startswith("/api/entities/")] == []
     assert result["total"] == 81 and result["next_offset"] == 3
 
 
-def test_speech_times_are_capped_per_search(putten, calls, monkeypatch):
-    monkeypatch.setattr(council_pack, "TIMED", 1)
-    asyncio.run(putten.search_council_speeches({"body": "Putten", "query": "stikstof"}))
-    assert [c for c in calls if c.startswith("/api/entities/")] == [
-        f"/api/entities/{PUTTEN_MEETING}"
-    ]
+def test_a_speech_search_asks_at_most_one_unit():
+    limit = schema("search_council_speeches", "input")["$defs"]["limit"]
+    assert limit["maximum"] == council_pack.SEARCH_UNIT
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(
+            {"body": "Putten", "query": "stikstof", "limit": 25},
+            schema("search_council_speeches", "input"),
+        )
 
 
 def test_a_429_on_a_speech_search_is_source_unavailable(putten, monkeypatch):

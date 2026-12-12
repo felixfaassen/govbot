@@ -318,13 +318,13 @@ council server (`countries/nl/council.py`) reads it. `council_coverage`,
 `search_council_motions`, `get_council_motion`, `count_council_votes` and
 `search_council_speeches` work. The full design is in [design-local.md](design-local.md).
 
-**Spoken word.** `search_council_speeches` searches `entityType=Recording` in one body; a hit is
-the meeting with the spoken fragment as `summary`, without a time. The server finds the fragment
-in the meeting's `recordings[].segments` (`/api/entities/<meeting id>`, each segment with
-`start_seconds`) for the first five hits, and links the supplier's `player_url`. That page has
-no documented time parameter, and Notubiz serves `media_url` as an attachment (checked 2026-12-12), so a link cannot
-start at the fragment; `start_seconds` gives the time instead. The transcript is speech
-recognition without speakers.
+**Spoken word.** `search_council_speeches` searches `entityType=Recording` in one body, at most
+24 hits (one unit); a hit is the meeting with the spoken fragment as `summary`, without a time.
+The time is only in the meeting's `recordings[].segments` (`/api/entities/<meeting id>`, each
+segment with `start_seconds`), one request per meeting, so the server leaves `start_seconds` null
+and links the meeting's page. The players could not start at a time anyway: `player_url` has no
+documented time parameter, and Notubiz serves `media_url` as an attachment (checked 2026-12-12).
+The transcript is speech recognition without speakers.
 
 **Bodies.** The server reads `/api/dcat` and `/api/status` at most once a day (two requests) and
 resolves `body` from them. A body is a source of `/api/status`; `/api/dcat` adds its TOOI code

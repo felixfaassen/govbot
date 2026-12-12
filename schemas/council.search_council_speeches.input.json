@@ -34,8 +34,9 @@
     "limit": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 50,
-      "default": 10
+      "maximum": 24,
+      "default": 10,
+      "description": "At most 24, what one unit of the source's rate limit buys"
     },
     "query": {
       "type": "string",
