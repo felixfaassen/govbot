@@ -524,10 +524,8 @@ def council_page(bodies, query: str = "") -> dict:
             and bool(b.newest_meeting)
             and today - date.fromisoformat(b.newest_meeting) > OLD_MEETING
         )
-        # as council_coverage: Notubiz publishes no member votes, the others only with
-        # iBabs' voting module, so None is "only where the council votes digitally"
-        votes = False if b.supplier == "notubiz" else None
-        return {"body": b, "old": old, "votes": votes, "districts": districts}
+        # as council_coverage; None is "only where the council votes digitally"
+        return {"body": b, "old": old, "votes": bodies.votes(b), "districts": districts}
 
     groups = {block: [] for block in COUNCIL_BLOCKS}
     for b in everyone:

@@ -6,6 +6,7 @@ import difflib
 import json
 import os
 import re
+import sqlite3
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -89,6 +90,8 @@ class Bodies:
     def __init__(self, dcat: dict[str, Any], status: dict[str, Any], retrieved_at):
         self.retrieved_at = retrieved_at
         self.date = status["generatedAt"][:10]
+        # the sources with member votes in the votes index
+        self.voting: set[str] = set()
         graph = {node["@id"]: node for node in dcat["@graph"]}
         datasets = {
             node["@id"].split("#", 1)[1]: node
@@ -159,6 +162,14 @@ class Bodies:
                     # the first stays until the source shows such a pair
                     continue
                 self.by_code[body.code] = key
+
+    def votes(self, body: Body) -> bool | None:
+        """Whether the body publishes member votes: true where the votes index holds them,
+        false for Notubiz, which publishes none, else not known (iBabs only with its voting
+        module)."""
+        if body.key in self.voting:
+            return True
+        return False if body.supplier == "notubiz" else None
 
     def resolve(self, wanted: str) -> Body:
         plain = _plain(wanted)
@@ -252,6 +263,8 @@ class Adapter:
             None  # the last failed fetch, None after a good one
         )
         self._lock = asyncio.Lock()
+        # the stat of the index file when read, and its sources with member votes
+        self._voting: tuple[Any, set[str]] = (None, set())
 
     async def _json(
         self, path: str, params: dict[str, str] | None = None, missing: str = ""
@@ -269,6 +282,28 @@ class Adapter:
             raise SourceError(f"unreadable JSON: {e}", url=response.url) from e
 
     async def bodies(self) -> Bodies:
+        """The bodies, with the sources that have member votes in the votes index."""
+        bodies = await self._catalogue()
+        bodies.voting = await self._voting_sources()
+        return bodies
+
+    async def _voting_sources(self) -> set[str]:
+        """The sources with member votes, read again only when the index file changed; none
+        without the index."""
+        if self.index is None or not self.index.exists():
+            return set()
+        stat = self.index.path.stat()
+        key = (stat.st_mtime_ns, stat.st_size)
+        if self._voting[0] != key:
+            try:
+                sources = await asyncio.to_thread(self.index.voting_sources)
+            except sqlite3.Error as e:
+                log("warning", "council_voting_failed", exception=type(e).__name__)
+                return set()
+            self._voting = (key, sources)
+        return self._voting[1]
+
+    async def _catalogue(self) -> Bodies:
         """The bodies, read from /api/dcat and /api/status at most once a day. After a failed
         fetch no new one for BODIES_RETRY seconds, so an outage brings no request per question
         or page view: meanwhile the last good copy serves, its date telling its age, or
@@ -829,8 +864,7 @@ class Adapter:
             "reason": body.reason,
             "first_year": body.first_year,
             "newest_meeting": body.newest_meeting,
-            # Notubiz publishes no member votes; the others only with iBabs' voting module
-            "votes": False if body.supplier == "notubiz" else None,
+            "votes": bodies.votes(body),
             "recordings": None,  # not in /api/status or /api/dcat
             "merged_into": body.merged_into,
             "merged_year": body.merged_year,
