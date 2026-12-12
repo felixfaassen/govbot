@@ -20,9 +20,7 @@
           "kind",
           "date",
           "body",
-          "outcome",
-          "submitters",
-          "votes_known",
+          "snippet",
           "source"
         ],
         "properties": {
@@ -33,27 +31,26 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/$defs/motion_kind"
+            "$ref": "#/$defs/motion_kind",
+            "description": "From the title, as the search gives no type"
           },
           "date": {
-            "$ref": "#/$defs/date"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The meeting where it was last discussed; null when the source gives none"
           },
           "body": {
             "$ref": "#/$defs/body_name"
           },
-          "outcome": {
-            "$ref": "#/$defs/outcome"
-          },
-          "submitters": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The submitting parties"
-          },
-          "votes_known": {
-            "type": "boolean",
-            "description": "Whether the source gives each member's vote"
+          "snippet": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The text around the words found"
           },
           "source": {
             "$ref": "#/$defs/source_ref"
@@ -157,15 +154,6 @@
       "type": "string",
       "minLength": 1,
       "description": "The body as the source names it"
-    },
-    "outcome": {
-      "enum": [
-        "adopted",
-        "rejected",
-        "withdrawn",
-        "other"
-      ],
-      "description": "other also when the source gives no outcome"
     },
     "motion_kind": {
       "enum": [

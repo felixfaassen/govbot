@@ -314,8 +314,9 @@ Raadsinformatie: the meetings, documents, motions, votes and recordings of Dutch
 daily from the councils' own systems (Notubiz, iBabs, GemeenteOplossingen, Parlaeus). Ontola builds
 and runs it for the VNG; VNG Realisatie with IPO and UvW stand behind the information model. The
 council server (`countries/nl/council.py`) reads it. `council_coverage`,
-`search_council_documents`, `get_council_document` and `get_council_meeting` work; until the
-motion, speech and vote tools are built (issue #15, steps 5 to 9) they answer `not_found`. The
+`search_council_documents`, `get_council_document`, `get_council_meeting`,
+`search_council_motions` and `get_council_motion` work; until the speech and vote-count tools are
+built (issue #15, steps 6 to 9) they answer `not_found`. The
 full design is in [design-local.md](design-local.md).
 
 **Bodies.** The server reads `/api/dcat` and `/api/status` at most once a day (two requests) and
@@ -355,6 +356,29 @@ GET https://openbesluitvorming.nl/api/entities/meeting%3Anotubiz%3Agemeente%3Apu
 
 The reader's page is a single-page application: `curl` gets the same 948-byte shell for every
 id, so a link is confirmed in a browser only.
+
+**Motions.** `search_council_motions` is the same search with `entityType=Motion`; `query` may be
+left out, as `organization` alone is enough. A hit carries only the id, title, date and summary:
+no outcome, type, submitters or votes, and the search has no filter on them, so the kind is read
+from the title and `get_council_motion` gives the rest. That is one `GET /api/entities/{id}`:
+`motion.result` is the outcome, `motion.votes` the members with `option` `voor` or `tegen` and
+their `group_name`, from which the server counts the groups; it ignores `tally`. `parties` are
+the submitters. A Notubiz motion has no member votes, so `votes` is `false`, as in
+`council_coverage`; an iBabs motion without votes gives `null`, since the voting module may be
+unused or the motion withdrawn. The text is the attached document's `markdownText`, its first
+20,000 characters, with `pdfEntityId` for the rest. Recorded on 2026-12-12
+(`tests/files/ori-search-motions-houten.json`, `ori-motion-*.json`):
+
+```text
+GET https://openbesluitvorming.nl/api/search?query=woningbouw&organization=houten&entityType=Motion&sort=relevance&limit=24
+→ 200, 24 motions and amendments; totalCount 25, reachableCount 25; no outcome in the hits
+GET https://openbesluitvorming.nl/api/entities/motion%3Aibabs%3Agemeente%3Ahouten%3A46eea4d8-…
+→ 200, result "aangenomen", 28 votes in 9 groups, markdownText 2,891 characters
+GET https://openbesluitvorming.nl/api/entities/motion%3Anotubiz%3Agemeente%3Aputten%3A1220508
+→ 200, result "verworpen", parties ["PRO"], no votes, no text
+GET https://openbesluitvorming.nl/api/entities/motion%3Aibabs%3Agemeente%3Ahouten%3Aa8414259-…
+→ 200, an amendment whose summary says "Ingetrokken", without result or meetingId
+```
 
 **Licence.** CC0 1.0 for the metadata, the structure and the extracted text. The documents
 themselves stay the public information of the body that published them, which remains responsible
