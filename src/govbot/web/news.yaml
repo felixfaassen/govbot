@@ -7,6 +7,12 @@
 # tests/test_web.py fails when an entry lacks a language, a valid date or a valid kind, or has a pr
 # that is no positive whole number.
 
+- date: 2026-12-12
+  kind: improved
+  pr: 118
+  nl: Bij een waarom-vraag of een vraag over wat een wet betekent, volgt onder het korte antwoord nu een uitleg met bronnen.
+  en: A question about why, or about what a law means, now gets an explanation with sources under the short answer.
+
 - date: 2026-12-11
   kind: fixed
   pr: 116
