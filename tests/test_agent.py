@@ -512,6 +512,7 @@ def test_chat_sends_tools_and_reads_usage():
     [
         ({"prompt_tokens": 30, "prompt_tokens_details": {"cached_tokens": 20}}, 20),
         ({"prompt_tokens": 30, "prompt_tokens_details": None}, 0),
+        ({"prompt_tokens": 30, "prompt_tokens_details": {"cached_tokens": None}}, 0),
         ({"prompt_tokens": 30}, 0),
     ],
 )
