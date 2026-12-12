@@ -1,10 +1,10 @@
 # Design: local government with Open Raadsinformatie
 
-How Govbot covers Dutch municipalities, starting with Open Raadsinformatie (ORI) as the first source
-(issue #15). The first half holds what the source offers, each fact with the request that showed
+How Govbot covers Dutch municipalities, provinces and water boards, starting with Open
+Raadsinformatie (ORI) as the first source (issue #15). The first half holds what the source offers, each fact with the request that showed
 it; the second half is the proposal: the tool contract, where it lives, live search or an index,
 how a visitor learns what is covered, and the build split. The maintainer's decisions on the
-open points are under "Decided". Every request was made on 2026-12-12, one at a time, 27 in total
+open points are under "Decided". Every request was made on 2026-12-12, one at a time, 28 in total
 (see "Load on the source").
 
 ## Contents
@@ -52,8 +52,9 @@ The maintainer decided the open points of this note on 2026-12-12:
 4. **Scope.** Municipalities, provinces and water boards, all in the first build.
 5. **The council votes index** is part of the first build (see "The council votes index"), and
    it raises the container's `disk_gb` to 4.
-6. **Pull requests** carry a neutral "AI-assisted" line, without naming a tool or vendor;
-   CONTRIBUTING.md gets the wording in its own issue (see "Build split").
+
+The AI-assisted line in pull requests, decided with these points, applies to the whole repository
+and has its own issue, #123.
 
 ## What ORI is today
 
@@ -306,10 +307,24 @@ own folder, as the rule asks.
 name or its TOOI code (`Houten` or `gm0321`, `Limburg` or `pv31`, `Delfland` or `ws0372`). TOOI is
 the government's own register of bodies, and ORI gives each source's code as `dct:publisher` in
 `/api/dcat`; `/api/status` gives a CBS code for municipalities only. The server reads both once a
-day (two requests), maps each code to its sources and searches all of them (Amsterdam's 9). A name
+day (two requests) and maps each code to its main source. A name
 that matches more than one body (Limburg is a province and a water board), or none, gives
 `invalid_input` with the candidates, so the model asks the visitor. An id from a result already
 names its body, so `get_` tools need no argument.
+
+**One search per question, also for Amsterdam.** `organization` takes one source key: a second
+`organization` in the same request is ignored, since the server reads the first value only
+(`url.searchParams.get("organization")` in `web/search_params.ts`), and this request found nothing:
+
+```text
+GET /api/search?query=begroting&organization=amsterdam_noord&organization=amsterdam_oost&entityType=Motion&dateFrom=2025-01-01&dateTo=2025-12-31&limit=5
+→ totalCount 0
+```
+
+The key `amsterdam` already covers the city council and Weesp, old and new (ORI widens a key to
+the sources merged into it or marked part of it, `organizationSourceKeys` in `web/search_api.ts`);
+the seven stadsdelen keep keys of their own. So a search on Amsterdam is one call on `amsterdam`,
+and a stadsdeel is searched instead only when the visitor names it (`body` `Amsterdam-Noord`).
 
 **Tools:**
 
@@ -338,10 +353,11 @@ source side: no copy of 6.6 million documents, no daily harvest.
 Two limits come with live search:
 
 - **The budget is per client, and Govbot is one client.** 60 units a minute shared by every visitor;
-  a question takes two to five calls, so about 15 questions a minute before 429. The `SourceClient`
-  retries once after 1 s; for ORI it should wait `Retry-After` while that fits within the tool
-  call's 30 s, and else give `source_unavailable`. Govbot asks ORI for a higher limit only if
-  this proves too few after the build.
+  a question takes two to five calls, one search and the rest details, for every body, Amsterdam
+  included, so about 15 questions a minute before 429. The `SourceClient` keeps its behaviour for
+  ORI: one retry after 1 s, then `source_unavailable`, which is retryable. It does not wait for
+  `Retry-After`: that wait would hold the host's lock and make every other visitor's ORI call
+  wait behind it. Govbot asks ORI for a higher limit only if this proves too few after the build.
 - **Shallow paging rules out counting.** A search reaches tens of results, so "how often did
   party X vote for in this term" cannot be answered by paging. That question needs the council
   votes index below.
@@ -366,7 +382,7 @@ after `VACUUM`: about 1 KB per motion. The ids are random, so the page covers 0x
 of the id range, and Houten holds about 1,100 motions in all, from 2018.
 
 **How big.** Motions per year, from the search's `totalCount`, which is approximate: Ameland 18
-(2025), Houten about 90 (355 in the term 2022–2026), Amsterdam with its stadsdelen 632 (2025);
+(2025), Houten about 90 (355 in the term 2022–2026), Amsterdam with Weesp 632 (2025);
 Limburg province 3,510 since 2005, Delfland water board 131. With about 100 a year per municipality
 that is some 31,000 motions a year over the 313 imported bodies, and since 2018 about 280,000
 motions. At 1 KB each: **about 300 MB, between 200 and 450 MB.** The first build measures it
@@ -381,7 +397,8 @@ under the 60 units a minute. It runs as a job, like `votes-index`, and keeps eac
 
 **Refresh.** Daily, after ORI's nightly import: per source `/api/export/changes?source=<key>&cursor=<kept>&limit=1000`,
 which gives every change since the cursor, documents included, with deletions as `op: "delete"`.
-The job applies the motion records and skips the rest, then keeps `X-Next-Cursor`. Measured for
+The job applies the motion records and skips the rest, asks again with `X-Next-Cursor` until
+`X-Has-More` is false, and keeps the last cursor. Measured for
 Houten:
 
 ```text
@@ -390,21 +407,24 @@ GET /api/export/changes?source=houten&cursor=40300&limit=100
   5 motion upserts; 168 KB; X-Has-More false, X-Next-Cursor 40386
 ```
 
-So a daily refresh is one request per source, about 320 requests and some 20 MB, and the index
+So a daily refresh is about one request per source, some 320 requests and 20 MB, more after a
+large re-import at the source, and the index
 is uploaded to the store when it changed.
 
-**Disk.** The container's disk is 2 GB (`disk_gb`). The indexes take about 810 MB today, and about
-1.5 GB while a new copy of the laws index downloads beside the old one. The store follower
-downloads one file at a time, so the peak is the larger of the two moments:
+**Disk.** The container's disk is 2 GB (`disk_gb`). [deploy.md](deploy.md) gives the peak as
+about 1.6 GB: the three indexes (laws 650 MB, votes 125 MB, EU 40 MB) and `facts.sqlite`, plus a
+new copy of the laws index beside the old one while it downloads; without that copy about
+0.95 GB. The store follower downloads one file at a time, so the peak is the larger of the two
+moments:
 
 | Moment | Today | With the council index (300 MB) | With 450 MB |
 | --- | --- | --- | --- |
-| Steady | 810 MB | 1.11 GB | 1.26 GB |
-| New laws index downloading | 1.5 GB | 1.8 GB | 1.95 GB |
-| New council index downloading | | 1.41 GB | 1.71 GB |
+| Steady | 0.95 GB | 1.25 GB | 1.4 GB |
+| New laws index downloading | 1.6 GB | 1.9 GB | 2.05 GB |
+| New council index downloading | | 1.55 GB | 1.85 GB |
 
-At 2 GB that leaves 0.2 GB to spare at the estimate and 0.05 GB at the upper bound, so the index
-raises `disk_gb` to 4: about 2 GB of room for the index to grow and for the indexes that follow.
+At 2 GB that leaves 0.1 GB at the estimate, and at the upper bound the peak passes the disk, so
+the index raises `disk_gb` to 4: about 2 GB of room for the index to grow and for the indexes that follow.
 The apply of that change confirms that Scaleway accepts 4 GB of disk at 1 GB of memory, since
 Scaleway does not publish the maximum per memory size; if it refuses, `memory_mb` goes to 2048
 (with `cpu` 1120) as well. The job has 2 GB of its own, which holds the index and one export page
@@ -442,7 +462,7 @@ In this order; each issue is one PR.
 1. **Council tool contract.** The `council` server kind, its schemas and the section in
    architecture.md; config, `govbot-council`, `govbot-backend` and the agent connect it, with an
    adapter that raises `NotFound` everywhere; countries/AGENTS.md lists `council.py`.
-2. **ORI client rules.** `Retry-After` on 429 within the 30 s budget, the User-Agent
+2. **ORI client rules.** The User-Agent
    `Govbot (https://gov-bot.org; info@gov-bot.org)`, the cache TTL for `openbesluitvorming.nl`;
    `docs/sources-nl.md` gets an ORI section.
 3. **Bodies and coverage.** Resolving `body` (municipality, province, water board) from
@@ -462,19 +482,16 @@ In this order; each issue is one PR.
 9. **Spoken word.** `search_council_speeches` with the time in the recording, marked as machine
    transcript without speakers.
 10. **Website text (#120).** Names Open Raadsinformatie among the sources once 4 to 6 are live.
-11. **CONTRIBUTING: a neutral AI line.** "Say so" asks to name the tool. Proposed wording: "One
-    line in the pull request says the change is AI-assisted and how you checked it, such as
-    'AI-assisted, reviewed and tested by me'."
 
 Local regulations (CVDR) and municipal gazettes, the other sources issue #15 names, belong to the
 `laws` side and get their own design once the council server runs.
 
 ## Load on the source
 
-27 requests to ORI's hosts, one at a time with a pause, no bulk download. 4 fetched the
+28 requests to ORI's hosts, one at a time with a pause, no bulk download. 4 fetched the
 documentation (the docs page, its script, `/API.md`, the migration guide), 3 were aggregate calls
-(`/api/stats`, `/api/status`, `/api/dcat`), 12 were searches with `limit` 1 to 5, 1 checked
+(`/api/stats`, `/api/status`, `/api/dcat`), 13 were searches with `limit` 1 to 5, 1 checked
 `/api/stats` on the old domain, 4 fetched entities, 2 read the export (one snapshot page of 200
-motions, one page of changes) and 1 went to the old Classic API, which did not connect. The last 7
-(the two export pages and five searches) were sent with the decided User-Agent. The operator's GitHub
+motions, one page of changes) and 1 went to the old Classic API, which did not connect. The last 8
+(the two export pages and six searches) were sent with the decided User-Agent. The operator's GitHub
 repository was read through the GitHub API.
