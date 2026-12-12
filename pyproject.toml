@@ -1,6 +1,6 @@
 [project]
 name = "govbot"
-version = "0.1.2"
+version = "0.1.3"
 description = "Answers questions about laws and parliamentary decisions, with a link to the official source."
 readme = "README.md"
 license = "EUPL-1.2"
