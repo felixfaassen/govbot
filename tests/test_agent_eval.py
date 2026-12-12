@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 from govbot.agent import MESSAGES
@@ -467,7 +468,7 @@ def test_without_the_council_server_the_local_questions_are_skipped(
 
     monkeypatch.delenv("GOVBOT_COUNCIL_URL", raising=False)
     monkeypatch.setattr(agent_eval, "run_one", never)
-    monkeypatch.setattr(agent_eval, "report", lambda *a: "")
     monkeypatch.setattr("sys.argv", ["govbot-eval", "--only", "local-"])
-    agent_eval.main()
+    with pytest.raises(SystemExit, match="no questions to run"):
+        agent_eval.main()
     assert "skipped 10 local questions" in capsys.readouterr().err

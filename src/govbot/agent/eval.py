@@ -518,7 +518,7 @@ def main() -> None:
         q.setdefault("language", "en" if q["id"].endswith("-en") else "nl")
     if args.only:
         questions = [q for q in questions if q["id"].startswith(args.only)]
-    if not os.environ.get("GOVBOT_COUNCIL_URL"):
+    if not args.rescore and not os.environ.get("GOVBOT_COUNCIL_URL"):
         local = [q for q in questions if q["kind"] == "local"]
         questions = [q for q in questions if q["kind"] != "local"]
         if local:
@@ -531,6 +531,8 @@ def main() -> None:
     if args.rescore:
         stored = {r["id"]: r for r in json.loads(args.rescore.read_text("utf-8"))}
         questions = [q for q in questions if q["id"] in stored]
+    if not questions:
+        sys.exit("no questions to run")
     for q in questions:
         if args.rescore:
             rows.append(rescore(q, stored[q["id"]]))
