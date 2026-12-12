@@ -52,6 +52,7 @@ BUILT = {
     "get_council_meeting",
     "search_council_motions",
     "get_council_motion",
+    "count_council_votes",
 }
 
 
@@ -85,9 +86,11 @@ def test_an_empty_council_section_is_a_config_error(tmp_path, monkeypatch, secti
         config.load("xx")
 
 
-def ori_adapter(handler):
+def ori_adapter(handler, index_path=None):
     """The nl council adapter, its requests answered by handler."""
-    return council.make_adapter("nl", transport=httpx.MockTransport(handler))
+    return council.make_adapter(
+        "nl", transport=httpx.MockTransport(handler), index_path=index_path
+    )
 
 
 def test_the_ttl_for_open_besluitvorming_is_read_from_config():
@@ -177,8 +180,9 @@ def calls():
 
 
 @pytest.fixture
-def adapter(calls):
-    return ori_adapter(recorded(calls))
+def adapter(calls, tmp_path):
+    # an index of its own, not built: the motion search then knows no outcomes
+    return ori_adapter(recorded(calls), tmp_path / "council.sqlite")
 
 
 def coverage(adapter, body):

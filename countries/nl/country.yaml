@@ -36,8 +36,8 @@ parliament:
     path: data/nl/votes.sqlite
 
 council:
-  # municipalities, provinces and water boards; coverage, documents and meetings work, the
-  # motion, speech and vote tools answer not_found until they are built (issue #15)
+  # municipalities, provinces and water boards; the speech tool answers not_found until it
+  # is built (issue #15)
   adapter: countries.nl.council:Adapter
   publisher: Open Raadsinformatie
   licence: CC0 1.0
@@ -45,6 +45,10 @@ council:
     # ORI reads the councils' systems once a day, so an hour adds little lag to data up
     # to a day old, and saves the 60 units a minute that every visitor shares
     openbesluitvorming.nl: 3600
+  index:
+    # every motion with its member votes, which count_council_votes counts over and the
+    # motion search takes outcomes from; refreshed daily from the export's change feed
+    path: data/nl/council-votes.sqlite
 
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these

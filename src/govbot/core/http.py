@@ -5,7 +5,7 @@ See "Server conventions" in docs/architecture.md.
 
 import asyncio
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import httpx
@@ -24,6 +24,7 @@ class Response:
     status: int
     content: bytes
     retrieved_at: datetime
+    headers: dict[str, str] = field(default_factory=dict)  # names in lower case
 
 
 def _retryable(status: int) -> bool:
@@ -110,7 +111,13 @@ class SourceClient:
                 status, error = None, e
                 continue
             if not _retryable(r.status_code):
-                return Response(str(r.url), r.status_code, content, datetime.now(UTC))
+                return Response(
+                    str(r.url),
+                    r.status_code,
+                    content,
+                    datetime.now(UTC),
+                    {k.lower(): v for k, v in r.headers.items()},
+                )
             status, error = r.status_code, None
         detail = f"{type(error).__name__}: {error}" if error else f"HTTP {status}"
         raise SourceUnavailable(

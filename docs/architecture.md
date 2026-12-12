@@ -56,6 +56,7 @@ flowchart LR
 | `council` server | `govbot-council --country <code>` | MCP server with the council tools, for a pack with a `council` section (`nl`) |
 | Laws index | `govbot-laws-index --country <code> build\|refresh` | Builds and refreshes a pack's laws index |
 | Votes index | `govbot-parliament-index --country <code> build\|refresh` | Builds and refreshes the votes index that `count_votes` counts over (`nl` only) |
+| Council votes index | `govbot-council-index --country <code> build\|refresh` | Builds and refreshes the council votes index that `count_council_votes` counts over and `search_council_motions` takes outcomes from (`nl` only) |
 | Agent | `govbot.agent`, a library inside the website | Answers a question with a language model and the servers |
 | Website | `govbot-web` | Chat, facts, What's new, the static pages and the public MCP endpoints |
 | Facts agent | `govbot-facts` | Turns new laws and votes into short facts |
@@ -465,7 +466,7 @@ The council schemas share the definitions `body`, `outcome` (`adopted`, `rejecte
 | `search_council_documents` | Documents and meetings of one body, with a snippet and the matched page |
 | `get_council_document` | A document's text in pages, its meeting and its file |
 | `get_council_meeting` | A meeting's agenda with the documents per item, its motions with their outcome, its recordings |
-| `search_council_motions` | Motions and amendments by words and date, with a snippet; the outcome comes from `get_council_motion`, since the source's search gives none |
+| `search_council_motions` | Motions and amendments by words and date, optionally by outcome or submitting party, with a snippet; outcome, kind and submitters from the council votes index, since the source's search gives none |
 | `get_council_motion` | The outcome, the text or file, whether member votes are published (`votes`, as in `council_coverage`), each member's vote (`for` or `against`) and the counts per group, counted from the members; `method` is always `by_member`, since an absence is not an abstention and no total is given as seats |
 | `search_council_speeches` | Fragments of a machine transcript, without speakers, with their time in the recording |
 | `count_council_votes` | How groups voted over many motions, counted in code over the council votes index, with the counted motions |
@@ -1468,14 +1469,14 @@ kept outside the repository.
 With `GOVBOT_STORE_URL` set, the SQLite files sync through one S3-compatible bucket, so stateless
 containers and jobs share them. Without it, every process reads and writes its local files, as
 `compose.yaml` does with volumes. The objects are `nl/laws.sqlite`, `nl/votes.sqlite`,
-`eu/laws.sqlite` (`<pack>/<file name>` of each index path) and `facts.sqlite`.
+`nl/council-votes.sqlite`, `eu/laws.sqlite` (`<pack>/<file name>` of each index path) and `facts.sqlite`.
 
-- **Readers.** The laws and parliament servers download their index at start, and the website
+- **Readers.** The laws, parliament and council servers download their index at start, and the website
   `facts.sqlite`. Every `GOVBOT_STORE_EVERY` minutes they send a conditional GET with the ETag of
   their copy, and a newer object goes to a temporary file that a rename swaps in. Every tool call
   opens its own SQLite connection, so the next call reads the new file. A store that is down
   leaves the local copy in use; with no copy, the tools answer that the index is not built.
-- **Writers.** `govbot-laws-index` and `govbot-parliament-index` download their index first, run
+- **Writers.** `govbot-laws-index`, `govbot-parliament-index` and `govbot-council-index` download their index first, run
   as without the store, and upload the index only after a run that succeeded and changed it.
   Only `build` makes an index from nothing: a `refresh` that finds no object logs
   `store_not_built` and exits 0, so the hourly votes refresh never races the first votes build.

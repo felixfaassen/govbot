@@ -20,6 +20,8 @@
           "kind",
           "date",
           "body",
+          "outcome",
+          "submitters",
           "snippet",
           "source"
         ],
@@ -32,7 +34,7 @@
           },
           "kind": {
             "$ref": "#/$defs/motion_kind",
-            "description": "From the title, as the search gives no type"
+            "description": "From the index, else from the title"
           },
           "date": {
             "type": [
@@ -44,6 +46,27 @@
           },
           "body": {
             "$ref": "#/$defs/body_name"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/outcome"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the index; null for a motion newer than its last refresh"
+          },
+          "submitters": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The submitting parties, from the index; null when the council does not publish them or the index does not hold the motion"
           },
           "snippet": {
             "type": [
@@ -160,6 +183,15 @@
         "motion",
         "amendment"
       ]
+    },
+    "outcome": {
+      "enum": [
+        "adopted",
+        "rejected",
+        "withdrawn",
+        "other"
+      ],
+      "description": "other also when the source gives no outcome"
     }
   }
 }

@@ -1,8 +1,8 @@
 """CouncilAdapter for the Dutch municipalities, provinces and water boards. See "Tool contract:
 `council`" in docs/architecture.md and "The `body` argument" in docs/design-local.md.
 
-shortcut: the speech and vote-count tools raise NotFound until they are built, step by step
-in the build split of docs/design-local.md (issue #15)."""
+shortcut: the speech tool raises NotFound until it is built, step by step in the build split
+of docs/design-local.md (issue #15)."""
 
 import asyncio
 import difflib
@@ -11,14 +11,24 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+from countries.nl import council_index
+from countries.nl.council_index import OUTCOMES, POSITIONS
+from countries.nl.laws_index import match_expression
 from countries.nl.parliament_xml import text_pages
 from govbot.core.config import CountryConfig
-from govbot.core.errors import InvalidInput, NotFound, SourceError
+from govbot.core.errors import (
+    GovbotError,
+    InvalidInput,
+    NotFound,
+    SourceError,
+    SourceUnavailable,
+)
 from govbot.core.http import SourceClient
 from govbot.core.log import log
 from govbot.core.sources import Sources, make_source
@@ -33,12 +43,11 @@ KINDS = {
 }
 SEARCH_UNIT = 24  # the most hits one unit of the rate limit buys
 TYPES = {"document": "Document", "meeting": "Meeting"}
-OUTCOMES = {
-    "aangenomen": "adopted",
-    "verworpen": "rejected",
-    "ingetrokken": "withdrawn",
-}
-POSITIONS = {"voor": "for", "tegen": "against"}  # an abstention is an absence
+EXPORT_PAGE = 1000  # export records per request
+EXPORT_PAUSE = 2.0  # seconds between export requests, well under the 60 units a minute
+FAILED_SHARE = 0.5  # more sources failing than this fails the run: the API is broken
+STALE_DAYS = 3  # a source refreshed longer ago says how old its data is
+MOTIONS_LISTED = 500
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 # words a visitor may leave off a body's name: "Delfland" for Hoogheemraadschap van Delfland
 PREFIX = re.compile(
@@ -212,6 +221,8 @@ class Adapter:
         section = config.section("council")
         self.publisher = section["publisher"]
         self.licence = section["licence"]
+        index = section.get("index") or {}
+        self.index = council_index.CouncilIndex(Path(index["path"])) if index else None
         self._bodies: Bodies | None = None
         self._loaded_at = 0.0
         self._lock = asyncio.Lock()
@@ -423,22 +434,45 @@ class Adapter:
         }
 
     async def search_council_motions(self, args: dict[str, Any]) -> dict[str, Any]:
-        # a hit carries no outcome, submitters or votes: get_council_motion gives them
+        # a hit carries no outcome or submitters: the council votes index gives them, for
+        # the motions it held at its last refresh
+        outcome, party = args.get("outcome"), args.get("party")
+        index_source = None
+        if outcome or party:
+            body = await self.body(args["body"])
+            index_source = self._index_source(body, self._index_ready(body))
+
         def row(hit, body):
             if hit.get("entityType") != "Motion":
+                return None
+            held = (
+                self.index.lookup([hit["entityId"]]).get(hit["entityId"], {})
+                if self.index
+                else {}
+            )
+            if outcome and held.get("outcome") != outcome:
+                return None
+            if party and party.casefold() not in {
+                p.casefold() for p in held.get("submitters") or []
+            }:
                 return None
             return {
                 "motion_id": hit["entityId"],
                 "title": hit.get("title") or hit["entityId"],
-                # shortcut: the kind from the title, as a hit has no motion_type; the
-                # council votes index of step 6 holds the real kind
-                "kind": _kind(hit.get("title")),
+                # without the index, the kind from the title, as a hit has no motion_type
+                "kind": held.get("kind") or _kind(hit.get("title")),
                 "date": _day(hit),
                 "body": hit.get("organization") or body.name,
+                "outcome": held.get("outcome"),
+                "submitters": held.get("submitters"),
                 "snippet": hit.get("summary") or None,
             }
 
-        return await self._search(args, "Motion", row)
+        # a filter drops hits; next_offset resumes after the hits read, as for a type
+        found = await self._search(args, "Motion", row)
+        if index_source:  # what the filter read, with its age
+            found["sources"].add(index_source)
+        return found
 
     async def get_council_motion(self, args: dict[str, Any]) -> dict[str, Any]:
         entity, response = await self._entity(args["motion_id"], "motion")
@@ -492,8 +526,221 @@ class Adapter:
     async def search_council_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
         raise NotFound(NOT_YET)
 
+    def _index_ready(self, body: Body) -> datetime:
+        """When the index last read this body's source in full; a source that failed or
+        was never read has no such moment, and its counts would be wrong, not empty."""
+        if self.index is None or not self.index.exists():
+            raise GovbotError("the council votes index is missing")
+        refreshed = self.index.meta(f"refreshed:{body.key}")
+        if refreshed is None:
+            raise SourceUnavailable(
+                f"{body.name} is not in the council votes index yet."
+            )
+        return datetime.fromisoformat(refreshed)
+
+    def _index_source(self, body: Body, refreshed_at: datetime) -> dict[str, Any]:
+        """The index as source for one body, dated by its last refresh; older than
+        STALE_DAYS, its title says how old the data is."""
+        data_until = refreshed_at.astimezone(AMSTERDAM).date().isoformat()
+        title = f"Open Besluitvorming: {body.name}, motions counted by Govbot"
+        age = (datetime.now(UTC) - refreshed_at).days
+        if age > STALE_DAYS:
+            title += f", data of {data_until}, {age} days old"
+        return make_source(
+            title=title,
+            publisher=self.publisher,
+            url=body.url,
+            # its own id, so the collection source of an empty search does not replace it
+            identifier=f"{body.key}:council-votes",
+            date=data_until,
+            retrieved_at=refreshed_at,
+            licence=self.licence,
+        )
+
     async def count_council_votes(self, args: dict[str, Any]) -> dict[str, Any]:
-        raise NotFound(NOT_YET)
+        body = await self.body(args["body"])
+        if body.supplier == "notubiz":
+            raise NotFound(
+                f"{body.name} publishes no member votes (its system is Notubiz), so there "
+                "are no votes to count; get_council_motion gives each motion's outcome."
+            )
+        refreshed_at = self._index_ready(body)
+        view = args.get("view", "parties")
+        date_to = date.fromisoformat(
+            args.get("date_to") or self.config.today().isoformat()
+        )
+        if args.get("date_from"):
+            date_from = date.fromisoformat(args["date_from"])
+        else:
+            try:
+                date_from = date_to.replace(year=date_to.year - 1)
+            except ValueError:  # 29 February
+                date_from = date_to.replace(year=date_to.year - 1, day=28)
+        if date_from > date_to:
+            raise InvalidInput("date_from lies after date_to.")
+        if view == "agreement" and not args.get("party"):
+            raise InvalidInput("The view agreement needs a party.")
+        match = None
+        if args.get("query"):
+            match = match_expression(args["query"], "AND")
+            if match is None:
+                raise InvalidInput("The query has no words to search for.")
+        # shortcut: counts one source key, so Amsterdam leaves out Weesp's own source;
+        # join the sources merged into a key when a body has them
+        found = await asyncio.to_thread(
+            council_index.tally,
+            self.index,
+            body.key,
+            view,
+            date_from,
+            date_to,
+            match,
+            args.get("party"),
+            MOTIONS_LISTED,
+        )
+        data_until = refreshed_at.astimezone(AMSTERDAM).date().isoformat()
+        selection = {
+            "body": body.name,
+            "view": view,
+            "date_from": date_from.isoformat(),
+            "date_to": date_to.isoformat(),
+        } | {k: args[k] for k in ("query", "party") if args.get(k)}
+        source = self._index_source(body, refreshed_at)
+        return {
+            "view": view,
+            "selection": selection,
+            "counted": found["counted"],
+            "data_until": data_until,
+            "parties": found["parties"],
+            "agreement": found["agreement"],
+            "periods": found["periods"],
+            "motions": found["motions"],
+            "source": 0,
+            "sources": [source],
+        }
+
+    async def _export(self, path: str, params: dict[str, str]):
+        """One export page, not cached: its records and the response, whose headers carry
+        the cursors. A page too slow to answer is asked again with fewer records."""
+        limit = EXPORT_PAGE
+        while True:
+            await asyncio.sleep(EXPORT_PAUSE)
+            try:
+                response = await self.http.get(
+                    f"{ORI}{path}", params | {"limit": str(limit)}, cache=False
+                )
+            except SourceUnavailable:
+                if limit <= 50:
+                    raise
+                limit //= 4
+                continue
+            if response.status != 200:
+                raise SourceError(
+                    f"HTTP {response.status}", url=response.url, status=response.status
+                )
+            try:
+                records = [
+                    json.loads(line)
+                    for line in response.content.splitlines()
+                    if line.strip()
+                ]
+            except ValueError as e:
+                raise SourceError(f"unreadable NDJSON: {e}", url=response.url) from e
+            return records, response
+
+    async def _snapshot(self, key: str) -> int:
+        """Read one source's motions from the export snapshot; the motions come after the
+        documents and meetings and before the recordings, as ids sort by type. The changes
+        cursor of the first page is kept once the source is done, so an interrupted build
+        continues with the next page."""
+        done = 0
+        cursor = self.index.meta(f"snapshot:{key}") or "motion"
+        while True:
+            records, response = await self._export(
+                "/api/export/snapshot", {"source": key, "cursor": cursor}
+            )
+            start = self.index.meta(f"start:{key}") or response.headers.get(
+                "x-changes-cursor"
+            )
+            motions = [r for r in records if r.get("entity_type") == "Motion"]
+            more = (
+                response.headers.get("x-has-more") == "true"
+                and len(motions) == len(records)
+                and bool(response.headers.get("x-next-cursor"))
+            )
+            cursor = response.headers.get("x-next-cursor")
+            done += len(motions)
+            if more:
+                self.index.put(
+                    motions, **{f"snapshot:{key}": cursor, f"start:{key}": start}
+                )
+                continue
+            if not start:
+                raise SourceError(f"no X-Changes-Cursor for {key}", url=response.url)
+            self.index.put(
+                motions,
+                **{
+                    f"changes:{key}": start,
+                    f"snapshot:{key}": None,
+                    f"start:{key}": None,
+                },
+            )
+            return done
+
+    async def _changes(self, key: str, cursor: str) -> int:
+        """Apply one source's changes since cursor, page by page until X-Has-More is false;
+        the records of documents and other types are skipped."""
+        done = 0
+        while True:
+            records, response = await self._export(
+                "/api/export/changes", {"source": key, "cursor": cursor}
+            )
+            motions = [r for r in records if r.get("entity_type") == "Motion"]
+            cursor = response.headers.get("x-next-cursor") or cursor
+            self.index.put(motions, **{f"changes:{key}": cursor})
+            done += len(motions)
+            if response.headers.get("x-has-more") != "true":
+                return done
+
+    async def refresh_index(self, sources: list[str] | None = None) -> dict[str, Any]:
+        """Bring the council votes index up to date: a source read before gets its changes,
+        a source not read yet (the build, or a body imported since) its snapshot. sources
+        limits the run to those keys, for the tests."""
+        if self.index is None:
+            raise GovbotError("this country pack has no council votes index")
+        self.index.create()
+        started = datetime.now().astimezone()
+        bodies = await self.bodies()
+        keys = sources or sorted(k for k, b in bodies.bodies.items() if b.covered)
+        snapshots = changes = 0
+        failed = []
+        for key in keys:
+            # one source that fails keeps its cursor for the next run and stops no other
+            try:
+                cursor = self.index.meta(f"changes:{key}")
+                if cursor:
+                    changes += await self._changes(key, cursor)
+                else:
+                    snapshots += await self._snapshot(key)
+            except (GovbotError, KeyError, TypeError, ValueError) as e:
+                failed.append(key)
+                log("warning", "council_source_failed", source=key, error=repr(e))
+                continue
+            self.index.set_meta(**{f"refreshed:{key}": started.isoformat()})
+            log("info", "council_index_progress", source=key)
+        if len(failed) > FAILED_SHARE * len(keys):
+            raise GovbotError(
+                f"{len(failed)} of {len(keys)} sources failed, such as {failed[0]}"
+            )
+        motions, votes = self.index.count()
+        return {
+            "sources": len(keys),
+            "snapshot_motions": snapshots,
+            "changed_motions": changes,
+            "failed": failed,
+            "motions": motions,
+            "votes": votes,
+        }
 
     async def council_coverage(self, args: dict[str, Any]) -> dict[str, Any]:
         bodies = await self.bodies()

@@ -315,8 +315,8 @@ daily from the councils' own systems (Notubiz, iBabs, GemeenteOplossingen, Parla
 and runs it for the VNG; VNG Realisatie with IPO and UvW stand behind the information model. The
 council server (`countries/nl/council.py`) reads it. `council_coverage`,
 `search_council_documents`, `get_council_document`, `get_council_meeting`,
-`search_council_motions` and `get_council_motion` work; until the speech and vote-count tools are
-built (issue #15, steps 6 to 9) they answer `not_found`. The
+`search_council_motions`, `get_council_motion` and `count_council_votes` work; until the speech
+tool is built (issue #15, step 9) it answers `not_found`. The
 full design is in [design-local.md](design-local.md).
 
 **Bodies.** The server reads `/api/dcat` and `/api/status` at most once a day (two requests) and
@@ -359,8 +359,11 @@ id, so a link is confirmed in a browser only.
 
 **Motions.** `search_council_motions` is the same search with `entityType=Motion`; `query` may be
 left out, as `organization` alone is enough. A hit carries only the id, title, date and summary:
-no outcome, type, submitters or votes, and the search has no filter on them, so the kind is read
-from the title and `get_council_motion` gives the rest. That is one `GET /api/entities/{id}`:
+no outcome, type, submitters or votes, and the search has no filter on them. The server joins each
+hit on its id against the council votes index (below) for outcome, kind and submitters, and the
+`outcome` and `party` filters drop the hits that do not match; a motion newer than the index's
+last refresh has outcome `null` and its kind read from the title. `get_council_motion` gives the
+rest. That is one `GET /api/entities/{id}`:
 `motion.result` is the outcome, `motion.votes` the members with `option` `voor` or `tegen` and
 their `group_name`, from which the server counts the groups; it ignores `tally`. `parties` are
 the submitters. A Notubiz motion has no member votes, so `votes` is `false`, as in
@@ -379,6 +382,33 @@ GET https://openbesluitvorming.nl/api/entities/motion%3Anotubiz%3Agemeente%3Aput
 → 200, result "verworpen", parties ["PRO"], no votes, no text
 GET https://openbesluitvorming.nl/api/entities/motion%3Aibabs%3Agemeente%3Ahouten%3Aa8414259-…
 → 200, an amendment whose summary says "Ingetrokken", without result or meetingId
+```
+
+**Export (the council votes index).** `govbot-council-index build` reads, per covered source,
+`/api/export/snapshot?source=<key>&cursor=motion&limit=1000` page by page with `X-Next-Cursor`,
+until `X-Has-More` is false or a record is no longer a motion (ids sort by type), and keeps the
+`X-Changes-Cursor` of the first page. `refresh` reads `/api/export/changes?source=<key>&cursor=<kept>&limit=1000`
+until `X-Has-More` is false, applies the motion upserts and deletes and skips the rest. A source
+not read before gets its snapshot. One request every 2 s, not cached; a page that times out is
+asked again with a quarter of the records. A source that still fails is logged
+(`council_source_failed`) and keeps its cursor for the next run, and the others go on; when more
+than half fail, the run fails and uploads nothing. Each source keeps the moment it was last read in
+full (`refreshed:<key>`): `count_council_votes` gives it as `data_until`, a source never read
+answers `source_unavailable`, and older than three days the count's source title says how old the
+data is; the motion search's `outcome` and `party` filters check the same. A record's `payload` holds `name`, `motion_type`,
+`result`, `votes` (with `voter`, `voter_name`, `group`, `group_name` and `option`), `tally`,
+`meeting`, `attachment`, `last_discussed_at`, and on Notubiz `parties` and `proposers`; an iBabs
+record has no submitters. Recorded on 2026-12-12 (`tests/files/ori-export-*.ndjson`, trimmed):
+
+```text
+GET https://openbesluitvorming.nl/api/export/snapshot?source=houten&cursor=motion&limit=100
+→ 200, 466 KB, 100 motions, 57 with votes; X-Has-More true, X-Changes-Cursor 40414
+GET https://openbesluitvorming.nl/api/export/snapshot?source=putten&cursor=motion&limit=40
+→ 200, 34 KB, 40 motions, none with votes, each with parties; X-Changes-Cursor 41325
+GET https://openbesluitvorming.nl/api/export/changes?source=houten&cursor=40300&limit=60
+→ 200, 123 KB, 48 document upserts, 7 document deletes, 5 motion upserts; X-Has-More true, X-Next-Cursor 40360
+GET https://openbesluitvorming.nl/api/export/changes?source=houten&cursor=40360&limit=60
+→ 200, 87 KB, 54 document upserts; X-Has-More false, X-Next-Cursor 40414
 ```
 
 **Licence.** CC0 1.0 for the metadata, the structure and the extracted text. The documents
