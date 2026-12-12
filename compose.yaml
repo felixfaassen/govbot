@@ -9,9 +9,15 @@
 #   docker compose run --rm eu-laws-index  build the EU laws index: titles and transpositions (about three minutes)
 #   docker compose up eu-laws eu-parliament eu-laws-refresh
 #                                          start the EU servers (ports 8003 and 8004), the index refreshed daily
-#   docker compose up web laws parliament eu-laws eu-parliament
+#   docker compose run --rm council-index  build the council votes index (18 minutes, about 1.3 GB
+#                                          read from Open Raadsinformatie)
+#   docker compose up council council-refresh
+#                                          start the council server (port 8005), its votes index
+#                                          refreshed daily
+#   docker compose up web laws parliament eu-laws eu-parliament council
 #                                          start the website at http://localhost:8000; without the
-#                                          EU servers it answers from the Dutch ones only
+#                                          EU servers it answers from the Dutch ones only; without
+#                                          council, start it with GOVBOT_COUNCIL_URL= (empty)
 #   docker compose up facts                write facts every hour into the facts volume, which
 #                                          the website reads (needs the GOVBOT_LLM_* settings)
 #   docker compose run --rm facts govbot-facts --country nl --dry-run --days 7
@@ -30,6 +36,8 @@ services:
       GOVBOT_PARLIAMENT_URL: http://parliament:8002/mcp
       GOVBOT_EU_LAWS_URL: http://eu-laws:8003/mcp
       GOVBOT_EU_PARLIAMENT_URL: http://eu-parliament:8004/mcp
+      # empty leaves council out: the agent, /mcp/council and the councils page
+      GOVBOT_COUNCIL_URL: ${GOVBOT_COUNCIL_URL-http://council:8005/mcp}
       GOVBOT_FACTS_DB: /facts/facts.sqlite
     env_file:
       - path: ${GOVBOT_ENV_FILE:-.env.llm}
@@ -85,7 +93,7 @@ services:
   laws-refresh:
     image: govbot:local
     # a refresh on an empty index builds it and resumes an interrupted build, so this also does
-    # the first build; the same holds for votes-refresh and eu-laws-refresh
+    # the first build; the same holds for votes-refresh, eu-laws-refresh and council-refresh
     command: [sh, -c, "while true; do govbot-laws-index --country nl refresh && sleep 86400 || sleep 600; done"]
     volumes: [laws-index:/data]
     restart: unless-stopped
@@ -132,8 +140,32 @@ services:
     volumes: [eu-index:/data]
     restart: unless-stopped
 
+  council:
+    image: govbot:local
+    command: [govbot-council, --country, nl, --http, --host, 0.0.0.0, --port, "8005"]
+    ports: ["127.0.0.1:8005:8005"]
+    volumes: [council-index:/data]
+    healthcheck:
+      <<: *listening
+      test: [CMD, python, -c, "import socket, sys; socket.create_connection(('localhost', int(sys.argv[1])), 2)", "8005"]
+
+  council-index:
+    image: govbot:local
+    command: [govbot-council-index, --country, nl, build]
+    volumes: [council-index:/data]
+    profiles: [index]
+
+  council-refresh:
+    image: govbot:local
+    # a refresh reads each source's changes since the last one, a source not read yet its
+    # snapshot; one request every 2 s keeps it under Open Besluitvorming's 60 a minute
+    command: [sh, -c, "while true; do govbot-council-index --country nl refresh && sleep 86400 || sleep 600; done"]
+    volumes: [council-index:/data]
+    restart: unless-stopped
+
 volumes:
   laws-index:
   votes-index:
   facts:
   eu-index:
+  council-index:

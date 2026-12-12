@@ -76,11 +76,46 @@ docker compose run --rm votes-index             # once; builds the votes index i
 docker compose up parliament votes-refresh      # http://localhost:8002/mcp, the index refreshed hourly
 ```
 
+## The council server
+
+The council server searches the meetings, documents, motions and votes of the Dutch
+municipalities, provinces and water boards, from Open Besluitvorming (Open Raadsinformatie), each
+with a link to the source. Only a pack with a `council` section has one: `nl`. Every tool works
+live, except `count_council_votes`, which counts over a local votes index, and
+`search_council_motions`, which takes outcomes and submitters from it:
+
+```sh
+uv run govbot-council-index --country nl build     # once; about 18 minutes, writes data/nl/council-votes.sqlite
+uv run govbot-council-index --country nl refresh   # daily; 10 to 15 minutes
+uv run govbot-council --country nl                       # over stdio
+uv run govbot-council --country nl --http --port 8005    # over HTTP at http://localhost:8005/mcp
+```
+
+The build reads the export snapshot of every source, about 1.3 GB, into an index of about 118 MB.
+A refresh reads only the changes since the last one, about 20 MB; on an empty index it builds it.
+Without the index, `count_council_votes` answers with an error and the other tools keep working.
+
+Open Besluitvorming allows 60 requests a minute per client, and every visitor of one deployment
+shares them. The server caches answers for an hour (`cache_ttl` in `countries/nl/country.yaml`),
+and the index commands make one request every 2 seconds. Run one build or refresh at a time.
+
+With Docker Compose:
+
+```sh
+docker compose run --rm council-index        # once; builds the council votes index into its volume
+docker compose up council council-refresh    # http://localhost:8005/mcp, the index refreshed daily
+```
+
+The website and the agent use the council server when `GOVBOT_COUNCIL_URL` points at it, such as
+`http://localhost:8005/mcp`. `govbot-backend --web` sets it to its own council server only with
+`GOVBOT_COUNCIL=1`. The links to the website's councils page use `GOVBOT_PUBLIC_URL` (default
+`https://gov-bot.org`).
+
 ## Connect an MCP client
 
 Over HTTP, point the client at the server's `/mcp` address, such as `http://localhost:8001/mcp`,
-or, once gov-bot.org is live, at the public endpoints `https://gov-bot.org/mcp/laws` and
-`https://gov-bot.org/mcp/parliament`.
+or at the public endpoints `https://gov-bot.org/mcp/laws`, `https://gov-bot.org/mcp/parliament`
+and `https://gov-bot.org/mcp/council`.
 For a client that starts the server itself over stdio, such as Claude Desktop:
 
 ```json
@@ -93,6 +128,10 @@ For a client that starts the server itself over stdio, such as Claude Desktop:
     "govbot-parliament": {
       "command": "uv",
       "args": ["--directory", "/path/to/govbot", "run", "govbot-parliament", "--country", "nl"]
+    },
+    "govbot-council": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/govbot", "run", "govbot-council", "--country", "nl"]
     }
   }
 }
@@ -131,8 +170,9 @@ asyncio.run(main())
 The website serves the chat and the other pages in Dutch and English at `http://localhost:8000`.
 It answers with the agent in `govbot.agent`, which needs a language model (`GOVBOT_LLM_BASE_URL`,
 `GOVBOT_LLM_MODEL`, `GOVBOT_LLM_API_KEY`) and the servers: the Dutch ones on ports 8001 and 8002
-and the EU ones, started with `--country eu`, on 8003 and 8004. Without the EU servers it answers
-from the Dutch ones alone. To work on the website without a model, use the fake agent, which
+and the EU ones, started with `--country eu`, on 8003 and 8004, and the council server on 8005
+with `GOVBOT_COUNCIL_URL`. Without the EU servers it answers from the Dutch ones alone; without
+`GOVBOT_COUNCIL_URL`, without the councils. To work on the website without a model, use the fake agent, which
 gives fixed answers with footnotes, steps and charts:
 
 ```sh
@@ -142,11 +182,12 @@ GOVBOT_AGENT=govbot.web.fake_agent:answer uv run govbot-web   # http://localhost
 With Docker Compose, the website runs the fake agent unless you choose the real one:
 
 ```sh
-docker compose up web laws parliament eu-laws eu-parliament   # http://localhost:8000
+docker compose up web laws parliament eu-laws eu-parliament council   # http://localhost:8000
 ```
 
-For real answers, put the `GOVBOT_LLM_*` settings in a file outside the repository and start with
-`GOVBOT_ENV_FILE=/path/to/llm.env GOVBOT_AGENT=govbot.agent:answer docker compose up web laws parliament eu-laws eu-parliament`.
+Compose sets `GOVBOT_COUNCIL_URL` for the website; to leave council out, start with
+`GOVBOT_COUNCIL_URL=` (empty). For real answers, put the `GOVBOT_LLM_*` settings in a file outside the repository and start with
+`GOVBOT_ENV_FILE=/path/to/llm.env GOVBOT_AGENT=govbot.agent:answer docker compose up web laws parliament eu-laws eu-parliament council`.
 
 Check the pages for accessibility with the website running:
 
