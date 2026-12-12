@@ -180,6 +180,8 @@ aside.rebrave-band .rebrave-wordmark { height: clamp(3rem, 2.4rem + 2vw, 4.25rem
 .card .licence { margin-top: auto; font-size: var(--text-sm); }
 
 /* The councils page: one line of facts per body, a stadsdeel indented under its city */
+.councils-jump { margin: var(--space-3) 0 var(--space-2); }
+#councils-status { margin: 0 0 var(--space-5); }
 .councils { list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
 .councils li { padding-block: var(--space-3); border-top: 1px solid var(--gov-line); }
 .councils li > p { margin: 0; overflow-wrap: anywhere; }
