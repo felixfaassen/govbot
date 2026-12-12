@@ -380,6 +380,22 @@ def test_numbering_tells_records_on_one_page_apart():
             "Ja [1].",
             0,
         ),
+        # the explanation's heading stays above its sourced paragraph, and goes without it
+        (
+            "Het is zo [1].\n\n**Uitleg**\n\nDat geldt voor iedereen boven de achttien [2].",
+            "Het is zo [1].\n\n**Uitleg**\n\nDat geldt voor iedereen boven de achttien [2].",
+            0,
+        ),
+        (
+            "Het is zo [1].\n\n**Explanation**\n\nThat holds for everyone in the country.",
+            "Het is zo [1].",
+            0,
+        ),
+        (
+            "Het is zo [1].\n\n**Uitleg**\n\nDat geldt voor iedereen.\n\nZal ik de nota voor je lezen?",
+            "Het is zo [1].\n\nZal ik de nota voor je lezen?",
+            0,
+        ),
     ],
 )
 def test_check(raw, expected, dropped):

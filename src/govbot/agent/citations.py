@@ -287,7 +287,8 @@ def check(
         elif _lead(p) and not MARKER.search(p):
             keep[i], content = content, False
         else:
-            content = True
+            # a question, such as the offer to read a file, is nothing a heading introduces
+            content = content or not p.endswith("?")
         if keep[i]:
             after = p
 
