@@ -38,12 +38,12 @@ The cron times are Europe/Amsterdam.
 with 2.24 vCPU), set by the tofu variables `memory_mb` and `cpu`, so the container scales up with
 one change. Locally each server uses 65 to 150 MB of memory. The disk holds the four indexes
 (laws 650 MB, votes 125 MB, EU 40 MB, council votes 118 MB) and `facts.sqlite`, plus a new copy
-of the laws index beside the old one while it downloads: about 1.6 GB. Ephemeral disk is free, at least 1 GB and at
-most 24,000 MiB, with a maximum tied to the allocated memory. The provider does not check it, but
-the API does: at 1 GB memory (1073 MB in Scaleway's count) the disk may be at most 4292 MB. So
-`disk_gb` is 4, counted in decimal GB (4000 MB); 4 GiB would be just over. More disk needs
-`memory_mb` 2048 with `cpu` 1120, about €20 a month more (see Cost). Jobs get 2 GB disk (their
-maximum is 10 GB).
+of the laws index beside the old one while it downloads: about 1.6 GB. Ephemeral disk is free, at
+least 1 GB and at most 24,000 MiB, with a maximum tied to the allocated memory. The provider does
+not check it, but the API does: at 1 GB memory (1073 MB in Scaleway's count) the disk may be at
+most 4292 MB. So `disk_gb` is 4, counted in decimal GB (4000 MB); 4 GiB would be just over. More
+disk needs `memory_mb` 2048 with `cpu` 1120, about €20 a month more (see Cost). Jobs get 2 GB disk
+(their maximum is 10 GB).
 
 **The council votes index.** `council-refresh` runs daily at 05:30, after Open Raadsinformatie's
 nightly import: per source one page of `/api/export/changes` or a few, one request every 2 s,
