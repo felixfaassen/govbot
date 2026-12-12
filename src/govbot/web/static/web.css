@@ -169,3 +169,5 @@ aside.rebrave-band { padding-block: var(--space-5); border-top: var(--rule) soli
 aside.rebrave-band .rebrave-wordmark { height: clamp(3rem, 2.4rem + 2vw, 4.25rem); }
 .site-footer .made { margin-top: var(--space-2); }
 .site-footer .heart { color: var(--gov-accent); }
+/* The licence of a source, small at the foot of its card */
+.card .licence { margin-top: auto; font-size: var(--text-sm); }
