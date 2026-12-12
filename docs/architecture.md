@@ -465,8 +465,8 @@ The council schemas share the definitions `body`, `outcome` (`adopted`, `rejecte
 | `search_council_documents` | Documents and meetings of one body, with a snippet and the matched page |
 | `get_council_document` | A document's text in pages, its meeting and its file |
 | `get_council_meeting` | A meeting's agenda with the documents per item, its motions with their outcome, its recordings |
-| `search_council_motions` | Motions and amendments with outcome, submitters and whether member votes are known |
-| `get_council_motion` | The outcome, each member's vote (`for` or `against`) and the counts per group, counted from the members; `method` is always `by_member`, since an absence is not an abstention and no total is given as seats |
+| `search_council_motions` | Motions and amendments by words and date, with a snippet; the outcome comes from `get_council_motion`, since the source's search gives none |
+| `get_council_motion` | The outcome, the text or file, whether member votes are published (`votes`, as in `council_coverage`), each member's vote (`for` or `against`) and the counts per group, counted from the members; `method` is always `by_member`, since an absence is not an abstention and no total is given as seats |
 | `search_council_speeches` | Fragments of a machine transcript, without speakers, with their time in the recording |
 | `count_council_votes` | How groups voted over many motions, counted in code over the council votes index, with the counted motions |
 | `council_coverage` | Whether the source holds the body, since when, its newest meeting, and whether it publishes votes and recordings |

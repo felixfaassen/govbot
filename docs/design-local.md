@@ -338,14 +338,14 @@ and a stadsdeel is searched instead only when the visitor names it (`body` `Amst
 | `search_council_documents` | `body`, `query`, `type` (`document`, `meeting`), `date_from`, `date_to`, `limit`, `offset` | documents and meetings with a snippet and the matched page; `/api/search` |
 | `get_council_document` | `document_id`, `page` | the text in pages, its meeting and the file; `/api/entities/{id}` |
 | `get_council_meeting` | `meeting_id` | the agenda with documents per item, the motions with outcome, recordings; `/api/entities/{id}` |
-| `search_council_motions` | `body`, `query`, `outcome`, `party`, `date_from`, `date_to`, `limit`, `offset` | motions and amendments with outcome, submitters and whether votes are known; `/api/search` with `entityType=Motion` |
+| `search_council_motions` | `body`, `query`, `date_from`, `date_to`, `limit`, `offset` | motions and amendments with a snippet; a search hit carries no outcome, submitters or votes, so those come from `get_council_motion` (step 6's index can bring them back); `/api/search` with `entityType=Motion` |
 | `get_council_motion` | `motion_id` | the outcome, each member's vote and the counts per group, counted by the server from the members; its text when attached; `/api/entities/{id}` |
 | `search_council_speeches` | `body`, `query`, `date_from`, `date_to`, `limit` | meetings with the spoken fragment and its time in the recording; `/api/search` with `entityType=Recording`, then the meeting for the time |
 | `count_council_votes` | `body`, `query`, `party`, `view`, `date_from`, `date_to` | how groups voted over many motions, counted in code over the council votes index, with the counted motions listed, as `count_votes` does |
 | `council_coverage` | `body` | whether ORI holds it, since when, the newest meeting, whether votes and recordings are published; `/api/status` and `/api/dcat`, cached for a day |
 
 `get_council_motion` gives `by_member` only, with `voor` and `tegen`: an absence is not an
-abstention, and no total is given as seats. Each source links the ORI page (`?view=<id>`) and,
+abstention, and no total is given as seats. Each source links the ORI page (`?organization=<source key>&view=<id>`) and,
 where given, the council's own page.
 
 ## Live search or an index

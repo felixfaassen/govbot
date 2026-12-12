@@ -50,6 +50,8 @@ BUILT = {
     "search_council_documents",
     "get_council_document",
     "get_council_meeting",
+    "search_council_motions",
+    "get_council_motion",
 }
 
 
@@ -134,6 +136,9 @@ FILES = Path(__file__).resolve().parent / "files"
 HOUTEN_DOCUMENT = "document:ibabs:gemeente:houten:0b10f0fa-e47f-4fed-a2d1-3376a868c21f"
 HOUTEN_MEETING = "meeting:ibabs:gemeente:houten:aa31465e-2018-45ed-a022-228d03110021"
 PUTTEN_MEETING = "meeting:notubiz:gemeente:putten:1571034"
+HOUTEN_MOTION = "motion:ibabs:gemeente:houten:46eea4d8-6d60-4d2a-ba78-719df44322fa"
+WITHDRAWN_MOTION = "motion:ibabs:gemeente:houten:a8414259-e208-40ee-a456-ba668abfd4f0"
+PUTTEN_MOTION = "motion:notubiz:gemeente:putten:1220508"
 RECORDED = {
     "/api/dcat": "ori-dcat.json",
     "/api/status": "ori-status.json",
@@ -141,6 +146,9 @@ RECORDED = {
     f"/api/entities/{HOUTEN_DOCUMENT}": "ori-document-houten.json",
     f"/api/entities/{HOUTEN_MEETING}": "ori-meeting-houten.json",
     f"/api/entities/{PUTTEN_MEETING}": "ori-meeting-putten.json",
+    f"/api/entities/{HOUTEN_MOTION}": "ori-motion-houten.json",
+    f"/api/entities/{WITHDRAWN_MOTION}": "ori-motion-houten-withdrawn.json",
+    f"/api/entities/{PUTTEN_MOTION}": "ori-motion-putten.json",
 }
 
 
@@ -151,6 +159,8 @@ def recorded(calls):
     def handler(request):
         calls.append(request.url.path)
         name = RECORDED.get(request.url.path)
+        if request.url.params.get("entityType") == "Motion":
+            name = "ori-search-motions-houten.json"
         if name is None:
             return httpx.Response(
                 404,
@@ -317,7 +327,7 @@ def test_an_odd_source_is_skipped_and_logged(capsys):
     assert skipped == ["regio", "zonder_publisher"]
 
 
-def searched(adapter, calls, **args):
+def searched(adapter, calls, tool="search_council_documents", **args):
     """The result of a search, and the query of the one search request it sent."""
     seen = []
     handler = adapter.http._client._transport.handler
@@ -328,9 +338,9 @@ def searched(adapter, calls, **args):
         return handler(request)
 
     adapter.http._client._transport.handler = spy
-    result = asyncio.run(
-        adapter.search_council_documents({"query": "begroting", **args})
-    )
+    if tool == "search_council_documents":
+        args = {"query": "begroting", **args}
+    result = asyncio.run(getattr(adapter, tool)(args))
     assert len(seen) == 1, "one search per question"
     return result, seen[0]
 
@@ -347,7 +357,8 @@ def test_a_search_validates_and_stays_within_the_body(adapter, calls):
     assert hit["date"] == "2026-12-08"
     source = result["sources"][hit["source"]]
     assert source["url"] == (
-        "https://openbesluitvorming.nl/?view=document%3Aibabs%3Agemeente%3Ahouten%3A"
+        "https://openbesluitvorming.nl/?organization=houten&view=document%3Aibabs%3A"
+        "gemeente%3Ahouten%3A"
         "0b10f0fa-e47f-4fed-a2d1-3376a868c21f"
     )
     # reachableCount 5 with limit 4: one more page
@@ -397,8 +408,12 @@ def test_a_search_passes_type_and_dates(adapter, calls):
 def test_amsterdam_searches_its_main_source_and_a_stadsdeel_only_by_name(
     adapter, calls, body, key
 ):
-    _, query = searched(adapter, calls, body=body)
+    result, query = searched(adapter, calls, body=body)
     assert query["organization"] == key
+    # the reader's page searches its organization first: a stadsdeel's hit links its own key
+    assert {s["url"].split("&")[0] for s in result["sources"]} == {
+        f"https://openbesluitvorming.nl/?organization={key}"
+    }
 
 
 def test_a_document_is_capped_in_pages(adapter):
@@ -411,7 +426,7 @@ def test_a_document_is_capped_in_pages(adapter):
     assert first["meeting"] == {"meeting_id": HOUTEN_MEETING, "date": "2026-12-08"}
     assert first["file_url"].startswith("https://api1.ibabs.eu/")
     assert first["sources"][0]["url"].endswith(
-        "?view=" + quote(HOUTEN_DOCUMENT, safe="")
+        "?organization=houten&view=" + quote(HOUTEN_DOCUMENT, safe="")
     )
     last = asyncio.run(
         adapter.get_council_document({"document_id": HOUTEN_DOCUMENT, "page": 3})
@@ -461,9 +476,135 @@ def test_an_undated_meeting_and_an_http_player_page(adapter):
     assert result["recordings"][0]["url"].startswith("https://api.notubiz.nl/media/")
 
 
+def test_a_motion_search_validates_and_stays_within_the_body(adapter, calls):
+    result, query = searched(
+        adapter, calls, "search_council_motions", body="gm0321", query="woningbouw"
+    )
+    jsonschema.validate(result, schema("search_council_motions", "output"))
+    assert (query["organization"], query["entityType"]) == ("houten", "Motion")
+    assert (query["query"], query["sort"], query["limit"]) == (
+        "woningbouw",
+        "relevance",
+        "24",
+    )
+    assert len(result["results"]) == 10 and {r["body"] for r in result["results"]} == {
+        "Houten"
+    }
+    first = result["results"][0]
+    assert first["motion_id"] == WITHDRAWN_MOTION and first["kind"] == "amendment"
+    assert first["date"] == "2018-07-30" and "Ingetrokken" in first["snippet"]
+    assert result["sources"][first["source"]]["url"].endswith(
+        "?organization=houten&view=" + quote(WITHDRAWN_MOTION, safe="")
+    )
+    # 24 hits read of reachableCount 25: limit 10 resumes after the tenth
+    assert result["total"] == 25 and result["next_offset"] == 10
+
+
+def test_a_motion_search_pages_and_needs_no_words(adapter, calls):
+    result, query = searched(
+        adapter, calls, "search_council_motions", body="Houten", limit=24, offset=0
+    )
+    assert "query" not in query and query["sort"] == "date_desc"
+    assert len(result["results"]) == 24 and result["next_offset"] == 24
+    result, query = searched(
+        adapter, calls, "search_council_motions", body="Houten", offset=24
+    )
+    assert query["offset"] == "24"
+    # the recording answers the same 24 hits: 24 + 10 read is past reachableCount 25
+    assert result["next_offset"] is None
+
+
+def motion(adapter, motion_id):
+    result = asyncio.run(adapter.get_council_motion({"motion_id": motion_id}))
+    jsonschema.validate(result, schema("get_council_motion", "output"))
+    return result
+
+
+def test_an_ibabs_motion_gives_each_member_and_the_groups(adapter):
+    result = motion(adapter, HOUTEN_MOTION)
+    assert (result["outcome"], result["kind"], result["votes"]) == (
+        "adopted",
+        "motion",
+        True,
+    )
+    assert result["date"] == "2026-07-14"
+    assert result["meeting"]["meeting_id"].endswith(
+        "27925beb-09a4-4e37-990b-c4ace94b2f2e"
+    )
+    assert result["text"].startswith("##### Motie Meer dan woningbouw")
+    assert result["document_id"].endswith("9df5307b-3afd-4c18-b798-254edfbb2252")
+    # the recorded file name has spaces: encoded once, the rest of the URL kept
+    assert result["file_url"].endswith(
+        "/v0-unknown/020-2026%20M%20Meer%20dan%20woningbouw%20Regie%20op%20een%20"
+        "gemengd%20en%20vitaal%20CMK%20gebied.pdf"
+    )
+    assert result["file_url"].startswith("https://fsn1.your-objectstorage.com/")
+    assert len(result["members"]) == 28 and len(result["groups"]) == 9
+    assert {
+        "name": "Kasius, S.",
+        "group": "Partij ITH",
+        "position": "for",
+    } in result["members"]
+    assert sum(g["for"] for g in result["groups"]) == 28
+    assert all(g["against"] == 0 for g in result["groups"])
+
+
+def test_the_groups_are_counted_from_the_members(adapter):
+    entity = json.loads((FILES / "ori-motion-houten.json").read_text())
+    votes = entity["motion"]["votes"]
+    ith = [v for v in votes if v["group_name"] == "Partij ITH"]
+    ith[0]["option"] = "tegen"
+    votes.append({**ith[0], "option": "onthouden"})  # not a position: left out
+    entity["motion"]["tally"] = {"in_favour": 99, "against": 99}  # not used
+    adapter.http._client._transport.handler = lambda r: httpx.Response(200, json=entity)
+    result = motion(adapter, HOUTEN_MOTION)
+    group = next(g for g in result["groups"] if g["group"] == "Partij ITH")
+    assert (group["for"], group["against"]) == (len(ith) - 1, 1)
+    assert len(result["members"]) == 28
+
+
+def test_a_notubiz_motion_says_its_votes_are_not_published(adapter):
+    result = motion(adapter, PUTTEN_MOTION)
+    assert result["votes"] is False
+    assert (result["members"], result["groups"]) == ([], [])
+    assert (result["outcome"], result["submitters"]) == ("rejected", ["PRO"])
+    assert result["text"] is None and result["file_url"] is None
+    assert result["vote_summary"] is None
+    assert result["sources"][0]["url"].startswith(
+        "https://openbesluitvorming.nl/?organization=putten&view=motion%3Anotubiz"
+    )
+    assert result["meeting"] == {
+        "meeting_id": "meeting:notubiz:gemeente:putten:1508816",
+        "date": "2026-10-29",
+    }
+
+
+def test_a_notubiz_vote_summary_is_passed_on_verbatim(adapter):
+    entity = json.loads((FILES / "ori-motion-putten.json").read_text())
+    entity["motion"]["vote_summary"] = "Verworpen met 7 stemmen voor en 12 tegen"
+    adapter.http._client._transport.handler = lambda r: httpx.Response(200, json=entity)
+    result = motion(adapter, PUTTEN_MOTION)
+    assert result["vote_summary"] == "Verworpen met 7 stemmen voor en 12 tegen"
+    assert result["votes"] is False
+
+
+def test_a_motion_without_result_or_meeting(adapter):
+    result = motion(adapter, WITHDRAWN_MOTION)
+    # the summary says withdrawn, but the source left result empty
+    assert (result["outcome"], result["kind"], result["meeting"]) == (
+        "other",
+        "amendment",
+        None,
+    )
+    assert result["votes"] is None and result["members"] == []
+    assert result["text"]
+
+
 @pytest.mark.parametrize(
     "tool, key, wanted",
     [
+        ("get_council_motion", "motion_id", HOUTEN_MOTION[:-1] + "0"),
+        ("get_council_motion", "motion_id", HOUTEN_MEETING),  # wrong kind
         ("get_council_document", "document_id", HOUTEN_DOCUMENT[:-1] + "0"),
         ("get_council_meeting", "meeting_id", HOUTEN_MEETING[:-1] + "0"),
         ("get_council_document", "document_id", HOUTEN_MEETING),  # wrong kind

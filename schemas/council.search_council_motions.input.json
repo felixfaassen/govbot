@@ -10,15 +10,8 @@
       "$ref": "#/$defs/body"
     },
     "query": {
-      "$ref": "#/$defs/query"
-    },
-    "outcome": {
-      "$ref": "#/$defs/outcome"
-    },
-    "party": {
-      "type": "string",
-      "minLength": 1,
-      "description": "A submitting party"
+      "$ref": "#/$defs/query",
+      "description": "Words in the motion's title or text; leave out to list the body's motions"
     },
     "date_from": {
       "$ref": "#/$defs/date"
@@ -59,15 +52,6 @@
       "minLength": 2,
       "maxLength": 100,
       "description": "A municipality, province or water board, as a name or its TOOI code, such as Houten or gm0321, Limburg or pv31, Delfland or ws0372; a stadsdeel by its name, such as Amsterdam-Noord"
-    },
-    "outcome": {
-      "enum": [
-        "adopted",
-        "rejected",
-        "withdrawn",
-        "other"
-      ],
-      "description": "other also when the source gives no outcome"
     }
   }
 }

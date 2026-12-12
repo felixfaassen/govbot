@@ -11,7 +11,11 @@
     "outcome",
     "submitters",
     "meeting",
+    "document_id",
+    "file_url",
     "text",
+    "votes",
+    "vote_summary",
     "method",
     "members",
     "groups",
@@ -29,7 +33,12 @@
       "$ref": "#/$defs/motion_kind"
     },
     "date": {
-      "$ref": "#/$defs/date"
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "The meeting where it was last discussed; null when the source gives none"
     },
     "body": {
       "$ref": "#/$defs/body_name"
@@ -41,17 +50,47 @@
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "description": "The submitting parties, where the source names them"
     },
     "meeting": {
       "$ref": "#/$defs/meeting_ref"
+    },
+    "document_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The attached document with the text, for get_council_document"
+    },
+    "file_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri",
+      "description": "The motion's file"
     },
     "text": {
       "type": [
         "string",
         "null"
       ],
-      "description": "The motion's text when attached"
+      "description": "The motion's text when attached, its first 20,000 characters; the rest through document_id"
+    },
+    "votes": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Whether member votes are published: false when this council publishes none (Notubiz), so members and groups are empty; null when unknown for this motion"
+    },
+    "vote_summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The source's own words on the vote, verbatim, as a few councils without member votes give them"
     },
     "method": {
       "const": "by_member",
@@ -216,18 +255,18 @@
       "additionalProperties": false,
       "required": [
         "meeting_id",
-        "title",
         "date"
       ],
       "properties": {
         "meeting_id": {
           "type": "string"
         },
-        "title": {
-          "type": "string"
-        },
         "date": {
-          "$ref": "#/$defs/date"
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
         }
       }
     }

@@ -1,7 +1,7 @@
 """CouncilAdapter for the Dutch municipalities, provinces and water boards. See "Tool contract:
 `council`" in docs/architecture.md and "The `body` argument" in docs/design-local.md.
 
-shortcut: the motion, speech and vote tools raise NotFound until they are built, step by step
+shortcut: the speech and vote-count tools raise NotFound until they are built, step by step
 in the build split of docs/design-local.md (issue #15)."""
 
 import asyncio
@@ -38,6 +38,7 @@ OUTCOMES = {
     "verworpen": "rejected",
     "ingetrokken": "withdrawn",
 }
+POSITIONS = {"voor": "for", "tegen": "against"}  # an abstention is an absence
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 # words a visitor may leave off a body's name: "Delfland" for Hoogheemraadschap van Delfland
 PREFIX = re.compile(
@@ -185,9 +186,23 @@ def _day(entity: dict[str, Any]) -> str | None:
     return datetime.fromisoformat(moment).astimezone(AMSTERDAM).date().isoformat()
 
 
-def view_url(entity_id: str) -> str:
-    """The reader's page at Open Besluitvorming of a meeting or document."""
-    return f"{ORI}/?view={quote(entity_id, safe='')}"
+def _kind(label: str | None) -> str:
+    return "amendment" if "amendement" in (label or "").lower() else "motion"
+
+
+def _link(url: str | None) -> str | None:
+    """A URL from the source as a valid URI: a file name's spaces encoded, what is already
+    encoded and every reserved character kept."""
+    return quote(url, safe=":/?#[]@!$&'()*+,;=%") if url else None
+
+
+def view_url(entity_id: str, key: str | None = None) -> str:
+    """The reader's page at Open Besluitvorming of a meeting, document or motion. The page
+    first searches its URL's filters, and a search without organization is refused, so the
+    link carries the source key: the searched body's, else the one in the id
+    (<type>:<supplier>:<kind>:<source key>:<id>)."""
+    key = key or entity_id.split(":")[3]
+    return f"{ORI}/?organization={quote(key, safe='')}&view={quote(entity_id, safe='')}"
 
 
 class Adapter:
@@ -240,31 +255,37 @@ class Adapter:
             f"/api/entities/{quote(entity_id, safe='')}", missing=missing
         )
 
-    def _source(self, entity: dict[str, Any], retrieved_at) -> dict[str, Any]:
+    def _source(
+        self, entity: dict[str, Any], retrieved_at, key: str | None = None
+    ) -> dict[str, Any]:
         return make_source(
             title=entity.get("title") or entity["entityId"],
             publisher=self.publisher,
-            url=view_url(entity["entityId"]),
+            url=view_url(entity["entityId"], key),
             identifier=entity["entityId"],
             date=_day(entity) or retrieved_at.date(),
             retrieved_at=retrieved_at,
             licence=self.licence,
         )
 
-    async def search_council_documents(self, args: dict[str, Any]) -> dict[str, Any]:
-        # one search on one source key: Amsterdam's key covers Weesp, not the stadsdelen
+    async def _search(self, args, entity_type, row) -> dict[str, Any]:
+        """One search on one source key: Amsterdam's key covers Weesp, not the stadsdelen.
+        row turns a hit into a result, or None to drop it."""
         body = await self.body(args["body"])
         limit, offset = args.get("limit", 10), args.get("offset", 0)
         params = {
-            "query": args["query"],
             "organization": body.key,
-            "sort": "relevance",  # by date, the newest documents that merely hold the words
+            # by date, the newest items that merely hold the words; without words the
+            # engine has nothing to rank by, so the newest come first
+            "sort": "relevance" if args.get("query") else "date_desc",
             # a search up to 24 costs one unit: the spare hits fill what is dropped below
             "limit": str(max(limit, SEARCH_UNIT)),
             "offset": str(offset),
         }
-        if args.get("type"):
-            params["entityType"] = TYPES[args["type"]]
+        if args.get("query"):
+            params["query"] = args["query"]
+        if entity_type:
+            params["entityType"] = entity_type
         if args.get("date_from"):
             params["dateFrom"] = args["date_from"]
         if args.get("date_to"):
@@ -277,21 +298,13 @@ class Adapter:
             if len(results) == limit:
                 used = i
                 break
-            kind = hit.get("entityType", "").lower()
-            if kind not in TYPES:  # without a type the source also returns motions
+            result = row(hit, body)
+            if result is None:
                 continue
-            results.append(
-                {
-                    "id": hit["entityId"],
-                    "type": kind,
-                    "title": hit.get("title") or hit["entityId"],
-                    "date": _day(hit),
-                    "body": hit.get("organization") or body.name,
-                    "snippet": hit.get("summary") or None,
-                    "pdf_page": hit.get("matchedPage"),  # no page breaks in the text
-                    "source": sources.add(self._source(hit, response.retrieved_at)),
-                }
+            result["source"] = sources.add(
+                self._source(hit, response.retrieved_at, body.key)
             )
+            results.append(result)
         if not sources:  # no hits: the searched collection is the source
             sources.add(
                 make_source(
@@ -313,6 +326,23 @@ class Adapter:
             "sources": sources,
         }
 
+    async def search_council_documents(self, args: dict[str, Any]) -> dict[str, Any]:
+        def row(hit, body):
+            kind = hit.get("entityType", "").lower()
+            if kind not in TYPES:  # without a type the source also returns motions
+                return None
+            return {
+                "id": hit["entityId"],
+                "type": kind,
+                "title": hit.get("title") or hit["entityId"],
+                "date": _day(hit),
+                "body": hit.get("organization") or body.name,
+                "snippet": hit.get("summary") or None,
+                "pdf_page": hit.get("matchedPage"),  # no page breaks in the text
+            }
+
+        return await self._search(args, TYPES.get(args.get("type")), row)
+
     async def get_council_document(self, args: dict[str, Any]) -> dict[str, Any]:
         entity, response = await self._entity(args["document_id"], "document")
         pages = text_pages(entity["markdownText"]) if entity.get("markdownText") else []
@@ -333,7 +363,7 @@ class Adapter:
             "meeting": {"meeting_id": meeting, "date": _day(entity)}
             if meeting
             else None,
-            "file_url": entity.get("sourceUrl") or entity.get("pdfUrl"),
+            "file_url": _link(entity.get("sourceUrl") or entity.get("pdfUrl")),
             "page": page,
             "pages": len(pages),
             "text": pages[page - 1] if pages else None,
@@ -361,15 +391,13 @@ class Adapter:
             {
                 "motion_id": m["id"],
                 "title": m.get("name") or m["id"],
-                "kind": "amendment"
-                if "amendement" in (m.get("motion_type") or "").lower()
-                else "motion",
+                "kind": _kind(m.get("motion_type")),
                 "outcome": OUTCOMES.get(m.get("result"), "other"),
             }
             for m in entity.get("motions", [])
         ]
         recordings = [
-            {"url": url}
+            {"url": _link(url)}
             for r in entity.get("recordings", [])
             if (
                 url := next(
@@ -395,10 +423,71 @@ class Adapter:
         }
 
     async def search_council_motions(self, args: dict[str, Any]) -> dict[str, Any]:
-        raise NotFound(NOT_YET)
+        # a hit carries no outcome, submitters or votes: get_council_motion gives them
+        def row(hit, body):
+            if hit.get("entityType") != "Motion":
+                return None
+            return {
+                "motion_id": hit["entityId"],
+                "title": hit.get("title") or hit["entityId"],
+                # shortcut: the kind from the title, as a hit has no motion_type; the
+                # council votes index of step 6 holds the real kind
+                "kind": _kind(hit.get("title")),
+                "date": _day(hit),
+                "body": hit.get("organization") or body.name,
+                "snippet": hit.get("summary") or None,
+            }
+
+        return await self._search(args, "Motion", row)
 
     async def get_council_motion(self, args: dict[str, Any]) -> dict[str, Any]:
-        raise NotFound(NOT_YET)
+        entity, response = await self._entity(args["motion_id"], "motion")
+        motion = entity.get("motion") or {}
+        pages = text_pages(entity["markdownText"]) if entity.get("markdownText") else []
+        members = [
+            {
+                "name": v.get("voter_name") or v.get("voter") or "",
+                "group": v.get("group_name"),
+                "position": POSITIONS[v["option"]],
+            }
+            for v in motion.get("votes") or []
+            if v.get("option") in POSITIONS
+        ]
+        groups: dict[str, dict[str, Any]] = {}
+        for member in members:
+            if member["group"]:
+                count = groups.setdefault(
+                    member["group"],
+                    {"group": member["group"], "for": 0, "against": 0},
+                )
+                count[member["position"]] += 1
+        supplier = entity["entityId"].split(":")[1]
+        meeting = entity.get("meetingId")
+        return {
+            "motion_id": entity["entityId"],
+            "title": entity.get("title") or motion.get("name") or entity["entityId"],
+            "kind": _kind(motion.get("motion_type")),
+            "date": _day(entity),
+            "body": entity["organization"],
+            "outcome": OUTCOMES.get(motion.get("result"), "other"),
+            "submitters": motion.get("parties") or [],
+            # a motion's date is that of the meeting where it was last discussed
+            "meeting": {"meeting_id": meeting, "date": _day(entity)}
+            if meeting
+            else None,
+            "document_id": entity.get("pdfEntityId") or motion.get("attachment_id"),
+            "file_url": _link(entity.get("pdfUrl") or entity.get("downloadUrl")),
+            "text": pages[0] if pages else None,
+            # as council_coverage: Notubiz publishes no member votes, iBabs only with
+            # its voting module, so no votes on an iBabs motion is not known to be none
+            "votes": True if members else (False if supplier == "notubiz" else None),
+            "vote_summary": motion.get("vote_summary") or None,
+            "method": "by_member",
+            "members": members,
+            "groups": list(groups.values()),
+            "source": 0,
+            "sources": [self._source(entity, response.retrieved_at)],
+        }
 
     async def search_council_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
         raise NotFound(NOT_YET)

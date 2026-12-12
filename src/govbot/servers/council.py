@@ -23,12 +23,13 @@ DESCRIPTIONS = {
         "their outcome, and its recordings."
     ),
     "search_council_motions": (
-        "Search the motions and amendments of one council by words, outcome, submitting "
-        "party and date. Each result says whether the members' votes are known."
+        "Search the motions and amendments of one council by words and date. The search has "
+        "no outcome: open a motion with get_council_motion for its outcome and votes."
     ),
     "get_council_motion": (
-        "One council motion or amendment with its outcome, each member's vote and the counts "
-        "per group, counted from the members. An absence is not an abstention."
+        "One council motion or amendment with its outcome, its text or file, each member's "
+        "vote with their group, and the counts per group, counted from the members. An "
+        "absence is not an abstention. votes false: this council publishes no member votes."
     ),
     "search_council_speeches": (
         "Search what was said in one council's meetings: fragments of a machine transcript, "
