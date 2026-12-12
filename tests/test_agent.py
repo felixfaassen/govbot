@@ -391,6 +391,11 @@ def test_numbering_tells_records_on_one_page_apart():
             "Het is zo [1].",
             0,
         ),
+        (
+            "Het is zo [1].\n\n**Uitleg**\n\nDat geldt voor iedereen.\n\nZal ik de nota voor je lezen?",
+            "Het is zo [1].\n\nZal ik de nota voor je lezen?",
+            0,
+        ),
     ],
 )
 def test_check(raw, expected, dropped):
