@@ -85,7 +85,7 @@ jobs:
           echo "::notice::deploying $sha ($REF)"
           echo "TF_VAR_image_tag=$sha" >> "$GITHUB_ENV"
       # the tofu files of the deployed commit, so a rollback applies its own infrastructure too
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TF_VAR_image_tag }}
       - name: Check that the state bucket keeps the store key out
@@ -102,7 +102,7 @@ jobs:
           if grep -qF "$TF_VAR_store_application_id" <<< "$policy"; then
             fail "the state bucket's policy names the store application (GOVBOT_STORE_APPLICATION_ID)"
           fi
-      - uses: opentofu/setup-opentofu@v1
+      - uses: opentofu/setup-opentofu@v2
         with:
           tofu_version: "1.13.11"
           tofu_wrapper: false
