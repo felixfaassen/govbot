@@ -190,9 +190,13 @@ def _kind(label: str | None) -> str:
     return "amendment" if "amendement" in (label or "").lower() else "motion"
 
 
-def view_url(entity_id: str) -> str:
-    """The reader's page at Open Besluitvorming of a meeting or document."""
-    return f"{ORI}/?view={quote(entity_id, safe='')}"
+def view_url(entity_id: str, key: str | None = None) -> str:
+    """The reader's page at Open Besluitvorming of a meeting, document or motion. The page
+    first searches its URL's filters, and a search without organization is refused, so the
+    link carries the source key: the searched body's, else the one in the id
+    (<type>:<supplier>:<kind>:<source key>:<id>)."""
+    key = key or entity_id.split(":")[3]
+    return f"{ORI}/?organization={quote(key, safe='')}&view={quote(entity_id, safe='')}"
 
 
 class Adapter:
@@ -245,11 +249,13 @@ class Adapter:
             f"/api/entities/{quote(entity_id, safe='')}", missing=missing
         )
 
-    def _source(self, entity: dict[str, Any], retrieved_at) -> dict[str, Any]:
+    def _source(
+        self, entity: dict[str, Any], retrieved_at, key: str | None = None
+    ) -> dict[str, Any]:
         return make_source(
             title=entity.get("title") or entity["entityId"],
             publisher=self.publisher,
-            url=view_url(entity["entityId"]),
+            url=view_url(entity["entityId"], key),
             identifier=entity["entityId"],
             date=_day(entity) or retrieved_at.date(),
             retrieved_at=retrieved_at,
@@ -287,7 +293,9 @@ class Adapter:
             result = row(hit, body)
             if result is None:
                 continue
-            result["source"] = sources.add(self._source(hit, response.retrieved_at))
+            result["source"] = sources.add(
+                self._source(hit, response.retrieved_at, body.key)
+            )
             results.append(result)
         if not sources:  # no hits: the searched collection is the source
             sources.add(
@@ -465,6 +473,7 @@ class Adapter:
             # as council_coverage: Notubiz publishes no member votes, iBabs only with
             # its voting module, so no votes on an iBabs motion is not known to be none
             "votes": True if members else (False if supplier == "notubiz" else None),
+            "vote_summary": motion.get("vote_summary") or None,
             "method": "by_member",
             "members": members,
             "groups": list(groups.values()),

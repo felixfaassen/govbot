@@ -345,7 +345,7 @@ and a stadsdeel is searched instead only when the visitor names it (`body` `Amst
 | `council_coverage` | `body` | whether ORI holds it, since when, the newest meeting, whether votes and recordings are published; `/api/status` and `/api/dcat`, cached for a day |
 
 `get_council_motion` gives `by_member` only, with `voor` and `tegen`: an absence is not an
-abstention, and no total is given as seats. Each source links the ORI page (`?view=<id>`) and,
+abstention, and no total is given as seats. Each source links the ORI page (`?organization=<source key>&view=<id>`) and,
 where given, the council's own page.
 
 ## Live search or an index

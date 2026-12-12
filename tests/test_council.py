@@ -357,7 +357,8 @@ def test_a_search_validates_and_stays_within_the_body(adapter, calls):
     assert hit["date"] == "2026-12-08"
     source = result["sources"][hit["source"]]
     assert source["url"] == (
-        "https://openbesluitvorming.nl/?view=document%3Aibabs%3Agemeente%3Ahouten%3A"
+        "https://openbesluitvorming.nl/?organization=houten&view=document%3Aibabs%3A"
+        "gemeente%3Ahouten%3A"
         "0b10f0fa-e47f-4fed-a2d1-3376a868c21f"
     )
     # reachableCount 5 with limit 4: one more page
@@ -407,8 +408,12 @@ def test_a_search_passes_type_and_dates(adapter, calls):
 def test_amsterdam_searches_its_main_source_and_a_stadsdeel_only_by_name(
     adapter, calls, body, key
 ):
-    _, query = searched(adapter, calls, body=body)
+    result, query = searched(adapter, calls, body=body)
     assert query["organization"] == key
+    # the reader's page searches its organization first: a stadsdeel's hit links its own key
+    assert {s["url"].split("&")[0] for s in result["sources"]} == {
+        f"https://openbesluitvorming.nl/?organization={key}"
+    }
 
 
 def test_a_document_is_capped_in_pages(adapter):
@@ -421,7 +426,7 @@ def test_a_document_is_capped_in_pages(adapter):
     assert first["meeting"] == {"meeting_id": HOUTEN_MEETING, "date": "2026-12-08"}
     assert first["file_url"].startswith("https://api1.ibabs.eu/")
     assert first["sources"][0]["url"].endswith(
-        "?view=" + quote(HOUTEN_DOCUMENT, safe="")
+        "?organization=houten&view=" + quote(HOUTEN_DOCUMENT, safe="")
     )
     last = asyncio.run(
         adapter.get_council_document({"document_id": HOUTEN_DOCUMENT, "page": 3})
@@ -485,7 +490,7 @@ def test_a_motion_search_validates_and_stays_within_the_body(adapter, calls):
     assert first["motion_id"] == WITHDRAWN_MOTION and first["kind"] == "amendment"
     assert first["date"] == "2018-07-30" and "Ingetrokken" in first["snippet"]
     assert result["sources"][first["source"]]["url"].endswith(
-        "?view=" + quote(WITHDRAWN_MOTION, safe="")
+        "?organization=houten&view=" + quote(WITHDRAWN_MOTION, safe="")
     )
     # 24 hits read of reachableCount 25: limit 10 resumes after the tenth
     assert result["total"] == 25 and result["next_offset"] == 10
@@ -554,10 +559,23 @@ def test_a_notubiz_motion_says_its_votes_are_not_published(adapter):
     assert (result["members"], result["groups"]) == ([], [])
     assert (result["outcome"], result["submitters"]) == ("rejected", ["PRO"])
     assert result["text"] is None and result["file_url"] is None
+    assert result["vote_summary"] is None
+    assert result["sources"][0]["url"].startswith(
+        "https://openbesluitvorming.nl/?organization=putten&view=motion%3Anotubiz"
+    )
     assert result["meeting"] == {
         "meeting_id": "meeting:notubiz:gemeente:putten:1508816",
         "date": "2026-10-29",
     }
+
+
+def test_a_notubiz_vote_summary_is_passed_on_verbatim(adapter):
+    entity = json.loads((FILES / "ori-motion-putten.json").read_text())
+    entity["motion"]["vote_summary"] = "Verworpen met 7 stemmen voor en 12 tegen"
+    adapter.http._client._transport.handler = lambda r: httpx.Response(200, json=entity)
+    result = motion(adapter, PUTTEN_MOTION)
+    assert result["vote_summary"] == "Verworpen met 7 stemmen voor en 12 tegen"
+    assert result["votes"] is False
 
 
 def test_a_motion_without_result_or_meeting(adapter):

@@ -14,7 +14,7 @@ checked against the live service on 2026-12-09 with the request shown.
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
 | Senate: papers, votes, decisions, debates, speeches | Officiële bekendmakingen SRU (`kst-…`, `h-ek-…`) | idem |
 | Senate: seats per group | Kiesraad election results (EML) | the dataset on `data.overheid.nl` |
-| Municipalities, provinces and water boards | Open Besluitvorming API | `openbesluitvorming.nl/?view=<id>` (to be checked in a browser) |
+| Municipalities, provinces and water boards | Open Besluitvorming API | `openbesluitvorming.nl/?organization=<source key>&view=<id>` (checked in a browser) |
 
 All sources below are free, need no account and are published under CC0 1.0 unless stated.
 
@@ -339,7 +339,7 @@ sorts by `relevance` and asks for at least 24 hits, the most one unit buys, so t
 recordings it drops are filled from the spare hits. A document or meeting is one `GET /api/entities/{id}`; a missing id answers 404 with
 `entity_not_found`. A document's `markdownText` is cut into pages of 20,000 characters, as the
 parliament `get_document` does. The text has no page breaks, so a hit's `matchedPage`, a page
-of the PDF, is passed on as `pdf_page` and cannot be mapped to a page of text. Each result links the reader's page `?view=<id>`. Recorded on
+of the PDF, is passed on as `pdf_page` and cannot be mapped to a page of text. Each result links the reader's page `?organization=<source key>&view=<id>`. That page first runs a search with its URL's filters, and since 2026-10-14 the API refuses a search with neither `query` nor `organization` (400 `missing_query`), so a bare `?view=<id>` opens only the home page. The key is the searched body's, so a stadsdeel's hit carries its own; for a single item it is the key in the id. The maintainer checked such links in a browser. Recorded on
 2026-12-12 (`tests/files/ori-search-houten.json`, `ori-document-houten.json`,
 `ori-meeting-*.json`, trimmed):
 
@@ -364,7 +364,8 @@ from the title and `get_council_motion` gives the rest. That is one `GET /api/en
 `motion.result` is the outcome, `motion.votes` the members with `option` `voor` or `tegen` and
 their `group_name`, from which the server counts the groups; it ignores `tally`. `parties` are
 the submitters. A Notubiz motion has no member votes, so `votes` is `false`, as in
-`council_coverage`; an iBabs motion without votes gives `null`, since the voting module may be
+`council_coverage`, and the few councils that write the vote down as free text have it passed on
+verbatim as `vote_summary`; an iBabs motion without votes gives `null`, since the voting module may be
 unused or the motion withdrawn. The text is the attached document's `markdownText`, its first
 20,000 characters, with `pdfEntityId` for the rest. Recorded on 2026-12-12
 (`tests/files/ori-search-motions-houten.json`, `ori-motion-*.json`):

@@ -15,6 +15,7 @@
     "file_url",
     "text",
     "votes",
+    "vote_summary",
     "method",
     "members",
     "groups",
@@ -83,6 +84,13 @@
         "null"
       ],
       "description": "Whether member votes are published: false when this council publishes none (Notubiz), so members and groups are empty; null when unknown for this motion"
+    },
+    "vote_summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The source's own words on the vote, verbatim, as a few councils without member votes give them"
     },
     "method": {
       "const": "by_member",
