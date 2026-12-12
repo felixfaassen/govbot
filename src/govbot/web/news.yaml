@@ -8,6 +8,12 @@
 # that is no positive whole number.
 
 - date: 2026-12-12
+  kind: new
+  pr: 118
+  nl: Govbot kan nu een brief, rapport of bijlage van de Tweede Kamer voor je lezen, als je daarom vraagt.
+  en: Govbot can now read a letter, report or annex of the House of Representatives for you, when you ask for it.
+
+- date: 2026-12-12
   kind: improved
   pr: 119
   nl: Bij een waarom-vraag of een vraag over wat een wet betekent, volgt onder het korte antwoord nu een uitleg met bronnen.

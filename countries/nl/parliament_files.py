@@ -67,8 +67,11 @@ def _runs(el: ET.Element, parts: list[str], inner: list[str]) -> None:
             _runs(child, parts, inner)
 
 
-def _docx(content: bytes) -> list[str]:
+def _docx(content: bytes) -> list[str] | None:
+    """The text as one page; None when document.xml unpacks to more than MAX_BYTES."""
     with zipfile.ZipFile(io.BytesIO(content)) as z:
+        if z.getinfo("word/document.xml").file_size > MAX_BYTES:
+            return None
         root = ET.fromstring(z.read("word/document.xml"))
     paragraphs: list[str] = []
     _paragraphs(root, paragraphs)
@@ -104,6 +107,8 @@ def file_text(content: bytes) -> dict[str, Any]:
             pages = _pdf(reader)
         elif result["format"] == "docx":
             pages = _docx(content)
+            if pages is None:
+                return result | {"text_status": "too_large"}
         else:
             return result
     except Exception:  # noqa: BLE001 - pypdf raises many types on a malformed file

@@ -3,6 +3,7 @@ fetched from the OData API, and get_document's host allowlist and time budget.""
 
 import asyncio
 import io
+import time
 import zipfile
 from pathlib import Path
 
@@ -80,6 +81,21 @@ def test_limits(monkeypatch):
     assert file_text(MOTION)["text_status"] == "too_large"
 
 
+def test_a_docx_that_unpacks_past_the_cap_is_too_large(monkeypatch):
+    # a zip bomb in small: 2 MB of document.xml compresses to a few kB
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(
+            "word/document.xml",
+            f"<w:document {NS}><w:body>{paragraph('x' * 2_000_000)}</w:body></w:document>",
+        )
+    content = out.getvalue()
+    monkeypatch.setattr(parliament_files, "MAX_BYTES", 1_000_000)
+    assert len(content) < 1_000_000
+    r = file_text(content)
+    assert (r["format"], r["text_status"], r["text"]) == ("docx", "too_large", None)
+
+
 def test_unsupported_formats():
     assert file_format(b"<html>") is None
     assert file_text(b"<html>")["text_status"] == "unsupported_format"
@@ -144,6 +160,64 @@ def test_get_document_keeps_to_the_time_budget(monkeypatch):
     adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
     with pytest.raises(SourceUnavailable):
         asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
+
+
+def test_a_body_longer_than_its_content_length_stops_at_the_cap(monkeypatch):
+    # ContentLength says len(MOTION), the server sends far more: the read stops at the cap
+    cap = len(MOTION)
+    monkeypatch.setattr(parliament, "MAX_BYTES", cap)
+    monkeypatch.setattr(parliament_files, "MAX_BYTES", cap)
+    sent = []
+
+    async def endless():
+        yield MOTION
+        for _ in range(1000):
+            sent.append(1)
+            yield b"x" * 1000
+
+    adapter = _adapter(lambda r: httpx.Response(200, content=endless()))
+    r = asyncio.run(adapter.get_document({"document_id": KEY, "read_file": True}))
+    assert r["text_status"] == "too_large"
+    assert len(sent) == 1
+
+
+def test_two_reads_never_extract_at_the_same_time(monkeypatch):
+    running, overlap = [0], []
+    real = parliament_files.file_text
+
+    def slow_text(content):
+        running[0] += 1
+        overlap.append(running[0])
+        time.sleep(0.2)
+        running[0] -= 1
+        return real(content)
+
+    monkeypatch.setattr(parliament, "file_text", slow_text)
+    adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
+
+    async def both():
+        return await asyncio.gather(
+            adapter.get_document({"document_id": KEY, "read_file": True}),
+            adapter.get_document({"document_id": KEY, "read_file": True}),
+        )
+
+    assert [r["text_status"] for r in asyncio.run(both())] == ["ok", "ok"]
+    assert overlap == [1, 1]
+
+
+def test_a_parse_past_the_timeout_keeps_the_lock(monkeypatch):
+    monkeypatch.setattr(parliament, "FILE_SECONDS", 0.1)
+    monkeypatch.setattr(parliament, "file_text", lambda content: time.sleep(0.3))
+    adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
+
+    async def run():
+        with pytest.raises(SourceUnavailable):
+            await adapter.get_document({"document_id": KEY, "read_file": True})
+        assert adapter._extracting.locked()
+        await asyncio.sleep(0.4)
+        assert not adapter._extracting.locked()
+
+    asyncio.run(run())
 
 
 def test_get_document_accepts_a_document_number():

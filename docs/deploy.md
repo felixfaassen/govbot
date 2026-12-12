@@ -205,6 +205,7 @@ tofu sets every setting; the table names the ones that differ from the defaults.
 | `GOVBOT_PUBLIC_URL` | the container | `https://gov-bot.org` once `GOVBOT_DOMAIN` is set |
 | `GOVBOT_TRUSTED_PROXIES` | the container | `100.64.0.0/10,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,127.0.0.0/8,::1/128` (see below) |
 | `GOVBOT_PLAUSIBLE_SCRIPT` | the container | `https://plausible.io/js/pa-H1dgZinD1xnp4O4OlUxKL.js` (tofu variable `plausible_script`) |
+| `GOVBOT_READ_FILES` | the container | `1`: `get_document` reads a document's PDF or Word file when the visitor asks (see the architecture document) |
 | `GOVBOT_LLM_BASE_URL` | the container | `https://api.scaleway.ai/v1` |
 | `GOVBOT_LLM_MODEL` | the container | `mistral-medium-3.5-128b` |
 | `GOVBOT_LLM_API_KEY` | the container | the GitHub secret `GOVBOT_LLM_API_KEY` (secret) |
