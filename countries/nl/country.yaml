@@ -42,7 +42,9 @@ council:
   publisher: Open Raadsinformatie
   licence: CC0 1.0
   cache_ttl:
-    openbesluitvorming.nl: 600
+    # ORI reads the councils' systems once a day, so an hour adds little lag to data up
+    # to a day old, and saves the 60 units a minute that every visitor shares
+    openbesluitvorming.nl: 3600
 
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these

@@ -14,10 +14,9 @@ checked against the live service on 2026-12-09 with the request shown.
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
 | Senate: papers, votes, decisions, debates, speeches | Officiële bekendmakingen SRU (`kst-…`, `h-ek-…`) | idem |
 | Senate: seats per group | Kiesraad election results (EML) | the dataset on `data.overheid.nl` |
+| Municipalities, provinces and water boards | Open Besluitvorming API | `openbesluitvorming.nl/?view=<id>` (to be checked in a browser) |
 
 All sources below are free, need no account and are published under CC0 1.0 unless stated.
-Municipalities, provinces and water boards, through Open Raadsinformatie, are in
-[design-local.md](design-local.md).
 
 ## Laws: Basiswettenbestand (BWB)
 
@@ -307,6 +306,50 @@ the groups with `seats` null and a `seats_note`, and names the election's seats 
 the Kiesraad source's title. The same holds for a vote
 before June 2015, for which no election is loaded, and for
 a result sentence that names no groups for or against. A new election's file is added to the YAML by hand.
+
+## Municipalities, provinces and water boards: Open Besluitvorming
+
+**What and who.** Open Besluitvorming (`openbesluitvorming.nl`) is the successor of Open
+Raadsinformatie: the meetings, documents, motions, votes and recordings of Dutch councils, read
+daily from the councils' own systems (Notubiz, iBabs, GemeenteOplossingen, Parlaeus). Ontola builds
+and runs it for the VNG; VNG Realisatie with IPO and UvW stand behind the information model. The
+council server (`countries/nl/council.py`) reads it; until its tools are built (issue #15, steps 3
+to 9) every council tool answers `not_found`. The full design is in
+[design-local.md](design-local.md).
+
+**Licence.** CC0 1.0 for the metadata, the structure and the extracted text. The documents
+themselves stay the public information of the body that published them, which remains responsible
+for their content and any copyright on single documents.
+
+**Rate limit.** 60 units a minute per client, a token bucket: a search with `limit` up to 24 costs
+1. Govbot is one client, so every visitor shares those 60 units, about 15 questions a minute. Past
+the limit the source answers 429 with `Retry-After`; the server retries once after 1 s and then
+answers `source_unavailable` (retryable). It never waits for `Retry-After`, because that wait would
+hold the host's lock for every other visitor. The cache keeps an answer for an hour
+(`cache_ttl` in `country.yaml`): the source itself is up to a day behind the councils.
+
+**User-Agent.** Every request carries `Govbot (https://gov-bot.org; info@gov-bot.org)`, a project
+name and contact address as the source asks of its clients. Checked on 2026-12-12:
+
+```text
+GET https://openbesluitvorming.nl/api/stats   User-Agent: Govbot (https://gov-bot.org; info@gov-bot.org)
+→ 200 application/json
+```
+
+**Coverage** (`/api/stats` and `/api/status`, 2026-12-12):
+
+| Body | In the catalogue | Imported | Newest meeting within 7 days | Within 31 days | Older or none |
+| --- | --- | --- | --- | --- | --- |
+| Municipality | 342 | 292 | 258 | 20 | 14 |
+| Province | 12 | 8 | 6 | 1 | 1 |
+| Water board | 21 | 13 | 8 | 5 | 0 |
+
+- 6,582,471 documents across 327 organisations.
+- The 50 municipalities not imported await their own approval through a VNG form.
+- Archives start at a median of 2011 (330 sources); an imported municipality holds a median of
+  33,056 documents.
+- Per-member votes exist only where a council votes with iBabs' digital module: 67 of 142
+  municipalities measured on 2026-07-31.
 
 ## LiDO
 
