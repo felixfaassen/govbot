@@ -455,3 +455,19 @@ def test_listed_tools_must_be_called():
     assert s["right"] and not s["tools_called"] and not s["pass"]
     got = trace(SEARCH, call("get_article", {}))
     assert score(q, "Artikel 10 regelt dit [1].", [B], got)["pass"]
+
+
+def test_without_the_council_server_the_local_questions_are_skipped(
+    monkeypatch, capsys
+):
+    from govbot.agent import eval as agent_eval
+
+    async def never(q):
+        raise AssertionError(f"{q['id']} ran without the council server")
+
+    monkeypatch.delenv("GOVBOT_COUNCIL_URL", raising=False)
+    monkeypatch.setattr(agent_eval, "run_one", never)
+    monkeypatch.setattr(agent_eval, "report", lambda *a: "")
+    monkeypatch.setattr("sys.argv", ["govbot-eval", "--only", "local-"])
+    agent_eval.main()
+    assert "skipped 10 local questions" in capsys.readouterr().err

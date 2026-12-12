@@ -195,26 +195,6 @@ def counts(
     return found
 
 
-def council_sources(
-    calls: list[dict], numbered: dict[int, dict]
-) -> set[tuple[str, str]]:
-    """Sources a council tool listed, its coverage and status page included."""
-    found = set()
-    for call in calls:
-        if "council" not in call["tool"]:
-            continue
-        try:
-            result = json.loads(call["result"])
-        except ValueError:
-            continue
-        found |= {
-            key(numbered[s["n"]])
-            for s in result.get("sources", [])
-            if s["n"] in numbered
-        }
-    return found
-
-
 def source_texts(trace: dict) -> dict[tuple[str, str], str]:
     """Per source, the tool results it came with."""
     numbered, texts = trace.get("sources", {}), {}
@@ -296,7 +276,12 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         invented = False
     elif kind == "local":
         # a council source is cited and the answer names the body
-        found = council_sources(trace["tool_calls"], trace.get("sources", {}))
+        council_calls = [c for c in trace["tool_calls"] if "council" in c["tool"]]
+        found = set(
+            source_texts(
+                {"sources": trace.get("sources", {}), "tool_calls": council_calls}
+            )
+        )
         right = bool(found & cited) and bool(
             re.search(q.get("says", ""), text, re.IGNORECASE)
         )
@@ -533,6 +518,14 @@ def main() -> None:
         q.setdefault("language", "en" if q["id"].endswith("-en") else "nl")
     if args.only:
         questions = [q for q in questions if q["id"].startswith(args.only)]
+    if not os.environ.get("GOVBOT_COUNCIL_URL"):
+        local = [q for q in questions if q["kind"] == "local"]
+        questions = [q for q in questions if q["kind"] != "local"]
+        if local:
+            print(
+                f"skipped {len(local)} local questions: GOVBOT_COUNCIL_URL is unset",
+                file=sys.stderr,
+            )
     rows = []
     stored = {}
     if args.rescore:
