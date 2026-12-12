@@ -191,6 +191,12 @@ class Bodies:
         )
 
     @staticmethod
+    def plain(text: str) -> str:
+        """A name in the form names are searched in: as _plain, without a kind word in
+        front, so "gemeente Houten" finds Houten."""
+        return PREFIX.sub("", _plain(text))
+
+    @staticmethod
     def _label(body: Body) -> str:
         kind = body.kind.replace("_", " ")
         return f"{body.name} ({kind}{', ' + body.code if body.code else ''})"
@@ -281,6 +287,11 @@ class Adapter:
                     bodies = Bodies(dcat, status, response.retrieved_at)
                 except (KeyError, TypeError, ValueError) as e:
                     raise SourceError(f"unexpected catalogue: {e!r}") from e
+            except asyncio.CancelledError:
+                # a hanging source outlasts the tool's time limit: pause all the same
+                self.failed_at = now
+                log("warning", "council_bodies_failed", code="cancelled")
+                raise
             except GovbotError as e:
                 self.failed_at = now
                 log("warning", "council_bodies_failed", code=e.code)

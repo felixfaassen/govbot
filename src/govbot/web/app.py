@@ -15,7 +15,6 @@ import os
 import re
 import secrets
 import time
-import unicodedata
 import uuid
 from collections import deque
 from collections.abc import AsyncIterator, Callable
@@ -512,13 +511,11 @@ def council_page(bodies, query: str = "") -> dict:
     matching stadsdeel). Each row holds the body, whether its newest meeting is old, and its
     stadsdelen."""
 
-    def plain(name: str) -> str:  # "Súdwest-Fryslân" matches "sudwest fryslan"
-        name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-        return " ".join(re.sub(r"[-_'’]", " ", name.casefold()).split())
+    form = bodies.plain  # the pack's name form, as the tools resolve a body
 
     today = date.fromisoformat(bodies.date)
-    wanted = plain(query)
-    everyone = sorted(bodies.bodies.values(), key=lambda b: plain(b.name))
+    wanted = form(query)
+    everyone = sorted(bodies.bodies.values(), key=lambda b: form(b.name))
     parts: dict[str, list] = {}
     for b in everyone:
         if b.kind == "district" and (city := bodies.by_code.get(b.part_of)):
@@ -540,8 +537,8 @@ def council_page(bodies, query: str = "") -> dict:
         if b.kind not in COUNCIL_KINDS:
             continue
         districts = parts.get(b.key, [])
-        if wanted not in plain(b.name):
-            districts = [d for d in districts if wanted in plain(d.name)]
+        if wanted not in form(b.name):
+            districts = [d for d in districts if wanted in form(d.name)]
             if not districts:
                 continue
         block = "former" if b.merged_into else b.kind

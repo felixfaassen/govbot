@@ -213,3 +213,27 @@ def test_coverage_names_a_merger_and_links_the_page_for_an_uncovered_body(calls)
     assert houten["page"] is None and houten["merged_year"] is None
     drenthe = asyncio.run(adapter.council_coverage({"body": "Drenthe"}))
     assert drenthe["page"].startswith("https://gov-bot.org/nl/councils#")
+
+
+def test_a_hanging_source_also_starts_the_pause(calls):
+    async def hang(request):
+        calls.append(request.url.path)
+        await asyncio.sleep(60)
+
+    adapter = council.make_adapter("nl", transport=httpx.MockTransport(hang))
+
+    async def twice():
+        # as ToolServer cuts a call off at its time limit
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(adapter.council_coverage({"body": "Houten"}), 0.1)
+        with pytest.raises(SourceUnavailable):  # a regression times out instead
+            await asyncio.wait_for(adapter.council_coverage({"body": "Houten"}), 1)
+
+    asyncio.run(twice())
+    assert calls == ["/api/dcat"]  # the second call asked nothing
+
+
+@pytest.mark.parametrize("query", ["gemeente Houten", "Gemeente-Houten", "houten"])
+def test_the_search_takes_a_kind_word_in_front(on, calls, query):
+    page = text(site(calls).get("/nl/councils", params={"q": query}))
+    assert "Houten Sinds 2014" in page and "Leiden" not in page
