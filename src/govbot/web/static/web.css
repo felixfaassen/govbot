@@ -10,6 +10,11 @@
 .empty { border: 2px dashed var(--gov-line-strong); border-radius: var(--radius); padding: var(--space-5); max-width: var(--measure); }
 .prose { display: grid; gap: var(--space-4); max-width: var(--measure); }
 .prose h2 { margin-top: var(--space-4); }
+/* A text page's sections keep the page width, so they start at the hero's left edge; each block
+   inside keeps a readable line, a little wider than the measure, and the sections less padding */
+.wrap.prose { max-width: var(--page); }
+.wrap.prose > * { max-width: 75ch; }
+section:has(> .wrap.prose) { padding-block: var(--space-5); }
 .prose pre { background: var(--gov-surface); border: 1px solid var(--gov-line); border-radius: var(--radius-sm); padding: var(--space-3); overflow-x: auto; font-size: var(--text-sm); }
 .prose ul, .prose ol { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-2); }
 /* Markdown in answers: a wide table scrolls inside its own region, which takes keyboard focus */
