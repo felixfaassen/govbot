@@ -24,12 +24,14 @@ from govbot.agent import (
     finish,
     learn_titles,
     llm,
+    slim_sources,
     step_label,
     step_outcome,
 )
 from govbot.agent.citations import Numbering, check
 from govbot.core.errors import UNREACHABLE, NotFound, SourceUnavailable
 from govbot.core.server import ToolServer
+from govbot.servers import parliament
 from govbot.web import fake_agent
 
 
@@ -199,7 +201,46 @@ def test_answer_cites_numbered_sources():
     # the model saw the result with numbered sources and source refs
     result = json.loads(model.seen[1]["messages"][-1]["content"])
     assert [r["source"] for r in result["results"]] == [1, 2]
-    assert [s["n"] for s in result["sources"]] == [1, 2]
+    # slim: each hit carries its law_title, so its source keeps number and date only
+    assert result["sources"] == [
+        {"n": 1, "date": "2026-01-01"},
+        {"n": 2, "date": "2026-01-01"},
+    ]
+
+
+def test_slim_sources_keep_a_title_only_where_no_titled_item_cites_it():
+    seen = {
+        "title": "Memorie van toelichting",
+        "source": 1,
+        "results": [{"case": {"title": "Motie over huur"}, "source": 2}],
+        "sources": [
+            {"n": 1, "title": "Kamerstuk 1: memorie", "url": "u1", "date": "d1"},
+            {"n": 2, "title": "Dossier; Motie over huur", "url": "u2", "date": "d2"},
+            {"n": 3, "title": "Motie van het lid X", "url": "u3", "date": "d3"},
+        ],
+    }
+    assert slim_sources(seen) == [
+        {"n": 1, "date": "d1"},
+        {"n": 2, "date": "d2"},
+        {"n": 3, "date": "d3", "title": "Motie van het lid X"},
+    ]
+
+
+def test_tools_a_pack_skips_are_not_offered_to_the_model():
+    eu = parliament.make_server(parliament.make_adapter("eu"))
+    model = fake({"content": "Geen bron."})
+    run(model, servers=servers() | {"eu-parliament": eu.server})
+    offered = {t["function"]["name"] for t in model.seen[0]["tools"]}
+    assert "eu_search_votes" in offered and "eu_get_vote" in offered
+    for tool in (
+        "search_documents",
+        "get_document",
+        "search_debates",
+        "search_speeches",
+        "get_report",
+        "count_votes",
+    ):
+        assert f"eu_{tool}" not in offered
 
 
 def test_answer_without_source_is_replaced():

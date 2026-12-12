@@ -47,6 +47,7 @@ _SHAPE: dict[str, Any] = {
         "cache_ttl": None,
         "files": {"hosts": None},
         "index": {"path": None},
+        "skip_tools": None,
     },
     "council": {
         "adapter": None,
@@ -64,6 +65,7 @@ _OPTIONAL = {
     "laws.extra_tools",
     "parliament.files",
     "parliament.index",
+    "parliament.skip_tools",
     "council",
     "council.index",
 }
@@ -115,6 +117,9 @@ class CountryConfig:
 
     def extra_tools(self, server: str) -> list[str]:
         return self.data[server].get("extra_tools") or []
+
+    def skip_tools(self, server: str) -> list[str]:
+        return (self.data.get(server) or {}).get("skip_tools") or []
 
     @property
     def member_of(self) -> list[str]:

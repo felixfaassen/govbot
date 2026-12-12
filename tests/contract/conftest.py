@@ -7,6 +7,8 @@ import httpx
 import pytest
 import yaml
 
+from govbot.core import config as country_config
+
 COUNTRIES = Path(__file__).resolve().parents[2] / "countries"
 MADE_UP_ID = "govbot-made-up-id"
 # Requests --record answered with something it does not keep: they fail the run.
@@ -34,10 +36,11 @@ def examples(pack: Path, server: str) -> list[dict]:
     path = pack / "examples.yaml"
     if not path.is_file():
         return []
+    skip = country_config.load(pack.name).skip_tools(server)
     return [
         e
         for e in yaml.safe_load(path.read_text(encoding="utf-8")) or []
-        if e["server"] == server
+        if e["server"] == server and e["tool"] not in skip
     ]
 
 

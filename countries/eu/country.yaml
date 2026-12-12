@@ -26,6 +26,8 @@ parliament:
   licence: "© European Union – Source: European Parliament"
   cache_ttl:
     data.europarl.europa.eu: 3600
+  # tools without data yet: not served, so the agent never sends their definitions
+  skip_tools: [search_documents, get_document, search_debates, search_speeches, get_report, count_votes]
 
 links:
   # EUR-Lex and the Parliament's site refuse automated requests (a CloudFront challenge, a

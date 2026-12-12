@@ -536,6 +536,7 @@ parliament:
     hosts: [gegevensmagazijn.tweedekamer.nl, repository.overheid.nl]
   index:                      # optional; without it count_votes answers internal
     path: data/nl/votes.sqlite
+  skip_tools: []              # optional: tools of this document the pack does not serve
 
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these
@@ -554,7 +555,9 @@ pack in `countries/`. The agent then connects to that pack's servers too (see "F
 A pack without the key gets its own two servers only. The optional `council` section (`adapter`,
 `publisher`, `licence`, `cache_ttl` and an optional `index.path`) gives the pack a council server;
 a pack without it has none. `laws.extra_tools` lists the tools of
-"Tool contract: `laws`" that only some packs serve, such as `search_transpositions`.
+"Tool contract: `laws`" that only some packs serve, such as `search_transpositions`. `parliament.skip_tools` lists the
+tools of "Tool contract: `parliament`" a pack leaves out while it has no data for them, as `eu` does
+for documents, debates and speeches; the server does not register them.
 
 The `eu` pack is such a union pack: its laws server serves EU law from CELLAR and
 `search_transpositions`, its parliament server the plenary votes and decisions of the
@@ -762,7 +765,7 @@ they pass in both modes.
 Each pack must pass:
 
 1. **Tools.** Each server lists exactly the tools of this document, plus the pack's
-   `laws.extra_tools`, and each advertised input and output schema equals the file in `schemas/`.
+   `laws.extra_tools` and less its `parliament.skip_tools`, and each advertised input and output schema equals the file in `schemas/`.
 2. **Examples.** Every call in `examples.yaml` succeeds and its result matches the output schema.
    An example names the expected id that must appear in the result, such as:
 
