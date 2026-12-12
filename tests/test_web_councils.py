@@ -260,3 +260,26 @@ def test_the_search_finds_a_kind_word_in_the_name(on, calls):
 )
 def test_matches_strips_the_kind_word_from_the_query_only(query, name, found):
     assert council_pack.Bodies.matches(query, name) is found
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+@pytest.mark.parametrize("page", ["", "sources", "sponsors", "developers", "about"])
+def test_the_site_names_the_councils_only_when_council_is_on(monkeypatch, lang, page):
+    water = "waterschappen" if lang == "nl" else "water boards"
+    monkeypatch.delenv("GOVBOT_COUNCIL_URL", raising=False)
+    off = text(TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/{page}"))
+    assert "Open Besluitvorming" not in off
+    if page:  # the home page's news line may announce the councils already
+        assert water not in off
+    monkeypatch.setenv("GOVBOT_COUNCIL_URL", "http://council/mcp")
+    on = text(site([]).get(f"/{lang}/{page}"))
+    assert water in on
+    if page != "about":
+        assert "Open Besluitvorming" in on
+
+
+def test_the_home_card_links_to_the_councils_page(on):
+    home = site([]).get("/nl/").text
+    assert (
+        '<a class="more" href="/nl/councils">Staat jouw gemeente erbij? →</a>' in home
+    )

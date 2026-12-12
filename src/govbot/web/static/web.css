@@ -187,3 +187,7 @@ aside.rebrave-band .rebrave-wordmark { height: clamp(3rem, 2.4rem + 2vw, 4.25rem
 .councils .label { margin-right: var(--space-1); }
 .councils .old { color: var(--gov-ink); }
 form[role="search"] { margin-top: var(--space-4); }
+/* four home cards (with the councils card) sit two by two; three keep the design's row */
+@media (min-width: 48rem) {
+  .cards.uses:has(> li:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
