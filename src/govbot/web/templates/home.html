@@ -51,22 +51,22 @@
     "cta_text": "Govbot is open, fair and verifiable. The code belongs to everyone. Add your country or make it better.",
     "build": "Build with us", "country": "Add your country"}
 }[lang] %}
-{# shown only while GOVBOT_COUNCIL is on; the figure is the councils page's totals at the release
-   (292 of 342 municipalities, 8 provinces, 13 water boards), split out on the sources page #}
+{# shown only while GOVBOT_COUNCIL is on; the figure is the councils page's total at the release
+   (292 of 342 municipalities); the provinces and water boards are on the sources page #}
 {% set c = {
   "nl": {
     "lead": "Wie wil weten wat de politiek doet, moet spitten in wetteksten, moties, stemuitslagen en debatverslagen. Govbot zoekt het voor je op in de officiële bronnen van Nederland en de EU, en van gemeenten, provincies en waterschappen: wat de wet zegt, hoe partijen stemmen en wat politici zeggen. Bij elk feit staat de bron.",
     "try": "Wat besloot de gemeenteraad van Utrecht over parkeren?",
     "card": ["je gemeente", "Volg wat je gemeenteraad besluit", "Welke moties nam de raad aan? Wat staat er in het raadsvoorstel? Govbot zoekt het op in Open Besluitvorming, ook voor provincies en waterschappen.", "councils", "Staat jouw gemeente erbij? →"],
     "step": "In de Nederlandse en Europese wetten en de stukken van de Kamer, elke dag of elk uur bijgewerkt, en in de raadsinformatie van gemeenten, provincies en waterschappen. De tekst zelf haalt Govbot op zodra je vraagt.",
-    "figure": ["313", "gemeenten, provincies en waterschappen"],
+    "figure": ["292", "gemeenten"],
     "where": "Govbot zoekt in de bronnen van wetten.overheid.nl, de Tweede Kamer, de Eerste Kamer, EUR-Lex, het Europees Parlement en Open Besluitvorming."},
   "en": {
     "lead": "To know what politics does, you dig through legal texts, motions, vote counts and debate records. Govbot looks it up for you in the official sources of the Netherlands and the EU, and of Dutch municipalities, provinces and water boards: what the law says, how parties vote and what politicians say. Every fact comes with its source.",
     "try": "What did the Utrecht city council decide about parking?",
     "card": ["your municipality", "Follow what your council decides", "Which motions did the council adopt? What does the council proposal say? Govbot looks it up in Open Besluitvorming, for provinces and water boards too.", "councils", "Is your municipality included? →"],
     "step": "Dutch and EU law and the papers of parliament, updated every day or every hour, and the council information of municipalities, provinces and water boards. Govbot fetches the text itself as soon as you ask.",
-    "figure": ["313", "municipalities, provinces and water boards"],
+    "figure": ["292", "municipalities"],
     "where": "Govbot searches the sources of wetten.overheid.nl, the House of Representatives, the Senate, EUR-Lex, the European Parliament and Open Besluitvorming."}
 }[lang] %}
 {% block title %}{{ s.title }}{% endblock %}
