@@ -8,7 +8,7 @@
 } %}
 {% macro body_row(row, district=False) %}
 {% set b = row.body %}
-<li id="{{ b.key }}">
+<li id="{{ b.key }}" data-name="{{ b.name }}">
   <p class="council-name">
     {% if district %}<span class="label">{{ "Stadsdeel" if nl else "District" }}</span> {% endif %}
     {% if b.covered %}<a href="{{ b.url }}">{{ b.name }}</a>{% else %}<strong>{{ b.name }}</strong>{% endif %}
@@ -36,6 +36,7 @@
 </li>
 {% endmacro %}
 {% block title %}{{ t.councils }} – Govbot{% endblock %}
+{% block head %}<script src="/assets/councils.js?v={{ v }}" defer></script>{% endblock %}
 {% block main %}
   <main id="content">
     <section>
@@ -48,6 +49,18 @@
         {% if behind %}
         <p class="empty">{% if nl %}Open Besluitvorming is nu niet bereikbaar. Dit is de stand van {{ date | long_date(lang) }}.{% else %}Open Besluitvorming cannot be reached right now. This is the state of {{ date | long_date(lang) }}.{% endif %}</p>
         {% endif %}
+        <form class="ask" method="get" role="search">
+          <label class="visually-hidden" for="q">{{ "Zoek een gemeente, provincie of waterschap" if nl else "Find a municipality, province or water board" }}</label>
+          <input id="q" name="q" type="search" value="{{ q }}" placeholder="{{ 'Bijvoorbeeld Utrecht' if nl else 'For example Utrecht' }}">
+          <button class="button" type="submit">{{ "Zoek" if nl else "Find" }}</button>
+        </form>
+        <p class="councils-jump">
+          {%- for kind in kinds if kind != "former" or groups.former %}
+          {{ "· " if not loop.first }}<a href="#{{ kind }}">{{ ("Archief" if nl else "Archive") if kind == "former" else kinds[kind][0] }}</a>
+          {%- endfor %}
+          {% if q %}· <a href="?">{{ "Toon alles" if nl else "Show all" }}</a>{% endif %}
+        </p>
+        <p id="councils-status" class="muted" role="status" data-found="{{ '{n} gevonden' if nl else '{n} found' }}"></p>
         <ul class="figures">
           {% for kind, total in totals.items() %}
           {% set covered, total = total %}
@@ -55,14 +68,6 @@
           <li><strong>{{ covered }}</strong> <a href="#{{ kind }}">{{ ("van de " ~ total ~ " " ~ plural) if nl else ("of the " ~ total ~ " " ~ plural) }}</a></li>
           {% endfor %}
         </ul>
-        {% endif %}
-        <form class="ask" method="get" role="search">
-          <label class="visually-hidden" for="q">{{ "Zoek een gemeente, provincie of waterschap" if nl else "Find a municipality, province or water board" }}</label>
-          <input id="q" name="q" type="search" value="{{ q }}" placeholder="{{ 'Bijvoorbeeld Utrecht' if nl else 'For example Utrecht' }}">
-          <button class="button" type="submit">{{ "Zoek" if nl else "Find" }}</button>
-        </form>
-        {% if q and not failed %}
-        <p><a href="?">{{ "Toon alles" if nl else "Show all" }}</a></p>
         {% endif %}
       </div>
     </section>

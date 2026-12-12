@@ -845,6 +845,7 @@ def make_app(
                 HERE / "static" / "web.css",
                 HERE / "static" / "chat.js",
                 HERE / "static" / "news.js",
+                HERE / "static" / "councils.js",
             )
         )
     ).hexdigest()[:10]

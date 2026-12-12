@@ -2,7 +2,10 @@
 council adapter's daily bodies (the recordings of 2026-12-12), only while council is on."""
 
 import asyncio
+import json
 import re
+import shutil
+import subprocess
 from html import unescape
 from pathlib import Path
 
@@ -106,6 +109,15 @@ def test_the_search_works_without_javascript(on, calls):
     assert "4 van de 5 gemeenten" in page  # the totals stay those of all bodies
     limburg = text(client.get("/nl/councils", params={"q": "límburg"}))
     assert limburg.count("Limburg Sinds") == 2  # the province and the water board
+
+
+def test_the_search_sits_above_the_totals_with_jump_links(on, calls):
+    response = site(calls).get("/nl/councils")
+    html = response.text
+    assert html.index('id="q"') < html.index('class="figures"')
+    assert "Gemeenten · Provincies · Waterschappen · Archief" in text(response)
+    assert 'role="status"' in html and "/assets/councils.js?v=" in html
+    assert '<li id="houten" data-name="Houten">' in html
 
 
 def test_a_failing_source_gives_a_page_that_says_so(on, calls):
@@ -248,18 +260,48 @@ def test_the_search_finds_a_kind_word_in_the_name(on, calls):
     assert "Limburg Sinds 2005" in page and "Limburg Sinds 2017" in page
 
 
-@pytest.mark.parametrize(
-    "query, name, found",
-    [
-        ("Provincie Utrecht", "Provincie Utrecht", True),
-        ("Provincie Utrecht", "Utrecht", True),
-        ("Wetterskip", "Wetterskip Fryslân", True),
-        ("gemeente Houten", "Houten", True),
-        ("gemeente Houten", "Leiden", False),
-    ],
-)
+# one list for Bodies.matches and its copy in councils.js, so the two keep the same rule
+MATCHES = [
+    ("Provincie Utrecht", "Provincie Utrecht", True),
+    ("Provincie Utrecht", "Utrecht", True),
+    ("Wetterskip", "Wetterskip Fryslân", True),
+    ("gemeente Houten", "Houten", True),
+    ("gemeente Houten", "Leiden", False),
+    ("fryslan", "Wetterskip Fryslân", True),
+    ("LÍMBURG", "Provincie Limburg", True),
+    ("amsterdam-noord", "Amsterdam Noord", True),
+    ("Noord  ", "Amsterdam-Noord", True),
+    ("waterschap van", "Waterschap Aa en Maas", False),
+    ("hoogheemraadschap van delfland", "Hoogheemraadschap van Delfland", True),
+    ("", "Houten", True),
+]
+
+
+@pytest.mark.parametrize("query, name, found", MATCHES)
 def test_matches_strips_the_kind_word_from_the_query_only(query, name, found):
     assert council_pack.Bodies.matches(query, name) is found
+
+
+def test_the_script_filters_by_the_same_rule():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    script = (
+        Path(council_pack.__file__).parents[2] / "src/govbot/web/static/councils.js"
+    )
+    check = (
+        "const m = require(process.argv[1]);"
+        "const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+        "console.log(JSON.stringify(cases.map(([q, n]) => m(q, n))))"
+    )
+    run = subprocess.run(
+        [node, "-e", check, str(script)],
+        input=json.dumps(MATCHES),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert json.loads(run.stdout) == [found for _, _, found in MATCHES]
 
 
 @pytest.mark.parametrize("lang", ["nl", "en"])
