@@ -1,0 +1,73 @@
+{
+ "entityId": "meeting:notubiz:gemeente:putten:1571034",
+ "entityType": "Meeting",
+ "entityTypeLabel": "Vergadering",
+ "title": "Vergadering 2026-12-08 20:45:00",
+ "organization": "Putten",
+ "date": "8 december 2026",
+ "sortDate": "2026-12-08T19:45:00Z",
+ "sourceUrl": "https://putten.notubiz.nl/vergadering/1571034/Commissie+Economie%2C+Bestuur+en+Openbare+Ruimte",
+ "agenda": [
+  {
+   "classification": "agenda_point",
+   "id": "agenda_item:notubiz:gemeente:putten:10798122",
+   "is_heading": false,
+   "number": "1",
+   "order": 1,
+   "title": "Heropening"
+  },
+  {
+   "classification": "agenda_point",
+   "id": "agenda_item:notubiz:gemeente:putten:10798125",
+   "is_heading": false,
+   "number": "2",
+   "order": 2,
+   "title": "Vaststelling agenda"
+  },
+  {
+   "classification": "agenda_point",
+   "id": "agenda_item:notubiz:gemeente:putten:10798121",
+   "is_heading": false,
+   "number": "3",
+   "order": 4,
+   "title": "Spreekrecht burgers"
+  },
+  {
+   "classification": "agenda_point",
+   "description": "<p>Bespreken</p>",
+   "id": "agenda_item:notubiz:gemeente:putten:10798323",
+   "is_heading": false,
+   "number": "4",
+   "order": 5,
+   "title": "Vervolg haalbaarheidsonderzoek zuidelijke ontsluitingsweg"
+  },
+  {
+   "classification": "agenda_point",
+   "id": "agenda_item:notubiz:gemeente:putten:10798123",
+   "is_heading": false,
+   "number": "5",
+   "order": 6,
+   "title": "Vragen aan het college"
+  },
+  {
+   "classification": "agenda_point",
+   "id": "agenda_item:notubiz:gemeente:putten:10798126",
+   "is_heading": false,
+   "number": "6",
+   "order": 7,
+   "title": "Sluiting (uiterlijk 22.30 uur)"
+  }
+ ],
+ "recordings": [
+  {
+   "id": "recording:notubiz:gemeente:putten:408033",
+   "name": "Vergadering 2026-12-08 20:45:00",
+   "media_type": "video",
+   "stream_url": "https://wowza1.notubiz.nl/nbvod/_definst_/mp4:Putten/bestanden/S_08.12.2026-PUTTEN-RAA_2026.12.08_234546.mp4/playlist.m3u8",
+   "media_url": "https://api.notubiz.nl/media/download?folder=Putten&file=S_08.12.2026-PUTTEN-RAA_2026.12.08_234546.mp4",
+   "player_url": "https://putten.notubiz.nl/vergadering/1571034/Commissie+Economie%2C+Bestuur+en+Openbare+Ruimte",
+   "duration_seconds": 10230,
+   "transcript_kind": "asr"
+  }
+ ]
+}

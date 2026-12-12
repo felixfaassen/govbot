@@ -39,7 +39,12 @@
             "type": "string"
           },
           "date": {
-            "$ref": "#/$defs/date"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day of the meeting the source links it to; null when none"
           },
           "body": {
             "$ref": "#/$defs/body_name"

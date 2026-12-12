@@ -23,7 +23,12 @@
       "type": "string"
     },
     "date": {
-      "$ref": "#/$defs/date"
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "The day of the meeting the source links it to; null when none"
     },
     "body": {
       "$ref": "#/$defs/body_name"
@@ -142,20 +147,22 @@
       "additionalProperties": false,
       "required": [
         "meeting_id",
-        "title",
         "date"
       ],
       "properties": {
         "meeting_id": {
           "type": "string"
         },
-        "title": {
-          "type": "string"
-        },
         "date": {
-          "$ref": "#/$defs/date"
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day of the meeting the source links it to; null when none"
         }
-      }
+      },
+      "description": "The meeting the document belongs to; its title is in get_council_meeting"
     }
   }
 }

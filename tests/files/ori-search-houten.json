@@ -1,0 +1,64 @@
+{
+ "results": [
+  {
+   "entityId": "document:ibabs:gemeente:houten:f0d86b9d-d92d-4ead-b396-f7cd6acd5630",
+   "organization": "Houten",
+   "entityType": "Document",
+   "entityTypeLabel": "Document",
+   "date": "8 december 2026",
+   "sortDate": "2026-12-08T19:00:00Z",
+   "title": "2. Begroting GGDrU 2026",
+   "summary": "2. Begroting GGDrU 2026 Bijlage 2.pdf",
+   "summaryHtml": "2. <b>Begroting</b> GGDrU 2026 Bijlage 2.pdf",
+   "downloadUrl": "https://fsn1.your-objectstorage.com/woozi-dev/documents/ibabs/gemeente/houten/f0d86b9d-d92d-4ead-b396-f7cd6acd5630/v0-unknown/2.pdf",
+   "previewImageUrl": "https://fsn1.your-objectstorage.com/woozi-dev/pdf-pages-v4/document:ibabs:gemeente:houten:f0d86b9d-d92d-4ead-b396-f7cd6acd5630/1.jpg"
+  },
+  {
+   "entityId": "meeting:ibabs:gemeente:houten:aa31465e-2018-45ed-a022-228d03110021",
+   "organization": "Houten",
+   "entityType": "Meeting",
+   "entityTypeLabel": "Vergadering",
+   "date": "8 december 2026",
+   "sortDate": "2026-12-08T19:00:00Z",
+   "title": "Gemeenteraad",
+   "summary": "Begrotingswijziging-I 2026 GGDrU 1. GGDrU Kaderbrief 2026 2. Begroting GGDrU 2026 3. (ontwerp)Begrotingswijziging GGDrU 2026-1 DEF 4. Bijlage bij",
+   "summaryHtml": "Begrotingswijziging-I 2026 GGDrU 1. GGDrU Kaderbrief 2026 2. <b>Begroting</b> GGDrU 2026 3. (ontwerp)Begrotingswijziging GGDrU 2026-1 DEF 4. Bijlage bij"
+  },
+  {
+   "entityId": "document:ibabs:gemeente:houten:0b10f0fa-e47f-4fed-a2d1-3376a868c21f",
+   "organization": "Houten",
+   "entityType": "Document",
+   "entityTypeLabel": "Document",
+   "date": "8 december 2026",
+   "sortDate": "2026-12-08T19:00:00Z",
+   "title": "Bijlage 4 Verordening leges 2027 NIEUW",
+   "summary": "op de vijfde werkdag na de dag waarop de begroting aan de melderter kennis is gebracht, tenzij de melding voor deze vijfde werkdag schriftelijk is",
+   "summaryHtml": "op de vijfde werkdag na de dag waarop de <b>begroting</b> aan de melderter kennis is gebracht, tenzij de melding voor deze vijfde werkdag schriftelijk is",
+   "downloadUrl": "https://fsn1.your-objectstorage.com/woozi-dev/documents/ibabs/gemeente/houten/0b10f0fa-e47f-4fed-a2d1-3376a868c21f/v0-unknown/Bijlage 4 Verordening leges 2027 NIEUW.pdf",
+   "matchedPage": 14,
+   "pageCount": 38,
+   "sourcePageCount": 38,
+   "previewImageUrl": "https://fsn1.your-objectstorage.com/woozi-dev/pdf-pages-v4/document:ibabs:gemeente:houten:0b10f0fa-e47f-4fed-a2d1-3376a868c21f/1.jpg"
+  },
+  {
+   "entityId": "document:ibabs:gemeente:houten:da7b68f5-3856-4f8c-8b0d-ed2d5c306d37",
+   "organization": "Houten",
+   "entityType": "Document",
+   "entityTypeLabel": "Document",
+   "date": "8 december 2026",
+   "sortDate": "2026-12-08T19:00:00Z",
+   "title": "3. (ontwerp)Begrotingswijziging GGDrU 2026-1 - DEF",
+   "summary": "7 3. FINANCIËLE VERTALING .............................................................................. 9 3.1 Bijgestelde (ontwerp)begroting 2026-1",
+   "summaryHtml": "7 3. FINANCIËLE VERTALING .............................................................................. 9 3.1 Bijgestelde (ontwerp)<b>begroting</b> 2026-1",
+   "downloadUrl": "https://fsn1.your-objectstorage.com/woozi-dev/documents/ibabs/gemeente/houten/da7b68f5-3856-4f8c-8b0d-ed2d5c306d37/v0-unknown/3.pdf",
+   "matchedPage": 2,
+   "pageCount": 22,
+   "sourcePageCount": 22,
+   "previewImageUrl": "https://fsn1.your-objectstorage.com/woozi-dev/pdf-pages-v4/document:ibabs:gemeente:houten:da7b68f5-3856-4f8c-8b0d-ed2d5c306d37/1.jpg"
+  }
+ ],
+ "totalCount": 5410,
+ "totalIsApproximate": true,
+ "reachableCount": 5,
+ "hasMore": true
+}

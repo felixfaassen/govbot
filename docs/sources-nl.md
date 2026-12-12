@@ -313,9 +313,10 @@ a result sentence that names no groups for or against. A new election's file is 
 Raadsinformatie: the meetings, documents, motions, votes and recordings of Dutch councils, read
 daily from the councils' own systems (Notubiz, iBabs, GemeenteOplossingen, Parlaeus). Ontola builds
 and runs it for the VNG; VNG Realisatie with IPO and UvW stand behind the information model. The
-council server (`countries/nl/council.py`) reads it. `council_coverage` works; until the other
-tools are built (issue #15, steps 4 to 9) they answer `not_found`. The full design is in
-[design-local.md](design-local.md).
+council server (`countries/nl/council.py`) reads it. `council_coverage`,
+`search_council_documents`, `get_council_document` and `get_council_meeting` work; until the
+motion, speech and vote tools are built (issue #15, steps 5 to 9) they answer `not_found`. The
+full design is in [design-local.md](design-local.md).
 
 **Bodies.** The server reads `/api/dcat` and `/api/status` at most once a day (two requests) and
 resolves `body` from them. A body is a source of `/api/status`; `/api/dcat` adds its TOOI code
@@ -330,6 +331,28 @@ the server then asks which one. Recorded on 2026-12-12 (`tests/files/ori-*.json`
 GET https://openbesluitvorming.nl/api/dcat     → 200 application/ld+json, 332 datasets
 GET https://openbesluitvorming.nl/api/status   → 200 application/json, 394 sources
 ```
+
+**Documents and meetings.** A search is one `GET /api/search` on the body's source key, so a
+search on Amsterdam stays on `amsterdam` and a stadsdeel is searched only by its own name. A
+document or meeting is one `GET /api/entities/{id}`; a missing id answers 404 with
+`entity_not_found`. A document's `markdownText` is cut into pages of 20,000 characters, as the
+parliament `get_document` does. Each result links the reader's page `?view=<id>`. Recorded on
+2026-12-12 (`tests/files/ori-search-houten.json`, `ori-document-houten.json`,
+`ori-meeting-*.json`, trimmed):
+
+```text
+GET https://openbesluitvorming.nl/api/search?query=begroting&organization=houten&limit=4
+→ 200, 3 documents and 1 meeting; totalCount 5410 (approximate), reachableCount 5
+GET https://openbesluitvorming.nl/api/entities/document%3Aibabs%3Agemeente%3Ahouten%3A0b10f0fa-…
+→ 200, "Bijlage 4 Verordening leges 2027 NIEUW", markdownText 91,183 characters, meetingId
+GET https://openbesluitvorming.nl/api/entities/meeting%3Aibabs%3Agemeente%3Ahouten%3Aaa31465e-…
+→ 200, "Gemeenteraad", 2026-12-08, 25 agenda items with documents, 2 motions with votes
+GET https://openbesluitvorming.nl/api/entities/meeting%3Anotubiz%3Agemeente%3Aputten%3A1571034
+→ 200, agenda items with a number, 1 recording with player_url
+```
+
+The reader's page is a single-page application: `curl` gets the same 948-byte shell for every
+id, so a link is confirmed in a browser only.
 
 **Licence.** CC0 1.0 for the metadata, the structure and the extracted text. The documents
 themselves stay the public information of the body that published them, which remains responsible

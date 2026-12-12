@@ -1,8 +1,8 @@
 """CouncilAdapter for the Dutch municipalities, provinces and water boards. See "Tool contract:
 `council`" in docs/architecture.md and "The `body` argument" in docs/design-local.md.
 
-shortcut: every tool but council_coverage raises NotFound until Open Raadsinformatie is
-connected, step by step in the build split of docs/design-local.md (issue #15)."""
+shortcut: the motion, speech and vote tools raise NotFound until they are built, step by step
+in the build split of docs/design-local.md (issue #15)."""
 
 import asyncio
 import difflib
@@ -11,13 +11,17 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
+from countries.nl.parliament_xml import text_pages
 from govbot.core.config import CountryConfig
 from govbot.core.errors import InvalidInput, NotFound, SourceError
 from govbot.core.http import SourceClient
 from govbot.core.log import log
-from govbot.core.sources import make_source
+from govbot.core.sources import Sources, make_source
 
 NOT_YET = "Council information is not available yet."
 ORI = "https://openbesluitvorming.nl"
@@ -27,6 +31,13 @@ KINDS = {
     "provincie": "province",
     "waterschap": "water_board",
 }
+TYPES = {"document": "Document", "meeting": "Meeting"}
+OUTCOMES = {
+    "aangenomen": "adopted",
+    "verworpen": "rejected",
+    "ingetrokken": "withdrawn",
+}
+AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 # words a visitor may leave off a body's name: "Delfland" for Hoogheemraadschap van Delfland
 PREFIX = re.compile(
     r"^(gemeente|provincie|waterschap|wetterskip|hoogheemraadschap)( van)? "
@@ -165,6 +176,19 @@ def _description(dataset: dict[str, Any]) -> str:
     return (dataset.get("dct:description") or {}).get("@value", "")
 
 
+def _day(entity: dict[str, Any]) -> str | None:
+    """The day of a meeting or document in the Netherlands; sortDate is UTC."""
+    moment = entity.get("sortDate")
+    if not moment:
+        return None
+    return datetime.fromisoformat(moment).astimezone(AMSTERDAM).date().isoformat()
+
+
+def view_url(entity_id: str) -> str:
+    """The reader's page at Open Besluitvorming of a meeting or document."""
+    return f"{ORI}/?view={quote(entity_id, safe='')}"
+
+
 class Adapter:
     def __init__(self, config: CountryConfig, http: SourceClient):
         self.config = config
@@ -176,8 +200,12 @@ class Adapter:
         self._loaded_at = 0.0
         self._lock = asyncio.Lock()
 
-    async def _json(self, path: str):
-        response = await self.http.get(f"{ORI}{path}")
+    async def _json(
+        self, path: str, params: dict[str, str] | None = None, missing: str = ""
+    ):
+        response = await self.http.get(f"{ORI}{path}", params)
+        if response.status == 404 and missing:
+            raise NotFound(missing)
         if response.status != 200:
             raise SourceError(
                 f"HTTP {response.status}", url=response.url, status=response.status
@@ -203,14 +231,150 @@ class Adapter:
     async def body(self, wanted: str) -> Body:
         return (await self.bodies()).resolve(wanted)
 
+    async def _entity(self, entity_id: str, kind: str) -> tuple[dict[str, Any], Any]:
+        missing = f"There is no council {kind} {entity_id}."
+        if not entity_id.startswith(f"{kind}:"):
+            raise NotFound(missing)
+        return await self._json(
+            f"/api/entities/{quote(entity_id, safe='')}", missing=missing
+        )
+
+    def _source(self, entity: dict[str, Any], retrieved_at) -> dict[str, Any]:
+        return make_source(
+            title=entity.get("title") or entity["entityId"],
+            publisher=self.publisher,
+            url=view_url(entity["entityId"]),
+            identifier=entity["entityId"],
+            date=_day(entity) or retrieved_at.date(),
+            retrieved_at=retrieved_at,
+            licence=self.licence,
+        )
+
     async def search_council_documents(self, args: dict[str, Any]) -> dict[str, Any]:
-        raise NotFound(NOT_YET)
+        # one search on one source key: Amsterdam's key covers Weesp, not the stadsdelen
+        body = await self.body(args["body"])
+        limit, offset = args.get("limit", 10), args.get("offset", 0)
+        params = {
+            "query": args["query"],
+            "organization": body.key,
+            "limit": str(limit),
+            "offset": str(offset),
+        }
+        if args.get("type"):
+            params["entityType"] = TYPES[args["type"]]
+        if args.get("date_from"):
+            params["dateFrom"] = args["date_from"]
+        if args.get("date_to"):
+            params["dateTo"] = args["date_to"]
+        found, response = await self._json("/api/search", params)
+        sources, results = Sources(), []
+        for hit in found.get("results", []):
+            kind = hit.get("entityType", "").lower()
+            if kind not in TYPES:  # without a type the source also returns motions
+                continue
+            results.append(
+                {
+                    "id": hit["entityId"],
+                    "type": kind,
+                    "title": hit.get("title") or hit["entityId"],
+                    "date": _day(hit),
+                    "body": hit.get("organization") or body.name,
+                    "snippet": hit.get("summary") or None,
+                    "page": hit.get("matchedPage"),
+                    "source": sources.add(self._source(hit, response.retrieved_at)),
+                }
+            )
+        if not sources:  # no hits: the searched collection is the source
+            sources.add(
+                make_source(
+                    title=f"Open Besluitvorming: {body.name}",
+                    publisher=self.publisher,
+                    url=body.url,
+                    identifier=body.key,
+                    date=response.retrieved_at.date(),
+                    retrieved_at=response.retrieved_at,
+                    licence=self.licence,
+                )
+            )
+        reachable = found.get("reachableCount") or 0
+        more = found.get("hasMore") and offset + limit < reachable
+        return {
+            "results": results,
+            "total": found.get("totalCount"),
+            "next_offset": offset + limit if more else None,
+            "sources": sources,
+        }
 
     async def get_council_document(self, args: dict[str, Any]) -> dict[str, Any]:
-        raise NotFound(NOT_YET)
+        entity, response = await self._entity(args["document_id"], "document")
+        pages = text_pages(entity["markdownText"]) if entity.get("markdownText") else []
+        page = args.get("page", 1)
+        if page > max(1, len(pages)):
+            raise InvalidInput(
+                f"Page {page} is beyond the {len(pages)} pages of this document."
+            )
+        meeting = entity.get("meetingId")
+        return {
+            "document_id": entity["entityId"],
+            "title": entity.get("title") or entity["entityId"],
+            "date": _day(entity),
+            "body": entity["organization"],
+            # a document's date is that of its meeting
+            "meeting": {"meeting_id": meeting, "date": _day(entity)}
+            if meeting
+            else None,
+            "file_url": entity.get("sourceUrl") or entity.get("pdfUrl"),
+            "page": page,
+            "pages": len(pages),
+            "text": pages[page - 1] if pages else None,
+            "source": 0,
+            "sources": [self._source(entity, response.retrieved_at)],
+        }
 
     async def get_council_meeting(self, args: dict[str, Any]) -> dict[str, Any]:
-        raise NotFound(NOT_YET)
+        entity, response = await self._entity(args["meeting_id"], "meeting")
+        agenda = [
+            {
+                "number": item.get("number"),
+                "title": item.get("title") or "",
+                "documents": [
+                    {
+                        "document_id": d["id"],
+                        "title": d.get("name") or d.get("file_name") or d["id"],
+                    }
+                    for d in item.get("documents", [])
+                ],
+            }
+            for item in entity.get("agenda", [])
+        ]
+        motions = [
+            {
+                "motion_id": m["id"],
+                "title": m.get("name") or m["id"],
+                "kind": "amendment"
+                if "amendement" in (m.get("motion_type") or "").lower()
+                else "motion",
+                "outcome": OUTCOMES.get(m.get("result"), "other"),
+            }
+            for m in entity.get("motions", [])
+        ]
+        recordings = [
+            {"url": url}
+            for r in entity.get("recordings", [])
+            if (url := r.get("player_url") or r.get("media_url"))
+            and url.startswith("https://")
+        ]
+        return {
+            "meeting_id": entity["entityId"],
+            "title": entity.get("title") or entity["entityId"],
+            "date": _day(entity),
+            "body": entity["organization"],
+            "agenda": agenda,
+            "motions": motions,
+            "recordings": recordings,
+            "source": 0,
+            "sources": [self._source(entity, response.retrieved_at)],
+        }
 
     async def search_council_motions(self, args: dict[str, Any]) -> dict[str, Any]:
         raise NotFound(NOT_YET)
