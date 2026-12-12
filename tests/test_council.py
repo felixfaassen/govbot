@@ -647,6 +647,20 @@ def test_a_speech_search_is_marked_and_stays_within_the_body(putten, calls):
     assert result["total"] == 81 and result["next_offset"] == 3
 
 
+def test_an_undated_speech_hit_validates(putten, calls):
+    found = json.loads((FILES / "ori-search-speeches-putten.json").read_text())
+    del found["results"][0]["sortDate"]
+    handler = putten.http._client._transport.handler
+    putten.http._client._transport.handler = lambda r: (
+        httpx.Response(200, json=found) if r.url.path == "/api/search" else handler(r)
+    )
+    result, _ = searched(
+        putten, calls, "search_council_speeches", body="Putten", query="stikstof"
+    )
+    jsonschema.validate(result, schema("search_council_speeches", "output"))
+    assert result["results"][0]["date"] is None
+
+
 def test_a_speech_search_asks_at_most_one_unit():
     limit = schema("search_council_speeches", "input")["$defs"]["limit"]
     assert limit["maximum"] == council_pack.SEARCH_UNIT

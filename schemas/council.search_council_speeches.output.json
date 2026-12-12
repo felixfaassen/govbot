@@ -33,7 +33,12 @@
             "type": "string"
           },
           "date": {
-            "$ref": "#/$defs/date"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day of the meeting; null when the source gives none"
           },
           "body": {
             "$ref": "#/$defs/body_name"
@@ -142,10 +147,6 @@
       "type": "integer",
       "minimum": 0,
       "description": "Index into sources"
-    },
-    "date": {
-      "type": "string",
-      "format": "date"
     },
     "body_name": {
       "type": "string",
