@@ -288,7 +288,7 @@ class Adapter:
                     "date": _day(hit),
                     "body": hit.get("organization") or body.name,
                     "snippet": hit.get("summary") or None,
-                    "page": hit.get("matchedPage"),
+                    "pdf_page": hit.get("matchedPage"),  # no page breaks in the text
                     "source": sources.add(self._source(hit, response.retrieved_at)),
                 }
             )
@@ -319,7 +319,9 @@ class Adapter:
         page = args.get("page", 1)
         if page > max(1, len(pages)):
             raise InvalidInput(
-                f"Page {page} is beyond the {len(pages)} pages of this document."
+                f"Page {page} is beyond the {len(pages)} pages of this document's "
+                "text (20,000 characters each); a search hit's pdf_page counts the "
+                "PDF's pages instead."
             )
         meeting = entity.get("meetingId")
         return {
@@ -369,8 +371,16 @@ class Adapter:
         recordings = [
             {"url": url}
             for r in entity.get("recordings", [])
-            if (url := r.get("player_url") or r.get("media_url"))
-            and url.startswith("https://")
+            if (
+                url := next(
+                    (
+                        u
+                        for u in (r.get("player_url"), r.get("media_url"))
+                        if u and u.startswith("https://")
+                    ),
+                    None,
+                )
+            )
         ]
         return {
             "meeting_id": entity["entityId"],

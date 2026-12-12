@@ -337,7 +337,8 @@ search on Amsterdam stays on `amsterdam` and a stadsdeel is searched only by its
 sorts by `relevance` and asks for at least 24 hits, the most one unit buys, so the motions and
 recordings it drops are filled from the spare hits. A document or meeting is one `GET /api/entities/{id}`; a missing id answers 404 with
 `entity_not_found`. A document's `markdownText` is cut into pages of 20,000 characters, as the
-parliament `get_document` does. Each result links the reader's page `?view=<id>`. Recorded on
+parliament `get_document` does. The text has no page breaks, so a hit's `matchedPage`, a page
+of the PDF, is passed on as `pdf_page` and cannot be mapped to a page of text. Each result links the reader's page `?view=<id>`. Recorded on
 2026-12-12 (`tests/files/ori-search-houten.json`, `ori-document-houten.json`,
 `ori-meeting-*.json`, trimmed):
 

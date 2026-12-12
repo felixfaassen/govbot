@@ -13,7 +13,7 @@ from govbot.core.server import ToolServer
 DESCRIPTIONS = {
     "search_council_documents": (
         "Search the documents and meetings of one council (a municipality, province or water "
-        "board) by words in their text. Each result has a snippet and the page that matched."
+        "board) by words in their text. Each result has a snippet and the PDF page that matched."
     ),
     "get_council_document": (
         "One council document with its text in pages, its meeting and its file."

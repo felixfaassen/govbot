@@ -343,7 +343,7 @@ def test_a_search_validates_and_stays_within_the_body(adapter, calls):
     assert {r["body"] for r in result["results"]} == {"Houten"}
     assert [r["type"] for r in result["results"]].count("meeting") == 1
     hit = next(r for r in result["results"] if r["id"] == HOUTEN_DOCUMENT)
-    assert hit["page"] == 14 and "begroting" in hit["snippet"]
+    assert hit["pdf_page"] == 14 and "begroting" in hit["snippet"]
     assert hit["date"] == "2026-12-08"
     source = result["sources"][hit["source"]]
     assert source["url"] == (
@@ -360,6 +360,9 @@ def test_a_page_is_cut_to_limit_and_resumes_after_the_hits_read(adapter, calls):
     assert result["next_offset"] == 2
     result, query = searched(adapter, calls, body="Houten", limit=2, offset=2)
     assert query["offset"] == "2"
+    # hits 4 and 5 reach reachableCount 5: the source can page no further
+    result, _ = searched(adapter, calls, body="Houten", limit=2, offset=4)
+    assert result["next_offset"] is None
 
 
 def test_a_dropped_motion_is_filled_from_the_spare_hits(adapter, calls):
@@ -442,6 +445,20 @@ def test_a_meeting_lists_its_documents(adapter, meeting_id):
                 "Commissie+Economie%2C+Bestuur+en+Openbare+Ruimte"
             }
         ]
+
+
+def test_an_undated_meeting_and_an_http_player_page(adapter):
+    meeting = json.loads((FILES / "ori-meeting-putten.json").read_text())
+    del meeting["sortDate"]
+    meeting["recordings"][0]["player_url"] = "http://putten.notubiz.nl/vergadering/1"
+    handler = adapter.http._client._transport.handler
+    adapter.http._client._transport.handler = lambda r: (
+        httpx.Response(200, json=meeting) if "putten" in r.url.path else handler(r)
+    )
+    result = asyncio.run(adapter.get_council_meeting({"meeting_id": PUTTEN_MEETING}))
+    jsonschema.validate(result, schema("get_council_meeting", "output"))
+    assert result["date"] is None
+    assert result["recordings"][0]["url"].startswith("https://api.notubiz.nl/media/")
 
 
 @pytest.mark.parametrize(

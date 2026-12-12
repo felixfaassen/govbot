@@ -46,11 +46,13 @@
     },
     "page": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 1,
+      "description": "The page of the text, 20,000 characters each"
     },
     "pages": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "The pages of the text, 20,000 characters each"
     },
     "text": {
       "type": [
