@@ -3,7 +3,7 @@
   "nl": {
     "title": "Govbot – De democratie is openbaar. Govbot maakt haar leesbaar.",
     "h1": "De democratie is openbaar. Govbot maakt haar", "mark": "leesbaar.",
-    "lead": "Wie wil weten wat de politiek doet, moet spitten in wetteksten, moties, stemuitslagen en debatverslagen. Govbot zoekt het voor je op in de officiële bronnen van Nederland en de EU: wat de wet zegt, hoe partijen stemmen en wat politici zeggen. Bij elk feit staat de bron.",
+    "lead": "Wie wil weten wat de politiek doet, moet spitten in wetteksten, moties, stemuitslagen en debatverslagen. Govbot zoekt het voor je op in de officiële bronnen van Nederland en de EU" ~ (", en van gemeenten, provincies en waterschappen" if councils else "") ~ ": wat de wet zegt, hoe partijen stemmen en wat politici zeggen. Bij elk feit staat de bron.",
     "placeholder": "Stel je vraag over een wet of een besluit…", "button": "Stel je vraag",
     "try": "Probeer:",
     "tries": ["Hoe stemden de partijen over open data?", "Wat zegt de Grondwet over privacy?", "Wat zei de minister over de huurgrens?", "Welke Nederlandse wet voert de Europese drinkwaterrichtlijn uit?"],
@@ -17,18 +17,18 @@
     "empty": "Hier komen de nieuwste wetten, stemmingen en debatten, elk met de bron erbij.",
     "how": "Zo werkt het",
     "steps": [["Je vraagt", "Over een wet, een stemming of een debat. Gewoon in je eigen woorden."],
-              ["Govbot zoekt in de bronnen", "In de Nederlandse en Europese wetten en de stukken van de Kamer, elke dag of elk uur bijgewerkt. De tekst zelf haalt Govbot op zodra je vraagt."],
+              ["Govbot zoekt in de bronnen", "In de Nederlandse en Europese wetten en de stukken van de Kamer, elke dag of elk uur bijgewerkt" ~ (", en in de raadsinformatie van gemeenten, provincies en waterschappen" if councils else "") ~ ". De tekst zelf haalt Govbot op zodra je vraagt."],
               ["Je leest het antwoord met de bron erbij", "Elk feit heeft een voetnoot. Klik en lees het zelf na. Vindt Govbot niets, dan zegt hij dat."]],
     "figures_head": "Waar Govbot in zoekt",
     "figures": [["ruim 22.000", "wetten"], ["ruim 360.000", "artikelen"], ["ruim 65.000", "stemmingen sinds 2008"], ["ruim 47.000", "EU-wetten"]],
-    "where": "Govbot zoekt in de bronnen van wetten.overheid.nl, de Tweede Kamer, de Eerste Kamer, EUR-Lex en het Europees Parlement.",
+    "where": "Govbot zoekt in de bronnen van wetten.overheid.nl, de Tweede Kamer, de Eerste Kamer, EUR-Lex" ~ (", het Europees Parlement en Open Besluitvorming." if councils else " en het Europees Parlement."),
     "cta": "Open source. Bouw mee.",
     "cta_text": "Govbot is open, eerlijk en controleerbaar. De code is van iedereen. Voeg je land toe of maak het beter.",
     "build": "Bouw mee", "country": "Voeg je land toe"},
   "en": {
     "title": "Govbot – Democracy is public. Govbot makes it readable.",
     "h1": "Democracy is public. Govbot makes it", "mark": "readable.",
-    "lead": "To know what politics does, you dig through legal texts, motions, vote counts and debate records. Govbot looks it up for you in the official sources of the Netherlands and the EU: what the law says, how parties vote and what politicians say. Every fact comes with its source.",
+    "lead": "To know what politics does, you dig through legal texts, motions, vote counts and debate records. Govbot looks it up for you in the official sources of the Netherlands and the EU" ~ (", and of Dutch municipalities, provinces and water boards" if councils else "") ~ ": what the law says, how parties vote and what politicians say. Every fact comes with its source.",
     "placeholder": "Ask about a law or a decision…", "button": "Ask your question",
     "try": "Try:",
     "tries": ["How did the parties vote on open data?", "What does the Constitution say about privacy?", "What did the minister say about the rent limit?", "Which Dutch law implements the EU drinking water directive?"],
@@ -42,11 +42,11 @@
     "empty": "The newest laws, votes and debates appear here, each with its source.",
     "how": "How it works",
     "steps": [["You ask", "About a law, a vote or a debate. In your own words."],
-              ["Govbot searches the sources", "Dutch and EU law and the papers of parliament, updated every day or every hour. Govbot fetches the text itself as soon as you ask."],
+              ["Govbot searches the sources", "Dutch and EU law and the papers of parliament, updated every day or every hour" ~ (", and the council information of municipalities, provinces and water boards" if councils else "") ~ ". Govbot fetches the text itself as soon as you ask."],
               ["You read the answer with the source attached", "Every fact has a footnote. Click and read it yourself. When Govbot finds nothing, it says so."]],
     "figures_head": "What Govbot searches",
     "figures": [["over 22,000", "laws"], ["over 360,000", "articles"], ["over 65,000", "votes since 2008"], ["over 47,000", "EU acts"]],
-    "where": "Govbot searches the sources of wetten.overheid.nl, the House of Representatives, the Senate, EUR-Lex and the European Parliament.",
+    "where": "Govbot searches the sources of wetten.overheid.nl, the House of Representatives, the Senate, EUR-Lex" ~ (", the European Parliament and Open Besluitvorming." if councils else " and the European Parliament."),
     "cta": "Open source. Build with us.",
     "cta_text": "Govbot is open, fair and verifiable. The code belongs to everyone. Add your country or make it better.",
     "build": "Build with us", "country": "Add your country"}
@@ -55,19 +55,13 @@
    (292 of 342 municipalities); the provinces and water boards are on the sources page #}
 {% set c = {
   "nl": {
-    "lead": "Wie wil weten wat de politiek doet, moet spitten in wetteksten, moties, stemuitslagen en debatverslagen. Govbot zoekt het voor je op in de officiële bronnen van Nederland en de EU, en van gemeenten, provincies en waterschappen: wat de wet zegt, hoe partijen stemmen en wat politici zeggen. Bij elk feit staat de bron.",
     "try": "Wat besloot de gemeenteraad van Utrecht over parkeren?",
     "card": ["je gemeente", "Volg wat je gemeenteraad besluit", "Welke moties nam de raad aan? Wat staat er in het raadsvoorstel? Govbot zoekt het op in Open Besluitvorming, ook voor provincies en waterschappen.", "councils", "Staat jouw gemeente erbij? →"],
-    "step": "In de Nederlandse en Europese wetten en de stukken van de Kamer, elke dag of elk uur bijgewerkt, en in de raadsinformatie van gemeenten, provincies en waterschappen. De tekst zelf haalt Govbot op zodra je vraagt.",
-    "figure": ["292", "gemeenten"],
-    "where": "Govbot zoekt in de bronnen van wetten.overheid.nl, de Tweede Kamer, de Eerste Kamer, EUR-Lex, het Europees Parlement en Open Besluitvorming."},
+    "figure": ["292", "gemeenten"]},
   "en": {
-    "lead": "To know what politics does, you dig through legal texts, motions, vote counts and debate records. Govbot looks it up for you in the official sources of the Netherlands and the EU, and of Dutch municipalities, provinces and water boards: what the law says, how parties vote and what politicians say. Every fact comes with its source.",
     "try": "What did the Utrecht city council decide about parking?",
     "card": ["your municipality", "Follow what your council decides", "Which motions did the council adopt? What does the council proposal say? Govbot looks it up in Open Besluitvorming, for provinces and water boards too.", "councils", "Is your municipality included? →"],
-    "step": "Dutch and EU law and the papers of parliament, updated every day or every hour, and the council information of municipalities, provinces and water boards. Govbot fetches the text itself as soon as you ask.",
-    "figure": ["292", "municipalities"],
-    "where": "Govbot searches the sources of wetten.overheid.nl, the House of Representatives, the Senate, EUR-Lex, the European Parliament and Open Besluitvorming."}
+    "figure": ["292", "municipalities"]}
 }[lang] %}
 {% block title %}{{ s.title }}{% endblock %}
 {% block head %}<script src="/assets/chat.js?v={{ v }}" defer></script>{% endblock %}
@@ -77,7 +71,7 @@
       <div class="wrap">
         <div>
           <h1>{{ s.h1 }} <span class="mark">{{ s.mark }}</span></h1>
-          <p class="lead">{{ c.lead if councils else s.lead }}</p>
+          <p class="lead">{{ s.lead }}</p>
           <form class="ask" action="/{{ lang }}/chat" method="post" role="search" data-home>
             <label class="visually-hidden" for="question">{{ t.your_question }}</label>
             <input id="question" name="q" type="text" maxlength="1000" autocomplete="off" placeholder="{{ s.placeholder }}">
@@ -105,7 +99,7 @@
           <li><strong>{{ number }}</strong> {{ what }}</li>
           {% endfor %}
         </ul>
-        <p class="muted">{{ c.where if councils else s.where }}</p>
+        <p class="muted">{{ s.where }}</p>
       </div>
     </section>
 
@@ -145,7 +139,7 @@
       <div class="wrap">
         <h2 id="how-it-works" class="section-head">{{ s.how }}</h2>
         <ol class="steps">
-          {% for title, text in ([s.steps[0], [s.steps[1][0], c.step], s.steps[2]] if councils else s.steps) %}
+          {% for title, text in s.steps %}
           <li><h3>{{ title }}</h3><p class="muted">{{ text }}</p></li>
           {% endfor %}
         </ol>

@@ -135,12 +135,13 @@ pip install -e ./govbot</code></pre>
           <h2 id="architecture-title">{{ "Hoe het samenhangt" if nl else "How it fits together" }}</h2>
           <figure class="diagram">
             <div class="diagram-scroll" role="region" aria-labelledby="architecture-title" tabindex="0">
-              {# the council server and its source only while GOVBOT_COUNCIL is on; 170 per column #}
+              {# the council server and its source only while GOVBOT_COUNCIL is on; 170 per column; the
+                 min-width keeps the 0.8 scale of web.css's 36rem for 720 at any width #}
               {% set boxes = ("laws", "parliament", "council", "eu-laws", "eu-parliament") if councils else ("laws", "parliament", "eu-laws", "eu-parliament") %}
               {% set origins = (("wetten.", "overheid.nl"), ("Tweede Kamer", "open data")) + ((("Open Besluit-", "vorming"),) if councils else ()) + (("EUR-Lex", ""), (("Europees" if nl else "European"), ("Parlement" if nl else "Parliament"))) %}
               {% set w = 40 + boxes | length * 170 %}
               {% set half = (w - 80) // 2 %}
-              <svg viewBox="0 0 {{ w }} 470" role="img" aria-labelledby="diagram-title diagram-desc" focusable="false">
+              <svg viewBox="0 0 {{ w }} 470" style="min-width: {{ w / 20 }}rem" role="img" aria-labelledby="diagram-title diagram-desc" focusable="false">
                 {% if nl %}
                 <title id="diagram-title">De opbouw van Govbot</title>
                 <desc id="diagram-desc">Bovenaan staan je eigen MCP-client en de website van Govbot met zijn agent. Beide roepen de {{ "vijf" if councils else "vier" }} MCP-servers aan: {{ boxes[:-1] | join(", ") }} en {{ boxes[-1] }}. De servers lezen hun lokale indexen, die de verversers bijhouden. Servers en verversers halen hun gegevens bij de officiële bronnen: wetten.overheid.nl, de open data van de Tweede Kamer, {{ "Open Besluitvorming, " if councils }}EUR-Lex en het Europees Parlement.</desc>
