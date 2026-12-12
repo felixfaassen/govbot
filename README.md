@@ -51,7 +51,8 @@ GOVBOT_AGENT=govbot.web.fake_agent:answer uv run govbot-web   # http://localhost
 uv run govbot-laws --country nl --http --port 8001            # http://localhost:8001/mcp
 ```
 
-`search_laws`, `count_votes` and `count_council_votes` need an index built first; the real agent needs a language model.
+`search_laws`, `count_votes`, `count_council_votes` and `search_council_motions` with `outcome` or
+`party` need an index built first; the real agent needs a language model.
 [docs/running.md](docs/running.md) has every server, index, setting and the facts agent.
 
 ## Connect an MCP client

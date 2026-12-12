@@ -93,7 +93,9 @@ uv run govbot-council --country nl --http --port 8005    # over HTTP at http://l
 
 The build reads the export snapshot of every source, about 1.3 GB, into an index of about 118 MB.
 A refresh reads only the changes since the last one, about 20 MB; on an empty index it builds it.
-Without the index, `count_council_votes` answers with an error and the other tools keep working.
+Without the index, `count_council_votes` and `search_council_motions` with `outcome` or `party`
+answer with an error; the other tools keep working, and the motion search gives no outcome or
+submitters.
 
 Open Besluitvorming allows 60 requests a minute per client, and every visitor of one deployment
 shares them. The server caches answers for an hour (`cache_ttl` in `countries/nl/country.yaml`),
