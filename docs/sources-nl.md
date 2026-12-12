@@ -321,11 +321,11 @@ to 9) every council tool answers `not_found`. The full design is in
 themselves stay the public information of the body that published them, which remains responsible
 for their content and any copyright on single documents.
 
-**Rate limit.** 60 units a minute per client, a token bucket: a search with `limit` up to 24 costs
-1. Govbot is one client, so every visitor shares those 60 units, about 15 questions a minute. Past
-the limit the source answers 429 with `Retry-After`; the server retries once after 1 s and then
-answers `source_unavailable` (retryable). It never waits for `Retry-After`, because that wait would
-hold the host's lock for every other visitor. The cache keeps an answer for an hour
+**Rate limit.** 60 units a minute per client, a token bucket: a search with `limit` up to 24
+costs 1. Govbot is one client, so every visitor shares those 60 units, about 15 questions a
+minute. Past the limit the source answers 429 with `Retry-After`; the server retries once after
+1 s and then answers `source_unavailable` (retryable). It never waits for `Retry-After`, because
+that wait would hold the host's lock for every other visitor. The cache keeps an answer for an hour
 (`cache_ttl` in `country.yaml`): the source itself is up to a day behind the councils.
 
 **User-Agent.** Every request carries `Govbot (https://gov-bot.org; info@gov-bot.org)`, a project
