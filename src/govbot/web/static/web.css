@@ -97,7 +97,7 @@ section:has(> .wrap.prose) { padding-block: var(--space-5); }
 /* Key figures on the home page: the number in bold above what it counts, a real list */
 .figures-band { padding-block: var(--space-5); }
 .figures { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); list-style: none; padding: 0; margin: 0 0 var(--space-4); }
-.figures strong { display: block; font-size: var(--text-xl); line-height: 1.1; letter-spacing: -0.02em; }
+.figures strong { display: block; font-size: var(--text-xl); line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; }
 /* what's new: the page's entries, and one quiet line on the home page */
 .news { list-style: none; padding: 0; margin: 0; max-width: var(--measure); }
 .news li + li { margin-top: var(--space-3); }
