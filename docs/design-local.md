@@ -309,7 +309,7 @@ name or its TOOI code (`Houten` or `gm0321`, `Limburg` or `pv31`, `Delfland` or 
 the government's own register of bodies, and ORI gives each source's code as `dct:publisher` in
 `/api/dcat`; `/api/status` gives a CBS code for municipalities only. The server reads both once a
 day (two requests) and maps each code to its main source. Several sources can share a code:
-Amsterdam's 9 all carry `gm0363` in `/api/dcat`. The main source is then the one the others are
+Amsterdam's 9 all carry `gm0363` in `/api/dcat`. The main source is then the one another source is
 part of or merged into, the relation ORI itself uses to widen a key (`organizationSourceKeys`,
 below), which for `gm0363` is `amsterdam`. A stadsdeel has no TOOI code of its own; it resolves by
 its source name from `/api/status` (`Amsterdam Noord`, with a hyphen or a space). A name
