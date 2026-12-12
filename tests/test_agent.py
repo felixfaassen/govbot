@@ -4,6 +4,7 @@ import asyncio
 import copy
 import functools
 import gc
+import itertools
 import json
 import re
 import warnings
@@ -24,12 +25,15 @@ from govbot.agent import (
     finish,
     learn_titles,
     llm,
+    slim_sources,
     step_label,
     step_outcome,
 )
 from govbot.agent.citations import Numbering, check
+from govbot.core import config as country_config
 from govbot.core.errors import UNREACHABLE, NotFound, SourceUnavailable
 from govbot.core.server import ToolServer
+from govbot.servers import parliament
 from govbot.web import fake_agent
 
 
@@ -199,7 +203,64 @@ def test_answer_cites_numbered_sources():
     # the model saw the result with numbered sources and source refs
     result = json.loads(model.seen[1]["messages"][-1]["content"])
     assert [r["source"] for r in result["results"]] == [1, 2]
-    assert [s["n"] for s in result["sources"]] == [1, 2]
+    # slim: each hit carries its law_title, so its source keeps number and date only
+    assert result["sources"] == [
+        {"n": 1, "date": "2026-01-01"},
+        {"n": 2, "date": "2026-01-01"},
+    ]
+
+
+def test_slim_sources_keep_a_title_only_where_no_titled_item_cites_it():
+    seen = {
+        "title": "Memorie van toelichting",
+        "source": 1,
+        "results": [{"case": {"title": "Motie over huur"}, "source": 2}],
+        "sources": [
+            {"n": 1, "title": "Kamerstuk 1: memorie", "url": "u1", "date": "d1"},
+            {"n": 2, "title": "Dossier; Motie over huur", "url": "u2", "date": "d2"},
+            {"n": 3, "title": "Motie van het lid X", "url": "u3", "date": "d3"},
+        ],
+    }
+    assert slim_sources(seen) == [
+        {"n": 1, "date": "d1"},
+        {"n": 2, "date": "d2"},
+        {"n": 3, "date": "d3", "title": "Motie van het lid X"},
+    ]
+
+
+def test_tools_a_pack_skips_are_not_offered_to_the_model():
+    eu = parliament.make_server(parliament.make_adapter("eu"))
+    model = fake({"content": "Geen bron."})
+    run(model, servers=servers() | {"eu-parliament": eu.server})
+    offered = {t["function"]["name"] for t in model.seen[0]["tools"]}
+    skipped = country_config.load("eu").skip_tools("parliament")
+    assert "eu_search_votes" in offered and "eu_get_vote" in offered
+    assert skipped and not {f"eu_{t}" for t in skipped} & offered
+
+
+def test_the_system_prompt_is_fixed_and_the_turns_alternate():
+    # the provider caches the prompt prefix (the system prompt, then the tools), and some
+    # chat templates refuse two messages in a row with the same role
+    one = [{"role": "user", "content": "Wat zegt de Grondwet?"}]
+    more = [
+        {"role": "user", "content": "Wat zegt de Grondwet?"},
+        {"role": "assistant", "content": "Artikel 10 gaat over privacy [1]."},
+        {"role": "user", "content": "En artikel 11?"},
+    ]
+    systems = []
+    for language, messages in (("nl", one), ("en", more)):
+        kept = copy.deepcopy(messages)
+        model = fake({"content": "Geen bron."})
+        run(model, messages, language=language)
+        sent = llm.one_system(model.seen[0]["messages"])
+        roles = [m["role"] for m in sent]
+        assert roles[0] == "system" and roles[-1] == "user"
+        assert all(a != b for a, b in itertools.pairwise(roles)), roles
+        assert sent[-1]["content"].startswith("Today is ")
+        assert sent[-1]["content"].endswith("\n\n" + messages[-1]["content"])
+        assert messages == kept  # the visitor's text stays as it was
+        systems.append(sent[0])
+    assert systems[0] == systems[1] and "Today is" not in systems[0]["content"]
 
 
 def test_answer_without_source_is_replaced():
@@ -444,6 +505,26 @@ def test_chat_sends_tools_and_reads_usage():
     bad = httpx.MockTransport(lambda r: httpx.Response(503))
     with pytest.raises(llm.ModelError):
         asyncio.run(llm.chat(config, [], None, transport=bad))
+
+
+@pytest.mark.parametrize(
+    ("usage", "cached"),
+    [
+        ({"prompt_tokens": 30, "prompt_tokens_details": {"cached_tokens": 20}}, 20),
+        ({"prompt_tokens": 30, "prompt_tokens_details": None}, 0),
+        ({"prompt_tokens": 30, "prompt_tokens_details": {"cached_tokens": None}}, 0),
+        ({"prompt_tokens": 30}, 0),
+    ],
+)
+def test_chat_reads_cached_tokens_when_present(usage, cached):
+    answer = {"choices": [{"message": {"content": "x"}}], "usage": usage}
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, json=answer))
+    _, used = asyncio.run(llm.chat(CONFIG, [], None, transport=transport))
+    assert used == {
+        "prompt_tokens": 30,
+        "completion_tokens": 0,
+        "cached_tokens": cached,
+    }
 
 
 def test_the_model_gets_one_system_message_at_the_start():

@@ -86,6 +86,13 @@ def make_adapter(
 
 def make_server(adapter) -> ToolServer:
     chambers = [c["code"] for c in adapter.config.section("parliament")["chambers"]]
+    skip = adapter.config.skip_tools("parliament")
+    for tool in skip:
+        if tool not in DESCRIPTIONS:
+            raise country_config.ConfigError(
+                f"parliament.skip_tools names unknown tool {tool!r}; "
+                f"use one of {', '.join(DESCRIPTIONS)}"
+            )
 
     def checked(handler):
         async def call(args: dict[str, Any]) -> dict[str, Any]:
@@ -102,6 +109,7 @@ def make_server(adapter) -> ToolServer:
         {
             tool: (text, checked(getattr(adapter, tool)))
             for tool, text in DESCRIPTIONS.items()
+            if tool not in skip
         },
     )
 

@@ -48,7 +48,8 @@
   args: { country: nl, law_id: BWBR0037852 }
   expect_in_results: { act.law_id: 32019L1937, publication: stb-2023-29 }
 
-# The European Parliament is not served yet: searches find nothing, ids are not found.
+# Documents, debates and speeches are not served yet: searches find nothing, ids are not
+# found. parliament.skip_tools in country.yaml leaves these tools out, and their examples with them.
 - server: parliament
   tool: search_documents
   args: { query: gegevensbescherming }
@@ -105,6 +106,10 @@
   tool: list_parties
   args: {}
   expect: { parties.0.abbreviation: EPP }
+- server: parliament
+  tool: list_parties
+  args: { date: "2024-01-01" }
+  expect: { parties: [] }
 - server: parliament
   tool: count_votes
   args: { query: klimaat }

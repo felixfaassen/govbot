@@ -456,6 +456,40 @@ def _failed(tool: str) -> str:
 HIDDEN = {"count_votes": {"votes"}}
 
 
+def _titled(item: dict) -> bool:
+    """An item that names what it is: a title of its own, or one level down (case.title)."""
+    return any(
+        k.endswith("title") and isinstance(v, str) and v.strip()
+        for d in [item, *(v for v in item.values() if isinstance(v, dict))]
+        for k, v in d.items()
+    )
+
+
+def slim_sources(seen: dict) -> list[dict]:
+    """The sources as the model sees them: the number to cite and the date, and the title only
+    of a source that no titled item cites, such as get_vote's motion paper. The url goes: the
+    website links each cited source from the full numbering."""
+    named: set[int] = set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            if isinstance(value.get("source"), int) and _titled(value):
+                named.add(value["source"])
+            for k, v in value.items():
+                if k != "sources":
+                    walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+
+    walk(seen)
+    return [
+        {"n": s["n"], "date": s["date"]}
+        | ({} if s["n"] in named else {"title": s["title"]})
+        for s in seen["sources"]
+    ]
+
+
 async def _call(
     client: Client, tool: str, args: dict, numbering: Numbering, remote: str = ""
 ) -> tuple[str, str]:
@@ -479,6 +513,7 @@ async def _call(
     hidden = HIDDEN.get(remote or tool, set())
     numbered = numbering.number(data, hidden)
     seen = {k: v for k, v in numbered.items() if k not in hidden}
+    seen["sources"] = slim_sources(seen)
     return (
         json.dumps(seen, ensure_ascii=False),
         json.dumps(numbered, ensure_ascii=False),
@@ -778,7 +813,7 @@ async def answer(
     trace = trace if trace is not None else {}
     trace.update(
         tool_calls=[],
-        usage={"prompt_tokens": 0, "completion_tokens": 0},
+        usage={"prompt_tokens": 0, "completion_tokens": 0, "cached_tokens": 0},
         raw="",
         dropped=0,
     )
@@ -878,16 +913,25 @@ async def answer(
                     "role": "system",
                     "content": prompt(sorted(connected)) if skipped else system,
                 },
-                {
-                    "role": "system",
-                    "content": f"Today is {today().isoformat()}. The website page is in "
-                    f"{'Dutch' if language == 'nl' else 'English'}.",
-                },
             ] + [
                 {"role": m["role"], "content": strip_markers(m["content"])}
                 for m in messages
                 if m.get("role") in ("user", "assistant")
             ]
+            # in front of the question, the model's copy only: out of the system prompt, which
+            # the chat template puts before the tools, a prefix that is cached only while fixed;
+            # in the question itself, as some chat templates refuse two user turns in a row
+            day = (
+                f"Today is {today().isoformat()}. The website page is in "
+                f"{'Dutch' if language == 'nl' else 'English'}."
+            )
+            asked = next(
+                (m for m in reversed(conversation) if m["role"] == "user"), None
+            )
+            if asked:
+                asked["content"] = f"{day}\n\n{asked['content']}"
+            else:
+                conversation.append({"role": "user", "content": day})
             calls = steps = 0
             titles: dict[tuple[str, str], str] = {}  # for the step labels
             text = ""

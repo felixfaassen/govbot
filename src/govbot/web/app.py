@@ -511,8 +511,8 @@ SERVES = {
         "en": "search and read EU legislation, and see how the Netherlands transposes it",
     },
     "eu-parliament": {
-        "nl": "stemmingen en documenten van het Europees Parlement",
-        "en": "votes and documents of the European Parliament",
+        "nl": "stemmingen en besluiten van het Europees Parlement",
+        "en": "votes and decisions of the European Parliament",
     },
     # listed only when GOVBOT_COUNCIL_URL is set, as default_servers() has it
     "council": {
@@ -528,7 +528,11 @@ def server_tools(kind: str, config) -> list[tuple[str, str]]:
     module = importlib.import_module(f"govbot.servers.{kind}")
     extra = getattr(module, "EXTRA_DESCRIPTIONS", {})
     texts = module.DESCRIPTIONS | {t: extra[t] for t in config.extra_tools(kind)}
-    return [(tool, re.split(r"(?<=\.)\s", text)[0]) for tool, text in texts.items()]
+    return [
+        (tool, re.split(r"(?<=\.)\s", text)[0])
+        for tool, text in texts.items()
+        if tool not in config.skip_tools(kind)
+    ]
 
 
 @functools.cache

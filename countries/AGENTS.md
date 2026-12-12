@@ -18,7 +18,8 @@ implement them.
 
 - `country.yaml`: configuration; the core refuses to start on an unknown key or a missing value.
   The optional keys are `member_of` (the union packs the country belongs to, such as `eu`),
-  `laws.extra_tools` (such as `search_transpositions`), `parliament.files.hosts`,
+  `laws.extra_tools` (such as `search_transpositions`), `parliament.skip_tools` (tools without
+  data yet), `parliament.files.hosts`,
   `parliament.index.path` (a votes index for `count_votes`), `council` (the section of a council
   server, for municipalities, provinces and water boards) and `links.pattern_only`.
 - `__init__.py`, and `laws.py` and `parliament.py`, each with a class `Adapter(config, http)`:

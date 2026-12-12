@@ -176,6 +176,8 @@ votes asked, can still reach the limit; a call then answers `source_unavailable`
 Documents, debates and speeches are not served yet: `search_documents`, `search_debates` and
 `search_speeches` return no results with the portal as the searched source, `get_document` and
 `get_report` answer `not_found`, and `count_votes` counts 0 votes, as the pack has no votes index.
+`parliament.skip_tools` in `country.yaml` lists these six tools, so the server does not serve them
+and the agent does not offer them to the model; take a tool off that list once its data is there.
 
 ## Reader links
 

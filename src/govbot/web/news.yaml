@@ -9,6 +9,12 @@
 
 - date: 2026-12-12
   kind: improved
+  pr: 136
+  nl: De pagina voor ontwikkelaars noemt bij het Europees Parlement nu alleen de tools met gegevens, de stemmingen en besluiten.
+  en: The developers page now lists only the European Parliament tools that have data, the votes and decisions.
+
+- date: 2026-12-12
+  kind: improved
   pr: 122
   nl: De pagina's leggen nu uit hoe Govbot de bronnen opzoekt, met cijfers over wat hij doorzoekt en een link naar elke bron.
   en: The pages now explain how Govbot looks up the sources, with figures on what it searches and a link to every source.

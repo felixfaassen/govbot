@@ -286,7 +286,9 @@ restart it with `scw container container redeploy <id> region=fr-par`.
 The container's logs are in Cockpit: the data source "Scaleway Logs", with the label
 `resource_type="serverless_container"`. The `agent_usage` line of each question and the
 `facts_usage` line of each facts run carry `prompt_tokens` and `completion_tokens`; sum them over
-a day in Cockpit to compare with the daily token limit of Generative APIs.
+a day in Cockpit to compare with the daily token limit of Generative APIs. `cached_tokens` is the
+part of `prompt_tokens` that Generative APIs served from its prompt-prefix cache, billed at a
+discount (0 when the provider does not report it); `cached_tokens / prompt_tokens` is the hit rate.
 
 ## Cost
 

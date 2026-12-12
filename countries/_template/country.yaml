@@ -29,6 +29,7 @@ parliament:
   #   hosts: [TODO.example]
   # index:                    # optional: a votes index for count_votes
   #   path: data/TODO/votes.sqlite
+  # skip_tools: [get_report]  # optional: tools the pack has no data for yet
 
 links:                        # optional
   # Hosts whose pages refuse automated requests: the contract tests check these
