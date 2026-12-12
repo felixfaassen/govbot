@@ -8,6 +8,11 @@
 # that is no positive whole number.
 
 - date: 2026-12-12
+  kind: improved
+  nl: De pagina's leggen nu uit dat Govbot de bronnen live opzoekt, met cijfers over wat hij doorzoekt en een link naar elke bron.
+  en: The pages now explain that Govbot looks up the sources live, with figures on what it searches and a link to every source.
+
+- date: 2026-12-12
   kind: new
   pr: 118
   nl: Govbot kan nu een brief, rapport of bijlage van de Tweede Kamer voor je lezen, als je daarom vraagt.
