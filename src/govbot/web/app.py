@@ -894,7 +894,11 @@ def make_app(
             except GovbotError as e:
                 log("error", "councils_unavailable", exception=type(e).__name__)
                 return page(name, lang, status=503, failed=True, q=query)
-            return page(name, lang, q=query, **council_page(bodies, query))
+            # a failed fetch since: the page shows the last good copy and says so
+            behind = council.failed_at is not None
+            return page(
+                name, lang, q=query, behind=behind, **council_page(bodies, query)
+            )
         if lang not in LANGUAGES or name not in PAGES:
             return not_found(request)
         if name == "facts":

@@ -36,6 +36,7 @@ from govbot.core.sources import Sources, make_source
 NOT_YET = "Council information is not available yet."
 ORI = "https://openbesluitvorming.nl"
 BODIES_TTL = 24 * 3600  # ORI reads the councils once a day
+BODIES_RETRY = 300  # seconds after a failed fetch of the bodies without a new try
 KINDS = {
     "gemeente": "municipality",
     "provincie": "province",
@@ -227,6 +228,9 @@ class Adapter:
         self.index = council_index.CouncilIndex(Path(index["path"])) if index else None
         self._bodies: Bodies | None = None
         self._loaded_at = 0.0
+        self.failed_at: float | None = (
+            None  # the last failed fetch, None after a good one
+        )
         self._lock = asyncio.Lock()
 
     async def _json(
@@ -245,16 +249,35 @@ class Adapter:
             raise SourceError(f"unreadable JSON: {e}", url=response.url) from e
 
     async def bodies(self) -> Bodies:
-        """The bodies, read from /api/dcat and /api/status at most once a day."""
+        """The bodies, read from /api/dcat and /api/status at most once a day. After a failed
+        fetch no new one for BODIES_RETRY seconds, so an outage brings no request per question
+        or page view: meanwhile the last good copy serves, its date telling its age, or
+        without one source_unavailable."""
         async with self._lock:
-            if self._bodies is None or time.monotonic() - self._loaded_at > BODIES_TTL:
+            now = time.monotonic()
+            if self._bodies is not None and now - self._loaded_at <= BODIES_TTL:
+                return self._bodies
+            if self.failed_at is not None and now - self.failed_at < BODIES_RETRY:
+                if self._bodies is not None:
+                    return self._bodies
+                raise SourceUnavailable(
+                    "Open Besluitvorming could not be reached a moment ago.",
+                    url=f"{ORI}/api/status",
+                )
+            try:
                 dcat, _ = await self._json("/api/dcat")
                 status, response = await self._json("/api/status")
                 try:
-                    self._bodies = Bodies(dcat, status, response.retrieved_at)
+                    bodies = Bodies(dcat, status, response.retrieved_at)
                 except (KeyError, TypeError, ValueError) as e:
                     raise SourceError(f"unexpected catalogue: {e!r}") from e
-                self._loaded_at = time.monotonic()
+            except GovbotError as e:
+                self.failed_at = now
+                log("warning", "council_bodies_failed", code=e.code)
+                if self._bodies is not None:
+                    return self._bodies
+                raise
+            self._bodies, self._loaded_at, self.failed_at = bodies, now, None
             return self._bodies
 
     async def body(self, wanted: str) -> Body:

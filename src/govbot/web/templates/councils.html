@@ -38,9 +38,12 @@
       <div class="wrap">
         <h1>{{ t.councils }}</h1>
         {% if failed %}
-        <p class="lead">{{ "De lijst is nu niet te laden. Probeer het later opnieuw." if nl else "The list cannot be loaded right now. Try again later." }}</p>
+        <p class="lead">{{ "De lijst is tijdelijk niet beschikbaar: Open Besluitvorming is niet bereikbaar. Probeer het over een paar minuten opnieuw." if nl else "The list is temporarily unavailable: Open Besluitvorming cannot be reached. Try again in a few minutes." }}</p>
         {% else %}
         <p class="lead">{% if nl %}Wat Govbot heeft over jouw gemeente, provincie of waterschap: vergaderingen, stukken, moties en stemmingen uit <a href="https://openbesluitvorming.nl">Open Besluitvorming</a>, bijgewerkt op {{ date | long_date(lang) }}.{% else %}What Govbot holds on your municipality, province or water board: meetings, documents, motions and votes from <a href="https://openbesluitvorming.nl">Open Besluitvorming</a>, updated on {{ date | long_date(lang) }}.{% endif %}</p>
+        {% if behind %}
+        <p class="empty">{% if nl %}Open Besluitvorming is nu niet bereikbaar. Dit is de stand van {{ date | long_date(lang) }}.{% else %}Open Besluitvorming cannot be reached right now. This is the state of {{ date | long_date(lang) }}.{% endif %}</p>
+        {% endif %}
         <ul class="figures">
           {% for kind, (title, plural) in kinds.items() %}
           {% set covered, total = totals[kind] %}

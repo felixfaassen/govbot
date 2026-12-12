@@ -1,6 +1,7 @@
 """The councils page: what Govbot holds per municipality, province and water board, from the
 council adapter's daily bodies (the recordings of 2026-12-12), only while council is on."""
 
+import asyncio
 import re
 from html import unescape
 from pathlib import Path
@@ -9,6 +10,8 @@ import httpx
 import pytest
 from starlette.testclient import TestClient
 
+from countries.nl import council as council_pack
+from govbot.core.errors import GovbotError, SourceUnavailable
 from govbot.servers import council
 from govbot.web import fake_agent
 from govbot.web.app import make_app
@@ -108,4 +111,61 @@ def test_the_search_works_without_javascript(on, calls):
 def test_a_failing_source_gives_a_page_that_says_so(on, calls):
     response = site(calls, broken=True).get("/en/councils")
     assert response.status_code == 503
-    assert "cannot be loaded right now" in response.text
+    assert "temporarily unavailable" in response.text
+
+
+def outage_adapter(calls, down):
+    """The nl council adapter on the recordings, failing while down[0] is true."""
+
+    def handler(request):
+        calls.append(request.url.path)
+        if down[0]:
+            return httpx.Response(503)
+        return httpx.Response(
+            200, content=(FILES / RECORDED[request.url.path]).read_bytes()
+        )
+
+    return council.make_adapter("nl", transport=httpx.MockTransport(handler))
+
+
+def coverage(adapter):
+    return asyncio.run(adapter.council_coverage({"body": "Houten"}))
+
+
+def test_after_a_failed_fetch_no_request_repeats_for_a_while(on, calls):
+    adapter = outage_adapter(calls, down := [True])
+    with pytest.raises(GovbotError):
+        coverage(adapter)
+    tried = len(calls)
+    adapter.failed_at -= council_pack.BODIES_RETRY - 5  # a few seconds left
+    with pytest.raises(SourceUnavailable):
+        coverage(adapter)
+    page = TestClient(make_app(agent=fake_agent.answer, council=adapter))
+    response = page.get("/nl/councils")
+    assert response.status_code == 503
+    assert "tijdelijk niet beschikbaar" in response.text
+    assert len(calls) == tried  # neither the tool nor the page asked again
+    down[0] = False
+    adapter.failed_at -= 10  # the window is over: the next one tries again
+    assert coverage(adapter)["covered"] is True
+    assert len(calls) == tried + 2
+
+
+def test_during_an_outage_the_last_good_copy_serves(on, calls):
+    adapter = outage_adapter(calls, down := [False])
+    assert coverage(adapter)["newest_meeting"] == "2026-12-10"
+    page = TestClient(make_app(agent=fake_agent.answer, council=adapter))
+    assert "niet bereikbaar" not in page.get("/nl/councils").text
+    down[0] = True
+    adapter._loaded_at -= council_pack.BODIES_TTL + 1  # a day later, when the
+    for cache in adapter.http._caches.values():  # hour-long HTTP cache has expired too
+        cache.clear()
+    result = coverage(adapter)  # the failed refresh serves the copy it has
+    assert result["newest_meeting"] == "2026-12-10"
+    assert result["sources"][0]["date"] == "2026-12-12"  # the copy's age
+    tried = len(calls)
+    response = page.get("/nl/councils")
+    assert response.status_code == 200
+    assert "Dit is de stand van zaterdag 12 december 2026." in text(response)
+    assert "Houten" in response.text
+    assert len(calls) == tried  # within the window: no new request
