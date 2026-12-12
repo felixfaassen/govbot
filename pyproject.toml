@@ -10,9 +10,9 @@ dependencies = [
     "httpx==0.29.0",
     "jinja2==3.1.6",
     "jsonschema==4.26.0",
-    "markdown-it-py==4.0.0",
+    "markdown-it-py==4.3.0",
     "mcp==2.3.0",
-    "pypdf==6.21.4",
+    "pypdf==7.3.1",
     "python-multipart==0.0.34",
     "pyyaml",
     "starlette==1.10.0",
@@ -30,7 +30,7 @@ govbot-facts = "govbot.facts:main"
 govbot-backend = "govbot.servers.backend:main"
 
 [build-system]
-requires = ["uv_build>=0.12,<0.13"]
+requires = ["uv_build>=0.12,<0.14"]
 build-backend = "uv_build"
 
 [tool.ruff]
