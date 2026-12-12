@@ -503,7 +503,7 @@ def default_servers(unions: bool = True) -> dict[str, str]:
     """The servers of the country GOVBOT_COUNTRY (default nl) and, with `unions`, those of each
     pack in its member_of, named "<pack>-laws" and "<pack>-parliament", and then the country's
     council server when GOVBOT_COUNCIL_URL is set. Without `unions` it is laws and parliament
-    only, the servers the facts agent and the public endpoints use."""
+    only, the servers the facts agent uses."""
     servers = {
         "laws": os.environ.get("GOVBOT_LAWS_URL", "http://localhost:8001/mcp"),
         "parliament": os.environ.get(
