@@ -1,0 +1,557 @@
+{
+ "@context": {
+  "dcat": "http://www.w3.org/ns/dcat#",
+  "dct": "http://purl.org/dc/terms/",
+  "foaf": "http://xmlns.com/foaf/0.1/",
+  "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+  "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+  "vcard": "http://www.w3.org/2006/vcard/ns#",
+  "xsd": "http://www.w3.org/2001/XMLSchema#"
+ },
+ "@graph": [
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#aa-en-maas",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Waterschap Aa en Maas",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van het waterschap Aa en Maas, zoals gepubliceerd in het vergadersysteem iBabs, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/waterschap/ws0654"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=aa-en-maas"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#aa-en-maas-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Gemeente Amsterdam",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van de gemeente Amsterdam, zoals gepubliceerd in het vergadersysteem Notubiz, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0363"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=amsterdam"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam_noord",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Amsterdam Noord (Gemeente Amsterdam)",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van Amsterdam Noord, onderdeel van de gemeente Amsterdam, zoals gepubliceerd in het vergadersysteem Notubiz, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0363"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=amsterdam_noord"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam_noord-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam_weesp",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Stadsgebied Weesp (Gemeente Amsterdam)",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van Stadsgebied Weesp, onderdeel van de gemeente Amsterdam, zoals gepubliceerd in het vergadersysteem Notubiz, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0363"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=amsterdam_weesp"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam_weesp-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#flevoland",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Provincie Flevoland",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van de provincie Flevoland, zoals gepubliceerd in het vergadersysteem Notubiz, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/provincie/pv24"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=flevoland"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#flevoland-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#groningen",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Gemeente Groningen",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van de gemeente Groningen, zoals gepubliceerd in het vergadersysteem GemeenteOplossingen, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0014"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=groningen"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#groningen-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#hoogheemraadschap_van_delfland",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Hoogheemraadschap van Delfland",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van het hoogheemraadschap van Delfland, zoals gepubliceerd in het vergadersysteem iBabs, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/waterschap/ws0372"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=hoogheemraadschap_van_delfland"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#hoogheemraadschap_van_delfland-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#houten",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Gemeente Houten",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van de gemeente Houten, zoals gepubliceerd in het vergadersysteem iBabs, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0321"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=houten"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#houten-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#leiden",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Gemeente Leiden",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van de gemeente Leiden, zoals gepubliceerd in het vergadersysteem Notubiz, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0546"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=leiden"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#leiden-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#provincie_groningen",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Provincie Groningen",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van de provincie Groningen, zoals gepubliceerd in het vergadersysteem Notubiz, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/provincie/pv20"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=provincie_groningen"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#provincie_groningen-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#provincie_limburg",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Provincie Limburg",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van de provincie Limburg, zoals gepubliceerd in het vergadersysteem iBabs, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/provincie/pv31"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=provincie_limburg"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#provincie_limburg-period"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#waterschap_limburg",
+   "@type": [
+    "dcat:Dataset"
+   ],
+   "dct:title": {
+    "@value": "Besluitvorming Waterschap Limburg",
+    "@language": "nl"
+   },
+   "dct:description": {
+    "@value": "Vergaderingen, agendapunten, vergaderstukken, besluiten, moties en amendementen van het waterschap Limburg, zoals gepubliceerd in het vergadersysteem iBabs, en waar beschikbaar de video- en audioregistraties met hun transcript. Openbesluitvorming.nl haalt ze dagelijks op en maakt de tekst doorzoekbaar; elk stuk verwijst naar het origineel bij de bron.",
+    "@language": "nl"
+   },
+   "dct:publisher": {
+    "@id": "https://identifier.overheid.nl/tooi/id/waterschap/ws0665"
+   },
+   "dcat:landingPage": {
+    "@id": "https://openbesluitvorming.nl/?organization=waterschap_limburg"
+   },
+   "dct:temporal": {
+    "@id": "https://openbesluitvorming.nl/api/dcat#waterschap_limburg-period"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/waterschap/ws0654",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Waterschap Aa en Maas",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0363",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Gemeente Amsterdam",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/provincie/pv24",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Provincie Flevoland",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0014",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Gemeente Groningen",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/waterschap/ws0372",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Hoogheemraadschap van Delfland",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0321",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Gemeente Houten",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0546",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Gemeente Leiden",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/provincie/pv20",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Provincie Groningen",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/provincie/pv31",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Provincie Limburg",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://identifier.overheid.nl/tooi/id/waterschap/ws0665",
+   "@type": [
+    "foaf:Organization"
+   ],
+   "foaf:name": {
+    "@value": "Waterschap Limburg",
+    "@language": "nl"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#aa-en-maas-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2011-01-27",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-11-26",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2006-07-12",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-09",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam_noord-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2006-01-01",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-02",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#amsterdam_weesp-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2022-03-31",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-10",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#flevoland-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2009-09-03",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2021-12-22",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#groningen-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2002-04-19",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-09",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#hoogheemraadschap_van_delfland-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2007-01-16",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-10",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#houten-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2014-01-07",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-10",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#leiden-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2013-03-06",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2022-03-30",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#provincie_groningen-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2010-03-31",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-02",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#provincie_limburg-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2005-05-20",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-11",
+    "@type": "xsd:date"
+   }
+  },
+  {
+   "@id": "https://openbesluitvorming.nl/api/dcat#waterschap_limburg-period",
+   "@type": [
+    "dct:PeriodOfTime"
+   ],
+   "dcat:startDate": {
+    "@value": "2017-01-02",
+    "@type": "xsd:date"
+   },
+   "dcat:endDate": {
+    "@value": "2026-12-09",
+    "@type": "xsd:date"
+   }
+  }
+ ]
+}

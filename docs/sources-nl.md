@@ -313,9 +313,23 @@ a result sentence that names no groups for or against. A new election's file is 
 Raadsinformatie: the meetings, documents, motions, votes and recordings of Dutch councils, read
 daily from the councils' own systems (Notubiz, iBabs, GemeenteOplossingen, Parlaeus). Ontola builds
 and runs it for the VNG; VNG Realisatie with IPO and UvW stand behind the information model. The
-council server (`countries/nl/council.py`) reads it; until its tools are built (issue #15, steps 3
-to 9) every council tool answers `not_found`. The full design is in
+council server (`countries/nl/council.py`) reads it. `council_coverage` works; until the other
+tools are built (issue #15, steps 4 to 9) they answer `not_found`. The full design is in
 [design-local.md](design-local.md).
+
+**Bodies.** The server reads `/api/dcat` and `/api/status` at most once a day (two requests) and
+resolves `body` from them. A body is a source of `/api/status`; `/api/dcat` adds its TOOI code
+(`dct:publisher`) and first year (`dct:temporal`) for the imported ones, and `cbsId` gives the code
+of a municipality not imported. Of the sources that share a code, the one whose `/api/dcat`
+description says another is "onderdeel van" it is the main source: `gm0363` is `amsterdam`, and
+`gm0882` is `landgraaf`, not `landgraaf_ibabs`. A part such as Amsterdam Noord is a `district`
+without a code of its own and resolves by its name. `Limburg` and `Groningen` each name two bodies;
+the server then asks which one. Recorded on 2026-12-12 (`tests/files/ori-*.json`, trimmed):
+
+```text
+GET https://openbesluitvorming.nl/api/dcat     → 200 application/ld+json, 332 datasets
+GET https://openbesluitvorming.nl/api/status   → 200 application/json, 394 sources
+```
 
 **Licence.** CC0 1.0 for the metadata, the structure and the extracted text. The documents
 themselves stay the public information of the body that published them, which remains responsible
