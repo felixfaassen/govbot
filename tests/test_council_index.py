@@ -4,6 +4,7 @@ export pages are trimmed recordings of 2026-12-12 (Houten on iBabs, Putten on No
 
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -136,7 +137,9 @@ def test_a_build_reads_each_snapshot_up_to_the_first_record_past_the_motions(
     assert adapter.index.meta("changes:houten") == "40300"
     assert adapter.index.meta("changes:putten") == "41325"
     assert adapter.index.meta("snapshot:houten") is None
-    assert adapter.index.meta("refreshed_at")
+    assert adapter.index.meta("refreshed:houten") and adapter.index.meta(
+        "refreshed:putten"
+    )
     assert held(adapter, ESSENKADE["entity_id"]) == {
         "kind": "motion",
         "outcome": "adopted",
@@ -216,7 +219,7 @@ def test_an_ibabs_motion_counts_its_groups_from_the_members(adapter):
     ith[0]["option"] = "voor"  # ITH now split
     adapter.index.create()
     adapter.index.put([record])
-    adapter.index.set_meta(refreshed_at="2026-12-12T06:00:00+01:00")
+    adapter.index.set_meta(**{"refreshed:houten": "2026-12-12T06:00:00+01:00"})
     result = count(adapter, body="Houten", **SPAN)
     assert result["counted"] == 1
     groups = {r["party"]: r for r in result["parties"]}
@@ -330,18 +333,26 @@ def test_a_filter_without_index_is_an_error(adapter):
 
 
 def test_one_failing_source_stops_no_other_in_a_build(adapter, requests):
-    adapter.failing.add("putten")
+    adapter.failing.add("houten")
     report = build(adapter)
-    assert report["failed"] == ["putten"]
-    assert held(adapter, ESSENKADE["entity_id"])  # Houten's motions landed
-    assert adapter.index.meta("refreshed_at")
-    assert adapter.index.meta("changes:putten") is None
-    # the next run reads the failed source's snapshot, and Houten's changes
+    assert report["failed"] == ["houten"]
+    putten = json.loads(PUTTEN.splitlines()[0])
+    assert held(adapter, putten["entity_id"])  # Putten's motions landed
+    assert adapter.index.meta("refreshed:putten")
+    assert adapter.index.meta("refreshed:houten") is None
+    assert adapter.index.meta("changes:houten") is None
+    # a council whose source failed is not counted as one without motions
+    with pytest.raises(SourceUnavailable, match="Houten is not in the council votes"):
+        asyncio.run(adapter.count_council_votes({"body": "Houten"}))
+    with pytest.raises(SourceUnavailable, match="Houten is not in the council votes"):
+        search_hits(adapter, [ESSENKADE], outcome="adopted")
+    # the next run reads the failed source's snapshot, and Putten's changes
     adapter.failing.clear()
     requests.clear()
     report = build(adapter)
-    assert report["failed"] == [] and report["snapshot_motions"] == 10
-    assert adapter.index.meta("changes:putten") == "41325"
+    assert report["failed"] == [] and report["snapshot_motions"] == 40
+    assert adapter.index.meta("changes:houten") == "40300"
+    assert count(adapter, body="Houten", **SPAN)["counted"] == 21
 
 
 def test_one_failing_source_stops_no_other_in_a_refresh(adapter, requests):
@@ -354,11 +365,29 @@ def test_one_failing_source_stops_no_other_in_a_refresh(adapter, requests):
     assert ("/api/export/changes", "putten") in [(p, q["source"]) for p, q in requests]
 
 
+def test_a_source_that_keeps_failing_says_how_old_its_data_is(adapter):
+    build(adapter, ["houten"])
+    adapter.failing.add("houten")
+    moment = datetime.now(UTC) - timedelta(days=10, minutes=1)
+    old = moment.isoformat()
+    day = moment.astimezone(council_pack.AMSTERDAM).date().isoformat()
+    adapter.index.set_meta(**{"refreshed:houten": old})  # ten nights of failures
+    build(adapter, ["houten", "putten"])
+    result = count(adapter, body="Houten", **SPAN)
+    assert result["data_until"] == day
+    assert result["sources"][0]["title"].endswith(f"data of {day}, 10 days old")
+    adopted = search_hits(adapter, [ESSENKADE], outcome="adopted")
+    assert any("10 days old" in s["title"] for s in adopted["sources"])
+    adapter.index.set_meta(**{"refreshed:houten": datetime.now(UTC).isoformat()})
+    fresh = count(adapter, body="Houten", **SPAN)
+    assert "days old" not in fresh["sources"][0]["title"]
+
+
 def test_more_than_half_of_the_sources_failing_fails_the_run(adapter):
     adapter.failing.update({"houten", "putten"})
     with pytest.raises(GovbotError, match="2 of 2 sources failed"):
         build(adapter)
-    assert adapter.index.meta("refreshed_at") is None
+    assert adapter.index.meta("refreshed:houten") is None
 
 
 def test_a_page_that_times_out_is_asked_again_smaller(adapter, requests):
@@ -380,7 +409,7 @@ def test_a_renamed_group_keeps_one_line(adapter):
             v["group_name"] = "D66"
     adapter.index.create()
     adapter.index.put([first, second])
-    adapter.index.set_meta(refreshed_at="2026-12-12T06:00:00+01:00")
+    adapter.index.set_meta(**{"refreshed:houten": "2026-12-12T06:00:00+01:00"})
     result = count(adapter, body="Houten", **SPAN)
     d66 = [r for r in result["parties"] if r["party"] in ("D66", "Partij D66")]
     assert len(d66) == 1 and d66[0]["party"] == "D66" and d66[0]["took_part"] == 2

@@ -64,7 +64,7 @@
         "null"
       ],
       "format": "date",
-      "description": "Last index refresh"
+      "description": "When the index last read this body's source in full"
     },
     "parties": {
       "type": "array",

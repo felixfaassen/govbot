@@ -11,7 +11,7 @@ import re
 import time
 import unicodedata
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -46,6 +46,7 @@ TYPES = {"document": "Document", "meeting": "Meeting"}
 EXPORT_PAGE = 1000  # export records per request
 EXPORT_PAUSE = 2.0  # seconds between export requests, well under the 60 units a minute
 FAILED_SHARE = 0.5  # more sources failing than this fails the run: the API is broken
+STALE_DAYS = 3  # a source refreshed longer ago says how old its data is
 MOTIONS_LISTED = 500
 AMSTERDAM = ZoneInfo("Europe/Amsterdam")
 # words a visitor may leave off a body's name: "Delfland" for Hoogheemraadschap van Delfland
@@ -436,8 +437,10 @@ class Adapter:
         # a hit carries no outcome or submitters: the council votes index gives them, for
         # the motions it held at its last refresh
         outcome, party = args.get("outcome"), args.get("party")
+        index_source = None
         if outcome or party:
-            self._index_ready()
+            body = await self.body(args["body"])
+            index_source = self._index_source(body, self._index_ready(body))
 
         def row(hit, body):
             if hit.get("entityType") != "Motion":
@@ -466,7 +469,10 @@ class Adapter:
             }
 
         # a filter drops hits; next_offset resumes after the hits read, as for a type
-        return await self._search(args, "Motion", row)
+        found = await self._search(args, "Motion", row)
+        if index_source:  # what the filter read, with its age
+            found["sources"].add(index_source)
+        return found
 
     async def get_council_motion(self, args: dict[str, Any]) -> dict[str, Any]:
         entity, response = await self._entity(args["motion_id"], "motion")
@@ -520,14 +526,35 @@ class Adapter:
     async def search_council_speeches(self, args: dict[str, Any]) -> dict[str, Any]:
         raise NotFound(NOT_YET)
 
-    def _index_ready(self) -> datetime:
-        """When the council votes index was last refreshed; it must exist and be built."""
+    def _index_ready(self, body: Body) -> datetime:
+        """When the index last read this body's source in full; a source that failed or
+        was never read has no such moment, and its counts would be wrong, not empty."""
         if self.index is None or not self.index.exists():
             raise GovbotError("the council votes index is missing")
-        refreshed = self.index.meta("refreshed_at")
-        if refreshed is None:  # a build in progress holds only part of the sources
-            raise SourceUnavailable("the council votes index is still being built")
+        refreshed = self.index.meta(f"refreshed:{body.key}")
+        if refreshed is None:
+            raise SourceUnavailable(
+                f"{body.name} is not in the council votes index yet."
+            )
         return datetime.fromisoformat(refreshed)
+
+    def _index_source(self, body: Body, refreshed_at: datetime) -> dict[str, Any]:
+        """The index as source for one body, dated by its last refresh; older than
+        STALE_DAYS, its title says how old the data is."""
+        data_until = refreshed_at.astimezone(AMSTERDAM).date().isoformat()
+        title = f"Open Besluitvorming: {body.name}, motions counted by Govbot"
+        age = (datetime.now(UTC) - refreshed_at).days
+        if age > STALE_DAYS:
+            title += f", data of {data_until}, {age} days old"
+        return make_source(
+            title=title,
+            publisher=self.publisher,
+            url=body.url,
+            identifier=body.key,
+            date=data_until,
+            retrieved_at=refreshed_at,
+            licence=self.licence,
+        )
 
     async def count_council_votes(self, args: dict[str, Any]) -> dict[str, Any]:
         body = await self.body(args["body"])
@@ -536,7 +563,7 @@ class Adapter:
                 f"{body.name} publishes no member votes (its system is Notubiz), so there "
                 "are no votes to count; get_council_motion gives each motion's outcome."
             )
-        refreshed_at = self._index_ready()
+        refreshed_at = self._index_ready(body)
         view = args.get("view", "parties")
         date_to = date.fromisoformat(
             args.get("date_to") or self.config.today().isoformat()
@@ -577,15 +604,7 @@ class Adapter:
             "date_from": date_from.isoformat(),
             "date_to": date_to.isoformat(),
         } | {k: args[k] for k in ("query", "party") if args.get(k)}
-        source = make_source(
-            title=f"Open Besluitvorming: {body.name}, motions counted by Govbot",
-            publisher=self.publisher,
-            url=body.url,
-            identifier=body.key,
-            date=data_until,
-            retrieved_at=refreshed_at,
-            licence=self.licence,
-        )
+        source = self._index_source(body, refreshed_at)
         return {
             "view": view,
             "selection": selection,
@@ -706,12 +725,12 @@ class Adapter:
                 failed.append(key)
                 log("warning", "council_source_failed", source=key, error=repr(e))
                 continue
+            self.index.set_meta(**{f"refreshed:{key}": started.isoformat()})
             log("info", "council_index_progress", source=key)
         if len(failed) > FAILED_SHARE * len(keys):
             raise GovbotError(
                 f"{len(failed)} of {len(keys)} sources failed, such as {failed[0]}"
             )
-        self.index.set_meta(refreshed_at=started.isoformat())
         motions, votes = self.index.count()
         return {
             "sources": len(keys),
