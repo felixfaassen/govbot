@@ -40,11 +40,11 @@ one change. Locally each server uses 65 to 150 MB of memory. The disk holds the 
 (laws 650 MB, votes 125 MB, EU 40 MB, council votes MEASURED_SIZE, estimated 200 to 450 MB) and
 `facts.sqlite`, plus a new copy of the laws index beside the old one while it downloads: about
 1.9 GB at the estimate (design-local.md, "Disk"). Ephemeral disk is free, at least 1 GB and at
-most 24,000 MiB, with a maximum "tied to the allocated memory" (Scaleway's glossary) that
-Scaleway does not publish per memory size, and the provider does not check it: so `disk_gb` is
-4, and the apply is what confirms that 1 GB memory accepts it. If the apply refuses it,
-`memory_mb` 2048 with `cpu` 1120 is the next pair, about €20 a month more (see Cost). Jobs get
-2 GB disk (their maximum is 10 GB).
+most 24,000 MiB, with a maximum tied to the allocated memory. The provider does not check it, but
+the API does: at 1 GB memory (1073 MB in Scaleway's count) the disk may be at most 4292 MB. So
+`disk_gb` is 4, counted in decimal GB (4000 MB); 4 GiB would be just over. More disk needs
+`memory_mb` 2048 with `cpu` 1120, about €20 a month more (see Cost). Jobs get 2 GB disk (their
+maximum is 10 GB).
 
 **The council votes index.** `council-refresh` runs daily at 05:30, after Open Raadsinformatie's
 nightly import: per source one page of `/api/export/changes` or a few, one request every 2 s,
