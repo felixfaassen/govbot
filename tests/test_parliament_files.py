@@ -205,6 +205,21 @@ def test_two_reads_never_extract_at_the_same_time(monkeypatch):
     assert overlap == [1, 1]
 
 
+def test_a_parse_past_the_timeout_keeps_the_lock(monkeypatch):
+    monkeypatch.setattr(parliament, "FILE_SECONDS", 0.1)
+    monkeypatch.setattr(parliament, "file_text", lambda content: time.sleep(0.3))
+    adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
+
+    async def run():
+        with pytest.raises(SourceUnavailable):
+            await adapter.get_document({"document_id": KEY, "read_file": True})
+        assert adapter._extracting.locked()
+        await asyncio.sleep(0.4)
+        assert not adapter._extracting.locked()
+
+    asyncio.run(run())
+
+
 def test_get_document_accepts_a_document_number():
     adapter = _adapter(lambda r: httpx.Response(200, content=MOTION))
     r = asyncio.run(adapter.get_document({"document_id": "2026d55799"}))

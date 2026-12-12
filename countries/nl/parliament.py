@@ -1117,13 +1117,9 @@ class Adapter:
                 # waiting for the lock ends with the timeout; a parse that started runs on
                 # in its thread past the timeout and releases the lock when it ends
                 await self._extracting.acquire()
-                try:
-                    task = asyncio.ensure_future(
-                        asyncio.to_thread(file_text, response.content)
-                    )
-                except BaseException:
-                    self._extracting.release()
-                    raise
+                task = asyncio.ensure_future(
+                    asyncio.to_thread(file_text, response.content)
+                )
                 task.add_done_callback(lambda _: self._extracting.release())
                 found = await asyncio.shield(task)
                 # the result is cached: keep the text and the retrieval time, not the file
