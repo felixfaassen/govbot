@@ -32,7 +32,22 @@
         {% endif %}
       </div>
     </section>
-    <section aria-labelledby="privacy" id="privacy-section">
+    <section aria-labelledby="how">
+      <div class="wrap prose">
+        {% if lang == "nl" %}
+        <h2 id="how">Hoe Govbot werkt</h2>
+        <p>Govbot zoekt bij elke vraag opnieuw in de officiële bronnen en antwoordt alleen met wat hij daar vindt. Vraag je naar de huurtoeslag, dan leest Govbot het geldende artikel op wetten.overheid.nl en linkt hij ernaar.</p>
+        <p>Een algemene AI-chatbot antwoordt uit wat hij tijdens zijn training heeft gelezen. Zijn kennis stopt op de dag dat die training eindigde, en hij kan niet aanwijzen waar een zin vandaan komt. Govbot haalt de wet, de stemming of het besluit op op het moment dat je vraagt, en zet bij elke zin een voetnoot naar het officiële stuk. Zo lees je de stand van vandaag, en controleer je elke zin zelf.</p>
+        <p>Vindt Govbot niets, dan zegt hij dat, in plaats van te gokken.</p>
+        {% else %}
+        <h2 id="how">How Govbot works</h2>
+        <p>For every question, Govbot searches the official sources again and answers only with what it finds there. Ask about the housing benefit, and Govbot reads the article in force on wetten.overheid.nl and links to it.</p>
+        <p>A general AI chatbot answers from what it read during its training. Its knowledge stops on the day that training ended, and it cannot point to where a sentence comes from. Govbot fetches the law, the vote or the decision at the moment you ask, and puts a footnote to the official document on every sentence. So you read where things stand today, and you check every sentence yourself.</p>
+        <p>When Govbot finds nothing, it says so, instead of guessing.</p>
+        {% endif %}
+      </div>
+    </section>
+    <section class="band" aria-labelledby="privacy" id="privacy-section">
       <div class="wrap prose">
         {% if lang == "nl" %}
         <h2 id="privacy">Privacy</h2>
@@ -49,7 +64,7 @@
         {% endif %}
       </div>
     </section>
-    <section class="band" aria-labelledby="model">
+    <section aria-labelledby="model">
       <div class="wrap prose">
         {% set gpt_oss = llm.model.startswith("gpt-oss") %}
         {% set scaleway = llm.provider == "Scaleway" %}
@@ -86,7 +101,7 @@
         {% endif %}
       </div>
     </section>
-    <section aria-labelledby="maker">
+    <section class="band" aria-labelledby="maker">
       <div class="wrap prose">
         {% if lang == "nl" %}
         <h2 id="maker">Wie maakt Govbot</h2>
