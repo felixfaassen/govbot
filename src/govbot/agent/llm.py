@@ -99,4 +99,8 @@ async def chat(
     return message, {
         "prompt_tokens": usage.get("prompt_tokens", 0),
         "completion_tokens": usage.get("completion_tokens", 0),
+        # the prompt tokens the provider served from its prefix cache, billed at a discount
+        "cached_tokens": (usage.get("prompt_tokens_details") or {}).get(
+            "cached_tokens", 0
+        ),
     }

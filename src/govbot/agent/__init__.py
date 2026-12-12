@@ -813,7 +813,7 @@ async def answer(
     trace = trace if trace is not None else {}
     trace.update(
         tool_calls=[],
-        usage={"prompt_tokens": 0, "completion_tokens": 0},
+        usage={"prompt_tokens": 0, "completion_tokens": 0, "cached_tokens": 0},
         raw="",
         dropped=0,
     )
@@ -913,8 +913,10 @@ async def answer(
                     "role": "system",
                     "content": prompt(sorted(connected)) if skipped else system,
                 },
+                # a user message, so it stays out of the system prompt: the chat template puts
+                # the tools after the system prompt, and that prefix is cached only while fixed
                 {
-                    "role": "system",
+                    "role": "user",
                     "content": f"Today is {today().isoformat()}. The website page is in "
                     f"{'Dutch' if language == 'nl' else 'English'}.",
                 },

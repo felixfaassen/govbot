@@ -523,3 +523,19 @@ def test_a_bill_search_filters_on_the_case_type_and_bounds_the_word_search_by_da
     assert "Zaak/any(z:(startswith(z/Soort,'Wetsvoorstel') or " in " ".join(filters)
     asyncio.run(adapter.search_decisions({"query": "zorg", "date_from": "2026-06-01"}))
     assert "GewijzigdOp ge 2026-06-01T00:00:00+02:00" in requests[0]
+
+
+def test_server_refuses_an_unknown_tool_in_skip_tools():
+    from govbot.core import config
+    from govbot.servers.parliament import make_server
+
+    class Stub:
+        def __init__(self, skip):
+            eu = config.load("eu")
+            data = eu.data | {
+                "parliament": eu.data["parliament"] | {"skip_tools": skip}
+            }
+            self.config = config.CountryConfig("eu", data, eu.root)
+
+    with pytest.raises(config.ConfigError, match="unknown tool 'count_vote'"):
+        make_server(Stub(["count_vote"]))

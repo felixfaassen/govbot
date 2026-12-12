@@ -29,6 +29,7 @@ from govbot.agent import (
     step_outcome,
 )
 from govbot.agent.citations import Numbering, check
+from govbot.core import config as country_config
 from govbot.core.errors import UNREACHABLE, NotFound, SourceUnavailable
 from govbot.core.server import ToolServer
 from govbot.servers import parliament
@@ -231,16 +232,20 @@ def test_tools_a_pack_skips_are_not_offered_to_the_model():
     model = fake({"content": "Geen bron."})
     run(model, servers=servers() | {"eu-parliament": eu.server})
     offered = {t["function"]["name"] for t in model.seen[0]["tools"]}
+    skipped = country_config.load("eu").skip_tools("parliament")
     assert "eu_search_votes" in offered and "eu_get_vote" in offered
-    for tool in (
-        "search_documents",
-        "get_document",
-        "search_debates",
-        "search_speeches",
-        "get_report",
-        "count_votes",
-    ):
-        assert f"eu_{tool}" not in offered
+    assert skipped and not {f"eu_{t}" for t in skipped} & offered
+
+
+def test_the_system_prompt_is_the_same_for_every_question():
+    # the provider caches the prompt prefix: the system prompt, then the tools
+    firsts = []
+    for language in ("nl", "en"):
+        model = fake({"content": "Geen bron."})
+        run(model, language=language)
+        firsts.append(llm.one_system(model.seen[0]["messages"])[0])
+    assert firsts[0] == firsts[1] and firsts[0]["role"] == "system"
+    assert "Today is" not in firsts[0]["content"]
 
 
 def test_answer_without_source_is_replaced():
@@ -485,6 +490,25 @@ def test_chat_sends_tools_and_reads_usage():
     bad = httpx.MockTransport(lambda r: httpx.Response(503))
     with pytest.raises(llm.ModelError):
         asyncio.run(llm.chat(config, [], None, transport=bad))
+
+
+@pytest.mark.parametrize(
+    ("usage", "cached"),
+    [
+        ({"prompt_tokens": 30, "prompt_tokens_details": {"cached_tokens": 20}}, 20),
+        ({"prompt_tokens": 30, "prompt_tokens_details": None}, 0),
+        ({"prompt_tokens": 30}, 0),
+    ],
+)
+def test_chat_reads_cached_tokens_when_present(usage, cached):
+    answer = {"choices": [{"message": {"content": "x"}}], "usage": usage}
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, json=answer))
+    _, used = asyncio.run(llm.chat(CONFIG, [], None, transport=transport))
+    assert used == {
+        "prompt_tokens": 30,
+        "completion_tokens": 0,
+        "cached_tokens": cached,
+    }
 
 
 def test_the_model_gets_one_system_message_at_the_start():
