@@ -1,7 +1,8 @@
 # Adding or changing a country pack
 
 You are adding or changing a country pack: a folder under `countries/` that connects Govbot's
-`laws` and `parliament` servers to one country's official sources.
+`laws` and `parliament` servers, and optionally its `council` server, to one country's official
+sources.
 
 ## Read first
 

@@ -3,11 +3,12 @@
 **Democracy is public. Govbot makes it readable.**
 
 Govbot answers questions about laws, parliamentary decisions, votes and debates, with a link to
-the official source for every answer, so anyone can check it. It covers the Netherlands and the
-European Union, and is built so anyone can add their own country.
+the official source for every answer, so anyone can check it. It covers the Netherlands, with its
+municipalities, provinces and water boards, and the European Union, and is built so anyone can add
+their own country.
 
-Govbot will run at [gov-bot.org](https://gov-bot.org), in Dutch and English. Until the site is
-live, the quick start below runs it on your own machine.
+Govbot runs at [gov-bot.org](https://gov-bot.org), in Dutch and English. The quick start below
+runs it on your own machine.
 
 ## What is in it
 
@@ -18,11 +19,13 @@ for one country pack: `nl` for the Netherlands, `eu` for the European Union.
 | --- | --- |
 | `laws` | `search_laws`, `get_law`, `get_article`; for `eu` also `search_transpositions` |
 | `parliament` | `search_documents`, `get_document`, `search_debates`, `get_report`, `search_speeches`, `search_decisions`, `search_votes`, `get_vote`, `list_parties`, `count_votes` |
+| `council` | `search_council_documents`, `get_council_document`, `get_council_meeting`, `search_council_motions`, `get_council_motion`, `search_council_speeches`, `count_council_votes`, `council_coverage`; `nl` only |
 
 The `nl` parliament server covers the Tweede Kamer and the Eerste Kamer; the `eu` one the
-plenary votes and decisions of the European Parliament. Once gov-bot.org is live, the
-public endpoints `https://gov-bot.org/mcp/laws` and `https://gov-bot.org/mcp/parliament` will
-serve the Dutch servers for individual use.
+plenary votes and decisions of the European Parliament. The `council` server covers the Dutch
+municipalities, provinces and water boards, from Open Besluitvorming. The public endpoints
+`https://gov-bot.org/mcp/laws`, `https://gov-bot.org/mcp/parliament` and
+`https://gov-bot.org/mcp/council` serve the Dutch servers for individual use.
 
 **The website** has a chat whose agent answers from the servers, shows the steps it takes, cites
 every fact in a footnote and draws a chart of the votes and counts it cites.
@@ -32,11 +35,11 @@ source, for the home page and the Facts page. "Ask more" under a fact asks the c
 
 ## Quick start
 
-With Docker Compose, the website and the four servers with the fake agent, which answers without a language model:
+With Docker Compose, the website and the five servers with the fake agent, which answers without a language model:
 
 ```sh
 docker compose build
-docker compose up web laws parliament eu-laws eu-parliament   # http://localhost:8000
+docker compose up web laws parliament eu-laws eu-parliament council   # http://localhost:8000
 ```
 
 With [uv](https://docs.astral.sh/uv/getting-started/installation/), the website with the fake
@@ -48,14 +51,15 @@ GOVBOT_AGENT=govbot.web.fake_agent:answer uv run govbot-web   # http://localhost
 uv run govbot-laws --country nl --http --port 8001            # http://localhost:8001/mcp
 ```
 
-`search_laws` and `count_votes` need an index built first; the real agent needs a language model.
+`search_laws`, `count_votes`, `count_council_votes` and `search_council_motions` with `outcome` or
+`party` need an index built first; the real agent needs a language model.
 [docs/running.md](docs/running.md) has every server, index, setting and the facts agent.
 
 ## Connect an MCP client
 
-Point an MCP client over HTTP at your own servers, such as `http://localhost:8001/mcp`; once
-gov-bot.org is live, also at `https://gov-bot.org/mcp/laws` and
-`https://gov-bot.org/mcp/parliament`. For a client that starts the server
+Point an MCP client over HTTP at your own servers, such as `http://localhost:8001/mcp`, or at
+`https://gov-bot.org/mcp/laws`, `https://gov-bot.org/mcp/parliament` and
+`https://gov-bot.org/mcp/council`. For a client that starts the server
 over stdio, such as Claude Desktop:
 
 ```json

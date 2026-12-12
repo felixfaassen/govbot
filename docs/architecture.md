@@ -62,12 +62,14 @@ flowchart LR
 | Facts agent | `govbot-facts` | Turns new laws and votes into short facts |
 | Question set | `govbot-eval` | Scores the agent on the fixed question set |
 
-A deployment runs four servers: `nl` laws and parliament (ports 8001 and 8002) and `eu` laws and
-parliament (8003 and 8004), the website (8000), the facts agent, and three refreshers: the `nl`
-laws index daily, the votes index hourly and the `eu` laws index daily. `compose.yaml` holds these
-services, plus the one-off builds `laws-index`, `votes-index` and `eu-laws-index` in the profile
-`index`; [deploy.md](deploy.md) runs them on Scaleway Serverless: the website, the four servers
-and the facts agent in one container, and the refreshers and builds as jobs.
+A deployment runs five servers: `nl` laws and parliament (ports 8001 and 8002), `eu` laws and
+parliament (8003 and 8004) and the `nl` council server (8005), the website (8000), the facts
+agent, and four refreshers: the `nl` laws index daily, the votes index hourly, the `eu` laws index
+daily and the council votes index daily. `compose.yaml` holds these services (the council ones as
+`council` and `council-refresh`), plus the one-off builds `laws-index`, `votes-index`,
+`eu-laws-index` and `council-index` in the profile `index`; [deploy.md](deploy.md) runs them on
+Scaleway Serverless: the website, the five servers and the facts agent in one container, and the
+refreshers and builds as jobs.
 
 Everything is Python 3.12. The servers use the official MCP Python SDK (`mcp`) and `httpx` for
 outbound requests; the website runs on Starlette with Jinja templates. The core holds no country
@@ -1438,8 +1440,8 @@ Every setting is an environment variable; none is required to start the servers.
 | --- | --- | --- | --- |
 | `GOVBOT_COUNTRY` | website, agent | `nl` | The country whose servers the agent uses and the website serves publicly |
 | `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` | website, agent, facts agent | `http://localhost:8001/mcp`, `http://localhost:8002/mcp` | The country's own servers |
-| `GOVBOT_COUNCIL_URL` | website, agent | unset | The country's council server; set, the agent uses it, the website serves it at `/mcp/council` and the developers page lists it; unset, all three leave it out. When it is down, the agent answers without it |
-| `GOVBOT_COUNCIL` | `govbot-backend --web` | off | `1` sets `GOVBOT_COUNCIL_URL` to the backend's own council server; off, a deploy serves council to nobody. The release turns it on |
+| `GOVBOT_COUNCIL_URL` | website, agent | unset | The country's council server; set, the agent uses it, the website serves it at `/mcp/council`, shows the councils page and the developers page lists it; unset, all of them leave it out. When it is down, the agent answers without it |
+| `GOVBOT_COUNCIL` | `govbot-backend --web` | off | `1` sets `GOVBOT_COUNCIL_URL` to the backend's own council server; off, a deploy serves council to nobody. On at gov-bot.org since v0.1.3 |
 | `GOVBOT_<PACK>_LAWS_URL`, `GOVBOT_<PACK>_PARLIAMENT_URL` | agent | ports 8003 and 8004 for the first pack in `member_of` | The servers of a union pack, such as `GOVBOT_EU_LAWS_URL` |
 | `GOVBOT_AGENT` | website | `govbot.agent:answer` | The agent as `module:function`; `govbot.web.fake_agent:answer` answers without a language model |
 | `GOVBOT_LLM_*`, `GOVBOT_AGENT_LLM_*`, `GOVBOT_FACTS_LLM_*` | agent, facts agent | | The language model (see "Language-model provider") |
@@ -1449,7 +1451,7 @@ Every setting is an environment variable; none is required to start the servers.
 | `GOVBOT_TRUSTED_PROXIES` | website | none | Comma-separated addresses or networks of the reverse proxies: from such a peer `X-Forwarded-Proto` counts, and `X-Forwarded-For` too, skipping trusted hops from the right |
 | `GOVBOT_PLAUSIBLE_SCRIPT` | website | none | The Plausible script URL that counts visits; every page loads it in `<head>` when set, none when unset |
 | `GOVBOT_PLAUSIBLE_DASHBOARD` | website | none | The public Plausible dashboard; the About page links to it under Privacy when set, and to none when unset |
-| `GOVBOT_PUBLIC_URL` | website | the request's origin | The public address the developers page shows, without a trailing slash |
+| `GOVBOT_PUBLIC_URL` | website, council server | the request's origin; for the council server `https://gov-bot.org` | The public address the developers page shows, and the council server's links to the councils page, without a trailing slash |
 | `GOVBOT_FACTS_DB` | website, facts agent | `data/facts.sqlite` | The facts database |
 | `GOVBOT_FACTS_SPEECHES` | facts agent | off | `1` turns on facts that quote a member in the debate on a vote |
 | `GOVBOT_READ_FILES` | `nl` parliament server | off | `1` lets `get_document` read a document's PDF or Word file on request |
