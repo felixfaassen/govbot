@@ -23,7 +23,12 @@
       "type": "string"
     },
     "date": {
-      "$ref": "#/$defs/date"
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "The day of the meeting the source links it to; null when none"
     },
     "body": {
       "$ref": "#/$defs/body_name"
@@ -41,11 +46,13 @@
     },
     "page": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 1,
+      "description": "The page of the text, 20,000 characters each"
     },
     "pages": {
       "type": "integer",
-      "minimum": 0
+      "minimum": 0,
+      "description": "The pages of the text, 20,000 characters each"
     },
     "text": {
       "type": [
@@ -142,20 +149,22 @@
       "additionalProperties": false,
       "required": [
         "meeting_id",
-        "title",
         "date"
       ],
       "properties": {
         "meeting_id": {
           "type": "string"
         },
-        "title": {
-          "type": "string"
-        },
         "date": {
-          "$ref": "#/$defs/date"
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day of the meeting the source links it to; null when none"
         }
-      }
+      },
+      "description": "The meeting the document belongs to; its title is in get_council_meeting"
     }
   }
 }

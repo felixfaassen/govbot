@@ -36,8 +36,8 @@ parliament:
     path: data/nl/votes.sqlite
 
 council:
-  # municipalities, provinces and water boards; council_coverage works, the other tools
-  # answer not_found until they are built (issue #15)
+  # municipalities, provinces and water boards; coverage, documents and meetings work, the
+  # motion, speech and vote tools answer not_found until they are built (issue #15)
   adapter: countries.nl.council:Adapter
   publisher: Open Raadsinformatie
   licence: CC0 1.0

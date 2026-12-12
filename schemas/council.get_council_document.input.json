@@ -12,7 +12,8 @@
     "page": {
       "type": "integer",
       "minimum": 1,
-      "default": 1
+      "default": 1,
+      "description": "A page of the text, 20,000 characters each; a search hit's pdf_page counts the PDF's pages instead"
     }
   }
 }

@@ -21,7 +21,7 @@
           "date",
           "body",
           "snippet",
-          "page",
+          "pdf_page",
           "source"
         ],
         "properties": {
@@ -39,7 +39,12 @@
             "type": "string"
           },
           "date": {
-            "$ref": "#/$defs/date"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day of the meeting the source links it to; null when none"
           },
           "body": {
             "$ref": "#/$defs/body_name"
@@ -51,16 +56,16 @@
             ],
             "description": "The matched words in context"
           },
-          "page": {
+          "source": {
+            "$ref": "#/$defs/source_ref"
+          },
+          "pdf_page": {
             "type": [
               "integer",
               "null"
             ],
             "minimum": 1,
-            "description": "The page of a document that matched"
-          },
-          "source": {
-            "$ref": "#/$defs/source_ref"
+            "description": "The page of the document's PDF file (file_url) that matched; get_council_document counts pages of text instead"
           }
         }
       }

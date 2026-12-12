@@ -1,10 +1,11 @@
 """The council server of the nl pack: its tools match schemas/council.*, council_coverage resolves
-a body from Open Besluitvorming, and every other tool answers not_found until it is built
-(issue #15)."""
+a body from Open Besluitvorming, the document and meeting tools read it, and every other tool
+answers not_found until it is built (issue #15)."""
 
 import asyncio
 import json
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import jsonschema
@@ -14,7 +15,7 @@ from mcp.client import Client
 from countries.nl import council as council_pack
 from govbot.core import config
 from govbot.core import http as http_module
-from govbot.core.errors import InvalidInput, SourceUnavailable, error_object
+from govbot.core.errors import InvalidInput, NotFound, SourceUnavailable, error_object
 from govbot.servers import council
 
 SCHEMAS = Path(__file__).resolve().parents[1] / "schemas"
@@ -44,8 +45,16 @@ def test_the_server_lists_its_tools_with_the_schemas(server):
         assert tool.output_schema == schema(tool.name, "output"), tool.name
 
 
-@pytest.mark.parametrize("tool", [t for t in TOOLS if t != "council_coverage"])
-def test_each_tool_but_coverage_answers_not_found(server, tool):
+BUILT = {
+    "council_coverage",
+    "search_council_documents",
+    "get_council_document",
+    "get_council_meeting",
+}
+
+
+@pytest.mark.parametrize("tool", [t for t in TOOLS if t not in BUILT])
+def test_each_tool_not_built_answers_not_found(server, tool):
     required = schema(tool, "input")["required"]
     args = {name: ARGS.get(name, "made-up-id") for name in required}
 
@@ -122,16 +131,32 @@ def test_a_429_from_open_besluitvorming_is_retried_once_then_unavailable(monkeyp
 FILES = Path(__file__).resolve().parent / "files"
 
 
+HOUTEN_DOCUMENT = "document:ibabs:gemeente:houten:0b10f0fa-e47f-4fed-a2d1-3376a868c21f"
+HOUTEN_MEETING = "meeting:ibabs:gemeente:houten:aa31465e-2018-45ed-a022-228d03110021"
+PUTTEN_MEETING = "meeting:notubiz:gemeente:putten:1571034"
+RECORDED = {
+    "/api/dcat": "ori-dcat.json",
+    "/api/status": "ori-status.json",
+    "/api/search": "ori-search-houten.json",
+    f"/api/entities/{HOUTEN_DOCUMENT}": "ori-document-houten.json",
+    f"/api/entities/{HOUTEN_MEETING}": "ori-meeting-houten.json",
+    f"/api/entities/{PUTTEN_MEETING}": "ori-meeting-putten.json",
+}
+
+
 def recorded(calls):
-    """A handler that answers /api/dcat and /api/status from the trimmed recordings of
-    2026-12-12, and counts the requests in calls."""
-    names = {"/api/dcat": "ori-dcat.json", "/api/status": "ori-status.json"}
+    """A handler that answers from the trimmed recordings of 2026-12-12, and counts the
+    requests in calls; an entity not recorded answers 404 as the source does."""
 
     def handler(request):
         calls.append(request.url.path)
-        return httpx.Response(
-            200, content=(FILES / names[request.url.path]).read_bytes()
-        )
+        name = RECORDED.get(request.url.path)
+        if name is None:
+            return httpx.Response(
+                404,
+                json={"code": "entity_not_found", "error": "Resultaat niet gevonden"},
+            )
+        return httpx.Response(200, content=(FILES / name).read_bytes())
 
     return handler
 
@@ -290,3 +315,175 @@ def test_an_odd_source_is_skipped_and_logged(capsys):
         line["source"] for line in logged if line["event"] == "council_source_skipped"
     ]
     assert skipped == ["regio", "zonder_publisher"]
+
+
+def searched(adapter, calls, **args):
+    """The result of a search, and the query of the one search request it sent."""
+    seen = []
+    handler = adapter.http._client._transport.handler
+
+    def spy(request):
+        if request.url.path == "/api/search":
+            seen.append(dict(request.url.params))
+        return handler(request)
+
+    adapter.http._client._transport.handler = spy
+    result = asyncio.run(
+        adapter.search_council_documents({"query": "begroting", **args})
+    )
+    assert len(seen) == 1, "one search per question"
+    return result, seen[0]
+
+
+def test_a_search_validates_and_stays_within_the_body(adapter, calls):
+    result, query = searched(adapter, calls, body="gm0321", limit=4)
+    jsonschema.validate(result, schema("search_council_documents", "output"))
+    assert query["organization"] == "houten" and "entityType" not in query
+    assert (query["sort"], query["limit"]) == ("relevance", "24")
+    assert {r["body"] for r in result["results"]} == {"Houten"}
+    assert [r["type"] for r in result["results"]].count("meeting") == 1
+    hit = next(r for r in result["results"] if r["id"] == HOUTEN_DOCUMENT)
+    assert hit["pdf_page"] == 14 and "begroting" in hit["snippet"]
+    assert hit["date"] == "2026-12-08"
+    source = result["sources"][hit["source"]]
+    assert source["url"] == (
+        "https://openbesluitvorming.nl/?view=document%3Aibabs%3Agemeente%3Ahouten%3A"
+        "0b10f0fa-e47f-4fed-a2d1-3376a868c21f"
+    )
+    # reachableCount 5 with limit 4: one more page
+    assert result["total"] == 5410 and result["next_offset"] == 4
+
+
+def test_a_page_is_cut_to_limit_and_resumes_after_the_hits_read(adapter, calls):
+    result, _ = searched(adapter, calls, body="Houten", limit=2)
+    assert [r["type"] for r in result["results"]] == ["document", "meeting"]
+    assert result["next_offset"] == 2
+    result, query = searched(adapter, calls, body="Houten", limit=2, offset=2)
+    assert query["offset"] == "2"
+    # hits 4 and 5 reach reachableCount 5: the source can page no further
+    result, _ = searched(adapter, calls, body="Houten", limit=2, offset=4)
+    assert result["next_offset"] is None
+
+
+def test_a_dropped_motion_is_filled_from_the_spare_hits(adapter, calls):
+    found = json.loads((FILES / "ori-search-houten.json").read_text())
+    motion = {**found["results"][0], "entityId": "motion:x", "entityType": "Motion"}
+    found["results"].insert(1, motion)
+    handler = adapter.http._client._transport.handler
+    adapter.http._client._transport.handler = lambda r: (
+        httpx.Response(200, json=found) if r.url.path == "/api/search" else handler(r)
+    )
+    result, _ = searched(adapter, calls, body="Houten", limit=2)
+    assert [r["type"] for r in result["results"]] == ["document", "meeting"]
+    assert result["next_offset"] == 3  # the motion was read and dropped
+
+
+def test_a_search_passes_type_and_dates(adapter, calls):
+    _, query = searched(
+        adapter,
+        calls,
+        body="Houten",
+        type="meeting",
+        date_from="2026-01-01",
+        date_to="2026-12-31",
+    )
+    assert query["entityType"] == "Meeting"
+    assert (query["dateFrom"], query["dateTo"]) == ("2026-01-01", "2026-12-31")
+
+
+@pytest.mark.parametrize(
+    "body, key", [("Amsterdam", "amsterdam"), ("Amsterdam-Noord", "amsterdam_noord")]
+)
+def test_amsterdam_searches_its_main_source_and_a_stadsdeel_only_by_name(
+    adapter, calls, body, key
+):
+    _, query = searched(adapter, calls, body=body)
+    assert query["organization"] == key
+
+
+def test_a_document_is_capped_in_pages(adapter):
+    first = asyncio.run(adapter.get_council_document({"document_id": HOUTEN_DOCUMENT}))
+    jsonschema.validate(first, schema("get_council_document", "output"))
+    assert first["pages"] == 3  # 45,000 characters in the trimmed recording
+    # the parliament cap: 20,000 characters a page, line breaks not counted
+    assert len(first["text"].replace("\n", "")) <= 20_000
+    assert first["text"].startswith("# VERORDENING OP DE HEFFING")
+    assert first["meeting"] == {"meeting_id": HOUTEN_MEETING, "date": "2026-12-08"}
+    assert first["file_url"].startswith("https://api1.ibabs.eu/")
+    assert first["sources"][0]["url"].endswith(
+        "?view=" + quote(HOUTEN_DOCUMENT, safe="")
+    )
+    last = asyncio.run(
+        adapter.get_council_document({"document_id": HOUTEN_DOCUMENT, "page": 3})
+    )
+    assert last["text"] and last["text"] != first["text"]
+    with pytest.raises(InvalidInput, match="beyond the 3 pages"):
+        asyncio.run(
+            adapter.get_council_document({"document_id": HOUTEN_DOCUMENT, "page": 4})
+        )
+
+
+@pytest.mark.parametrize("meeting_id", [HOUTEN_MEETING, PUTTEN_MEETING])
+def test_a_meeting_lists_its_documents(adapter, meeting_id):
+    result = asyncio.run(adapter.get_council_meeting({"meeting_id": meeting_id}))
+    jsonschema.validate(result, schema("get_council_meeting", "output"))
+    assert result["date"] == "2026-12-08" and result["agenda"]
+    if meeting_id == HOUTEN_MEETING:
+        documents = [d for item in result["agenda"] for d in item["documents"]]
+        assert {
+            "document_id": "document:ibabs:gemeente:houten:"
+            "ef6f6c05-e362-444f-9272-839c94d67b3d",
+            "title": "Raadsvoorstel aanpak complexe problematiek sociaal domein def",
+        } in documents
+        assert [m["outcome"] for m in result["motions"]] == ["adopted", "adopted"]
+        assert result["recordings"] == []
+    else:
+        assert result["agenda"][0]["number"] == "1"
+        assert result["recordings"] == [
+            {
+                "url": "https://putten.notubiz.nl/vergadering/1571034/"
+                "Commissie+Economie%2C+Bestuur+en+Openbare+Ruimte"
+            }
+        ]
+
+
+def test_an_undated_meeting_and_an_http_player_page(adapter):
+    meeting = json.loads((FILES / "ori-meeting-putten.json").read_text())
+    del meeting["sortDate"]
+    meeting["recordings"][0]["player_url"] = "http://putten.notubiz.nl/vergadering/1"
+    handler = adapter.http._client._transport.handler
+    adapter.http._client._transport.handler = lambda r: (
+        httpx.Response(200, json=meeting) if "putten" in r.url.path else handler(r)
+    )
+    result = asyncio.run(adapter.get_council_meeting({"meeting_id": PUTTEN_MEETING}))
+    jsonschema.validate(result, schema("get_council_meeting", "output"))
+    assert result["date"] is None
+    assert result["recordings"][0]["url"].startswith("https://api.notubiz.nl/media/")
+
+
+@pytest.mark.parametrize(
+    "tool, key, wanted",
+    [
+        ("get_council_document", "document_id", HOUTEN_DOCUMENT[:-1] + "0"),
+        ("get_council_meeting", "meeting_id", HOUTEN_MEETING[:-1] + "0"),
+        ("get_council_document", "document_id", HOUTEN_MEETING),  # wrong kind
+        ("get_council_meeting", "meeting_id", "made-up-id"),
+    ],
+)
+def test_a_missing_id_is_not_found(adapter, calls, tool, key, wanted):
+    with pytest.raises(NotFound, match="There is no council"):
+        asyncio.run(getattr(adapter, tool)({key: wanted}))
+    assert len(calls) == (1 if wanted.startswith(key.split("_")[0]) else 0)
+
+
+def test_a_429_on_a_search_is_source_unavailable(adapter, monkeypatch):
+    async def sleep(seconds):
+        pass
+
+    monkeypatch.setattr(http_module.asyncio, "sleep", sleep)
+    asyncio.run(adapter.bodies())
+    adapter.http._client._transport.handler = lambda r: httpx.Response(429)
+    with pytest.raises(SourceUnavailable):
+        asyncio.run(
+            adapter.search_council_documents({"body": "Houten", "query": "begroting"})
+        )
