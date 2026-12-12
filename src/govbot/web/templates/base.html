@@ -68,7 +68,7 @@
     <div class="wrap">
       <div>
         <p class="rebrave-kicker">{{ t.sponsored_by }}</p>
-        <a class="rebrave-link" href="/{{ lang }}/sponsors"><img class="rebrave-wordmark" src="/static/img/rebrave-wordmark.svg" alt="Rebrave" width="336" height="83"><span class="visually-hidden"> – {{ t.read_sponsors }}</span></a>
+        <a class="rebrave-link" href="https://rebrave.nl"{% if lang != "nl" %} hreflang="nl"{% endif %}><img class="rebrave-wordmark" src="/static/img/rebrave-wordmark.svg" alt="Rebrave" width="336" height="83"></a>
       </div>
     </div>
   </aside>
