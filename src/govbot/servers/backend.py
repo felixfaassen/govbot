@@ -1,5 +1,5 @@
-"""govbot-backend: the laws and parliament servers of every pack, and optionally the facts
-loop, in one process on one port. Each server answers at /<pack>/<server>/mcp, as
+"""govbot-backend: the laws, parliament and council servers of every pack, and optionally the
+facts loop, in one process on one port. Each server answers at /<pack>/<server>/mcp, as
 govbot-laws --http or govbot-parliament --http does at /mcp; /healthz answers 200. With
 --web the same process serves the website on --host/--port and the servers on
 127.0.0.1:--mcp-port only. With the store set (GOVBOT_STORE_URL) it follows every index its
@@ -21,9 +21,18 @@ from govbot.core import store
 from govbot.core.config import countries_dir, load
 from govbot.core.log import log
 from govbot.core.server import ToolServer
-from govbot.servers import laws, parliament
+from govbot.servers import council, laws, parliament
 
-KINDS = {"laws": laws, "parliament": parliament}
+KINDS = {"laws": laws, "parliament": parliament, "council": council}
+# shortcut: web and the agent get no council URL until its tools answer (step 7 of #15); then
+# server_urls covers every kind
+PUBLISHED = ("laws", "parliament")
+
+
+def kinds(pack: str) -> list[str]:
+    """The kinds a pack serves: those with a section in its country.yaml."""
+    config = load(pack)
+    return [kind for kind in KINDS if kind in config.data]
 
 
 def all_packs() -> list[str]:
@@ -60,7 +69,7 @@ def followed(packs: list[str], web: bool, facts_every: int | None) -> store.File
     files = [
         f
         for pack in packs
-        for kind in KINDS
+        for kind in kinds(pack)
         for f in store.index_files(load(pack), kind)
     ]
     if web and not facts_every:
@@ -71,9 +80,9 @@ def followed(packs: list[str], web: bool, facts_every: int | None) -> store.File
 def make_servers(packs: list[str]) -> dict[str, ToolServer]:
     """The servers by their path, such as "nl/laws"."""
     return {
-        f"{pack}/{kind}": module.make_server(module.make_adapter(pack))
+        f"{pack}/{kind}": KINDS[kind].make_server(KINDS[kind].make_adapter(pack))
         for pack in packs
-        for kind, module in KINDS.items()
+        for kind in kinds(pack)
     }
 
 
@@ -113,7 +122,7 @@ def server_urls(packs: list[str], base: str) -> dict[str, str]:
             f"{base}/{pack}/{kind}/mcp"
         )
         for pack in packs
-        for kind in KINDS
+        for kind in PUBLISHED
     }
 
 
@@ -161,7 +170,9 @@ def main() -> None:
         country = os.environ.get("GOVBOT_COUNTRY", "nl")
         if country not in packs:
             raise SystemExit(f"govbot-backend: facts needs pack {country} in --packs")
-        servers = {kind: f"{base}/{country}/{kind}/mcp" for kind in KINDS}
+        servers = {
+            kind: f"{base}/{country}/{kind}/mcp" for kind in ("laws", "parliament")
+        }
         try:
             once = facts.runner(country, servers=servers, fetch_index=False)
         except llm.ModelError as e:

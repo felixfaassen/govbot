@@ -63,7 +63,8 @@ release notes from the pull request titles, so they read as a list of features a
 
 - **The format** is `type(scope): summary`.
 - **The types:** `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci` and `chore`.
-- **The scope** is optional: `web`, `agent`, `facts`, `laws`, `parliament`, `nl`, `eu` or `deps`.
+- **The scope** is optional: `web`, `agent`, `facts`, `laws`, `parliament`, `council`, `nl`, `eu`
+  or `deps`.
 - **The summary** is imperative, lowercase after the colon, and has no full stop.
 - **The body** says why.
 - **A breaking change** to a tool contract gets a `!` before the colon, or a `BREAKING CHANGE:`

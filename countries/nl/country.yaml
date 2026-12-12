@@ -35,6 +35,15 @@ parliament:
     # every vote since 2008, which count_votes counts over; refreshed hourly
     path: data/nl/votes.sqlite
 
+council:
+  # municipalities, provinces and water boards; every tool answers not_found until the
+  # Open Raadsinformatie adapter is built (issue #15)
+  adapter: countries.nl.council:Adapter
+  publisher: Open Raadsinformatie
+  licence: CC0 1.0
+  cache_ttl:
+    openbesluitvorming.nl: 600
+
 links:
   # Hosts whose pages refuse automated requests: the contract tests check these
   # URLs against the pattern instead of fetching them. The wetten.overheid.nl

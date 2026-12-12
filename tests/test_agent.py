@@ -1226,6 +1226,15 @@ def test_default_servers_add_the_unions_of_the_country(tmp_path, monkeypatch):
         "eu-parliament": "http://ep/mcp",
     }
     assert set(default_servers(unions=False)) == {"laws", "parliament"}
+    monkeypatch.setenv("GOVBOT_COUNCIL_URL", "http://council/mcp")
+    assert list(default_servers()) == [
+        "laws",
+        "parliament",
+        "eu-laws",
+        "eu-parliament",
+        "council",
+    ]
+    assert set(default_servers(unions=False)) == {"laws", "parliament"}
 
     (tmp_path / "eu" / "country.yaml").unlink()
     with pytest.raises(config.ConfigError, match="member_of 'eu'"):
@@ -1248,6 +1257,19 @@ def test_an_unreachable_added_pack_is_skipped(tmp_path, monkeypatch):
         "get_law",
     }
     assert model.seen[0]["messages"][0]["content"] == "Base prompt."
+
+
+def test_an_unreachable_council_server_is_skipped():
+    model = fake({"content": "x"})
+    events, _ = run(
+        model,
+        servers={"laws": servers()["laws"], "council": "http://127.0.0.1:9/mcp"},
+    )
+    assert "error" not in [e["type"] for e in events]
+    assert {t["function"]["name"] for t in model.seen[0]["tools"]} == {
+        "search_laws",
+        "get_law",
+    }
 
 
 def test_an_unreachable_own_server_fails_with_an_added_pack_up():

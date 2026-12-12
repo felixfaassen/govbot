@@ -48,6 +48,13 @@ _SHAPE: dict[str, Any] = {
         "files": {"hosts": None},
         "index": {"path": None},
     },
+    "council": {
+        "adapter": None,
+        "publisher": None,
+        "licence": None,
+        "cache_ttl": None,
+        "index": {"path": None},
+    },
     "links": {"pattern_only": None},
 }
 _OPTIONAL = {
@@ -57,6 +64,8 @@ _OPTIONAL = {
     "laws.extra_tools",
     "parliament.files",
     "parliament.index",
+    "council",
+    "council.index",
 }
 
 
@@ -73,7 +82,7 @@ def _check(data: Any, shape: dict[str, Any], prefix: str) -> None:
     for key, sub in shape.items():
         name = prefix + key
         if key not in data or data[key] in (None, "", [], {}):
-            if name in _OPTIONAL:
+            if name in _OPTIONAL and (key not in data or not isinstance(sub, dict)):
                 continue
             raise ConfigError(f"missing value {name}; see {SECTION}")
         if isinstance(sub, dict):

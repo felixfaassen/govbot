@@ -514,6 +514,11 @@ SERVES = {
         "nl": "stemmingen en documenten van het Europees Parlement",
         "en": "votes and documents of the European Parliament",
     },
+    # listed only when GOVBOT_COUNCIL_URL is set, as default_servers() has it
+    "council": {
+        "nl": "vergaderingen, stukken, moties en stemmingen van gemeenten, provincies en waterschappen",
+        "en": "meetings, documents, motions and votes of municipalities, provinces and water boards",
+    },
 }
 
 
@@ -543,7 +548,7 @@ def mcp_servers() -> list[dict]:
                 "program": f"govbot-{kind}",
                 "country": code,
                 "port": port,
-                "public": not pack_of(name),
+                "public": name in default_servers(unions=False),
                 "serves": SERVES[name],
                 "index": f"govbot-{kind}-index"
                 if config.data[kind].get("index")

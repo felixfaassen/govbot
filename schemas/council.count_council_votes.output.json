@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "view",
+    "selection",
+    "counted",
+    "data_until",
+    "parties",
+    "agreement",
+    "periods",
+    "motions",
+    "source",
+    "sources"
+  ],
+  "properties": {
+    "view": {
+      "enum": [
+        "parties",
+        "agreement",
+        "over_time"
+      ]
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "body",
+        "view",
+        "date_from",
+        "date_to"
+      ],
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/body_name"
+        },
+        "view": {
+          "type": "string"
+        },
+        "date_from": {
+          "$ref": "#/$defs/date"
+        },
+        "date_to": {
+          "$ref": "#/$defs/date"
+        },
+        "query": {
+          "type": "string"
+        },
+        "party": {
+          "type": "string"
+        }
+      },
+      "description": "The arguments as applied, defaults filled in"
+    },
+    "counted": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Motions with member votes counted"
+    },
+    "data_until": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "Last index refresh"
+    },
+    "parties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "party",
+          "took_part",
+          "for",
+          "against",
+          "for_pct",
+          "against_pct"
+        ],
+        "properties": {
+          "party": {
+            "type": "string"
+          },
+          "took_part": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "for": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "against": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "for_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "against_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "description": "View parties, sorted by for_pct"
+    },
+    "agreement": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "party",
+          "same",
+          "both",
+          "pct"
+        ],
+        "properties": {
+          "party": {
+            "type": "string"
+          },
+          "same": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "both": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "description": "View agreement, sorted by pct"
+    },
+    "periods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period",
+          "counted",
+          "adopted",
+          "adopted_pct"
+        ],
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "counted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "adopted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "adopted_pct": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "description": "View over_time"
+    },
+    "motions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "motion_id",
+          "title",
+          "date",
+          "outcome"
+        ],
+        "properties": {
+          "motion_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "outcome": {
+            "$ref": "#/$defs/outcome"
+          }
+        }
+      },
+      "description": "The counted motions, up to 500"
+    },
+    "source": {
+      "$ref": "#/$defs/source_ref"
+    },
+    "sources": {
+      "$ref": "#/$defs/sources"
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "identifier",
+        "date",
+        "retrieved_at",
+        "licence"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title a reader recognises, in the source language"
+        },
+        "publisher": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Organisation that publishes the source"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "Page a person can open in a browser"
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id at the publisher, such as a juriconnect reference or an OData entity key"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of the document or the version"
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the server fetched the data, UTC"
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Licence of the data, such as CC0 1.0"
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "source_ref": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index into sources"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "body_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The body as the source names it"
+    },
+    "outcome": {
+      "enum": [
+        "adopted",
+        "rejected",
+        "withdrawn",
+        "other"
+      ],
+      "description": "other also when the source gives no outcome"
+    }
+  }
+}
