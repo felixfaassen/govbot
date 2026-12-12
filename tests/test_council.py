@@ -482,7 +482,11 @@ def test_a_motion_search_validates_and_stays_within_the_body(adapter, calls):
     )
     jsonschema.validate(result, schema("search_council_motions", "output"))
     assert (query["organization"], query["entityType"]) == ("houten", "Motion")
-    assert (query["query"], query["limit"]) == ("woningbouw", "24")
+    assert (query["query"], query["sort"], query["limit"]) == (
+        "woningbouw",
+        "relevance",
+        "24",
+    )
     assert len(result["results"]) == 10 and {r["body"] for r in result["results"]} == {
         "Houten"
     }
@@ -500,7 +504,7 @@ def test_a_motion_search_pages_and_needs_no_words(adapter, calls):
     result, query = searched(
         adapter, calls, "search_council_motions", body="Houten", limit=24, offset=0
     )
-    assert "query" not in query
+    assert "query" not in query and query["sort"] == "date_desc"
     assert len(result["results"]) == 24 and result["next_offset"] == 24
     result, query = searched(
         adapter, calls, "search_council_motions", body="Houten", offset=24
@@ -529,6 +533,12 @@ def test_an_ibabs_motion_gives_each_member_and_the_groups(adapter):
     )
     assert result["text"].startswith("##### Motie Meer dan woningbouw")
     assert result["document_id"].endswith("9df5307b-3afd-4c18-b798-254edfbb2252")
+    # the recorded file name has spaces: encoded once, the rest of the URL kept
+    assert result["file_url"].endswith(
+        "/v0-unknown/020-2026%20M%20Meer%20dan%20woningbouw%20Regie%20op%20een%20"
+        "gemengd%20en%20vitaal%20CMK%20gebied.pdf"
+    )
+    assert result["file_url"].startswith("https://fsn1.your-objectstorage.com/")
     assert len(result["members"]) == 28 and len(result["groups"]) == 9
     assert {
         "name": "Kasius, S.",

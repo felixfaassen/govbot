@@ -190,6 +190,12 @@ def _kind(label: str | None) -> str:
     return "amendment" if "amendement" in (label or "").lower() else "motion"
 
 
+def _link(url: str | None) -> str | None:
+    """A URL from the source as a valid URI: a file name's spaces encoded, what is already
+    encoded and every reserved character kept."""
+    return quote(url, safe=":/?#[]@!$&'()*+,;=%") if url else None
+
+
 def view_url(entity_id: str, key: str | None = None) -> str:
     """The reader's page at Open Besluitvorming of a meeting, document or motion. The page
     first searches its URL's filters, and a search without organization is refused, so the
@@ -269,7 +275,9 @@ class Adapter:
         limit, offset = args.get("limit", 10), args.get("offset", 0)
         params = {
             "organization": body.key,
-            "sort": "relevance",  # by date, the newest items that merely hold the words
+            # by date, the newest items that merely hold the words; without words the
+            # engine has nothing to rank by, so the newest come first
+            "sort": "relevance" if args.get("query") else "date_desc",
             # a search up to 24 costs one unit: the spare hits fill what is dropped below
             "limit": str(max(limit, SEARCH_UNIT)),
             "offset": str(offset),
@@ -355,7 +363,7 @@ class Adapter:
             "meeting": {"meeting_id": meeting, "date": _day(entity)}
             if meeting
             else None,
-            "file_url": entity.get("sourceUrl") or entity.get("pdfUrl"),
+            "file_url": _link(entity.get("sourceUrl") or entity.get("pdfUrl")),
             "page": page,
             "pages": len(pages),
             "text": pages[page - 1] if pages else None,
@@ -389,7 +397,7 @@ class Adapter:
             for m in entity.get("motions", [])
         ]
         recordings = [
-            {"url": url}
+            {"url": _link(url)}
             for r in entity.get("recordings", [])
             if (
                 url := next(
@@ -468,7 +476,7 @@ class Adapter:
             if meeting
             else None,
             "document_id": entity.get("pdfEntityId") or motion.get("attachment_id"),
-            "file_url": entity.get("pdfUrl") or entity.get("downloadUrl"),
+            "file_url": _link(entity.get("pdfUrl") or entity.get("downloadUrl")),
             "text": pages[0] if pages else None,
             # as council_coverage: Notubiz publishes no member votes, iBabs only with
             # its voting module, so no votes on an iBabs motion is not known to be none

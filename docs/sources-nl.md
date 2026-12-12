@@ -335,7 +335,7 @@ GET https://openbesluitvorming.nl/api/status   → 200 application/json, 394 sou
 
 **Documents and meetings.** A search is one `GET /api/search` on the body's source key, so a
 search on Amsterdam stays on `amsterdam` and a stadsdeel is searched only by its own name. It
-sorts by `relevance` and asks for at least 24 hits, the most one unit buys, so the motions and
+sorts by `relevance`, or by `date_desc` without words, and asks for at least 24 hits, the most one unit buys, so the motions and
 recordings it drops are filled from the spare hits. A document or meeting is one `GET /api/entities/{id}`; a missing id answers 404 with
 `entity_not_found`. A document's `markdownText` is cut into pages of 20,000 characters, as the
 parliament `get_document` does. The text has no page breaks, so a hit's `matchedPage`, a page
