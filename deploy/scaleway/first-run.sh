@@ -1,7 +1,9 @@
 #!/bin/sh
-# The first index builds, once after the first apply: starts the three one-off build jobs side by
-# side and waits for them (EU laws about three minutes, laws about 15, votes about an hour). The
-# servers pick the new files up from the bucket within GOVBOT_STORE_EVERY minutes.
+# The first index builds, once after the first apply: starts the one-off build jobs side by side
+# and waits for them (EU laws about three minutes, laws about 15, council 10 to 20 minutes, votes
+# about an hour). The servers pick the new files up from the bucket within GOVBOT_STORE_EVERY
+# minutes. The council build reads about 1.3 GB from Open Raadsinformatie: run it only with the
+# maintainer's go.
 # Needs tofu, with the same state access as the apply, and scw with the deploy key:
 #   SCW_ACCESS_KEY=... SCW_SECRET_KEY=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... \
 #     deploy/scaleway/first-run.sh

@@ -31,11 +31,12 @@ variable "cpu" {
 variable "disk_gb" {
   description = <<-EOT
     The container's ephemeral disk in GB: the indexes plus one copy of the laws index while it
-    downloads need about 1.6 GB. Scaleway does not publish the maximum per memory size; raise
-    this if an apply at 1 GB memory accepts more.
+    downloads need about 1.9 GB with the council index. Scaleway ties the maximum to memory
+    without publishing it per size; if an apply at 1 GB memory refuses 4, memory_mb goes to
+    2048 (with cpu 1120), the maintainer's call.
   EOT
   type        = number
-  default     = 2
+  default     = 4
 }
 
 variable "domain" {

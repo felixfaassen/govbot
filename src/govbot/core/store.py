@@ -212,7 +212,7 @@ Files = list[tuple[Path, str]]  # the local path and the object key of each file
 
 
 def index_files(config, server: str) -> Files:
-    """A pack's index for `server` (laws or parliament) as <code>/<file name>, such as
+    """A pack's index for `server` (laws, parliament or council) as <code>/<file name>, such as
     nl/laws.sqlite; none when the pack has no index there."""
     path = (config.section(server).get("index") or {}).get("path")
     return [(Path(path), f"{config.code}/{Path(path).name}")] if path else []

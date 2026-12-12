@@ -1,7 +1,10 @@
 """The council MCP server (govbot-council): the meetings, documents, motions and votes of a
-country's municipalities, provinces and water boards."""
+country's municipalities, provinces and water boards; and its votes index command
+(govbot-council-index)."""
 
 import argparse
+import asyncio
+import json
 
 import httpx
 
@@ -23,8 +26,11 @@ DESCRIPTIONS = {
         "their outcome, and its recordings."
     ),
     "search_council_motions": (
-        "Search the motions and amendments of one council by words and date. The search has "
-        "no outcome: open a motion with get_council_motion for its outcome and votes."
+        "Search the motions and amendments of one council by words and date, optionally "
+        "only those with an outcome or submitted by a party. Outcome and submitters come "
+        "from the daily index: null for a motion newer than its last refresh, and "
+        "submitters null where the council does not publish them. Open a motion with "
+        "get_council_motion for its votes."
     ),
     "get_council_motion": (
         "One council motion or amendment with its outcome, its text or file, each member's "
@@ -47,8 +53,14 @@ DESCRIPTIONS = {
 }
 
 
-def make_adapter(code: str, transport: httpx.AsyncBaseTransport | None = None):
+def make_adapter(
+    code: str,
+    transport: httpx.AsyncBaseTransport | None = None,
+    index_path: str | None = None,
+):
     config = country_config.load(code)
+    if index_path:  # the tests point each adapter at their own index
+        config.data["council"]["index"] = {"path": str(index_path)}
     http = SourceClient(config.cache_ttl("council"), transport=transport)
     return config.adapter_class("council")(config, http)
 
@@ -80,3 +92,19 @@ def main() -> None:
         server.run_http(args.host, args.port)
     else:
         server.run_stdio()
+
+
+def index_main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="govbot-council-index",
+        description="Build or refresh the council votes index that count_council_votes "
+        "counts over.",
+    )
+    parser.add_argument("--country", required=True, help="country pack, such as nl")
+    parser.add_argument("command", choices=["build", "refresh"])
+    args = parser.parse_args()
+    adapter = make_adapter(args.country)
+    build = args.command == "build"
+    with store.synced(store.index_files(adapter.config, "council"), build=build):
+        report = asyncio.run(adapter.refresh_index())
+    print(json.dumps(report))
