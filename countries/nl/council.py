@@ -550,7 +550,8 @@ class Adapter:
             title=title,
             publisher=self.publisher,
             url=body.url,
-            identifier=body.key,
+            # its own id, so the collection source of an empty search does not replace it
+            identifier=f"{body.key}:council-votes",
             date=data_until,
             retrieved_at=refreshed_at,
             licence=self.licence,

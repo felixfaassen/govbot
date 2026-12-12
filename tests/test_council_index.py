@@ -378,6 +378,10 @@ def test_a_source_that_keeps_failing_says_how_old_its_data_is(adapter):
     assert result["sources"][0]["title"].endswith(f"data of {day}, 10 days old")
     adopted = search_hits(adapter, [ESSENKADE], outcome="adopted")
     assert any("10 days old" in s["title"] for s in adopted["sources"])
+    # every hit dropped: the age stays beside the collection source
+    rejected = search_hits(adapter, [ESSENKADE], outcome="rejected")
+    assert rejected["results"] == []
+    assert any(s["title"].endswith("10 days old") for s in rejected["sources"])
     adapter.index.set_meta(**{"refreshed:houten": datetime.now(UTC).isoformat()})
     fresh = count(adapter, body="Houten", **SPAN)
     assert "days old" not in fresh["sources"][0]["title"]
