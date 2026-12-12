@@ -449,7 +449,7 @@ The council server answers about the councils below the national level: in `nl` 
 municipalities, provinces and water boards, from Open Raadsinformatie. Only a pack with a
 `council` section in `country.yaml` has one; `govbot-council --country nl` listens on port 8005
 and `govbot-backend` serves it at `/nl/council/mcp`. The agent connects to it when
-`GOVBOT_COUNCIL_URL` is set. The design, with the source and the build in ten steps, is in
+`GOVBOT_COUNCIL_URL` is set, which `govbot-backend --web` does only with `GOVBOT_COUNCIL=1`. The design, with the source and the build in ten steps, is in
 [design-local.md](design-local.md).
 
 Every search takes a required `body`: a municipality, province or water board, as a name or its
@@ -474,7 +474,7 @@ The council schemas share the definitions `body`, `outcome` (`adopted`, `rejecte
 
 Schemas: `schemas/council.<tool>.input.json` and `.output.json`.
 
-Until the `nl` adapter reaches its source, every council tool answers `not_found`.
+Until step 9 of the build, `search_council_speeches` answers `not_found`.
 
 ## Country pack
 
@@ -1440,7 +1440,8 @@ Every setting is an environment variable; none is required to start the servers.
 | --- | --- | --- | --- |
 | `GOVBOT_COUNTRY` | website, agent | `nl` | The country whose servers the agent uses and the website serves publicly |
 | `GOVBOT_LAWS_URL`, `GOVBOT_PARLIAMENT_URL` | website, agent, facts agent | `http://localhost:8001/mcp`, `http://localhost:8002/mcp` | The country's own servers |
-| `GOVBOT_COUNCIL_URL` | website, agent | unset | The country's council server; unset, the agent and the developers page leave it out. When it is down, the agent answers without it. It has no public endpoint yet, and `govbot-backend --web` does not set it |
+| `GOVBOT_COUNCIL_URL` | website, agent | unset | The country's council server; set, the agent uses it, the website serves it at `/mcp/council` and the developers page lists it; unset, all three leave it out. When it is down, the agent answers without it |
+| `GOVBOT_COUNCIL` | `govbot-backend --web` | off | `1` sets `GOVBOT_COUNCIL_URL` to the backend's own council server; off, a deploy serves council to nobody. The release turns it on |
 | `GOVBOT_<PACK>_LAWS_URL`, `GOVBOT_<PACK>_PARLIAMENT_URL` | agent | ports 8003 and 8004 for the first pack in `member_of` | The servers of a union pack, such as `GOVBOT_EU_LAWS_URL` |
 | `GOVBOT_AGENT` | website | `govbot.agent:answer` | The agent as `module:function`; `govbot.web.fake_agent:answer` answers without a language model |
 | `GOVBOT_LLM_*`, `GOVBOT_AGENT_LLM_*`, `GOVBOT_FACTS_LLM_*` | agent, facts agent | | The language model (see "Language-model provider") |

@@ -131,3 +131,12 @@ variable "plausible_dashboard" {
   type        = string
   default     = "https://plausible.io/gov-bot.org"
 }
+
+variable "council" {
+  description = <<-EOT
+    GOVBOT_COUNCIL: true lets the agent, /mcp/council and the developers page use the council
+    server of municipalities, provinces and water boards. Off until the release turns it on.
+  EOT
+  type        = bool
+  default     = false
+}

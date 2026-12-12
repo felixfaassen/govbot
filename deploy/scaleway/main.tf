@@ -72,6 +72,7 @@ resource "scaleway_container" "govbot" {
     GOVBOT_PLAUSIBLE_SCRIPT    = var.plausible_script
     GOVBOT_PLAUSIBLE_DASHBOARD = var.plausible_dashboard
     GOVBOT_READ_FILES          = "1"
+    GOVBOT_COUNCIL             = var.council ? "1" : "0"
   })
   secret_environment_variables = {
     AWS_ACCESS_KEY_ID     = var.store_access_key

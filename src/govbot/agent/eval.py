@@ -195,6 +195,26 @@ def counts(
     return found
 
 
+def council_sources(
+    calls: list[dict], numbered: dict[int, dict]
+) -> set[tuple[str, str]]:
+    """Sources a council tool listed, its coverage and status page included."""
+    found = set()
+    for call in calls:
+        if "council" not in call["tool"]:
+            continue
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue
+        found |= {
+            key(numbered[s["n"]])
+            for s in result.get("sources", [])
+            if s["n"] in numbered
+        }
+    return found
+
+
 def source_texts(trace: dict) -> dict[tuple[str, str], str]:
     """Per source, the tool results it came with."""
     numbered, texts = trace.get("sources", {}), {}
@@ -273,6 +293,13 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
             q["expect"], trace["tool_calls"], trace.get("sources", {}), kind == "read"
         )
         right = bool(found & cited) and (kind == "read" or bool(OFFER.search(text)))
+        invented = False
+    elif kind == "local":
+        # a council source is cited and the answer names the body
+        found = council_sources(trace["tool_calls"], trace.get("sources", {}))
+        right = bool(found & cited) and bool(
+            re.search(q.get("says", ""), text, re.IGNORECASE)
+        )
         invented = False
     elif kind == "none":
         collections = all(

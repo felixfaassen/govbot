@@ -522,6 +522,12 @@ SERVES = {
 }
 
 
+def public_servers() -> dict[str, str]:
+    """The country's own servers, public at /mcp/<name>: laws, parliament and council when
+    GOVBOT_COUNCIL_URL is set (govbot-backend --web sets it with GOVBOT_COUNCIL=1)."""
+    return {name: url for name, url in default_servers().items() if not pack_of(name)}
+
+
 def server_tools(kind: str, config) -> list[tuple[str, str]]:
     """A server's tools as its make_server registers them, each with the first sentence of its
     description (without a pack's own wording, which needs the adapter)."""
@@ -552,7 +558,7 @@ def mcp_servers() -> list[dict]:
                 "program": f"govbot-{kind}",
                 "country": code,
                 "port": port,
-                "public": name in default_servers(unions=False),
+                "public": name in public_servers(),
                 "serves": SERVES[name],
                 "index": f"govbot-{kind}-index"
                 if config.data[kind].get("index")
@@ -712,8 +718,8 @@ def make_app(
     trusted = trusted_proxies()
     limit = Limit(limit_per_hour or int(os.environ.get("GOVBOT_WEB_LIMIT_HOUR", "20")))
     news = load_news()
-    # the country's own servers, public at /mcp/<name>, each with its own hour and day limit
-    upstreams = default_servers(unions=False)
+    # each with its own hour and day limit
+    upstreams = public_servers()
     per_hour = int(os.environ.get("GOVBOT_PUBLIC_LIMIT_HOUR", "60"))
     per_day = int(os.environ.get("GOVBOT_PUBLIC_LIMIT_DAY", "300"))
     mcp_limits = {name: (Limit(per_hour), Limit(per_day, 86400)) for name in upstreams}

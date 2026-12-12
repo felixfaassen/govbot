@@ -121,6 +121,7 @@ def test_question_set_is_complete():
     assert len({q["id"] for q in questions}) == len(questions)
     assert kinds.count("law") >= 15 and kinds.count("vote") >= 15
     assert {"why", "offer", "read", "figures", "none", "decline"} <= set(kinds)
+    assert kinds.count("local") >= 10
     assert any(q["id"].endswith("-en") for q in questions)
     for q in questions:
         assert q["kind"] in (
@@ -130,6 +131,7 @@ def test_question_set_is_complete():
             "offer",
             "read",
             "figures",
+            "local",
             "none",
             "decline",
         )
@@ -408,6 +410,17 @@ def test_figures_wrong_for_another_selection_or_figure():
     assert not score(other, "Er waren 40 stemmingen [1].", [A], trace(COUNT))["right"]
     assert not score(FIGURES, "Er waren 41 stemmingen [1].", [A], trace(COUNT))["right"]
     assert not score(FIGURES, "Er waren 40 stemmingen.", [], trace(COUNT))["right"]
+
+
+def test_local_right_when_a_council_source_is_cited_and_the_body_named():
+    local = {"id": "l", "kind": "local", "says": "Houten"}
+    coverage = call("council_coverage", {"covered": True, "sources": [{"n": 1}]})
+    text = "De gemeenteraad van Houten nam de motie aan [1]."
+    assert score(local, text, [A], trace(coverage))["pass"]
+    assert not score(local, text, [A], trace(SEARCH))["right"]  # not a council source
+    assert not score(local, "De raad nam de motie aan [1].", [A], trace(coverage))[
+        "right"
+    ]
 
 
 def test_the_answer_language_is_scored_apart_from_the_answer():
