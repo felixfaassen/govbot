@@ -514,6 +514,20 @@ def test_about_follows_the_model_settings(monkeypatch):
     assert '<a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>' in text
 
 
+def test_about_links_the_plausible_dashboard_only_when_set(monkeypatch):
+    dashboard = "https://plausible.io/example.org"
+    monkeypatch.setenv("GOVBOT_PLAUSIBLE_SCRIPT", "https://plausible.io/js/pa-test.js")
+    unset = TestClient(make_app(agent=fake_agent.answer)).get("/nl/about").text
+    assert "Plausible" in unset and "openbare dashboard" not in unset
+    monkeypatch.setenv("GOVBOT_PLAUSIBLE_DASHBOARD", dashboard)
+    client = TestClient(make_app(agent=fake_agent.answer))
+    assert (
+        f'<a href="{dashboard}" hreflang="en">openbare dashboard</a>'
+        in client.get("/nl/about").text
+    )
+    assert f'<a href="{dashboard}">public dashboard</a>' in client.get("/en/about").text
+
+
 def test_plausible_counts_visits_only_when_set(client, monkeypatch):
     script = "https://plausible.io/js/pa-test.js"
     assert "plausible" not in client.get("/en/").text.split("</head>")[0]

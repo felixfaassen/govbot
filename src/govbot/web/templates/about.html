@@ -53,13 +53,13 @@
         <h2 id="privacy">Privacy</h2>
         <p>Je hebt geen account nodig. Je gesprek blijft in je eigen browser: de server bewaart het niet en schrijft je vragen niet in een logboek. Om misbruik te beperken telt de server per uur hoeveel vragen er van een adres komen; dat adres houdt hij alleen als hash bij, in het geheugen.</p>
         {% if plausible_script %}
-        <p>Govbot telt bezoeken met <a href="https://plausible.io/data-policy" hreflang="en">Plausible</a>. Plausible zet geen cookies en slaat geen IP-adressen op; de gegevens blijven in de EU.</p>
+        <p>Govbot telt bezoeken met <a href="https://plausible.io/data-policy" hreflang="en">Plausible</a>. Plausible zet geen cookies en slaat geen IP-adressen op; de gegevens blijven in de EU.{% if plausible_dashboard %} Iedereen kan de bezoekcijfers zelf bekijken op het <a href="{{ plausible_dashboard }}" hreflang="en">openbare dashboard</a>.{% endif %}</p>
         {% endif %}
         {% else %}
         <h2 id="privacy">Privacy</h2>
         <p>You need no account. Your conversation stays in your own browser: the server keeps none of it and writes no questions to a log. To limit abuse, the server counts per hour how many questions come from an address; it keeps that address only hashed, in memory.</p>
         {% if plausible_script %}
-        <p>Govbot counts visits with <a href="https://plausible.io/data-policy">Plausible</a>. Plausible sets no cookies and stores no IP addresses; the data stays in the EU.</p>
+        <p>Govbot counts visits with <a href="https://plausible.io/data-policy">Plausible</a>. Plausible sets no cookies and stores no IP addresses; the data stays in the EU.{% if plausible_dashboard %} Anyone can see the visit figures on the <a href="{{ plausible_dashboard }}">public dashboard</a>.{% endif %}</p>
         {% endif %}
         {% endif %}
       </div>

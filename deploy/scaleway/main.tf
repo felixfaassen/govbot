@@ -61,14 +61,15 @@ resource "scaleway_container" "govbot" {
   }
 
   environment_variables = merge(local.store, {
-    GOVBOT_AGENT            = "govbot.agent:answer"
-    GOVBOT_PUBLIC_URL       = var.domain == "" ? "" : "https://${var.domain}"
-    GOVBOT_TRUSTED_PROXIES  = var.trusted_proxies
-    GOVBOT_FACTS_DB         = "/facts/facts.sqlite"
-    GOVBOT_LLM_BASE_URL     = var.llm_base_url
-    GOVBOT_LLM_MODEL        = var.llm_model
-    GOVBOT_PLAUSIBLE_SCRIPT = var.plausible_script
-    GOVBOT_READ_FILES       = "1"
+    GOVBOT_AGENT               = "govbot.agent:answer"
+    GOVBOT_PUBLIC_URL          = var.domain == "" ? "" : "https://${var.domain}"
+    GOVBOT_TRUSTED_PROXIES     = var.trusted_proxies
+    GOVBOT_FACTS_DB            = "/facts/facts.sqlite"
+    GOVBOT_LLM_BASE_URL        = var.llm_base_url
+    GOVBOT_LLM_MODEL           = var.llm_model
+    GOVBOT_PLAUSIBLE_SCRIPT    = var.plausible_script
+    GOVBOT_PLAUSIBLE_DASHBOARD = var.plausible_dashboard
+    GOVBOT_READ_FILES          = "1"
   })
   secret_environment_variables = {
     AWS_ACCESS_KEY_ID     = var.store_access_key
