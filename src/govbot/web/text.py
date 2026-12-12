@@ -39,7 +39,6 @@ TEXT = {
         "Ik zoek het op en geef je de bron erbij.",
         "disclaimer": "Govbot is AI en kan fouten maken. "
         "Lees de bron na voor je iets besluit.",
-        "answers_from": "Antwoorden komen van",
         "reference": "Referentie",
         "busy": "Govbot zoekt…",
         "steps_one": "Zo zocht Govbot (1 stap)",
@@ -140,7 +139,6 @@ TEXT = {
         "I look it up and give you the source.",
         "disclaimer": "Govbot is AI and can make mistakes. "
         "Check the source before you decide anything.",
-        "answers_from": "Answers come from",
         "reference": "Reference",
         "busy": "Govbot is searching…",
         "steps_one": "How Govbot searched (1 step)",

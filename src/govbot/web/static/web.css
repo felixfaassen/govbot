@@ -166,7 +166,8 @@
 /* The footer's Rebrave band: a clear rule above, more room and a larger wordmark so the sponsor
    stands out. Only the footer aside; the sponsors page has its own section.rebrave-band. */
 aside.rebrave-band { padding-block: var(--space-5); border-top: var(--rule) solid var(--gov-line-strong); }
-aside.rebrave-band .rebrave-wordmark { height: clamp(3rem, 2.4rem + 2vw, 4.25rem); }
+aside.rebrave-band .wrap > div:first-child { flex-direction: column; text-align: center; }
+aside.rebrave-band .rebrave-wordmark { height: clamp(3rem, 2.4rem + 2vw, 4.25rem); margin-left: 0; }
 .site-footer .made { margin-top: var(--space-2); }
 .site-footer .heart { color: var(--gov-accent); }
 /* The licence of a source, small at the foot of its card */
