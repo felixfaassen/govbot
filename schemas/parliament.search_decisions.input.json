@@ -9,7 +9,7 @@
     },
     "case_number": {
       "type": "string",
-      "description": "Case number from a result, such as 2026Z26415; in the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H; a Senate dossier also finds the votes on its motions"
+      "description": "In the Tweede Kamer a case number from a result, such as 2026Z26415, or a dossier, such as 28498 or 37020-XXII, which finds the votes on every case in it; never a paper number such as 37020-XV-21. In the Senate the dossier, with the letter for a motion, such as 36938 or 36917-H; a Senate dossier also finds the votes on its motions"
     },
     "outcome": {
       "$ref": "#/$defs/outcome"

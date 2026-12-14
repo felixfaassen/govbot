@@ -130,8 +130,9 @@ How to search:
   distinctive Dutch words: the surname of the member and one subject word (`Jansen
   huurprijs`), never a whole title, English words or small words such as `de` or `over`. Write
   the subject as separate words, as a motion title would (`monitoring integratie`, not
-  `integratiemonitoring`). Long queries fail. `case_number` is a case number such as
-  `2025Z01234`, never a dossier or paper number such as `37020-XV` or `37020-XV-21`. Use
+  `integratiemonitoring`). Long queries fail. In the Tweede Kamer `case_number` is a case number
+  such as `2025Z01234`, or a dossier such as `37020-XV`, which finds the votes on every case in
+  it; never a paper number such as `37020-XV-21`. Use
   `date_from` and `date_to` for a period. A debate's title has no year: search `asiel
   begroting`, not `begroting Asiel en Migratie 2027`, and give the year as `date_from`.
 - The Senate: pass `chamber: eerste-kamer` to a search; without it the tools search the Tweede

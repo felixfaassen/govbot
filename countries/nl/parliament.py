@@ -298,6 +298,15 @@ def party_pages(page: bytes) -> dict[str, str]:
     return found
 
 
+def dossier_match(value: str) -> str:
+    """The filter on a Kamerstukdossier k for a dossier such as 36200 or 36200-VII."""
+    number, _, extra = value.replace(" ", "").partition("-")
+    if not number.isdigit():
+        raise InvalidInput("A dossier is a number such as 36200 or 36200-VII.")
+    match = f"k/Nummer eq {int(number)}"
+    return f"{match} and k/Toevoeging eq {quote(extra)}" if extra else match
+
+
 def dossier_label(dossier: dict | None) -> str | None:
     if not dossier or dossier.get("Nummer") is None:
         return None
@@ -758,8 +767,22 @@ class Adapter:
 
     def _decision_filters(self, args: dict[str, Any]) -> list[str]:
         filters = ["Status eq 'Besluit'", "BesluitSoort ne null"]
-        if args.get("case_number"):
-            filters.append(f"Zaak/any(z:z/Nummer eq {quote(args['case_number'])})")
+        number = args.get("case_number")
+        if senate.is_dossier(number):
+            # the model often passes a dossier where the House wants a Zaak number (#56)
+            dossier = senate.case_number(number)
+            if dossier.count("-") > 1:
+                # a paper needs Zaak/Document/Kamerstukdossier: past the source's any() depth of 2
+                raise InvalidInput(
+                    f"{number} is a paper number; in the Tweede Kamer case_number is a case "
+                    "number such as 2026Z26415 or a dossier such as 37020-XV. Call "
+                    f"get_document with document_id kst-{dossier} and use its case number."
+                )
+            filters.append(
+                f"Zaak/any(z:z/Kamerstukdossier/any(k:{dossier_match(dossier)}))"
+            )
+        elif number:
+            filters.append(f"Zaak/any(z:z/Nummer eq {quote(number)})")
         wanted = args.get("outcome")
         if wanted:
             adopted, rejected = (
@@ -848,13 +871,7 @@ class Adapter:
             for w in words(args.get("query"))
         ]
         if args.get("dossier"):
-            number, _, extra = args["dossier"].replace(" ", "").partition("-")
-            if not number.isdigit():
-                raise InvalidInput("A dossier is a number such as 36200 or 36200-VII.")
-            match = f"k/Nummer eq {int(number)}"
-            if extra:
-                match += f" and k/Toevoeging eq {quote(extra)}"
-            filters.append(f"Kamerstukdossier/any(k:{match})")
+            filters.append(f"Kamerstukdossier/any(k:{dossier_match(args['dossier'])})")
         if args.get("type"):
             wanted = args["type"]
             starts = [s for s, t in DOCUMENT_TYPES if t == wanted]
