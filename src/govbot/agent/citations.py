@@ -12,8 +12,8 @@ MARKER = re.compile(
 )
 # markers side by side back the same words
 RUN = re.compile(rf"{MARKER.pattern}(?:\s*{MARKER.pattern})*")
-# 1.000 or 1 000 as one number
-GROUPED = re.compile(r"(?<=\d)[.\s\u00a0\u202f](?=\d{3}(?!\d))")
+# 1.000 or 1 000 as one number; "2028 750" is two, as a thousands group has at most three digits
+GROUPED = re.compile(r"(?<=\d)(?<!\d{4})[.\s\u00a0\u202f](?=\d{3}(?!\d))")
 
 
 # laws write small numbers as words: "achttien jaar", "drie maanden"
