@@ -29,7 +29,7 @@ from govbot.agent import (
     step_label,
     step_outcome,
 )
-from govbot.agent.citations import Numbering, check
+from govbot.agent.citations import Numbering, check, figures, percentages
 from govbot.core import config as country_config
 from govbot.core.errors import UNREACHABLE, NotFound, SourceUnavailable
 from govbot.core.server import ToolServer
@@ -731,6 +731,27 @@ def test_check_leaves_out_a_number_no_cited_source_holds():
     assert check(
         "Zaak 2026Z99999 vond ik niet [1].", {1: note}, {1: "{}"}, "Zaak 2026Z99999?"
     )[0]
+
+
+@pytest.mark.parametrize(
+    "sentence, numbers",
+    [
+        ("In 2028 750 jaar Capelle aan den IJssel.", {2028, 750}),
+        ("Er waren 17 500 bezoekers.", {17500}),
+        ("Er waren 1 234 567 bezoekers.", {1234567}),
+        ("Er waren 1.234.567 bezoekers.", {1234567}),
+        ("Er waren 1\u202f234\u202f567 bezoekers.", {1234567}),
+        ("Er waren 1\u00a0234\u00a0567 bezoekers.", {1234567}),
+        ("Op 12 maart 2028 stemden 150 leden.", {12, 2028, 150}),
+    ],
+)
+def test_figures_joins_only_thousands_groups(sentence, numbers):
+    assert figures(sentence) == numbers
+
+
+def test_percentages_joins_only_thousands_groups():
+    assert percentages("In 2028 100% van de 17 500 leden.") == {100}
+    assert percentages("Een groei van 1 200%.") == {1200}
 
 
 def test_check_holds_a_percentage_to_a_percentage():
