@@ -274,6 +274,15 @@ def test_decline_gives_fixed_message():
     assert text(events) == MESSAGES["decline"]["en"]
 
 
+def test_off_topic_gives_its_own_message():
+    assert finish(" OFF_TOPIC\n", {}, {}, set(), "", "nl") == (
+        MESSAGES["off_topic"]["nl"],
+        [],
+        0,
+        [],
+    )
+
+
 def test_failed_tool_call_reaches_model_as_instruction_only():
     model = fake(tool_call("get_law", {"law_id": "x"}), {"content": "Niet gevonden."})
     events, _ = run(model)

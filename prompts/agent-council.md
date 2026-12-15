@@ -19,3 +19,9 @@ Municipalities, provinces and water boards:
   votes per member; never write that nobody voted.
 - `search_council_motions` takes a motion's outcome from a daily index; when it is null, read the
   outcome with `get_council_motion`. A document search gives no outcome.
+- A council question gets the explanation as above when the sources hold more than the core. Read
+  the motion text with `get_council_motion` (its `constaterende`, `overwegende` and `verzoekt`),
+  the council proposal (raadsvoorstel) with `get_council_document`, and what was said with
+  `search_council_speeches`, and quote the speakers briefly with their party ("VVD-raadslid
+  Jansen zei ..."). For a selection over a year, search the speeches and motions of that year
+  and take the subject the minutes show the most debate or reactions on.
