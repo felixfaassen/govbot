@@ -5,15 +5,17 @@ every setting, secret and variable; their values live only in the GitHub setting
 
 ## Who
 
-The owner, [@felixfaassen](https://github.com/felixfaassen), is the only maintainer and the code
-owner of every file ([`.github/CODEOWNERS`](../.github/CODEOWNERS)). The owner merges pull
-requests, pushes release tags and deploys.
+The owner, [@felixfaassen](https://github.com/felixfaassen), and
+[@bartkummel](https://github.com/bartkummel), who has write access, are the code owners of every
+file ([`.github/CODEOWNERS`](../.github/CODEOWNERS)): GitHub asks both for a review. The owner
+pushes release tags and approves every deploy.
 
 ## Branch rules
 
 A ruleset on `main`:
 
-- requires a pull request before merging, with 0 approvals, because there is one maintainer;
+- requires a pull request before merging, with 0 approvals, so a code owner review is asked but
+  not required;
 - requires the status checks `python`, `image`, `accessibility` (from
   [`ci.yml`](../.github/workflows/ci.yml)) and `pr-title` (from
   [`pr-title.yml`](../.github/workflows/pr-title.yml)) to pass;
@@ -31,9 +33,10 @@ The deploy job in [`deploy.yml`](../.github/workflows/deploy.yml) runs in the en
 
 - **Deployment branches and tags:** `main` and `v*` only, so a workflow on any other branch or tag
   gets no deploy secrets.
-- **Required reviewers:** none. Only the owner merges to `main` and pushes `v*` tags, and the
-  workflow's first step stops any run that someone else triggered, so a reviewer would only ask
-  the owner to approve their own deploy.
+- **Required reviewers:** the owner, with "Prevent self-review" off, so the owner approves their
+  own deploys. Anyone with write access can merge to `main`, also a change to the workflow's
+  first step that stops runs someone else triggered; the required review keeps the deploy secrets
+  behind the owner all the same.
 
 Its secrets:
 

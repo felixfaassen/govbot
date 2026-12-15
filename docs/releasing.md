@@ -22,4 +22,6 @@ same commit again as `:0.x.y` and `:0.x`, for people who pull a version.
    git push origin v0.2.0
    ```
 
-The workflow stops when the tag does not match the version in `pyproject.toml`.
+The workflow stops when the tag does not match the version in `pyproject.toml`. The deploy waits
+for the owner's approval in the `production` environment: open the Deploy run under Actions and
+choose Review deployments, Approve and deploy.
