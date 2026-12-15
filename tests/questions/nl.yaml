@@ -606,7 +606,7 @@
   kind: local
   # a proposal has the same title and also names the Historische Vereniging: these words are
   # in the motion only
-  says: \bkoning\b|levensduur|onderhoudscyclus
+  says: \bkoning\b|overleg|levensduur|onderhoudscyclus
   tools: [search_council_motions]
 
 - id: selection-exciting-vote
