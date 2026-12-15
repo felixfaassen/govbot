@@ -56,6 +56,26 @@ PREFIX = re.compile(
 )
 
 
+# Source key to official name (TOOI register), for the bodies ORI names differently: "Capelle Ad
+# Ijssel". Names that differ only in capitals, accents or hyphens already match.
+# shortcut: checked by hand against TOOI on 2026-12-15 (docs/sources-nl.md), check again when
+# municipalities merge
+OFFICIAL_NAMES = {
+    "bergen": "Bergen (LI)",
+    "bergen_nh": "Bergen (NH)",
+    "bodegravenreeuwijk": "Bodegraven-Reeuwijk",
+    "capelle_ad_ijssel": "Capelle aan den IJssel",
+    "den_bosch": "'s-Hertogenbosch",
+    "den_haag": "'s-Gravenhage",
+    "hofvantwente": "Hof van Twente",
+    "kaag_en_brasssem": "Kaag en Braassem",
+    "krimpen_ad_ijssel": "Krimpen aan den IJssel",
+    "mill_en_st_hubert": "Mill en Sint Hubert",
+    "nuenen": "Nuenen, Gerwen en Nederwetten",
+    "stichtse_rijnlanden": "Hoogheemraadschap De Stichtse Rijnlanden",
+}
+
+
 @dataclass(frozen=True)
 class Body:
     key: str  # ORI's source key, the `organization` of a search
@@ -119,6 +139,7 @@ class Bodies:
             code = None
             # "Provincie Utrecht" also for a province ORI has not imported
             names = [source["label"], f"{source['organizationType']} {source['label']}"]
+            names.append(OFFICIAL_NAMES.get(key))
             first_year = None
             if dataset is not None:
                 code = publisher.rsplit("/", 1)[1]
