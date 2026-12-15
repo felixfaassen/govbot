@@ -41,7 +41,7 @@
           <h2 id="quick-start-title">{{ "Snel aan de slag" if nl else "Quick start" }}</h2>
           <ol class="steps quick">
             <li>
-              <h3>{{ "Verbind een openbaar eindpunt" if nl else "Connect a public endpoint" }}</h3>
+              <h3>{{ "Verbind een openbaar endpoint" if nl else "Connect a public endpoint" }}</h3>
               {% if nl %}
               <p>Zet dit in de instellingen van je MCP-client. Je hebt geen account nodig.</p>
               {% else %}
@@ -257,7 +257,7 @@ pip install -e ./govbot</code></pre>
           <p>Govbot works with any language model behind an OpenAI-compatible chat completions API with tool calling, at a provider or locally. Choose the model with these settings:</p>
           {% endif %}
           <ul>
-            <li><code>GOVBOT_LLM_BASE_URL</code>: {{ "het basisadres van het eindpunt, bijvoorbeeld" if nl else "the base URL of the endpoint, for example" }} <code>https://api.scaleway.ai/v1</code>;</li>
+            <li><code>GOVBOT_LLM_BASE_URL</code>: {{ "het basisadres van het endpoint, bijvoorbeeld" if nl else "the base URL of the endpoint, for example" }} <code>https://api.scaleway.ai/v1</code>;</li>
             <li><code>GOVBOT_LLM_MODEL</code>: {{ "de naam van het model bij die aanbieder" if nl else "the model's name at that provider" }};</li>
             <li><code>GOVBOT_LLM_API_KEY</code>: {{ "de API-sleutel, alleen uit de omgeving" if nl else "the API key, from the environment only" }};</li>
             <li><code>GOVBOT_LLM_TIMEOUT</code>: {{ "seconden per aanroep, standaard 60" if nl else "seconds per call, default 60" }}.</li>
@@ -282,7 +282,7 @@ pip install -e ./govbot</code></pre>
         <section aria-labelledby="limits-title" id="limits">
           {% if nl %}
           <h2 id="limits-title">Limieten en eerlijk gebruik</h2>
-          <p>De openbare eindpunten zijn voor eigen gebruik, zonder account. Per adres en per server krijg je {{ limits[0] }} tool-aanroepen per uur en {{ limits[1] }} per dag; daarboven antwoordt de server met <code>429 Too Many Requests</code> en een <code>Retry-After</code>. Een server zonder openbaar pad draai je lokaal of op je eigen server. Bouw je Govbot in een product of dienst, <a href="#self-hosting">host de servers dan zelf</a>.</p>
+          <p>De openbare endpoints zijn voor eigen gebruik, zonder account. Per adres en per server krijg je {{ limits[0] }} tool-aanroepen per uur en {{ limits[1] }} per dag; daarboven antwoordt de server met <code>429 Too Many Requests</code> en een <code>Retry-After</code>. Een server zonder openbaar pad draai je lokaal of op je eigen server. Bouw je Govbot in een product of dienst, <a href="#self-hosting">host de servers dan zelf</a>.</p>
           {% else %}
           <h2 id="limits-title">Limits and fair use</h2>
           <p>The public endpoints are for individual use, without an account. Per address and per server you get {{ limits[0] }} tool calls an hour and {{ limits[1] }} a day; above that the server answers <code>429 Too Many Requests</code> with a <code>Retry-After</code>. Run a server without a public path locally or on your own server. To build Govbot into a product or service, <a href="#self-hosting">host the servers yourself</a>.</p>
