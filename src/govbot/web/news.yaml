@@ -7,6 +7,11 @@
 # tests/test_web.py fails when an entry lacks a language, a valid date or a valid kind, or has a pr
 # that is no positive whole number.
 
+- date: 2026-12-15
+  kind: fixed
+  nl: Govbot herkent nu ook de officiële naam van gemeenten en waterschappen die in de bron anders heten, zoals Capelle aan den IJssel, 's-Hertogenbosch en Hof van Twente.
+  en: Govbot now also recognises the official name of municipalities and water boards that the source calls something else, such as Capelle aan den IJssel, 's-Hertogenbosch and Hof van Twente.
+
 - date: 2026-12-12
   kind: new
   pr: 151

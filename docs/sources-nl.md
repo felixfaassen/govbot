@@ -340,6 +340,22 @@ GET https://openbesluitvorming.nl/api/dcat     → 200 application/ld+json, 332 
 GET https://openbesluitvorming.nl/api/status   → 200 application/json, 394 sources
 ```
 
+**Official names.** ORI's names come from its source keys, and neither answer carries the official
+name: `gm0502` is "Capelle Ad Ijssel" in both. The official names are in TOOI, the government's
+register of bodies (Logius), as `officieleNaamExclSoort`. Its lists have a version in their URL and
+no address for the newest one, so the server does not fetch them: `OFFICIAL_NAMES` in
+`countries/nl/council.py` holds the official name of the 12 sources that do not resolve by it.
+Compared on 2026-12-15 over all 394 sources (`tests/files/tooi-names.json`, trimmed); compare again
+when municipalities merge. The versions are listed at
+`https://identifier.overheid.nl/tooi/set/rwc_gemeenten_compleet`.
+
+```text
+https://repository.officiele-overheidspublicaties.nl/waardelijsten/
+GET rwc_gemeenten_compleet/7/json/rwc_gemeenten_compleet_7.json           → 200, 737 entries
+GET rwc_provincies_compleet/1/json/rwc_provincies_compleet_1.json         → 200
+GET rwc_waterschappen_compleet/2/json/rwc_waterschappen_compleet_2.json   → 200
+```
+
 **Documents and meetings.** A search is one `GET /api/search` on the body's source key, so a
 search on Amsterdam stays on `amsterdam` and a stadsdeel is searched only by its own name. It
 sorts by `relevance`, or by `date_desc` without words, and asks for at least 24 hits, the most one unit buys, so the motions and
