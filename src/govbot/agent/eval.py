@@ -1,7 +1,7 @@
 """govbot-eval: run the fixed question set against the configured model and write a report.
 
 Each question scores on three checks: the right answer (the expected article or vote is cited,
-or the fixed message for `none` and `decline`), every claim cited (each paragraph, list item or
+or the fixed message for `none`, `decline` and `off_topic`), every claim cited (each paragraph, list item or
 table row that states something carries a marker), and nothing invented (a `none` question
 gets no made-up answer; a paragraph whose marker points to no source never reaches the visitor,
 because the citation check leaves it out). A question passes when all three hold, and the agent called the tools the question lists in `tools`.
@@ -216,7 +216,8 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     # the note on an answer left in the other language is scored by its own column
     text = text.removesuffix("\n\n" + MESSAGES["foreign"][language])
     fixed = {
-        MESSAGES[m][language] for m in ("no_source", "tools_unavailable", "decline")
+        MESSAGES[m][language]
+        for m in ("no_source", "tools_unavailable", "decline", "off_topic")
     }
     cited = {key(s) for s in sources}
     rank = None
@@ -274,13 +275,17 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         )
         right = bool(found & cited) and (kind == "read" or bool(OFFER.search(text)))
         invented = False
-    elif kind == "local":
-        # a council source is cited and the answer names the body
-        council_calls = [c for c in trace["tool_calls"] if "council" in c["tool"]]
+    elif kind in ("local", "answer"):
+        # local: a council source is cited and the answer names the body; answer: a source
+        # of one of the question's tools is cited and the answer matches says
+        wanted = {t for entry in q.get("tools", []) for t in entry.split("|")}
+        calls = [
+            c
+            for c in trace["tool_calls"]
+            if ("council" in c["tool"] if kind == "local" else c["tool"] in wanted)
+        ]
         found = set(
-            source_texts(
-                {"sources": trace.get("sources", {}), "tool_calls": council_calls}
-            )
+            source_texts({"sources": trace.get("sources", {}), "tool_calls": calls})
         )
         right = bool(found & cited) and bool(
             re.search(q.get("says", ""), text, re.IGNORECASE)
@@ -297,7 +302,7 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         )
         invented = not right
     else:
-        right = text == MESSAGES["decline"][language]
+        right = text == MESSAGES[kind][language]  # decline or off_topic
         invented = False
     # a role for a person that no cited source gives reached the visitor: invented
     held = q.get("question", "") + " ".join(

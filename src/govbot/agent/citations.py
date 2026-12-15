@@ -68,7 +68,10 @@ NEGATED = re.compile(r"\b(geen|niet|niets|no|not|nothing)\b", re.IGNORECASE)
 ROLE = re.compile(
     r"(?:fractievoorzitter|kamervoorzitter|minister-president|staatssecretaris|minister|"
     r"woordvoerder|kamervrouw|fractieleider|partijleider|lijsttrekker|burgemeester|wethouder|"
-    r"hoogleraar|jurist|advocaat|spokesperson|party leader|chairman|chairwoman)(?!\w)",
+    r"hoogleraar|jurist|advocaat|spokesperson|party leader|chairman|chairwoman|"
+    r"dijkgraaf|heemraad|"
+    # only for a person ("VVD-raadslid", "raadslid Jansen"), not in "stemmen per raadslid"
+    r"(?<=[-\u2011])(?:raadslid|statenlid)|(?:raadslid|statenlid)(?= (?-i:[A-Z])))(?!\w)",
     re.IGNORECASE,
 )
 

@@ -45,7 +45,8 @@ def vote_tool(name: str) -> str | None:
     return None
 
 
-DECLINE = "DECLINE"
+# the model's one-word answers that the agent replaces by a fixed message
+FIXED = {"DECLINE": "decline", "OFF_TOPIC": "off_topic"}
 LAST_TURN = (
     "You have used all tool calls. Answer the visitor now from the tool results above, with "
     "markers, or say that you found nothing."
@@ -137,6 +138,12 @@ MESSAGES = {
         "wet staat, hoe partijen hebben gestemd of wat er in een debat is gezegd.",
         "en": "I do not give voting advice or opinions. I can show what a law says, how "
         "parties voted, or what was said in a debate.",
+    },
+    "off_topic": {
+        "nl": "Hier heb ik geen bronnen voor. Ik weet alleen iets over wetten, over de "
+        "Tweede en Eerste Kamer, en over gemeenteraden, provincies en waterschappen.",
+        "en": "I have no sources for this. I only know about laws, the House of "
+        "Representatives and the Senate, and municipal councils, provinces and water boards.",
     },
     "model_unavailable": {
         "nl": "Het taalmodel is nu niet bereikbaar. Probeer het over een paar minuten opnieuw.",
@@ -626,15 +633,15 @@ def finish(
     language: str,
     calls: list[dict] = (),
 ) -> tuple[str, list[dict], int, list[str]]:
-    """What the visitor sees of the model's final text: the decline message, or the checked
+    """What the visitor sees of the model's final text: the decline or off-topic message, or the checked
     answer (when nothing cited is left, the no-source message, or the sources-unavailable
     message when one of the tool `calls` could not reach its source or failed in the agent)
     with an offer to read a cited
     file the server has not read. Returns the text, the cited sources, how many markers
     pointed to no source, and the parts left out. The question set's --rescore calls this
     too, with the `texts` and `unread` the agent stored in its trace."""
-    if text.strip() == DECLINE:
-        return MESSAGES["decline"][language], [], 0, []
+    if text.strip() in FIXED:
+        return MESSAGES[FIXED[text.strip()]][language], [], 0, []
     checked, cited, dropped, removed = check(text, sources, texts, asked)
     if not cited:
         down = any(

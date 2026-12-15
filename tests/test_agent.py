@@ -274,6 +274,15 @@ def test_decline_gives_fixed_message():
     assert text(events) == MESSAGES["decline"]["en"]
 
 
+def test_off_topic_gives_its_own_message():
+    assert finish(" OFF_TOPIC\n", {}, {}, set(), "", "nl") == (
+        MESSAGES["off_topic"]["nl"],
+        [],
+        0,
+        [],
+    )
+
+
 def test_failed_tool_call_reaches_model_as_instruction_only():
     model = fake(tool_call("get_law", {"law_id": "x"}), {"content": "Niet gevonden."})
     events, _ = run(model)
@@ -900,6 +909,28 @@ def test_check_leaves_out_a_role_no_cited_source_gives(raw):
         )
     }
     assert check(raw, {1: source(1)}, held)[0] == raw
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "VVD-raadslid Jansen zei dat het te duur is [1].",
+        "Een VVD\u2011raadslid zei dat het te duur is [1].",
+        "Statenlid De Vries zei dat het te duur is [1].",
+        "Dijkgraaf Jansen zei dat het te duur is [1].",
+        "Heemraad Jansen zei dat het te duur is [1].",
+    ],
+)
+def test_check_leaves_out_a_council_role_no_cited_source_gives(raw):
+    fragment = '{"fragment": "dat het te duur is"}'
+    assert check(raw, {1: source(1)}, {1: fragment})[0] == ""
+    held = {1: fragment + " raadslid statenlid dijkgraaf heemraad"}
+    assert check(raw, {1: source(1)}, held)[0] == raw
+
+
+def test_check_keeps_votes_per_raadslid():
+    raw = "Deze raad publiceert geen stemmen per raadslid [1]."
+    assert check(raw, {1: source(1)}, {1: "{}"})[0] == raw
 
 
 def test_check_reads_a_role_as_a_whole_word():
