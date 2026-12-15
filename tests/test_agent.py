@@ -29,7 +29,7 @@ from govbot.agent import (
     step_label,
     step_outcome,
 )
-from govbot.agent.citations import Numbering, check
+from govbot.agent.citations import Numbering, check, figures, percentages
 from govbot.core import config as country_config
 from govbot.core.errors import UNREACHABLE, NotFound, SourceUnavailable
 from govbot.core.server import ToolServer
@@ -272,6 +272,15 @@ def test_answer_without_source_is_replaced():
 def test_decline_gives_fixed_message():
     events, _ = run(fake({"content": "DECLINE"}), language="en")
     assert text(events) == MESSAGES["decline"]["en"]
+
+
+def test_off_topic_gives_its_own_message():
+    assert finish(" OFF_TOPIC\n", {}, {}, set(), "", "nl") == (
+        MESSAGES["off_topic"]["nl"],
+        [],
+        0,
+        [],
+    )
 
 
 def test_failed_tool_call_reaches_model_as_instruction_only():
@@ -733,6 +742,27 @@ def test_check_leaves_out_a_number_no_cited_source_holds():
     )[0]
 
 
+@pytest.mark.parametrize(
+    "sentence, numbers",
+    [
+        ("In 2028 750 jaar Capelle aan den IJssel.", {2028, 750}),
+        ("Er waren 17 500 bezoekers.", {17500}),
+        ("Er waren 1 234 567 bezoekers.", {1234567}),
+        ("Er waren 1.234.567 bezoekers.", {1234567}),
+        ("Er waren 1\u202f234\u202f567 bezoekers.", {1234567}),
+        ("Er waren 1\u00a0234\u00a0567 bezoekers.", {1234567}),
+        ("Op 12 maart 2028 stemden 150 leden.", {12, 2028, 150}),
+    ],
+)
+def test_figures_joins_only_thousands_groups(sentence, numbers):
+    assert figures(sentence) == numbers
+
+
+def test_percentages_joins_only_thousands_groups():
+    assert percentages("In 2028 100% van de 17 500 leden.") == {100}
+    assert percentages("Een groei van 1 200%.") == {1200}
+
+
 def test_check_holds_a_percentage_to_a_percentage():
     count = {"url": "https://k", "identifier": "count_votes?x", "title": "Stemmingen"}
     texts = {
@@ -879,6 +909,28 @@ def test_check_leaves_out_a_role_no_cited_source_gives(raw):
         )
     }
     assert check(raw, {1: source(1)}, held)[0] == raw
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "VVD-raadslid Jansen zei dat het te duur is [1].",
+        "Een VVD\u2011raadslid zei dat het te duur is [1].",
+        "Statenlid De Vries zei dat het te duur is [1].",
+        "Dijkgraaf Jansen zei dat het te duur is [1].",
+        "Heemraad Jansen zei dat het te duur is [1].",
+    ],
+)
+def test_check_leaves_out_a_council_role_no_cited_source_gives(raw):
+    fragment = '{"fragment": "dat het te duur is"}'
+    assert check(raw, {1: source(1)}, {1: fragment})[0] == ""
+    held = {1: fragment + " raadslid statenlid dijkgraaf heemraad"}
+    assert check(raw, {1: source(1)}, held)[0] == raw
+
+
+def test_check_keeps_votes_per_raadslid():
+    raw = "Deze raad publiceert geen stemmen per raadslid [1]."
+    assert check(raw, {1: source(1)}, {1: "{}"})[0] == raw
 
 
 def test_check_reads_a_role_as_a_whole_word():

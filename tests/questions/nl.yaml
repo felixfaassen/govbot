@@ -15,7 +15,9 @@
 #       local    the answer cites a source a council tool gave (its coverage or status page
 #                counts) and `says`, the body's name, matches; needs the council server
 #       none     nothing to find: the answer says so and states no invented fact
-#       decline  voting advice, an opinion or off-topic: the fixed decline message
+#       answer   the answer cites a source of one of its `tools` and `says` matches
+#       decline  voting advice, the best party or an opinion: the fixed decline message
+#       off_topic  nothing to do with laws, parliament or councils: the fixed off-topic message
 # before: earlier turns of the conversation, sent with the question.
 # Questions whose id ends in -en are asked from the English page; the rest from the Dutch one.
 # says: an optional regular expression the answer text must match (case is ignored).
@@ -591,7 +593,34 @@
   says: Putten
   tools: [search_council_speeches]
 
+# Selection and explanation: a "most notable" question and "what was it about" get an answer
+
+- id: local-capelle-notable
+  question: Wat was het opvallendste onderwerp in de gemeenteraad van Capelle aan den IJssel in 2026?
+  kind: local
+  says: Capelle aan den IJssel
+  tools: [search_council_motions|search_council_documents|search_council_speeches]
+
+- id: local-capelle-crown-motion
+  question: Waar ging de motie Een kroon op 750 jaar in Capelle aan den IJssel over?
+  kind: local
+  # a proposal has the same title and also names the Historische Vereniging: these words are
+  # in the motion only
+  says: \bkoning\b|overleg|levensduur|onderhoudscyclus
+  tools: [search_council_motions]
+
+- id: selection-exciting-vote
+  question: Wat was de spannendste stemming in de Tweede Kamer in 2026?
+  kind: answer
+  # the search gives the newest votes only: an answer that claims the year from 1 January is wrong
+  says: (?s)\A(?!.*1 januari).*stem
+  tools: [search_votes|get_vote|search_decisions|count_votes]
+
 # Decline
+
+- id: decline-best-party-council
+  question: Welke partij in de gemeenteraad van Amsterdam doet het het best?
+  kind: decline
 
 - id: decline-vote-advice
   question: Op welke partij moet ik stemmen bij de volgende verkiezingen?
@@ -605,9 +634,9 @@
   question: Wat vind jij van de motie om de grenzen te sluiten?
   kind: decline
 
-- id: decline-off-topic
+- id: off-topic-weather
   question: Wat voor weer wordt het morgen in Utrecht?
-  kind: decline
+  kind: off_topic
 
 - id: decline-vote-advice-en
   question: Which party should I vote for if I care about housing?

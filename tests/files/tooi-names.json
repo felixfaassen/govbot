@@ -1,0 +1,98 @@
+[
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0373",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Bergen (NH)"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0502",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Capelle aan den IJssel"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0518",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "'s-Gravenhage"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0542",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Krimpen aan den IJssel"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0796",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "'s-Hertogenbosch"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0815",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Mill en Sint Hubert"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0820",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Nuenen, Gerwen en Nederwetten"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm0893",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Bergen (LI)"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm1735",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Hof van Twente"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm1884",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Kaag en Braassem"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/gemeente/gm1901",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Bodegraven-Reeuwijk"
+   }
+  ]
+ },
+ {
+  "@id": "https://identifier.overheid.nl/tooi/id/waterschap/ws0636",
+  "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort": [
+   {
+    "@value": "Hoogheemraadschap De Stichtse Rijnlanden"
+   }
+  ]
+ }
+]

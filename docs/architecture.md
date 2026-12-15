@@ -1109,9 +1109,10 @@ sequenceDiagram
    answer cites a file the server has not read (`text_status` `not_read`, from `get_document` or
    a `search_documents` result) and does not end with
    a question, the agent adds a fixed offer to read it. An answer with no marker left is replaced by a fixed
-   message that no source was found. For voting advice, an opinion or an off-topic question the model
-   answers with the single word `DECLINE`, which the agent replaces by a fixed message; that is
-   the only answer without a source. The checked answer is then held against the page
+   message that no source was found. For voting advice or an opinion the model
+   answers with the single word `DECLINE`, and for a question off the subject of laws,
+   parliament and councils with `OFF_TOPIC`; the agent replaces each by its fixed message. Those
+   are the only answers without a source. The checked answer is then held against the page
    language (`govbot.agent.language`: Dutch and English function words, with quotes, markers and
    the cited titles left out). In the other language, the model is asked once, without tools,
    to give the same answer in the page language with every marker; the rewrite goes through the

@@ -306,6 +306,46 @@ def test_an_unimported_body_resolves_by_its_kind_and_name():
         bodies.resolve("Drenthe")
 
 
+# the sources of /api/status of 2026-12-15 that OFFICIAL_NAMES names: key, label and cbsId
+RENAMED = [
+    ("bergen", "Bergen", "GM0893"),
+    ("bergen_nh", "Bergen Nh", "GM0373"),
+    ("bodegravenreeuwijk", "Bodegravenreeuwijk", "GM1901"),
+    ("capelle_ad_ijssel", "Capelle Ad Ijssel", "GM0502"),
+    ("den_bosch", "Den Bosch", "GM0796"),
+    ("den_haag", "Den Haag", "GM0518"),
+    ("hofvantwente", "Hofvantwente", "GM1735"),
+    ("kaag_en_brasssem", "Kaag En Brasssem", "GM1884"),
+    ("krimpen_ad_ijssel", "Krimpen Ad Ijssel", "GM0542"),
+    ("mill_en_st_hubert", "Mill En St Hubert", "GM0815"),
+    ("nuenen", "Nuenen", "GM0820"),
+    ("stichtse_rijnlanden", "Stichtse Rijnlanden", None),  # ORI has no code for it
+]
+
+
+def test_a_body_resolves_by_its_official_name():
+    recorded_names = json.loads((FILES / "tooi-names.json").read_text())
+    official = {
+        entry["@id"].rsplit("/", 1)[1]: entry[
+            "https://identifier.overheid.nl/tooi/def/ont/officieleNaamExclSoort"
+        ][0]["@value"]
+        for entry in recorded_names
+    }
+    bodies = bodies_with(
+        *(
+            source(key, label, "gemeente" if cbs else "waterschap", cbsId=cbs)
+            for key, label, cbs in RENAMED
+        )
+    )
+    assert bodies.resolve("Capelle aan den IJssel").code == "gm0502"
+    assert bodies.resolve("gemeente Capelle aan den IJssel").code == "gm0502"
+    assert {key for key, _, _ in RENAMED} == set(council_pack.OFFICIAL_NAMES)
+    for key, label, cbs in RENAMED:
+        code = cbs.lower() if cbs else "ws0636"
+        assert bodies.resolve(official[code]).key == key
+        assert bodies.resolve(label).key == key  # ORI's own name keeps working
+
+
 def test_an_odd_source_is_skipped_and_logged(capsys):
     dataset = {
         "@id": "https://openbesluitvorming.nl/api/dcat#zonder_publisher",
