@@ -9,6 +9,7 @@
 
 - date: 2026-12-15
   kind: improved
+  pr: 159
   nl: Govbot beantwoordt nu ook vragen naar het opvallendste of meest besproken onderwerp, met een selectie uit de bronnen. Vraag je waar iets over ging, dan krijg je een uitgebreidere uitleg met citaten uit de vergadering. Alleen een vraag om stemadvies of om zijn mening wijst hij af.
   en: Govbot now also answers questions about the most notable or most discussed subject, with a selection from the sources. Ask what something was about and you get a fuller explanation with quotes from the meeting. Only a request for voting advice or for its opinion is turned down.
 
