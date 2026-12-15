@@ -298,6 +298,15 @@ def party_pages(page: bytes) -> dict[str, str]:
     return found
 
 
+def dossier_match(value: str) -> str:
+    """The filter on a Kamerstukdossier k for a dossier such as 36200 or 36200-VII."""
+    number, _, extra = value.replace(" ", "").partition("-")
+    if not number.isdigit():
+        raise InvalidInput("A dossier is a number such as 36200 or 36200-VII.")
+    match = f"k/Nummer eq {int(number)}"
+    return f"{match} and k/Toevoeging eq {quote(extra)}" if extra else match
+
+
 def dossier_label(dossier: dict | None) -> str | None:
     if not dossier or dossier.get("Nummer") is None:
         return None
@@ -756,10 +765,38 @@ class Adapter:
             return None, response
         return f"Zaak/any(z:z/Id in ({','.join(ids)}))", response
 
+    @staticmethod
+    def _paper_number(number: str, dossier: str) -> InvalidInput:
+        return InvalidInput(
+            f"{number} is a paper number; in the Tweede Kamer case_number is a case "
+            "number such as 2026Z26415 or a dossier such as 37020-XV. Call "
+            f"get_document with document_id kst-{dossier} and use its case number."
+        )
+
+    def _no_paper(self, args: dict[str, Any], rows: list) -> None:
+        """Raise the paper hint when a dossier with a numeric suffix found nothing: 28498-12 is
+        paper 12 of dossier 28498 as often as it is a dossier such as 21501-20."""
+        number = args.get("case_number")
+        if rows or args.get("offset") or not senate.is_dossier(number):
+            return
+        dossier = senate.case_number(number)
+        if dossier.count("-") == 1 and dossier.rsplit("-", 1)[1].isdigit():
+            raise self._paper_number(number, dossier)
+
     def _decision_filters(self, args: dict[str, Any]) -> list[str]:
         filters = ["Status eq 'Besluit'", "BesluitSoort ne null"]
-        if args.get("case_number"):
-            filters.append(f"Zaak/any(z:z/Nummer eq {quote(args['case_number'])})")
+        number = args.get("case_number")
+        if senate.is_dossier(number):
+            # the model often passes a dossier where the House wants a Zaak number (#56)
+            dossier = senate.case_number(number)
+            if dossier.count("-") > 1:
+                # a paper needs Zaak/Document/Kamerstukdossier: past the source's any() depth of 2
+                raise self._paper_number(number, dossier)
+            filters.append(
+                f"Zaak/any(z:z/Kamerstukdossier/any(k:{dossier_match(dossier)}))"
+            )
+        elif number:
+            filters.append(f"Zaak/any(z:z/Nummer eq {quote(number)})")
         wanted = args.get("outcome")
         if wanted:
             adopted, rejected = (
@@ -848,13 +885,7 @@ class Adapter:
             for w in words(args.get("query"))
         ]
         if args.get("dossier"):
-            number, _, extra = args["dossier"].replace(" ", "").partition("-")
-            if not number.isdigit():
-                raise InvalidInput("A dossier is a number such as 36200 or 36200-VII.")
-            match = f"k/Nummer eq {int(number)}"
-            if extra:
-                match += f" and k/Toevoeging eq {quote(extra)}"
-            filters.append(f"Kamerstukdossier/any(k:{match})")
+            filters.append(f"Kamerstukdossier/any(k:{dossier_match(args['dossier'])})")
         if args.get("type"):
             wanted = args["type"]
             starts = [s for s, t in DOCUMENT_TYPES if t == wanted]
@@ -1652,6 +1683,7 @@ class Adapter:
                 "$expand": f"{self._AGENDA},{self._ZAAK}",
             },
         )
+        self._no_paper(args, rows)
         papers = {r["Id"]: self._case_paper(r.get("Zaak") or []) for r in rows}
         published = await self._published_or_none(list(papers.values()))
         sources = Sources()
@@ -1721,6 +1753,7 @@ class Adapter:
         )
         papers = {r["Id"]: self._case_paper(r.get("Zaak") or []) for r in rows}
         published = await self._published_or_none(list(papers.values()))
+        self._no_paper(args, rows)
         debates = await self._debates(rows)
         sources = Sources()
         results = []
