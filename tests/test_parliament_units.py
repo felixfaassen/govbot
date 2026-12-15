@@ -525,6 +525,38 @@ def test_a_bill_search_filters_on_the_case_type_and_bounds_the_word_search_by_da
     assert "GewijzigdOp ge 2026-06-01T00:00:00+02:00" in requests[0]
 
 
+@pytest.mark.parametrize("tool", ["search_votes", "search_decisions"])
+def test_a_dossier_as_house_case_number_searches_the_dossier(tool):
+    """The model passes a dossier (28498, 37020-XXII) as case_number for the House, where a case
+    number is a Zaak number: it searches the dossier; a paper number gets a hint (#56)."""
+    adapter = make_adapter("nl", httpx.MockTransport(lambda r: httpx.Response(500)))
+    filters = []
+
+    async def search(entity, given, args, orderby, **detail):
+        filters.append(" and ".join(given))
+        return [], False, None
+
+    adapter._search = search
+    house = {"chamber": "tweede-kamer"}
+    for number in ["28498", "37020-XXII", "37020 xxii", "2026Z12345"]:
+        asyncio.run(getattr(adapter, tool)({**house, "case_number": number}))
+    assert "Zaak/any(z:z/Kamerstukdossier/any(k:k/Nummer eq 28498))" in filters[0]
+    dossier = "Zaak/any(z:z/Kamerstukdossier/any(k:k/Nummer eq 37020 and k/Toevoeging eq 'XXII'))"
+    assert dossier in filters[1] and dossier in filters[2]
+    assert "Zaak/any(z:z/Nummer eq '2026Z12345')" in filters[3]
+    assert "Kamerstukdossier" not in filters[3]
+    with pytest.raises(
+        InvalidInput, match="get_document with document_id kst-37020-XV-21"
+    ):
+        asyncio.run(getattr(adapter, tool)({**house, "case_number": "37020-XV-21"}))
+    # 28498-12 is a dossier with a suffix or paper 12 of dossier 28498: no row, so the hint
+    with pytest.raises(
+        InvalidInput, match="get_document with document_id kst-28498-12"
+    ):
+        asyncio.run(getattr(adapter, tool)({**house, "case_number": "28498-12"}))
+    assert "k/Nummer eq 28498 and k/Toevoeging eq '12'" in filters[-1]
+
+
 def test_server_refuses_an_unknown_tool_in_skip_tools():
     from govbot.core import config
     from govbot.servers.parliament import make_server

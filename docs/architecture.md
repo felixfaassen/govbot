@@ -720,8 +720,10 @@ Publishers: law sources `Overheid.nl`; House sources `Tweede Kamer der Staten-Ge
 only: the officiële bekendmakingen SRU, creator `Eerste Kamer der Staten-Generaal`, and the
 Kiesraad's election results for seats. Search tools take the Senate path on `chamber`, and
 `search_votes` and `search_decisions` also on a `case_number` in dossier form (`36938`,
-`36917-H`) when no `chamber` is given, as the Tweede Kamer never uses that form; an explicit
-`chamber: tweede-kamer` stays with the House. Every vote and decision result has `chamber`.
+`36917-H`) when no `chamber` is given, as the Tweede Kamer's case numbers never take that form; an
+explicit `chamber: tweede-kamer` stays with the House, where a dossier (`28498`, `37020-XXII`)
+filters on the cases of that `Kamerstukdossier` and a paper number (`37020-XV-21`) answers
+`invalid_input` with a hint to `get_document`, as the source allows two nested `any` only. Every vote and decision result has `chamber`.
 `count_votes` counts House votes only and answers `invalid_input` for `chamber: eerste-kamer`.
 `get_report`, and `search_speeches` with a `report_id`, take it on an id that starts with
 `h-ek-`. `get_vote` takes the Senate path on an id that starts with `h-ek-` in any case (the paper part
