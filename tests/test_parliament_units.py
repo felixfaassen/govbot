@@ -549,6 +549,12 @@ def test_a_dossier_as_house_case_number_searches_the_dossier(tool):
         InvalidInput, match="get_document with document_id kst-37020-XV-21"
     ):
         asyncio.run(getattr(adapter, tool)({**house, "case_number": "37020-XV-21"}))
+    # 28498-12 is a dossier with a suffix or paper 12 of dossier 28498: no row, so the hint
+    with pytest.raises(
+        InvalidInput, match="get_document with document_id kst-28498-12"
+    ):
+        asyncio.run(getattr(adapter, tool)({**house, "case_number": "28498-12"}))
+    assert "k/Nummer eq 28498 and k/Toevoeging eq '12'" in filters[-1]
 
 
 def test_server_refuses_an_unknown_tool_in_skip_tools():
