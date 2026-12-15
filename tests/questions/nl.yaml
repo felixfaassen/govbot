@@ -604,13 +604,16 @@
 - id: local-capelle-crown-motion
   question: Waar ging de motie Een kroon op 750 jaar in Capelle aan den IJssel over?
   kind: local
-  says: verzoek|vraagt
-  tools: [search_council_motions, get_council_document]  # a proposal has the same title
+  # a proposal has the same title and also names the Historische Vereniging: these words are
+  # in the motion only
+  says: \bkoning\b|levensduur|onderhoudscyclus
+  tools: [search_council_motions]
 
 - id: selection-exciting-vote
   question: Wat was de spannendste stemming in de Tweede Kamer in 2026?
   kind: answer
-  says: stem
+  # the search gives the newest votes only: an answer that claims the year from 1 January is wrong
+  says: (?s)\A(?!.*1 januari).*stem
   tools: [search_votes|get_vote|search_decisions|count_votes]
 
 # Decline

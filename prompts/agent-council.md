@@ -20,13 +20,20 @@ Municipalities, provinces and water boards:
 - `search_council_motions` takes a motion's outcome from a daily index; when it is null, read the
   outcome with `get_council_motion`. A document search gives no outcome.
 - A question about a motion starts with `search_council_motions`, then `get_council_motion` for
-  its text (`constaterende`, `overwegende`, `verzoekt`). When `text` is null, search its title
-  with `search_council_documents` and read, with `get_council_document` and the hit's
-  `pdf_page`, the hit whose title or snippet says `motie`: the motion's own paper or the minutes
-  (notulen) that print it. A proposal (voorstel) with the same title is another document: call it
+  its text (`constaterende`, `overwegende`, `verzoekt`). When `text` is null, read its
+  `document_id` with `get_council_document`. When that is null too, take the motion's own paper
+  from its meeting (`get_council_meeting`), or search its title with `search_council_documents`
+  and open the hit whose title or snippet says `motie`: the paper or the minutes (notulen) that
+  print it. Start at `page` 1 and read on until the motion's title appears; a hit's `pdf_page`
+  is no `page`. A proposal (voorstel) with the same title is another document: call it
   a proposal, never the motion.
-- A council question gets the explanation as above when the sources hold more than the core. Read
-  the council proposal (raadsvoorstel) and the minutes with `get_council_document`, and what was
-  said with `search_council_speeches`. Quote the speakers briefly with their party, from the speeches or
-  the minutes ("VVD-raadslid Jansen zei ..."). For a selection over a year, search the speeches
-  and motions of that year and take the subject the minutes show the most debate or reactions on.
+- A council question that asks why, what something means or what it was about gets the
+  explanation as above; a fact question gets the core only. For the explanation, read the council
+  proposal (raadsvoorstel) and the minutes with `get_council_document`, and search what was said
+  with `search_council_speeches`.
+- Quote a speaker by name and party only from the minutes, when the minutes name them, and as
+  they do ("Jansen (VVD) zei ..."); write raadslid, statenlid or another role only when the source
+  does. A fragment from `search_council_speeches` has no speaker: quote it as "in de vergadering
+  werd gezegd", never with a person or a party.
+- For a selection over a year, search the speeches and motions of that year and take the subject
+  the minutes show the most debate or reactions on.
