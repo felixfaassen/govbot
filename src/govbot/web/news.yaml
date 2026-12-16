@@ -9,6 +9,7 @@
 
 - date: 2026-12-16
   kind: new
+  pr: 169
   nl: Govbot zoekt nu ook in de officiële bekendmakingen van alle gemeenten, provincies en waterschappen. Vraag bijvoorbeeld welke omgevingsvergunningen er in jouw straat zijn aangevraagd of verleend.
   en: Govbot now also searches the official announcements of all municipalities, provinces and water boards. Ask, for example, which building and environmental permits were applied for or granted in your street.
 
