@@ -22,7 +22,9 @@ DESCRIPTIONS = {
         "Search the official announcements (officiële bekendmakingen) of one municipality, "
         "province or water board, newest first: permits applied for, granted or refused, "
         "events, traffic decisions, bylaws. Every word of the query must occur in the text: "
-        "give a street, or one or two Dutch words. Open one with get_council_document."
+        "give a street, or one or two Dutch words. Open one with get_council_document. "
+        "For a stadsdeel it searches the whole municipality: say so, and give a street to "
+        "narrow it."
     ),
     "get_council_document": (
         "One council document or official announcement with its text in pages, its meeting "

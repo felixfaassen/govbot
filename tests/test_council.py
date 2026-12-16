@@ -13,6 +13,7 @@ import jsonschema
 import pytest
 from mcp.client import Client
 
+from countries.nl import announcements
 from countries.nl import council as council_pack
 from govbot.core import config
 from govbot.core import http as http_module
@@ -795,9 +796,9 @@ def test_an_announcement_search_finds_a_permit(gazettes):
     assert '(dt.creator=="Houten")' in query
     assert 'dt.type=="omgevingsvergunning" AND dt.date>=2026-01-01' in query
     # a word that is an operator of the query language is searched as a word
-    assert '"zeilschip" AND "and" AND "1" NOT dt.type==' in query
+    assert '"zeilschip" AND "and" AND "1" NOT (' in query
     # notices that name private persons with their date of birth stay out
-    assert 'NOT dt.type=="uitschrijving basisregistratie personen" sortBy' in query
+    assert f"NOT {announcements.PRIVATE} sortBy" in query
 
 
 @pytest.mark.parametrize(
@@ -819,11 +820,24 @@ def test_a_body_is_searched_by_its_name_in_the_gazette(gazettes, body, name):
     assert f'(dt.creator=="{name}")' in query
 
 
+def test_the_private_filter_knows_the_older_notices():
+    """Over a third of the notices carry another type, and many a title with only a name."""
+    for words in (
+        'dt.type=="uitschrijving basisregistratie personen"',
+        '"onbekende bestemming"',
+        '"ambtshalve uitschrijving"',
+        '"basisregistratie"',
+    ):
+        assert words in announcements.PRIVATE
+
+
 def test_an_announcement_opens_as_a_council_document(gazettes):
-    adapter, _ = gazettes
+    adapter, queries = gazettes
     result = asyncio.run(
         adapter.get_council_document({"document_id": "gmb-2026-576931"})
     )
+    # a notice about a private person cannot be opened by its id either
+    assert queries[-1].endswith(f"NOT {announcements.PRIVATE}")
     jsonschema.validate(result, schema("get_council_document", "output"))
     assert "6 december 2026 aangevraagd" in result["text"]
     assert result["meeting"] is None and result["body"] == "Houten"

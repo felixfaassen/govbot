@@ -18,9 +18,47 @@ GAZETTES = {
     "water_board": "Waterschapsblad",
 }
 ID = re.compile(r"(gmb|prb|wsb)-\d{4}-\d+(-n\d+)?")
-# left out: notices that name private persons with their date of birth
-PRIVATE = "uitschrijving basisregistratie personen"
 AREA = "c.product-area==officielepublicaties"
+
+
+def _any(*values: str, index: str = "") -> str:
+    return "(" + " OR ".join(f'{index}"{value}"' for value in values) + ")"
+
+
+# Left out of every query: notices that deregister a private person, with their name and date of
+# birth. Over a third carry another type and many a title with only a name, so the words of the
+# text decide; bylaws, policy rules and plans stay, and so do permits that merely mention the
+# register.
+# shortcut: a notice in other words or filed as a bylaw, policy rule or plan still comes through,
+# and so do other notices that name a person, such as an appointment; add to this when one turns up
+REGISTER = _any(
+    "basisregistratie", "basisregistatie", "basisadministratie", "brp", "gba"
+)
+RULES = _any(
+    "beleidsregel",
+    "Beleidsregels",
+    "Verordeningen",
+    "algemeen verbindend voorschrift (verordening)",
+    "delegatie- of mandaatbesluit",
+    "ruimtelijk plan of omgevingsdocument",
+    index="dt.type==",
+)
+PERMITS = 'dt.type=="omgevingsvergunning"'
+DEREGISTERED = _any(
+    "onbekende bestemming",
+    "onbekend waarheen",
+    "ambtshalve uitschrijving",
+    "ambtshalve uitschrijvingen",
+    "voornemen tot uitschrijving",
+    "besluit tot uitschrijving",
+)
+STRUCK = _any("uitschrijving", "uitschrijvingen", "uitgeschreven", "uitschrijven")
+MOVED = _any("ambtshalve", "vertrokken", "vertrek")
+PRIVATE = (
+    '(dt.type=="uitschrijving basisregistratie personen" OR '
+    f"(({DEREGISTERED} OR ({STRUCK} AND {REGISTER}) "
+    f"OR (({MOVED} AND {REGISTER}) NOT {PERMITS})) NOT {RULES}))"
+)
 
 
 class Announcements:
@@ -75,8 +113,7 @@ class Announcements:
         # quoted, so the words "and", "or" and "not" are no operators
         cql += [f'"{term}"' for term in terms_of({"query": args.get("query")})]
         root, response = await self._sru(
-            " AND ".join(cql)
-            + f' NOT dt.type=="{PRIVATE}" sortBy dt.date/sort.descending',
+            " AND ".join(cql) + f" NOT {PRIVATE} sortBy dt.date/sort.descending",
             maximumRecords=str(limit),
             startRecord=str(offset + 1),
         )
@@ -115,7 +152,7 @@ class Announcements:
     async def document(self, key: str, page: int) -> dict[str, Any]:
         """One announcement, in the form of get_council_document."""
         root, response = await self._sru(
-            f'{AREA} AND dt.identifier=="{key}" NOT dt.type=="{PRIVATE}"',
+            f'{AREA} AND dt.identifier=="{key}" NOT {PRIVATE}',
             maximumRecords="1",
         )
         meta = next((m for m in records(root) if m["identifier"] == key), None)

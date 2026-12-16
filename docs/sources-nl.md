@@ -494,8 +494,14 @@ query=… AND w.publicatienaam=="Gemeenteblad", maximumRecords=1, facetLimit=100
   refused is only in the title and the text.
 - **Text.** The record's `gzd:url` is the XML. The reader's page is
   `zoek.officielebekendmakingen.nl/<id>.html`, the PDF `<id>.pdf`.
-- **Left out.** `uitschrijving basisregistratie personen`, whose notices name private persons
-  with their date of birth; the Staatscourant, with the permits of ministries and Rijkswaterstaat, and the
+- **Private persons.** Notices that deregister someone from the population register give a name
+  and a date of birth. `PRIVATE` in `countries/nl/announcements.py` keeps them out of searching
+  and reading. The type `uitschrijving basisregistratie personen` covers 52,351 of them; the
+  rest, about 29,000, carry other types and are found by the words of their text. Limit: a
+  notice in other words, the few filed as a bylaw, policy rule or plan, and other notices that
+  name a person, such as the appointment of an inspector or the sale of a claim, still come
+  through.
+- **Left out.** The Staatscourant, with the permits of ministries and Rijkswaterstaat, and the
   gazette of joint arrangements; search by distance, though most records carry coordinates.
 
 ## LiDO
