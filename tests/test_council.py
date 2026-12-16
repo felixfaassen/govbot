@@ -798,6 +798,8 @@ def test_an_announcement_search_finds_a_permit(gazettes):
     assert first["kind"] == "municipality"
     assert '"Provinciaal blad" OR w.publicatienaam=="Waterschapsblad") AND (' in query
     assert 'w.ligtInGemeente=="Houten" OR ((dt.title="Houten" AND "Houten")' in query
+    # for Utrecht and Groningen: what the province decides for all of it
+    assert 'NOT (dt.title="provincie Houten" OR dt.title="staten van Houten")' in query
     assert 'dt.type=="omgevingsvergunning" AND dt.date>=2026-01-01' in query
     # a word that is an operator of the query language is searched as a word
     assert '"zeilschip" AND "and" AND "1" NOT (' in query
@@ -850,11 +852,14 @@ def test_the_private_filter_knows_the_older_notices():
     """Over a third of the notices carry another type, and many a title with only a name."""
     for words in (
         'dt.type=="uitschrijving basisregistratie personen"',
+        'dt.title="onbekende bestemming"',
         '"onbekende bestemming"',
         '"ambtshalve uitschrijving"',
         '"basisregistratie"',
     ):
         assert words in announcements.PRIVATE
+    # the register of addresses is another one than that of persons
+    assert f"OR {announcements.ADDRESSES})" in announcements.PRIVATE
 
 
 def test_an_announcement_opens_as_a_council_document(gazettes):

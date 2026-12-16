@@ -55,10 +55,21 @@ DEREGISTERED = _any(
 )
 STRUCK = _any("uitschrijving", "uitschrijvingen", "uitgeschreven", "uitschrijven")
 MOVED = _any("ambtshalve", "vertrokken", "vertrek")
+# the register of addresses, in decisions on house numbers and lists of mandates
+ADDRESSES = '"basisregistratie adressen en gebouwen"'
+# a title that says it decides alone: some carry a bylaw's type, others miss the words above
+TITLED = _any(
+    "onbekende bestemming",
+    "onbekend waarheen",
+    "naar onbekend adres",  # a permit can be for an "onbekend adres"
+    "naar een onbekend adres",
+    "ambtshalve uitschrijving",
+    index="dt.title=",
+)
 PRIVATE = (
-    '(dt.type=="uitschrijving basisregistratie personen" OR '
+    f'(dt.type=="uitschrijving basisregistratie personen" OR {TITLED} OR '
     f"(({DEREGISTERED} OR ({STRUCK} AND {REGISTER}) "
-    f"OR (({MOVED} AND {REGISTER}) NOT {PERMITS})) NOT {RULES}))"
+    f"OR (({MOVED} AND {REGISTER}) NOT ({PERMITS} OR {ADDRESSES}))) NOT {RULES}))"
 )
 
 
@@ -66,12 +77,14 @@ def _located(names: list[str]) -> str:
     """What provinces and water boards announce within a municipality: the record's location,
     which under half of them carry, or the name in the title. The bare name makes the match
     case-sensitive, so Houten is no "houten brug"; the text alone would match the address of
-    a water board's office.
+    a water board's office. Utrecht and Groningen are provinces too: what their boards decide
+    for the whole province stays out.
     shortcut: a title that names only the village, without a location, is missed; a list of the
     villages per municipality would find it"""
     found = (
         f'w.ligtInGemeente=="{n}" OR '
-        f'((dt.title="{n}" AND "{n}") NOT dt.title="provincie {n}")'
+        f'((dt.title="{n}" AND "{n}") '
+        f'NOT (dt.title="provincie {n}" OR dt.title="staten van {n}"))'
         for n in names
     )
     others = _any(
