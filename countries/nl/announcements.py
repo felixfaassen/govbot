@@ -1,0 +1,147 @@
+"""Official announcements (officiële bekendmakingen) of municipalities, provinces and water boards:
+permits, traffic decisions, bylaws. See "Announcements" in docs/sources-nl.md."""
+
+import re
+from typing import Any
+
+from countries.nl.parliament import terms_of
+from countries.nl.parliament_xml import paper_text, text_pages, xml_root
+from countries.nl.senate import LICENCE, READER, SRU, records
+from govbot.core.errors import InvalidInput, NotFound, SourceError
+from govbot.core.http import Response, SourceClient
+from govbot.core.sources import Sources, make_source
+
+PUBLISHER = "Officiële bekendmakingen"
+GAZETTES = {
+    "municipality": "Gemeenteblad",
+    "province": "Provinciaal blad",
+    "water_board": "Waterschapsblad",
+}
+ID = re.compile(r"(gmb|prb|wsb)-\d{4}-\d+(-n\d+)?")
+# left out: notices that name private persons with their date of birth
+PRIVATE = "uitschrijving basisregistratie personen"
+AREA = "c.product-area==officielepublicaties"
+
+
+class Announcements:
+    def __init__(self, http: SourceClient):
+        self.http = http
+
+    async def _sru(self, query: str, **params: str):
+        response = await self.http.get(SRU, {"query": query, **params})
+        if response.status != 200:
+            raise SourceError(
+                f"HTTP {response.status}", url=response.url, status=response.status
+            )
+        return xml_root(response.content, response.url), response
+
+    async def publishers(self, kind: str) -> list[str]:
+        """Every name in a gazette. A search matches a name exactly, capitals, accents and
+        hyphens included, and Open Besluitvorming writes many names differently."""
+        root, _ = await self._sru(
+            f'{AREA} AND w.publicatienaam=="{GAZETTES[kind]}"',
+            maximumRecords="1",
+            facetLimit="1000:dt.creator",
+        )
+        names = [el.text for el in root.iterfind(".//{*}actualTerm") if el.text]
+        if not names:
+            raise SourceError("no publisher names in the answer", url=SRU)
+        return names
+
+    @staticmethod
+    def _source(meta: dict[str, Any], response: Response) -> dict[str, Any]:
+        return make_source(
+            title=meta.get("title") or meta["identifier"],
+            publisher=PUBLISHER,
+            url=f"{READER}/{meta['identifier']}.html",
+            identifier=meta["identifier"],
+            date=meta["date"],
+            retrieved_at=response.retrieved_at,
+            licence=LICENCE,
+        )
+
+    async def search(
+        self, kind: str, names: list[str], args: dict[str, Any]
+    ) -> dict[str, Any]:
+        limit, offset = args.get("limit", 10), args.get("offset", 0)
+        creators = " OR ".join(f'dt.creator=="{name}"' for name in names)
+        cql = [AREA, f'w.publicatienaam=="{GAZETTES[kind]}"', f"({creators})"]
+        if args.get("type"):
+            cql.append(f'dt.type=="{args["type"]}"')
+        if args.get("date_from"):
+            cql.append(f"dt.date>={args['date_from']}")
+        if args.get("date_to"):
+            cql.append(f"dt.date<={args['date_to']}")
+        # quoted, so the words "and", "or" and "not" are no operators
+        cql += [f'"{term}"' for term in terms_of({"query": args.get("query")})]
+        root, response = await self._sru(
+            " AND ".join(cql)
+            + f' NOT dt.type=="{PRIVATE}" sortBy dt.date/sort.descending',
+            maximumRecords=str(limit),
+            startRecord=str(offset + 1),
+        )
+        total = int(root.findtext(".//{*}numberOfRecords") or 0)
+        sources = Sources()
+        results = [
+            {
+                "document_id": m["identifier"],
+                "title": m.get("title") or m["identifier"],
+                "type": m.get("type"),
+                "date": m["date"],
+                "body": m["creator"],
+                "source": sources.add(self._source(m, response)),
+            }
+            for m in records(root)
+        ]
+        if not results:  # the searched collection is the source
+            sources.add(
+                make_source(
+                    title=f"{GAZETTES[kind]}: {names[0]}",
+                    publisher=PUBLISHER,
+                    url=READER,
+                    identifier=f"{GAZETTES[kind]}:{names[0]}",
+                    date=response.retrieved_at.date(),
+                    retrieved_at=response.retrieved_at,
+                    licence=LICENCE,
+                )
+            )
+        return {
+            "results": results,
+            "total": total,
+            "next_offset": offset + limit if total > offset + limit else None,
+            "sources": sources,
+        }
+
+    async def document(self, key: str, page: int) -> dict[str, Any]:
+        """One announcement, in the form of get_council_document."""
+        root, response = await self._sru(
+            f'{AREA} AND dt.identifier=="{key}" NOT dt.type=="{PRIVATE}"',
+            maximumRecords="1",
+        )
+        meta = next((m for m in records(root) if m["identifier"] == key), None)
+        if meta is None:
+            raise NotFound(f"There is no announcement {key}.")
+        pages = []
+        url = meta.get("url") or ""
+        if url.endswith(".xml"):  # else published as a PDF only
+            text = await self.http.get(url)
+            if text.status != 200:
+                raise SourceError(f"HTTP {text.status}", url=url, status=text.status)
+            pages = text_pages(paper_text(xml_root(text.content, url)))
+        if page > max(1, len(pages)):
+            raise InvalidInput(
+                f"Page {page} is beyond the {len(pages)} pages of this announcement."
+            )
+        return {
+            "document_id": key,
+            "title": meta.get("title") or key,
+            "date": meta["date"],
+            "body": meta["creator"],
+            "meeting": None,
+            "file_url": f"{READER}/{key}.pdf",
+            "page": page,
+            "pages": len(pages),
+            "text": pages[page - 1] if pages else None,
+            "source": 0,
+            "sources": [self._source(meta, response)],
+        }

@@ -1838,6 +1838,7 @@ def test_every_tool_has_a_step_label_in_both_languages():
         ("new_tool", {"query": "y"}, "nl", "Gebruikt new_tool"),
         ("get_law", {"law_id": "32019L1024"}, "en", "Reads a law"),
         ("search_council_motions", {"body": "Utrecht", "query": "fiets"}, "nl", "Zoekt moties in Utrecht over “fiets”"),
+        ("search_council_announcements", {"body": "Houten", "query": "Zeilschip"}, "nl", "Zoekt in de bekendmakingen van Houten naar “Zeilschip”"),
         ("council_coverage", {"body": "Waterschap Rivierenland"}, "en", "Checks what Govbot holds on Waterschap Rivierenland"),
         ("get_council_motion", {"motion_id": "m1"}, "nl", "Leest een motie en de stemming"),
     ],

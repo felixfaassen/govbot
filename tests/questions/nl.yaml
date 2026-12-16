@@ -593,6 +593,18 @@
   says: Putten
   tools: [search_council_speeches]
 
+- id: local-houten-permit
+  question: Is er een omgevingsvergunning aangevraagd voor Zeilschip 1 in Houten?
+  kind: local
+  says: Zeilschip
+  tools: [search_council_announcements]
+
+- id: local-alphen-permits
+  question: Welke omgevingsvergunningen voor zonnepanelen zijn er in Alphen aan den Rijn bekendgemaakt?
+  kind: local
+  says: Alphen aan den Rijn
+  tools: [search_council_announcements]
+
 # Selection and explanation: a "most notable" question and "what was it about" get an answer
 
 - id: local-capelle-notable

@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from countries.nl import council_index
+from countries.nl import announcements, council_index
 from countries.nl.council_index import OUTCOMES, POSITIONS
 from countries.nl.laws_index import match_expression
 from countries.nl.parliament_xml import text_pages
@@ -73,6 +73,15 @@ OFFICIAL_NAMES = {
     "mill_en_st_hubert": "Mill en Sint Hubert",
     "nuenen": "Nuenen, Gerwen en Nederwetten",
     "stichtse_rijnlanden": "Hoogheemraadschap De Stichtse Rijnlanden",
+}
+
+# The names in the official gazettes that a body's own names do not match, by source key.
+# Utrecht and Groningen used theirs until 2016, Fryslân until 2014.
+GAZETTE_NAMES = {
+    "bergen": "Bergen (L)",
+    "fryslan": "Friesland",
+    "groningen": "Groningen (Gr)",
+    "utrecht": "Utrecht (Utr)",
 }
 
 
@@ -278,6 +287,7 @@ class Adapter:
         self.licence = section["licence"]
         index = section.get("index") or {}
         self.index = council_index.CouncilIndex(Path(index["path"])) if index else None
+        self.announcements = announcements.Announcements(http)
         self._bodies: Bodies | None = None
         self._loaded_at = 0.0
         self.failed_at: float | None = (
@@ -460,7 +470,29 @@ class Adapter:
 
         return await self._search(args, TYPES.get(args.get("type")), row)
 
+    async def search_council_announcements(
+        self, args: dict[str, Any]
+    ) -> dict[str, Any]:
+        bodies = await self.bodies()
+        body = bodies.resolve(args["body"])
+        if body.part_of:  # a stadsdeel has no gazette: its municipality publishes
+            body = bodies.bodies[bodies.by_code[body.part_of]]
+        wanted = {n for n, keys in bodies.by_name.items() if body.key in keys}
+        wanted.add(_plain(GAZETTE_NAMES.get(body.key, body.name)))
+        names = [
+            name
+            for name in await self.announcements.publishers(body.kind)
+            if bodies.plain(name) in wanted
+        ]
+        if not names:
+            raise NotFound(f"The official gazettes hold nothing of {body.name}.")
+        return await self.announcements.search(body.kind, names, args)
+
     async def get_council_document(self, args: dict[str, Any]) -> dict[str, Any]:
+        if announcements.ID.fullmatch(args["document_id"]):
+            return await self.announcements.document(
+                args["document_id"], args.get("page", 1)
+            )
         entity, response = await self._entity(args["document_id"], "document")
         pages = text_pages(entity["markdownText"]) if entity.get("markdownText") else []
         page = args.get("page", 1)

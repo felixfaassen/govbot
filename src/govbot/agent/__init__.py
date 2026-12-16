@@ -307,6 +307,18 @@ STEPS = {
             "Searches council papers",
         ],
     },
+    "search_council_announcements": {
+        "nl": [
+            "Zoekt in de bekendmakingen van {body} naar “{query}”",
+            "Zoekt in de bekendmakingen van {body}",
+            "Zoekt bekendmakingen",
+        ],
+        "en": [
+            "Searches the announcements of {body} for “{query}”",
+            "Searches the announcements of {body}",
+            "Searches announcements",
+        ],
+    },
     "get_council_document": {
         "nl": ["Leest “{document}”", "Leest een raadsstuk"],
         "en": ["Reads “{document}”", "Reads a council paper"],
