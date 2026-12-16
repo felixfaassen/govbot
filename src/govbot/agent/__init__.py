@@ -74,6 +74,29 @@ SENATE_BILLS = (
     "eerste-kamer, and name each bill with its date and chamber."
 )
 
+PUBLISHERS = (
+    "The announcements you found come from more than one government, and a visitor does not know "
+    "that one place can need a permit from each. Answer the question again, complete. For each "
+    "government in the results (`kind` and `body`) give the application it announced there and, "
+    "when the results hold it, its decision on that application. A `date` is the day of "
+    "publication: write that it was announced on that day, not applied for or granted. Give "
+    "every announcement its marker."
+)
+
+
+def _several_publishers(call: dict) -> bool:
+    """A search for announcements by words, such as a street, that found those of more than one
+    kind of government. Without words the results are only the newest of a whole municipality."""
+    if call["tool"] != "search_council_announcements":
+        return False
+    if not (call.get("args") or {}).get("query"):
+        return False
+    try:
+        result = json.loads(call["result"])
+    except ValueError:
+        return False  # a failed call: instruction text
+    return len({r.get("kind") for r in result.get("results", [])}) > 1
+
 
 def _names_act(call: dict) -> bool:
     """A transposition search whose results name an EU act; an empty or failed one does not."""
@@ -89,7 +112,8 @@ def _names_act(call: dict) -> bool:
 def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
     """One extra turn for a step the model skipped, each at most once: speeches for a why or
     said question about parliament, the EU act itself after a transposition search found one,
-    the Senate's decisions after a search for bills in the House only."""
+    the Senate's decisions after a search for bills in the House only, and every government that
+    announced something on the place asked about."""
     tools = {c["tool"] for c in calls}
     parliament = {"search_votes", "get_vote", "search_documents", "get_document"}
     if (
@@ -105,6 +129,8 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         and "eu_get_law" not in tools
     ):
         return EU_ACT
+    if PUBLISHERS not in given and any(map(_several_publishers, calls)):
+        return PUBLISHERS
     bills = [
         a
         for c in calls
