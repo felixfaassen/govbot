@@ -256,7 +256,8 @@ check pass, CI's `publish` job pushes `ghcr.io/felixfaassen/govbot:<sha>` and `:
 A release tag `v*` on main deploys the tag's commit (see [releasing.md](releasing.md)). The
 Deploy button stays for emergencies and rollbacks: open Actions, Deploy, Run workflow, and
 optionally give a `ref`: a commit or branch, `main` by default. Both run in the environment
-`production` ([maintaining.md](maintaining.md#the-production-environment)). The workflow
+`production` ([maintaining.md](maintaining.md#the-production-environment)), which waits until
+the owner approves the run (Actions, the run, Review deployments, Approve and deploy). The workflow
 (`.github/workflows/deploy.yml`):
 
 1. fails unless the person who pushed the tag or pressed the button is the repository owner;
