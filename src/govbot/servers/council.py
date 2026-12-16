@@ -21,9 +21,11 @@ DESCRIPTIONS = {
     "search_council_announcements": (
         "Search the official announcements (officiële bekendmakingen) of one municipality, "
         "province or water board, newest first: permits applied for, granted or refused, "
-        "events, traffic decisions, bylaws. For a municipality it also gives what the province "
-        "and the water boards announced there: `kind` and `body` say who published each. Every word of the query must occur in the text: "
-        "give a street, or one or two Dutch words. Open one with get_council_document. "
+        "events, traffic decisions, bylaws. For a municipality it also gives what the province, "
+        "the water boards and the state (such as Rijkswaterstaat, for motorways, railways and "
+        "large waters) announced there: `kind` and `body` say who published each. Every word of "
+        "the query must occur in the text: give a street, or one or two Dutch words. Open one "
+        "with get_council_document. "
         "For a stadsdeel it searches the whole municipality: say so, and give a street to "
         "narrow it."
     ),

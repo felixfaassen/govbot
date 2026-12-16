@@ -14,7 +14,7 @@ checked against the live service on 2026-12-09 with the request shown.
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
 | Senate: papers, votes, decisions, debates, speeches | Officiële bekendmakingen SRU (`kst-…`, `h-ek-…`) | idem |
 | Senate: seats per group | Kiesraad election results (EML) | the dataset on `data.overheid.nl` |
-| Municipalities, provinces and water boards: announcements, such as permits | Officiële bekendmakingen SRU (`gmb-…`, `prb-…`, `wsb-…`) | `zoek.officielebekendmakingen.nl/<id>.html` |
+| Municipalities, provinces and water boards: announcements, such as permits | Officiële bekendmakingen SRU (`gmb-…`, `prb-…`, `wsb-…`, `stcrt-…`) | `zoek.officielebekendmakingen.nl/<id>.html` |
 | Municipalities, provinces and water boards: councils | Open Besluitvorming API | `openbesluitvorming.nl/?organization=<source key>&view=<id>` (checked in a browser) |
 
 All sources below are free, need no account and are published under CC0 1.0 unless stated.
@@ -471,8 +471,8 @@ GET https://openbesluitvorming.nl/api/stats   User-Agent: Govbot (https://gov-bo
 
 ## Announcements of municipalities, provinces and water boards: officiële bekendmakingen
 
-`search_council_announcements` reads the Gemeenteblad, the Provinciaal blad and the
-Waterschapsblad from the SRU of the parliamentary papers above. Checked on 2026-12-16:
+`search_council_announcements` reads the Gemeenteblad, the Provinciaal blad, the
+Waterschapsblad and part of the Staatscourant from the SRU of the parliamentary papers above. Checked on 2026-12-16:
 
 ```text
 query=c.product-area==officielepublicaties AND w.publicatienaam=="Gemeenteblad"
@@ -496,6 +496,17 @@ query=… AND w.publicatienaam=="Gemeenteblad", maximumRecords=1, facetLimit=100
   `cd.afgeleideGemeente` is empty. For Houten this adds 63 permits in 2026. Limit: a title that
   names only the village, without a location, is missed. A term with a capital matches
   case-sensitively, which keeps "houten brug" out of Houten.
+- **Staatscourant.** A search in a municipality also gives what the state announced there, such as
+  the permits of Rijkswaterstaat for motorways and canals. Many titles name no place ("Kennisgeving
+  melding omgevingswet"), so the search also reads the summary (`dt.abstract`, which a bare
+  word does not search), and each result carries it. Until mid-2021 municipalities, provinces
+  and water boards published plans and traffic decisions here themselves; `w.organisatietype`
+  tells them from the state. Most of the 866,579 records are court notices, writs and registers
+  about persons: only eight types count, 298,133 records, less those that say "geboren", or "de
+  heer", "dhr", "mevrouw" or "mevr" in the title or the summary. Limit: a notice that names a person in another way still comes through, and a decision for the
+  whole country, such as a ministerial regulation, is not searched here.
+- **Length.** The SRU refuses a URL of over 4,109 characters (HTTP 414). The longest query with
+  five search words takes about 3,700, so add to `PRIVATE` with care.
 - **Types.** `dt.type` is the announcement's kind. Whether a permit was applied for, granted or
   refused is only in the title and the text.
 - **Text.** The record's `gzd:url` is the XML. The reader's page is
@@ -503,12 +514,11 @@ query=… AND w.publicatienaam=="Gemeenteblad", maximumRecords=1, facetLimit=100
 - **Private persons.** Notices that deregister someone from the population register give a name
   and a date of birth. `PRIVATE` in `countries/nl/announcements.py` keeps them out of searching
   and reading. The type `uitschrijving basisregistratie personen` covers 52,351 of them; the
-  rest, about 29,000, carry other types and are found by the words of their text. Limit: a
+  rest, about 29,000, carry other types and are found by the words of their title and text. Limit: a
   notice in other words, the few filed as a bylaw, policy rule or plan, and other notices that
   name a person, such as the appointment of an inspector or the sale of a claim, still come
   through.
-- **Left out.** The Staatscourant, with the permits of ministries and Rijkswaterstaat, and the
-  gazette of joint arrangements; search by distance, though most records carry coordinates.
+- **Left out.** The gazette of joint arrangements; search by distance, though most records carry coordinates.
 
 ## LiDO
 

@@ -490,7 +490,10 @@ class Adapter:
         if body.kind == "municipality":  # a visitor need not know who decides on what
             place = list(names)
             # Den Haag beside 's-Gravenhage, but no Bergen beside Bergen (L): there are two
-            if not any(name.startswith(f"{body.name} (") for name in names):
+            plain = {bodies.plain(name) for name in names}
+            if bodies.plain(body.name) not in plain and not any(
+                name.startswith(f"{body.name} (") for name in names
+            ):
                 place.append(body.name)
         return await self.announcements.search(body.kind, names, args, place)
 

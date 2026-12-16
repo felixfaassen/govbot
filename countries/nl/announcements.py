@@ -18,7 +18,18 @@ GAZETTES = {
     "water_board": "Waterschapsblad",
 }
 KINDS = {gazette: kind for kind, gazette in GAZETTES.items()}
-ID = re.compile(r"(gmb|prb|wsb)-\d{4}-\d+(-n\d+)?")
+STATE_GAZETTE = "Staatscourant"
+STATE = f'w.publicatienaam=="{STATE_GAZETTE}"'
+# who published in the Staatscourant, where every other publisher is the national government
+ORGANISATIONS = {
+    "municipality": "gemeente",
+    "province": "provincie",
+    "water_board": "waterschap",
+}
+KIND_OF = {name: kind for kind, name in ORGANISATIONS.items()}
+KIND_OF["deelgemeente"] = "municipality"  # of Amsterdam and Rotterdam, until 2014
+# a number of before 2009 holds the issue and the page: stcrt-2001-161-p11-SC30599
+ID = re.compile(r"(gmb|prb|wsb|stcrt)-\d{4}-\d+(-p\d+-SC\d+)?(-n\d+)?")
 AREA = "c.product-area==officielepublicaties"
 
 
@@ -72,25 +83,62 @@ PRIVATE = (
     f"OR (({MOVED} AND {REGISTER}) NOT ({PERMITS} OR {ADDRESSES}))) NOT {RULES}))"
 )
 
+# The Staatscourant holds bankruptcies, guardianships, writs and disciplinary rulings too, so
+# only these types count, less the ones that name a person: an exemption to hunt, a penalty with
+# a date of birth, a disabled person's parking space.
+# shortcut: a notice that names a person without these words or "geboren" comes through
+PERSON = ("de heer", "dhr", "mevrouw", "mevr")
+STATE_TYPES = _any(
+    "omgevingsvergunning",
+    "andere vergunning",
+    "vergunning voor activiteiten op of in oppervlaktewater",
+    "omgevingsmelding",
+    "melding van activiteiten op of in oppervlaktewater",
+    "andere beschikking",
+    "verkeersbesluit of -mededeling",
+    "ruimtelijk plan of omgevingsdocument",
+    index="dt.type==",
+)
+PRIVATE = (
+    f'({PRIVATE} OR ({STATE} NOT ({STATE_TYPES} NOT (dt.type=="Ontheffingen" '
+    f'OR "geboren" OR {_any(*PERSON, index="dt.title=")} '
+    f"OR {_any(*PERSON, index='dt.abstract=')}))))"
+)
+
+
+def _kind(meta: dict[str, Any]) -> str:
+    """The kind of body that published a record."""
+    gazette = meta["publicatienaam"]
+    return KINDS.get(gazette) or KIND_OF.get(meta.get("organisatietype"), "national")
+
 
 def _located(names: list[str]) -> str:
-    """What provinces and water boards announce within a municipality: the record's location,
-    which under half of them carry, or the name in the title. The bare name makes the match
+    """What the province, the water boards and the state announce within a municipality: the
+    record's location, which under half of them carry, or the name in the title, for the state
+    also in the summary, since many of its titles name no place. The bare name makes the match
     case-sensitive, so Houten is no "houten brug"; the text alone would match the address of
-    a water board's office. Utrecht and Groningen are provinces too: what their boards decide
-    for the whole province stays out.
+    a water board's office. What the provinces Utrecht and Groningen decide for all of the
+    province stays out of the cities.
     shortcut: a title that names only the village, without a location, is missed; a list of the
     villages per municipality would find it"""
-    found = (
-        f'w.ligtInGemeente=="{n}" OR '
-        f'((dt.title="{n}" AND "{n}") '
-        f'NOT (dt.title="provincie {n}" OR dt.title="staten van {n}"))'
-        for n in names
-    )
+
+    def named(index: str) -> str:
+        return " OR ".join(
+            f'(({index}="{n}" AND "{n}") '
+            f'NOT ({index}="provincie {n}" OR {index}="staten van {n}"))'
+            if n in ("Utrecht", "Groningen")
+            else f'({index}="{n}" AND "{n}")'
+            for n in names
+        )
+
+    found = f"{_any(*names, index='w.ligtInGemeente==')} OR {named('dt.title')}"
     others = _any(
-        GAZETTES["province"], GAZETTES["water_board"], index="w.publicatienaam=="
+        GAZETTES["province"],
+        GAZETTES["water_board"],
+        STATE_GAZETTE,
+        index="w.publicatienaam==",
     )
-    return f"({others} AND ({' OR '.join(found)}))"
+    return f"(({others} AND ({found})) OR ({STATE} AND ({named('dt.abstract')})))"
 
 
 class Announcements:
@@ -99,6 +147,8 @@ class Announcements:
 
     async def _sru(self, query: str, **params: str):
         response = await self.http.get(SRU, {"query": query, **params})
+        if response.status == 414:  # a URL of over 4,109 characters
+            raise InvalidInput("The query is too long: search for fewer words.")
         if response.status != 200:
             raise SourceError(
                 f"HTTP {response.status}", url=response.url, status=response.status
@@ -133,11 +183,15 @@ class Announcements:
     async def search(
         self, kind: str, names: list[str], args: dict[str, Any], place: list[str] = ()
     ) -> dict[str, Any]:
-        """The announcements of a body under its names in the gazette, and with the names of a
-        place those of the province and the water boards there."""
+        """The announcements of a body under its names in the gazette, those it made in the
+        Staatscourant (until mid-2021 for plans and traffic decisions), and with the names of a
+        place those of the province, the water boards and the state there."""
         limit, offset = args.get("limit", 10), args.get("offset", 0)
-        own = _any(*names, index="dt.creator==")
-        where = f'(w.publicatienaam=="{GAZETTES[kind]}" AND {own})'
+        own = _any(*dict.fromkeys([*names, *place]), index="dt.creator==")
+        where = (
+            f'({own} AND (w.publicatienaam=="{GAZETTES[kind]}" OR '
+            f'({STATE} AND w.organisatietype=="{ORGANISATIONS[kind]}")))'
+        )
         cql = [AREA, f"({where} OR {_located(place)})" if place else where]
         if args.get("type"):
             cql.append(f'dt.type=="{args["type"]}"')
@@ -145,8 +199,12 @@ class Announcements:
             cql.append(f"dt.date>={args['date_from']}")
         if args.get("date_to"):
             cql.append(f"dt.date<={args['date_to']}")
-        # quoted, so the words "and", "or" and "not" are no operators
-        cql += [f'"{term}"' for term in terms_of({"query": args.get("query")})]
+        # quoted, so the words "and", "or" and "not" are no operators; a bare word is not
+        # searched in the summary
+        cql += [
+            f'("{term}" OR dt.abstract="{term}")' if place else f'"{term}"'
+            for term in terms_of({"query": args.get("query")})
+        ]
         root, response = await self._sru(
             " AND ".join(cql) + f" NOT {PRIVATE} sortBy dt.date/sort.descending",
             maximumRecords=str(limit),
@@ -161,7 +219,10 @@ class Announcements:
                 "type": m.get("type"),
                 "date": m["date"],
                 "body": m["creator"],
-                "kind": KINDS[m["publicatienaam"]],
+                "kind": _kind(m),
+                "summary": m.get("abstract")
+                if m["publicatienaam"] == STATE_GAZETTE
+                else None,
                 "source": sources.add(self._source(m, response)),
             }
             for m in records(root)

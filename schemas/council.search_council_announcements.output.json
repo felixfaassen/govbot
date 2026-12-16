@@ -21,6 +21,7 @@
           "date",
           "body",
           "kind",
+          "summary",
           "source"
         ],
         "properties": {
@@ -50,9 +51,17 @@
             "enum": [
               "municipality",
               "province",
-              "water_board"
+              "water_board",
+              "national"
             ],
-            "description": "The kind of body that published it: Utrecht is a municipality and a province"
+            "description": "The kind of body that published it: Utrecht is a municipality and a province; national is the state, such as Rijkswaterstaat or a ministry"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it is about, for the Staatscourant, whose titles often do not say; else null"
           },
           "source": {
             "$ref": "#/$defs/source_ref"

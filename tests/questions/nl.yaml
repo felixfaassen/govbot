@@ -606,6 +606,13 @@
   says: (?i)provincie
   tools: [search_council_announcements]
 
+- id: local-houten-state-permit
+  # Rijkswaterstaat published it, in the Staatscourant; only the summary names the street
+  question: Is er een vergunning aangevraagd voor de loswal aan de Schonauwenseweg in Houten?
+  kind: local
+  says: Rijkswaterstaat
+  tools: [search_council_announcements]
+
 - id: local-alphen-permits
   question: Welke omgevingsvergunningen voor zonnepanelen zijn er in Alphen aan den Rijn bekendgemaakt?
   kind: local
