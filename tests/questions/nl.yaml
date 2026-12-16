@@ -599,6 +599,13 @@
   says: Zeilschip
   tools: [search_council_announcements]
 
+- id: local-houten-province-permit
+  # the province published it; the visitor does not say so
+  question: Is er een omgevingsvergunning aangevraagd voor Beverakker 19 in Houten?
+  kind: local
+  says: (?i)provincie
+  tools: [search_council_announcements]
+
 - id: local-alphen-permits
   question: Welke omgevingsvergunningen voor zonnepanelen zijn er in Alphen aan den Rijn bekendgemaakt?
   kind: local

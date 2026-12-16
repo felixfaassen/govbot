@@ -20,6 +20,7 @@
           "type",
           "date",
           "body",
+          "kind",
           "source"
         ],
         "properties": {
@@ -44,6 +45,14 @@
           },
           "body": {
             "$ref": "#/$defs/body_name"
+          },
+          "kind": {
+            "enum": [
+              "municipality",
+              "province",
+              "water_board"
+            ],
+            "description": "The kind of body that published it: Utrecht is a municipality and a province"
           },
           "source": {
             "$ref": "#/$defs/source_ref"

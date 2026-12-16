@@ -486,7 +486,13 @@ class Adapter:
         ]
         if not names:
             raise NotFound(f"The official gazettes hold nothing of {body.name}.")
-        return await self.announcements.search(body.kind, names, args)
+        place = []
+        if body.kind == "municipality":  # a visitor need not know who decides on what
+            place = list(names)
+            # Den Haag beside 's-Gravenhage, but no Bergen beside Bergen (L): there are two
+            if not any(name.startswith(f"{body.name} (") for name in names):
+                place.append(body.name)
+        return await self.announcements.search(body.kind, names, args, place)
 
     async def get_council_document(self, args: dict[str, Any]) -> dict[str, Any]:
         if announcements.ID.fullmatch(args["document_id"]):

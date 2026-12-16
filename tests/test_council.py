@@ -794,6 +794,10 @@ def test_an_announcement_search_finds_a_permit(gazettes):
     )
     assert result["total"] > 2 and result["next_offset"] == 2
     assert '(dt.creator=="Houten")' in query
+    # the province and the water boards count too, where they announce something in Houten
+    assert first["kind"] == "municipality"
+    assert '"Provinciaal blad" OR w.publicatienaam=="Waterschapsblad") AND (' in query
+    assert 'w.ligtInGemeente=="Houten" OR ((dt.title="Houten" AND "Houten")' in query
     assert 'dt.type=="omgevingsvergunning" AND dt.date>=2026-01-01' in query
     # a word that is an operator of the query language is searched as a word
     assert '"zeilschip" AND "and" AND "1" NOT (' in query
@@ -818,6 +822,28 @@ def test_a_body_is_searched_by_its_name_in_the_gazette(gazettes, body, name):
     adapter._loaded_at = time.monotonic()
     _, query = announced(gazettes, body=body)
     assert f'(dt.creator=="{name}")' in query
+
+
+def test_a_province_is_searched_alone(gazettes, monkeypatch):
+    adapter, _ = gazettes
+
+    async def publishers(kind):
+        return ["Groningen"]
+
+    monkeypatch.setattr(adapter.announcements, "publishers", publishers)
+    _, query = announced(gazettes, body="Provincie Groningen")
+    assert 'w.publicatienaam=="Provinciaal blad" AND (dt.creator=="Groningen")' in query
+    assert "ligtInGemeente" not in query and "Waterschapsblad" not in query
+
+
+def test_a_name_two_municipalities_share_is_not_searched_in_titles(gazettes):
+    adapter, _ = gazettes
+    adapter._bodies = bodies_with(
+        source("bergen", "Bergen", "gemeente", cbsId="GM0893")
+    )
+    adapter._loaded_at = time.monotonic()
+    _, query = announced(gazettes, body="gm0893")
+    assert 'dt.title="Bergen (L)"' in query and 'dt.title="Bergen"' not in query
 
 
 def test_the_private_filter_knows_the_older_notices():

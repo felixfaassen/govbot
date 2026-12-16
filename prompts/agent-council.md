@@ -15,7 +15,10 @@ Municipalities, provinces and water boards:
   announcement of one body is yours to answer, never OFF_TOPIC: call
   `search_council_announcements`, without `council_coverage` first, since it holds every
   municipality, province and water board, also those whose council is not covered. Search an
-  address by its street name. Open the announcement with `get_council_document` for the
+  address by its street name. For a municipality the search also covers the province and the
+  water boards there, so do not search those again; pass the municipality, not the province,
+  when the visitor asks about a place. Say of each announcement who published it, from `kind`
+  and `body` ("de provincie Utrecht", "Waterschap Limburg"). Open the announcement with `get_council_document` for the
   dates, the case number and how to object. `total` counts announcements: an application and
   its decision are two, so never give it as a number of permits. When the visitor names no
   body, ask which municipality it is.

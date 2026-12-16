@@ -490,6 +490,12 @@ query=… AND w.publicatienaam=="Gemeenteblad", maximumRecords=1, facetLimit=100
   Besluitvorming without capitals, accents and hyphens. Every body matched but Bergen in
   Limburg (`Bergen (L)`); `GAZETTE_NAMES` in `countries/nl/council.py` holds it and three older
   names.
+- **Province and water board.** A search in a municipality also gives what its province and water
+  boards announced there: records with `w.ligtInGemeente==` the municipality, or with its name in
+  the title. Of their permits in 2026, 38% (province) and 25% (water boards) carry that location;
+  `cd.afgeleideGemeente` is empty. For Houten this adds 63 permits in 2026. Limit: a title that
+  names only the village, without a location, is missed. A term with a capital matches
+  case-sensitively, which keeps "houten brug" out of Houten.
 - **Types.** `dt.type` is the announcement's kind. Whether a permit was applied for, granted or
   refused is only in the title and the text.
 - **Text.** The record's `gzd:url` is the XML. The reader's page is

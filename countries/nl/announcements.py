@@ -17,6 +17,7 @@ GAZETTES = {
     "province": "Provinciaal blad",
     "water_board": "Waterschapsblad",
 }
+KINDS = {gazette: kind for kind, gazette in GAZETTES.items()}
 ID = re.compile(r"(gmb|prb|wsb)-\d{4}-\d+(-n\d+)?")
 AREA = "c.product-area==officielepublicaties"
 
@@ -61,6 +62,24 @@ PRIVATE = (
 )
 
 
+def _located(names: list[str]) -> str:
+    """What provinces and water boards announce within a municipality: the record's location,
+    which under half of them carry, or the name in the title. The bare name makes the match
+    case-sensitive, so Houten is no "houten brug"; the text alone would match the address of
+    a water board's office.
+    shortcut: a title that names only the village, without a location, is missed; a list of the
+    villages per municipality would find it"""
+    found = (
+        f'w.ligtInGemeente=="{n}" OR '
+        f'((dt.title="{n}" AND "{n}") NOT dt.title="provincie {n}")'
+        for n in names
+    )
+    others = _any(
+        GAZETTES["province"], GAZETTES["water_board"], index="w.publicatienaam=="
+    )
+    return f"({others} AND ({' OR '.join(found)}))"
+
+
 class Announcements:
     def __init__(self, http: SourceClient):
         self.http = http
@@ -99,11 +118,14 @@ class Announcements:
         )
 
     async def search(
-        self, kind: str, names: list[str], args: dict[str, Any]
+        self, kind: str, names: list[str], args: dict[str, Any], place: list[str] = ()
     ) -> dict[str, Any]:
+        """The announcements of a body under its names in the gazette, and with the names of a
+        place those of the province and the water boards there."""
         limit, offset = args.get("limit", 10), args.get("offset", 0)
-        creators = " OR ".join(f'dt.creator=="{name}"' for name in names)
-        cql = [AREA, f'w.publicatienaam=="{GAZETTES[kind]}"', f"({creators})"]
+        own = _any(*names, index="dt.creator==")
+        where = f'(w.publicatienaam=="{GAZETTES[kind]}" AND {own})'
+        cql = [AREA, f"({where} OR {_located(place)})" if place else where]
         if args.get("type"):
             cql.append(f'dt.type=="{args["type"]}"')
         if args.get("date_from"):
@@ -126,6 +148,7 @@ class Announcements:
                 "type": m.get("type"),
                 "date": m["date"],
                 "body": m["creator"],
+                "kind": KINDS[m["publicatienaam"]],
                 "source": sources.add(self._source(m, response)),
             }
             for m in records(root)
