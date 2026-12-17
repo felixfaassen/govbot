@@ -28,7 +28,7 @@
         "null"
       ],
       "format": "date",
-      "description": "The day of the meeting the source links it to; null when none"
+      "description": "The day of the meeting, or an announcement's day of publication; null when none"
     },
     "body": {
       "$ref": "#/$defs/body_name"
@@ -42,7 +42,7 @@
         "null"
       ],
       "format": "uri",
-      "description": "The document's file at the council"
+      "description": "The document's file at the council or in the gazette"
     },
     "page": {
       "type": "integer",

@@ -18,8 +18,18 @@ DESCRIPTIONS = {
         "Search the documents and meetings of one council (a municipality, province or water "
         "board) by words in their text. Each result has a snippet and the PDF page that matched."
     ),
+    "search_council_announcements": (
+        "Search the official announcements (officiële bekendmakingen) of one municipality, "
+        "province or water board, newest first: permits applied for, granted or refused, "
+        "events, traffic decisions, bylaws. For a municipality it also gives what the province "
+        "and the water boards announced there: `kind` and `body` say who published each. Every word of the query must occur in the text: "
+        "give a street, or one or two Dutch words. Open one with get_council_document. "
+        "For a stadsdeel it searches the whole municipality: say so, and give a street to "
+        "narrow it."
+    ),
     "get_council_document": (
-        "One council document with its text in pages, its meeting and its file."
+        "One council document or official announcement with its text in pages, its meeting "
+        "and its file."
     ),
     "get_council_meeting": (
         "One council meeting with its agenda and the documents per item, the motions with "

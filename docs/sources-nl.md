@@ -14,7 +14,8 @@ checked against the live service on 2026-12-09 with the request shown.
 | Parliamentary papers and debate transcripts of both chambers | Officiële bekendmakingen SRU | `zoek.officielebekendmakingen.nl/<id>.html` |
 | Senate: papers, votes, decisions, debates, speeches | Officiële bekendmakingen SRU (`kst-…`, `h-ek-…`) | idem |
 | Senate: seats per group | Kiesraad election results (EML) | the dataset on `data.overheid.nl` |
-| Municipalities, provinces and water boards | Open Besluitvorming API | `openbesluitvorming.nl/?organization=<source key>&view=<id>` (checked in a browser) |
+| Municipalities, provinces and water boards: announcements, such as permits | Officiële bekendmakingen SRU (`gmb-…`, `prb-…`, `wsb-…`) | `zoek.officielebekendmakingen.nl/<id>.html` |
+| Municipalities, provinces and water boards: councils | Open Besluitvorming API | `openbesluitvorming.nl/?organization=<source key>&view=<id>` (checked in a browser) |
 
 All sources below are free, need no account and are published under CC0 1.0 unless stated.
 
@@ -467,6 +468,47 @@ GET https://openbesluitvorming.nl/api/stats   User-Agent: Govbot (https://gov-bo
   33,056 documents.
 - Per-member votes exist only where a council votes with iBabs' digital module: 67 of 142
   municipalities measured on 2026-07-31.
+
+## Announcements of municipalities, provinces and water boards: officiële bekendmakingen
+
+`search_council_announcements` reads the Gemeenteblad, the Provinciaal blad and the
+Waterschapsblad from the SRU of the parliamentary papers above. Checked on 2026-12-16:
+
+```text
+query=c.product-area==officielepublicaties AND w.publicatienaam=="Gemeenteblad"
+→ 4,795,528 records, from 2013 on, those of the day itself included
+
+query=… AND dt.creator=="Houten" AND dt.type=="omgevingsvergunning"
+→ 2,511 records, e.g. gmb-2026-576931
+
+query=… AND w.publicatienaam=="Gemeenteblad", maximumRecords=1, facetLimit=1000:dt.creator
+→ the 431 names that publish in it, 73 KB in 0.3 s
+```
+
+- **Names.** `dt.creator==` matches exactly: `Alphen-Chaam` gives 7,177 records, `Alphen Chaam`
+  none. The server takes the names from the facet above and matches them to the bodies of Open
+  Besluitvorming without capitals, accents and hyphens. Every body matched but Bergen in
+  Limburg (`Bergen (L)`); `GAZETTE_NAMES` in `countries/nl/council.py` holds it and three older
+  names.
+- **Province and water board.** A search in a municipality also gives what its province and water
+  boards announced there: records with `w.ligtInGemeente==` the municipality, or with its name in
+  the title. Of their permits in 2026, 38% (province) and 25% (water boards) carry that location;
+  `cd.afgeleideGemeente` is empty. For Houten this adds 63 permits in 2026. Limit: a title that
+  names only the village, without a location, is missed. A term with a capital matches
+  case-sensitively, which keeps "houten brug" out of Houten.
+- **Types.** `dt.type` is the announcement's kind. Whether a permit was applied for, granted or
+  refused is only in the title and the text.
+- **Text.** The record's `gzd:url` is the XML. The reader's page is
+  `zoek.officielebekendmakingen.nl/<id>.html`, the PDF `<id>.pdf`.
+- **Private persons.** Notices that deregister someone from the population register give a name
+  and a date of birth. `PRIVATE` in `countries/nl/announcements.py` keeps them out of searching
+  and reading. The type `uitschrijving basisregistratie personen` covers 52,351 of them; the
+  rest, about 29,000, carry other types and are found by the words of their text. Limit: a
+  notice in other words, the few filed as a bylaw, policy rule or plan, and other notices that
+  name a person, such as the appointment of an inspector or the sale of a claim, still come
+  through.
+- **Left out.** The Staatscourant, with the permits of ministries and Rijkswaterstaat, and the
+  gazette of joint arrangements; search by distance, though most records carry coordinates.
 
 ## LiDO
 

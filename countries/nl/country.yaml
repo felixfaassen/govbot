@@ -45,6 +45,7 @@ council:
     # ORI reads the councils' systems once a day, so an hour adds little lag to data up
     # to a day old, and saves the 60 units a minute that every visitor shares
     openbesluitvorming.nl: 3600
+    repository.overheid.nl: 3600   # official announcements
   index:
     # every motion with its member votes, which count_council_votes counts over and the
     # motion search takes outcomes from; refreshed daily from the export's change feed

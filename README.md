@@ -19,11 +19,11 @@ for one country pack: `nl` for the Netherlands, `eu` for the European Union.
 | --- | --- |
 | `laws` | `search_laws`, `get_law`, `get_article`; for `eu` also `search_transpositions` |
 | `parliament` | `search_documents`, `get_document`, `search_debates`, `get_report`, `search_speeches`, `search_decisions`, `search_votes`, `get_vote`, `list_parties`, `count_votes` |
-| `council` | `search_council_documents`, `get_council_document`, `get_council_meeting`, `search_council_motions`, `get_council_motion`, `search_council_speeches`, `count_council_votes`, `council_coverage`; `nl` only |
+| `council` | `search_council_documents`, `search_council_announcements`, `get_council_document`, `get_council_meeting`, `search_council_motions`, `get_council_motion`, `search_council_speeches`, `count_council_votes`, `council_coverage`; `nl` only |
 
 The `nl` parliament server covers the Tweede Kamer and the Eerste Kamer; the `eu` one the
 plenary votes and decisions of the European Parliament. The `council` server covers the Dutch
-municipalities, provinces and water boards, from Open Besluitvorming. The public endpoints
+municipalities, provinces and water boards, from Open Besluitvorming and the official gazettes. The public endpoints
 `https://gov-bot.org/mcp/laws`, `https://gov-bot.org/mcp/parliament` and
 `https://gov-bot.org/mcp/council` serve the Dutch servers for individual use.
 

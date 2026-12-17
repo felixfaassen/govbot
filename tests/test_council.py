@@ -13,6 +13,7 @@ import jsonschema
 import pytest
 from mcp.client import Client
 
+from countries.nl import announcements
 from countries.nl import council as council_pack
 from govbot.core import config
 from govbot.core import http as http_module
@@ -742,3 +743,138 @@ def test_a_429_on_a_speech_search_is_source_unavailable(putten, monkeypatch):
         asyncio.run(
             putten.search_council_speeches({"body": "Putten", "query": "stikstof"})
         )
+
+
+# Official announcements: the gazettes in the SRU of repository.overheid.nl, recorded 2026-12-16
+
+
+@pytest.fixture
+def gazettes(adapter):
+    """The adapter with the recorded gazettes, and the SRU queries it was asked."""
+    ori = adapter.http._client._transport.handler
+    queries = []
+
+    def handler(request):
+        if request.url.host != "repository.overheid.nl":
+            return ori(request)
+        name = "gmb-2026-576931.xml"
+        if request.url.path == "/sru":
+            facet = "facetLimit" in request.url.params
+            name = "sru-gazette-names.xml" if facet else "sru-announcements-houten.xml"
+            if not facet:
+                queries.append(request.url.params["query"])
+        return httpx.Response(200, content=(FILES / name).read_bytes())
+
+    adapter.http._client._transport.handler = handler
+    return adapter, queries
+
+
+def announced(gazettes, **args):
+    adapter, queries = gazettes
+    jsonschema.validate(args, schema("search_council_announcements", "input"))
+    result = asyncio.run(adapter.search_council_announcements(args))
+    jsonschema.validate(result, schema("search_council_announcements", "output"))
+    return result, queries[-1]
+
+
+def test_an_announcement_search_finds_a_permit(gazettes):
+    result, query = announced(
+        gazettes,
+        body="Houten",
+        query='Zeilschip and "1"',
+        type="omgevingsvergunning",
+        date_from="2026-01-01",
+        limit=2,
+    )
+    first = result["results"][0]
+    assert first["document_id"] == "gmb-2026-576931" and first["body"] == "Houten"
+    assert first["type"] == "omgevingsvergunning" and first["date"] == "2026-12-16"
+    assert result["sources"][first["source"]]["url"] == (
+        "https://zoek.officielebekendmakingen.nl/gmb-2026-576931.html"
+    )
+    assert result["total"] > 2 and result["next_offset"] == 2
+    assert '(dt.creator=="Houten")' in query
+    # the province and the water boards count too, where they announce something in Houten
+    assert first["kind"] == "municipality"
+    assert '"Provinciaal blad" OR w.publicatienaam=="Waterschapsblad") AND (' in query
+    assert 'w.ligtInGemeente=="Houten" OR ((dt.title="Houten" AND "Houten")' in query
+    # for Utrecht and Groningen: what the province decides for all of it
+    assert 'NOT (dt.title="provincie Houten" OR dt.title="staten van Houten")' in query
+    assert 'dt.type=="omgevingsvergunning" AND dt.date>=2026-01-01' in query
+    # a word that is an operator of the query language is searched as a word
+    assert '"zeilschip" AND "and" AND "1" NOT (' in query
+    # notices that name private persons with their date of birth stay out
+    assert f"NOT {announcements.PRIVATE} sortBy" in query
+
+
+@pytest.mark.parametrize(
+    "body, name",
+    [
+        ("Alphen-Chaam", "Alphen-Chaam"),  # "Alphen Chaam" at Open Besluitvorming
+        ("gm0893", "Bergen (L)"),  # a name only GAZETTE_NAMES knows
+        ("Amsterdam-Noord", "Amsterdam"),  # a stadsdeel has no gazette of its own
+    ],
+)
+def test_a_body_is_searched_by_its_name_in_the_gazette(gazettes, body, name):
+    adapter, _ = gazettes
+    adapter._bodies = bodies_with(
+        source("alphen-chaam", "Alphen Chaam", "gemeente", cbsId="GM1723"),
+        source("bergen", "Bergen", "gemeente", cbsId="GM0893"),
+    )
+    adapter._loaded_at = time.monotonic()
+    _, query = announced(gazettes, body=body)
+    assert f'(dt.creator=="{name}")' in query
+
+
+def test_a_province_is_searched_alone(gazettes, monkeypatch):
+    adapter, _ = gazettes
+
+    async def publishers(kind):
+        return ["Groningen"]
+
+    monkeypatch.setattr(adapter.announcements, "publishers", publishers)
+    _, query = announced(gazettes, body="Provincie Groningen")
+    assert 'w.publicatienaam=="Provinciaal blad" AND (dt.creator=="Groningen")' in query
+    assert "ligtInGemeente" not in query and "Waterschapsblad" not in query
+
+
+def test_a_name_two_municipalities_share_is_not_searched_in_titles(gazettes):
+    adapter, _ = gazettes
+    adapter._bodies = bodies_with(
+        source("bergen", "Bergen", "gemeente", cbsId="GM0893")
+    )
+    adapter._loaded_at = time.monotonic()
+    _, query = announced(gazettes, body="gm0893")
+    assert 'dt.title="Bergen (L)"' in query and 'dt.title="Bergen"' not in query
+
+
+def test_the_private_filter_knows_the_older_notices():
+    """Over a third of the notices carry another type, and many a title with only a name."""
+    for words in (
+        'dt.type=="uitschrijving basisregistratie personen"',
+        'dt.title="onbekende bestemming"',
+        '"onbekende bestemming"',
+        '"ambtshalve uitschrijving"',
+        '"basisregistratie"',
+    ):
+        assert words in announcements.PRIVATE
+    # the register of addresses is another one than that of persons
+    assert f"OR {announcements.ADDRESSES})" in announcements.PRIVATE
+
+
+def test_an_announcement_opens_as_a_council_document(gazettes):
+    adapter, queries = gazettes
+    result = asyncio.run(
+        adapter.get_council_document({"document_id": "gmb-2026-576931"})
+    )
+    # a notice about a private person cannot be opened by its id either
+    assert queries[-1].endswith(f"NOT {announcements.PRIVATE}")
+    jsonschema.validate(result, schema("get_council_document", "output"))
+    assert "6 december 2026 aangevraagd" in result["text"]
+    assert result["meeting"] is None and result["body"] == "Houten"
+    with pytest.raises(InvalidInput):
+        asyncio.run(
+            adapter.get_council_document({"document_id": "gmb-2026-576931", "page": 2})
+        )
+    with pytest.raises(NotFound):
+        asyncio.run(adapter.get_council_document({"document_id": "gmb-2026-1"}))

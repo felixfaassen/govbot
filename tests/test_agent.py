@@ -1596,6 +1596,29 @@ def test_nudge_asks_for_the_senate_after_a_bill_search_in_the_house_only():
     assert nudge("Welke zorgwetten zijn aangenomen?", [eu], set()) is None
 
 
+def test_nudge_asks_for_every_government_that_announced_something():
+    from govbot.agent import PUBLISHERS, nudge
+
+    def search(*kinds, **args):
+        result = json.dumps({"results": [{"kind": kind} for kind in kinds]})
+        return {
+            "tool": "search_council_announcements",
+            "args": {"body": "Houten", **args},
+            "result": result,
+        }
+
+    asked = "Is er een vergunning aangevraagd voor Beverakker 19 in Houten?"
+    both = search("municipality", "province", query="Beverakker")
+    assert nudge(asked, [both], set()) == PUBLISHERS
+    assert nudge(asked, [both], {PUBLISHERS}) is None
+    one = search("municipality", "municipality", query="Beverakker")
+    assert nudge(asked, [one], set()) is None
+    # no words: only the newest of the whole municipality
+    assert nudge(asked, [search("municipality", "province")], set()) is None
+    failed = {**both, "result": "Error in search_council_announcements: ..."}
+    assert nudge(asked, [failed], set()) is None
+
+
 def test_nudge_asks_once_for_a_skipped_step():
     from govbot.agent import EU_ACT, SPEECHES, nudge
 
@@ -1838,6 +1861,7 @@ def test_every_tool_has_a_step_label_in_both_languages():
         ("new_tool", {"query": "y"}, "nl", "Gebruikt new_tool"),
         ("get_law", {"law_id": "32019L1024"}, "en", "Reads a law"),
         ("search_council_motions", {"body": "Utrecht", "query": "fiets"}, "nl", "Zoekt moties in Utrecht over “fiets”"),
+        ("search_council_announcements", {"body": "Houten", "query": "Zeilschip"}, "nl", "Zoekt in de bekendmakingen van Houten naar “Zeilschip”"),
         ("council_coverage", {"body": "Waterschap Rivierenland"}, "en", "Checks what Govbot holds on Waterschap Rivierenland"),
         ("get_council_motion", {"motion_id": "m1"}, "nl", "Leest een motie en de stemming"),
     ],
