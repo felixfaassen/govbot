@@ -100,7 +100,8 @@ OTHER_STEPS = {
     "ontwerpbesluiten (drafts)": r"ontwerp",
     "verlengingen (extended decision periods)": UNDECIDED
     + r".*((beslis|beslissings|behandel)termijn|verleng\w* (van de )?termijn)",
-    "ingetrokken (withdrawn)": r"^(?!.*\bverlenen\b).*(ingetrokken|intrekk)",
+    "ingetrokken (withdrawn)": r"^(?!.*(\bverlenen\b|verle(end|ning).*intrekk))"
+    r".*(ingetrokken|intrekk)",
     "aanvragen (applications)": UNDECIDED
     + r"(?!.*(besluit|beschikking)).*(aan(ge)?vra|ingediend|ingekomen|ontvangen)",
     "meldingen (notifications)": UNDECIDED + r".*\bmelding\b",
