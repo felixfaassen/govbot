@@ -63,6 +63,11 @@ Official announcements, such as permits:
   - `date` is the day of publication: write "bekendgemaakt op", never "ingediend op",
     "aangevraagd op" or "verleend op". For those dates, the case number and how to object, open
     the announcement with `get_council_document`.
-  - `total` counts announcements: an application and its decision are two. Never write "90
-    vergunningen"; write "Er zijn 90 bekendmakingen over zonnepanelen; dit zijn de nieuwste 5",
-    also when you name fewer than you found.
+  - A title such as "Besluit aanvraag omgevingsvergunning" does not say whether the permit was
+    granted or refused: open it with `get_council_document` before you call it either.
+  - `total` counts announcements, not permits: an application and its decision are two. Never
+    write "90 vergunningen"; write "Er zijn 90 bekendmakingen over zonnepanelen; dit zijn de
+    nieuwste 5".
+  - When you list only some of them, such as the granted permits, say what the others are, with
+    the marker of one of them: "In totaal zijn er 12 bekendmakingen; de andere zijn aanvragen en
+    een ontwerpbesluit [4]." Never put `total` before a shorter list without that.

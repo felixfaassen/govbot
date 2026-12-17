@@ -1619,6 +1619,59 @@ def test_nudge_asks_for_every_government_that_announced_something():
     assert nudge(asked, [failed], set()) is None
 
 
+def test_nudge_names_the_decisions_to_open_when_the_visitor_asks_what_was_granted():
+    from govbot.agent import nudge
+
+    def search(*titles, kind="omgevingsvergunning"):
+        results = [
+            {
+                "document_id": f"gmb-{n}",
+                "title": t,
+                "type": kind,
+                "date": f"2026-01-{n:02}",
+            }
+            for n, t in enumerate(titles, 1)
+        ]
+        return {
+            "tool": "search_council_announcements",
+            "args": {},
+            "result": json.dumps({"results": results, "total": len(results)}),
+        }
+
+    asked = "Welke omgevingsvergunningen zijn er verleend voor de A28 in Harderwijk?"
+    found = search(
+        "Besluit aanvraag omgevingsvergunning, A28",
+        "Ingekomen aanvraag omgevingsvergunning, Harderweide",
+        "Aanvraag omgevingsvergunning kappen",
+        "Verlening omgevingsvergunning kappen",
+        "Omgevingsvergunning Boekhorstlaan",
+        "Ontwerpomgevingsvergunning Boekhorstlaan",
+    )
+    told = nudge(asked, [found], set())
+    assert "each of these: gmb-5, gmb-4, gmb-1." in told
+    assert "hold 3 decisions" in told and "there are 6 announcements" in told
+    assert "1 ontwerpbesluiten (drafts), 2 aanvragen (applications)" in told
+    assert nudge("Which permits were granted for the A28?", [found], set()) == told
+
+    def read(*ids):
+        return [
+            {"tool": "get_council_document", "args": {"document_id": i}} for i in ids
+        ]
+
+    # once more for a decision left unopened, then the answer stands
+    again = nudge(asked, [found, *read("gmb-5", "gmb-4")], {told})
+    assert "each of these: gmb-1." in again
+    assert nudge(asked, [found, *read("gmb-5", "gmb-4")], {told, again}) is None
+    assert nudge(asked, [found, *read("gmb-5", "gmb-4", "gmb-1")], {told}) is None
+    # no decision, another kind of announcement or question, a failed search
+    assert nudge(asked, [search("Aanvraag omgevingsvergunning")], set()) is None
+    assert (
+        nudge(asked, [search("Verkeersbesluit", kind="verkeersbesluit")], set()) is None
+    )
+    assert nudge("Is er een vergunning aangevraagd?", [found], set()) is None
+    assert nudge(asked, [{**found, "result": "Error in ..."}], set()) is None
+
+
 def test_nudge_asks_once_for_a_skipped_step():
     from govbot.agent import EU_ACT, SPEECHES, nudge
 
