@@ -501,7 +501,8 @@ query=… AND w.publicatienaam=="Gemeenteblad", maximumRecords=1, facetLimit=100
   melding omgevingswet"), so the search also reads the summary (`dt.abstract`, which a bare
   word does not search), and each result carries it. Until mid-2021 municipalities, provinces
   and water boards published plans and traffic decisions here themselves; `w.organisatietype`
-  tells them from the state. Most of the 866,579 records are court notices, writs and registers
+  tells them from the state, and from the joint environment services (885 records), such as DCMR.
+  Most of the 866,579 records are court notices, writs and registers
   about persons: only eight types count, 298,133 records, less those that say "geboren", or "de
   heer", "dhr", "mevrouw" or "mevr" in the title or the summary. Limit: a notice that names a person in another way still comes through, and a decision for the
   whole country, such as a ministerial regulation, is not searched here.

@@ -52,9 +52,10 @@
               "municipality",
               "province",
               "water_board",
+              "regional",
               "national"
             ],
-            "description": "The kind of body that published it: Utrecht is a municipality and a province; national is the state, such as Rijkswaterstaat or a ministry"
+            "description": "The kind of body that published it: Utrecht is a municipality and a province; regional is a service of several governments together, such as an omgevingsdienst; national is the state, such as Rijkswaterstaat or a ministry"
           },
           "summary": {
             "type": [

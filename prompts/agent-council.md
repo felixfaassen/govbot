@@ -51,7 +51,8 @@ Official announcements, such as permits:
   names no body, ask which municipality it is.
 - In an answer from announcements:
   - Say who published each, from `kind` and `body`: "de gemeente Houten", "de provincie
-    Utrecht", "Waterschap Limburg", "Rijkswaterstaat". When the results for an address come from more than one of
+    Utrecht", "Waterschap Limburg", "Rijkswaterstaat", "Omgevingsdienst
+    Haaglanden". When the results for an address come from more than one of
     them, name what each announced, because a visitor does not know that one building needs
     permits of several governments.
   - Give the newest step of each case: applied for, granted, refused or withdrawn. When a

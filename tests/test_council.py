@@ -873,6 +873,18 @@ def test_an_announcement_of_the_state_gives_its_summary(gazettes):
     assert (own["kind"], own["body"]) == ("municipality", "Houten")
 
 
+def test_the_publisher_in_the_staatscourant_gives_the_kind():
+    for organisation, kind in (
+        ("gemeente", "municipality"),
+        ("deelgemeente", "municipality"),
+        ("regionaal samenwerkingsorgaan", "regional"),
+        ("dienst en agentschap", "national"),
+        (None, "national"),
+    ):
+        meta = {"publicatienaam": "Staatscourant", "organisatietype": organisation}
+        assert announcements._kind(meta) == kind
+
+
 def test_the_staatscourant_is_searched_for_a_few_types_only():
     """It also holds bankruptcies, guardianships, writs and disciplinary rulings."""
     hidden = announcements.PRIVATE

@@ -1688,6 +1688,8 @@ def test_nudge_names_the_decisions_to_open_when_the_visitor_asks_what_was_grante
         ("Verlengen behandeltermijn omgevingsvergunning", "verlengingen"),
         ("Melding Activiteitenbesluit, Dorpsweg 36", "meldingen"),
         ("Besluit intrekken en verlenen vergunning, Europaweg 263", None),
+        ("Besluit verlenen omgevingsvergunning en intrekken oude vergunning", None),
+        ("Aanvraag omgevingsvergunning afgewezen, Dorpsstraat 1", None),
         ("Ingetrokken aanvraag, wijzigen verleende omgevingsvergunning", "ingetrokken"),
         ("Verlenging beslistermijn omgevingsvergunning, dakraam", "verlengingen"),
         ("Verlenging termijn omgevingsvergunning: Vredeoord", "verlengingen"),

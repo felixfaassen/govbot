@@ -94,12 +94,13 @@ GRANTED = re.compile(
 DECIDED = "The visitor asks how permits were decided, and many titles do not say it."
 # what a permit's title says it is, the first that matches; the rest are decisions, and "Besluit
 # aanvraag omgevingsvergunning" does not say whether the permit was granted
-UNDECIDED = r"^(?!.*(verle+n(?!g)|weiger))"  # the title gives no outcome
+# the title gives no outcome
+UNDECIDED = r"^(?!.*(verle+n(?!g)|weiger|afgewezen|afgegeven|vergund|goedgekeurd))"
 OTHER_STEPS = {
     "ontwerpbesluiten (drafts)": r"ontwerp",
     "verlengingen (extended decision periods)": UNDECIDED
     + r".*((beslis|beslissings|behandel)termijn|verleng\w* (van de )?termijn)",
-    "ingetrokken (withdrawn)": r"(ingetrokken|intrekk)(?!.*\bverlenen\b)",
+    "ingetrokken (withdrawn)": r"^(?!.*\bverlenen\b).*(ingetrokken|intrekk)",
     "aanvragen (applications)": UNDECIDED
     + r"(?!.*(besluit|beschikking)).*(aan(ge)?vra|ingediend|ingekomen|ontvangen)",
     "meldingen (notifications)": UNDECIDED + r".*\bmelding\b",

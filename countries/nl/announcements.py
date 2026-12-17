@@ -20,7 +20,7 @@ GAZETTES = {
 KINDS = {gazette: kind for kind, gazette in GAZETTES.items()}
 STATE_GAZETTE = "Staatscourant"
 STATE = f'w.publicatienaam=="{STATE_GAZETTE}"'
-# who published in the Staatscourant, where every other publisher is the national government
+# who published in the Staatscourant, where the other publishers are the national government
 ORGANISATIONS = {
     "municipality": "gemeente",
     "province": "provincie",
@@ -28,6 +28,9 @@ ORGANISATIONS = {
 }
 KIND_OF = {name: kind for kind, name in ORGANISATIONS.items()}
 KIND_OF["deelgemeente"] = "municipality"  # of Amsterdam and Rotterdam, until 2014
+KIND_OF["regionaal samenwerkingsorgaan"] = (
+    "regional"  # environment services, such as DCMR
+)
 # a number of before 2009 holds the issue and the page: stcrt-2001-161-p11-SC30599
 ID = re.compile(r"(gmb|prb|wsb|stcrt)-\d{4}-\d+(-p\d+-SC\d+)?(-n\d+)?")
 AREA = "c.product-area==officielepublicaties"
