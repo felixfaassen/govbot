@@ -86,7 +86,8 @@ PUBLISHERS = (
 
 # a question about the outcome of a permit, which the title of a decision often leaves out
 GRANTED = re.compile(
-    r"\b(verleend|verleende|geweigerd|geweigerde|afgewezen|goedgekeurd|goedgekeurde|"
+    r"\b(verleend|verleende|afgegeven|vergund|vergunde|geweigerd|geweigerde|afgewezen|"
+    r"goedgekeurd|goedgekeurde|"
     r"granted|refused|rejected|approved|issued)\b",
     re.IGNORECASE,
 )
@@ -95,9 +96,11 @@ DECIDED = "The visitor asks how permits were decided, and many titles do not say
 # aanvraag omgevingsvergunning" does not say whether the permit was granted
 OTHER_STEPS = {
     "ontwerpbesluiten (drafts)": r"ontwerp",
-    "verlengingen (extended decision periods)": r"verleng|beslistermijn",
+    "verlengingen (extended decision periods)": r"beslistermijn|verleng\w* (van de )?termijn",
     "ingetrokken (withdrawn)": r"ingetrokken|intrekk",
-    "aanvragen (applications)": r"^(?!.*(besluit|beschikking|verle+n|weiger)).*aanvra",
+    "aanvragen (applications)": r"^(?!.*(besluit|beschikking|verle+n(?!g)|weiger))"
+    r".*(aan(ge)?vra|ingediend|ingekomen|ontvangen)",
+    "meldingen (notifications)": r"\bmelding\b",
 }
 MAX_OPEN = 5  # of the MAX_TOOL_CALLS
 
@@ -213,7 +216,8 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         and (text := _decided(calls, before))
     ):
         return text
-    if PUBLISHERS not in given and any(map(_several_publishers, calls)):
+    # the instruction above already covers the decisions of every government
+    if PUBLISHERS not in given and not before and any(map(_several_publishers, calls)):
         return PUBLISHERS
     bills = [
         a

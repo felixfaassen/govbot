@@ -607,7 +607,7 @@
   tools: [search_council_announcements]
 
 - id: local-houten-state-permit
-  # Rijkswaterstaat published it, in the Staatscourant; only the summary names the street
+  # Rijkswaterstaat published it, in the Staatscourant; only the summary names the loswal
   question: Is er een vergunning aangevraagd voor de loswal aan de Schonauwenseweg in Houten?
   kind: local
   says: Rijkswaterstaat

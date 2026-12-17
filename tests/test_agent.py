@@ -1672,6 +1672,73 @@ def test_nudge_names_the_decisions_to_open_when_the_visitor_asks_what_was_grante
     assert nudge(asked, [{**found, "result": "Error in ..."}], set()) is None
 
 
+@pytest.mark.parametrize(
+    ("title", "step"),
+    [
+        ("Dorpsstraat 1, verleende omgevingsvergunning verlengen dakkapel", None),
+        (
+            "Toestemming voor klaslokalen met een instandhoudingstermijn van 10 jaar",
+            None,
+        ),
+        ("Besluit op aanvraag omgevingsvergunning, Wielevenweg", None),
+        ("Verlenging beslistermijn omgevingsvergunning, dakraam", "verlengingen"),
+        ("Verlenging termijn omgevingsvergunning: Vredeoord", "verlengingen"),
+        ("Aangevraagde omgevingsvergunning, Breitnerstraat 109B", "aanvragen"),
+        ("Omgevingsvergunning aangevraagd: plaatsen van bouwhekken", "aanvragen"),
+        ("Aanvraag vergunning voor een woning aan Verlengde Vaart ZZ 23", "aanvragen"),
+        ("Kennisgeving melding sloopwerkzaamheden, Meerpaal 151", "meldingen"),
+    ],
+)
+def test_a_permit_title_is_a_decision_or_another_step(title, step):
+    from govbot.agent import nudge
+
+    results = [
+        {
+            "document_id": i,
+            "title": t,
+            "type": "omgevingsvergunning",
+            "date": "2026-01-01",
+        }
+        for i, t in (("gmb-1", title), ("gmb-2", "Verleende omgevingsvergunning"))
+    ]
+    found = {
+        "tool": "search_council_announcements",
+        "args": {},
+        "result": json.dumps({"results": results, "total": 2}),
+    }
+    told = nudge("Welke vergunningen zijn afgegeven?", [found], set())
+    assert ("hold 2 decisions" in told) == (step is None)
+    assert step is None or f"1 {step}" in told
+
+
+def test_nudge_for_granted_permits_is_not_followed_by_the_one_for_publishers():
+    from govbot.agent import nudge
+
+    results = [
+        {
+            "document_id": f"gmb-{kind}",
+            "title": "Besluit aanvraag omgevingsvergunning",
+            "type": "omgevingsvergunning",
+            "date": "2026-01-01",
+            "kind": kind,
+        }
+        for kind in ("municipality", "national")
+    ]
+    calls = [
+        {
+            "tool": "search_council_announcements",
+            "args": {"query": "A28"},
+            "result": json.dumps({"results": results, "total": 2}),
+        },
+        *(
+            {"tool": "get_council_document", "args": {"document_id": r["document_id"]}}
+            for r in results
+        ),
+    ]
+    asked = "Welke vergunningen zijn verleend voor de A28?"
+    assert nudge(asked, calls, {nudge(asked, calls[:1], set())}) is None
+
+
 def test_nudge_asks_once_for_a_skipped_step():
     from govbot.agent import EU_ACT, SPEECHES, nudge
 

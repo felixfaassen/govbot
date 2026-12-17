@@ -85,7 +85,8 @@ PRIVATE = (
 
 # The Staatscourant holds bankruptcies, guardianships, writs and disciplinary rulings too, so
 # only these types count, less the ones that name a person: an exemption to hunt, a penalty with
-# a date of birth, a disabled person's parking space.
+# a date of birth. Parking spaces for disabled people, often at an address, are kept, as in the
+# Gemeenteblad.
 # shortcut: a notice that names a person without these words or "geboren" comes through
 PERSON = ("de heer", "dhr", "mevrouw", "mevr")
 STATE_TYPES = _any(
