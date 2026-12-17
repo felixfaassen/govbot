@@ -94,13 +94,15 @@ GRANTED = re.compile(
 DECIDED = "The visitor asks how permits were decided, and many titles do not say it."
 # what a permit's title says it is, the first that matches; the rest are decisions, and "Besluit
 # aanvraag omgevingsvergunning" does not say whether the permit was granted
+UNDECIDED = r"^(?!.*(verle+n(?!g)|weiger))"  # the title gives no outcome
 OTHER_STEPS = {
     "ontwerpbesluiten (drafts)": r"ontwerp",
-    "verlengingen (extended decision periods)": r"beslistermijn|verleng\w* (van de )?termijn",
-    "ingetrokken (withdrawn)": r"ingetrokken|intrekk",
-    "aanvragen (applications)": r"^(?!.*(besluit|beschikking|verle+n(?!g)|weiger))"
-    r".*(aan(ge)?vra|ingediend|ingekomen|ontvangen)",
-    "meldingen (notifications)": r"\bmelding\b",
+    "verlengingen (extended decision periods)": UNDECIDED
+    + r".*((beslis|beslissings|behandel)termijn|verleng\w* (van de )?termijn)",
+    "ingetrokken (withdrawn)": r"(ingetrokken|intrekk)(?!.*\bverlenen\b)",
+    "aanvragen (applications)": UNDECIDED
+    + r"(?!.*(besluit|beschikking)).*(aan(ge)?vra|ingediend|ingekomen|ontvangen)",
+    "meldingen (notifications)": UNDECIDED + r".*\bmelding\b",
 }
 MAX_OPEN = 5  # of the MAX_TOOL_CALLS
 
@@ -148,7 +150,8 @@ def _decided(calls: list[dict], given: set[str]) -> str | None:
     text += (
         f" The results hold {len(decisions)} decisions: {listed}. Answer with every one of "
         "these that has the outcome the visitor asks about, as its text says, also when it is "
-        "near the place, each with what it is for and its marker, and with their number. Name a "
+        "near the place, each with what it is for and its marker, and with their number. Say of "
+        "each one you could not open that you did not check it. Name a "
         "decision you leave out and why; it is not one of the others below."
     )
     if len(decisions) > MAX_OPEN:

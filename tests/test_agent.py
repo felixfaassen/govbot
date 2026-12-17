@@ -1649,6 +1649,7 @@ def test_nudge_names_the_decisions_to_open_when_the_visitor_asks_what_was_grante
     )
     told = nudge(asked, [found], set())
     assert "each of these: gmb-5, gmb-4, gmb-1." in told
+    assert "could not open that you did not check it" in told
     assert "hold 3 decisions" in told and "there are 6 announcements" in told
     assert "1 ontwerpbesluiten (drafts), 2 aanvragen (applications)" in told
     assert nudge("Which permits were granted for the A28?", [found], set()) == told
@@ -1681,6 +1682,13 @@ def test_nudge_names_the_decisions_to_open_when_the_visitor_asks_what_was_grante
             None,
         ),
         ("Besluit op aanvraag omgevingsvergunning, Wielevenweg", None),
+        ("Verleende omgevingsvergunning, verlengen termijn tijdelijke woonunit", None),
+        ("Verleende omgevingsvergunning en melding brandveilig gebruik", None),
+        ("Verlenging beslissingstermijn omgevingsvergunning", "verlengingen"),
+        ("Verlengen behandeltermijn omgevingsvergunning", "verlengingen"),
+        ("Melding Activiteitenbesluit, Dorpsweg 36", "meldingen"),
+        ("Besluit intrekken en verlenen vergunning, Europaweg 263", None),
+        ("Ingetrokken aanvraag, wijzigen verleende omgevingsvergunning", "ingetrokken"),
         ("Verlenging beslistermijn omgevingsvergunning, dakraam", "verlengingen"),
         ("Verlenging termijn omgevingsvergunning: Vredeoord", "verlengingen"),
         ("Aangevraagde omgevingsvergunning, Breitnerstraat 109B", "aanvragen"),
