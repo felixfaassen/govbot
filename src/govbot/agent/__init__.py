@@ -10,6 +10,7 @@ import os
 import re
 import time
 import uuid
+from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack
 from datetime import UTC, date, datetime
@@ -83,6 +84,89 @@ PUBLISHERS = (
     "every announcement its marker."
 )
 
+# a question about the outcome of a permit, which the title of a decision often leaves out
+GRANTED = re.compile(
+    r"\b(verleend|verleende|afgegeven|vergund|vergunde|geweigerd|geweigerde|afgewezen|"
+    r"goedgekeurd|goedgekeurde|"
+    r"granted|refused|rejected|approved|issued)\b",
+    re.IGNORECASE,
+)
+DECIDED = "The visitor asks how permits were decided, and many titles do not say it."
+# what a permit's title says it is, the first that matches; the rest are decisions, and "Besluit
+# aanvraag omgevingsvergunning" does not say whether the permit was granted
+# the title gives no outcome
+UNDECIDED = r"^(?!.*(verle+n(?!g)|weiger|afgewezen|afgegeven|vergund|goedgekeurd))"
+OTHER_STEPS = {
+    "ontwerpbesluiten (drafts)": r"ontwerp",
+    "verlengingen (extended decision periods)": UNDECIDED
+    + r".*((beslis|beslissings|behandel)termijn|verleng\w* (van de )?termijn)",
+    "ingetrokken (withdrawn)": r"^(?!.*(\bverlenen\b|verle(end|ning).*intrekk))"
+    r".*(ingetrokken|intrekk)",
+    "aanvragen (applications)": UNDECIDED
+    + r"(?!.*(besluit|beschikking)).*(aan(ge)?vra|ingediend|ingekomen|ontvangen)",
+    "meldingen (notifications)": UNDECIDED + r".*\bmelding\b",
+}
+MAX_OPEN = 5  # of the MAX_TOOL_CALLS
+
+
+def _decided(calls: list[dict], given: set[str]) -> str | None:
+    """The instruction for a question about granted permits: the decisions to open, and how many
+    of the announcements are something else. Left to itself the model opens the wrong ones and
+    miscounts. Given again only when it left a decision unopened."""
+    found, more = {}, False
+    for call in calls:
+        if call["tool"] != "search_council_announcements":
+            continue
+        try:
+            result = json.loads(call["result"])
+        except ValueError:
+            continue  # a failed call: instruction text
+        results = result.get("results", [])
+        more = more or result.get("total", 0) > len(results)
+        for r in results:
+            if "vergunning" in f"{r['type']} {r['title']}".lower():
+                found[r["document_id"]] = r
+    decisions, others = [], Counter()
+    for r in sorted(found.values(), key=lambda r: r["date"], reverse=True):
+        steps = (
+            n for n, p in OTHER_STEPS.items() if re.search(p, r["title"], re.IGNORECASE)
+        )
+        if step := next(steps, None):
+            others[step] += 1
+        else:
+            decisions.append(r)
+    if not decisions:
+        return None
+    opened = {(c.get("args") or {}).get("document_id") for c in calls}
+    to_open = [i for r in decisions[:MAX_OPEN] if (i := r["document_id"]) not in opened]
+    if given and not to_open:
+        return None
+    text = DECIDED
+    if to_open:
+        text += (
+            f" First call get_council_document for each of these: {', '.join(to_open)}."
+        )
+    listed = "; ".join(
+        f"{r['document_id']} ({r['title']})" for r in decisions[:MAX_OPEN]
+    )
+    text += (
+        f" The results hold {len(decisions)} decisions: {listed}. Answer with every one of "
+        "these that has the outcome the visitor asks about, as its text says, also when it is "
+        "near the place, each with what it is for and its marker, and with their number. Say of "
+        "each one you could not open that you did not check it. Name a "
+        "decision you leave out and why; it is not one of the others below."
+    )
+    if len(decisions) > MAX_OPEN:
+        text += f" Say that you did not check the {len(decisions) - MAX_OPEN} older decisions."
+    if others:
+        rest = ", ".join(f"{n} {step}" for step, n in others.items())
+        text += (
+            f" Close with one sentence that says there are {len(found)} announcements about "
+            f"permits{' among the newest results' if more else ''}, and that the others are "
+            f"{rest}, with the marker of one of them."
+        )
+    return text
+
 
 def _several_publishers(call: dict) -> bool:
     """A search for announcements by words, such as a street, that found those of more than one
@@ -112,8 +196,9 @@ def _names_act(call: dict) -> bool:
 def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
     """One extra turn for a step the model skipped, each at most once: speeches for a why or
     said question about parliament, the EU act itself after a transposition search found one,
-    the Senate's decisions after a search for bills in the House only, and every government that
-    announced something on the place asked about."""
+    the Senate's decisions after a search for bills in the House only, the text of the decisions
+    when the visitor asks which permits were granted, and every government that announced
+    something on the place asked about."""
     tools = {c["tool"] for c in calls}
     parliament = {"search_votes", "get_vote", "search_documents", "get_document"}
     if (
@@ -129,7 +214,15 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         and "eu_get_law" not in tools
     ):
         return EU_ACT
-    if PUBLISHERS not in given and any(map(_several_publishers, calls)):
+    before = {g for g in given if g.startswith(DECIDED)}
+    if (
+        len(before) < 2
+        and GRANTED.search(question)
+        and (text := _decided(calls, before))
+    ):
+        return text
+    # the instruction above already covers the decisions of every government
+    if PUBLISHERS not in given and not before and any(map(_several_publishers, calls)):
         return PUBLISHERS
     bills = [
         a

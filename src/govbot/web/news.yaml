@@ -7,6 +7,12 @@
 # tests/test_web.py fails when an entry lacks a language, a valid date or a valid kind, or has a pr
 # that is no positive whole number.
 
+- date: 2026-12-17
+  kind: improved
+  pr: 170
+  nl: Vraag je naar vergunningen in jouw gemeente, dan zoekt Govbot nu ook in de Staatscourant. Zo vind je ook wat Rijkswaterstaat of een ministerie bij jou in de buurt bekendmaakt.
+  en: Ask about permits in your municipality and Govbot now also searches the Staatscourant, the government gazette. That way you also find what Rijkswaterstaat or a ministry announces near you.
+
 - date: 2026-12-16
   kind: new
   pr: 169

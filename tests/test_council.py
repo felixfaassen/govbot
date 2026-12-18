@@ -796,13 +796,16 @@ def test_an_announcement_search_finds_a_permit(gazettes):
     assert '(dt.creator=="Houten")' in query
     # the province and the water boards count too, where they announce something in Houten
     assert first["kind"] == "municipality"
-    assert '"Provinciaal blad" OR w.publicatienaam=="Waterschapsblad") AND (' in query
-    assert 'w.ligtInGemeente=="Houten" OR ((dt.title="Houten" AND "Houten")' in query
-    # for Utrecht and Groningen: what the province decides for all of it
-    assert 'NOT (dt.title="provincie Houten" OR dt.title="staten van Houten")' in query
+    assert '(w.ligtInGemeente=="Houten") OR (dt.title="Houten" AND "Houten")' in query
+    for gazette in ("Provinciaal blad", "Waterschapsblad", "Staatscourant"):
+        assert f'w.publicatienaam=="{gazette}"' in query
+    # the state's titles often name no place, its summaries do
+    assert '(dt.abstract="Houten" AND "Houten")' in query
+    # what Houten itself published in the Staatscourant, until 2021
+    assert 'w.organisatietype=="gemeente"' in query
     assert 'dt.type=="omgevingsvergunning" AND dt.date>=2026-01-01' in query
     # a word that is an operator of the query language is searched as a word
-    assert '"zeilschip" AND "and" AND "1" NOT (' in query
+    assert '("and" OR dt.abstract="and") AND ("1" OR dt.abstract="1") NOT (' in query
     # notices that name private persons with their date of birth stay out
     assert f"NOT {announcements.PRIVATE} sortBy" in query
 
@@ -834,8 +837,75 @@ def test_a_province_is_searched_alone(gazettes, monkeypatch):
 
     monkeypatch.setattr(adapter.announcements, "publishers", publishers)
     _, query = announced(gazettes, body="Provincie Groningen")
-    assert 'w.publicatienaam=="Provinciaal blad" AND (dt.creator=="Groningen")' in query
+    assert (
+        '(dt.creator=="Groningen") AND (w.publicatienaam=="Provinciaal blad"' in query
+    )
+    assert 'w.organisatietype=="provincie"' in query
     assert "ligtInGemeente" not in query and "Waterschapsblad" not in query
+
+
+def test_a_city_leaves_out_what_its_namesake_province_decides():
+    located = announcements._located(["Utrecht"])
+    for index in ("dt.title", "dt.abstract"):
+        left_out = f'NOT ({index}="provincie Utrecht" OR {index}="staten van Utrecht")'
+        assert left_out in located
+    assert "staten van" not in announcements._located(["Houten"])
+
+
+def test_an_announcement_of_the_state_gives_its_summary(gazettes):
+    adapter, _ = gazettes
+    ours = adapter.http._client._transport.handler
+
+    def handler(request):
+        if "facetLimit" in request.url.params or request.url.path != "/sru":
+            return ours(request)
+        return httpx.Response(
+            200, content=(FILES / "sru-staatscourant-houten.xml").read_bytes()
+        )
+
+    adapter.http._client._transport.handler = handler
+    result = asyncio.run(adapter.search_council_announcements({"body": "Houten"}))
+    jsonschema.validate(result, schema("search_council_announcements", "output"))
+    state, own = result["results"]
+    assert (state["kind"], state["body"]) == ("national", "Rijkswaterstaat")
+    assert "Schonauwenseweg" in state["summary"]
+    # a municipality published in the Staatscourant itself until 2021
+    assert (own["kind"], own["body"]) == ("municipality", "Houten")
+
+
+def test_the_publisher_in_the_staatscourant_gives_the_kind():
+    for organisation, kind in (
+        ("gemeente", "municipality"),
+        ("deelgemeente", "municipality"),
+        ("regionaal samenwerkingsorgaan", "regional"),
+        ("dienst en agentschap", "national"),
+        (None, "national"),
+    ):
+        meta = {"publicatienaam": "Staatscourant", "organisatietype": organisation}
+        assert announcements._kind(meta) == kind
+
+
+def test_the_staatscourant_is_searched_for_a_few_types_only():
+    """It also holds bankruptcies, guardianships, writs and disciplinary rulings."""
+    hidden = announcements.PRIVATE
+    assert f"({announcements.STATE} NOT ({announcements.STATE_TYPES} NOT (" in hidden
+    assert "faillissement" not in announcements.STATE_TYPES
+    for words in ('"geboren"', 'dt.title="mevrouw"', 'dt.abstract="mevrouw"'):
+        assert words in hidden
+    assert announcements.ID.fullmatch("stcrt-2001-161-p11-SC30599")
+
+
+def test_a_query_too_long_for_the_source_asks_for_fewer_words(gazettes):
+    adapter, _ = gazettes
+    ours = adapter.http._client._transport.handler
+
+    def handler(request):
+        long = request.url.path == "/sru" and "facetLimit" not in request.url.params
+        return httpx.Response(414) if long else ours(request)
+
+    adapter.http._client._transport.handler = handler
+    with pytest.raises(InvalidInput, match="fewer words"):
+        asyncio.run(adapter.search_council_announcements({"body": "Houten"}))
 
 
 def test_a_name_two_municipalities_share_is_not_searched_in_titles(gazettes):

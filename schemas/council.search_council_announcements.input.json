@@ -42,7 +42,7 @@
         "andere voorlichtingsinformatie",
         "overige overheidsinformatie"
       ],
-      "description": "The kind, as the source names it. Water boards also file permits under 'andere vergunning' and 'vergunning voor activiteiten op of in oppervlaktewater': leave type out for a water board, and for an address in a municipality, where a water board may have filed one too"
+      "description": "The kind, as the source names it. Water boards and Rijkswaterstaat also file permits under 'andere vergunning' and 'vergunning voor activiteiten op of in oppervlaktewater': leave type out for a water board, and for an address in a municipality, where one of them may have filed one too"
     },
     "date_from": {
       "$ref": "#/$defs/date"

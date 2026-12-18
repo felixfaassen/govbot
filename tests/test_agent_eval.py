@@ -486,4 +486,4 @@ def test_without_the_council_server_the_local_questions_are_skipped(
     monkeypatch.setattr("sys.argv", ["govbot-eval", "--only", "local-"])
     with pytest.raises(SystemExit, match="no questions to run"):
         agent_eval.main()
-    assert "skipped 17 local questions" in capsys.readouterr().err
+    assert "skipped 19 local questions" in capsys.readouterr().err

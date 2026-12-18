@@ -466,8 +466,8 @@ The council schemas share the definitions `body`, `outcome` (`adopted`, `rejecte
 | Tool | Returns |
 | --- | --- |
 | `search_council_documents` | Documents and meetings of one body, with a snippet and the matched page |
-| `search_council_announcements` | Official announcements of one body (permits, traffic decisions, bylaws) by words, type and date, newest first; for a municipality also those of its province and water boards located there, told apart by `kind`; for a stadsdeel those of its municipality; also for bodies `council_coverage` gives as not covered |
-| `get_council_document` | The text in pages, the meeting and the file of a document, or of an announcement (`gmb-…`, `prb-…`, `wsb-…`; `meeting` is null) |
+| `search_council_announcements` | Official announcements of one body (permits, traffic decisions, bylaws) by words, type and date, newest first; for a municipality also those of its province, its water boards and the state located there, told apart by `kind`; for a stadsdeel those of its municipality; also for bodies `council_coverage` gives as not covered |
+| `get_council_document` | The text in pages, the meeting and the file of a document, or of an announcement (`gmb-…`, `prb-…`, `wsb-…`, `stcrt-…`; `meeting` is null) |
 | `get_council_meeting` | A meeting's agenda with the documents per item, its motions with their outcome, its recordings |
 | `search_council_motions` | Motions and amendments by words and date, optionally by outcome or submitting party, with a snippet; outcome, kind and submitters from the council votes index, since the source's search gives none |
 | `get_council_motion` | The outcome, the text or file, whether member votes are published (`votes`, as in `council_coverage`), each member's vote (`for` or `against`) and the counts per group, counted from the members; `method` is always `by_member`, since an absence is not an abstention and no total is given as seats |

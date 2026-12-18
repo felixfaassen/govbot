@@ -1619,6 +1619,139 @@ def test_nudge_asks_for_every_government_that_announced_something():
     assert nudge(asked, [failed], set()) is None
 
 
+def test_nudge_names_the_decisions_to_open_when_the_visitor_asks_what_was_granted():
+    from govbot.agent import nudge
+
+    def search(*titles, kind="omgevingsvergunning"):
+        results = [
+            {
+                "document_id": f"gmb-{n}",
+                "title": t,
+                "type": kind,
+                "date": f"2026-01-{n:02}",
+            }
+            for n, t in enumerate(titles, 1)
+        ]
+        return {
+            "tool": "search_council_announcements",
+            "args": {},
+            "result": json.dumps({"results": results, "total": len(results)}),
+        }
+
+    asked = "Welke omgevingsvergunningen zijn er verleend voor de A28 in Harderwijk?"
+    found = search(
+        "Besluit aanvraag omgevingsvergunning, A28",
+        "Ingekomen aanvraag omgevingsvergunning, Harderweide",
+        "Aanvraag omgevingsvergunning kappen",
+        "Verlening omgevingsvergunning kappen",
+        "Omgevingsvergunning Boekhorstlaan",
+        "Ontwerpomgevingsvergunning Boekhorstlaan",
+    )
+    told = nudge(asked, [found], set())
+    assert "each of these: gmb-5, gmb-4, gmb-1." in told
+    assert "could not open that you did not check it" in told
+    assert "hold 3 decisions" in told and "there are 6 announcements" in told
+    assert "1 ontwerpbesluiten (drafts), 2 aanvragen (applications)" in told
+    assert nudge("Which permits were granted for the A28?", [found], set()) == told
+
+    def read(*ids):
+        return [
+            {"tool": "get_council_document", "args": {"document_id": i}} for i in ids
+        ]
+
+    # once more for a decision left unopened, then the answer stands
+    again = nudge(asked, [found, *read("gmb-5", "gmb-4")], {told})
+    assert "each of these: gmb-1." in again
+    assert nudge(asked, [found, *read("gmb-5", "gmb-4")], {told, again}) is None
+    assert nudge(asked, [found, *read("gmb-5", "gmb-4", "gmb-1")], {told}) is None
+    # no decision, another kind of announcement or question, a failed search
+    assert nudge(asked, [search("Aanvraag omgevingsvergunning")], set()) is None
+    assert (
+        nudge(asked, [search("Verkeersbesluit", kind="verkeersbesluit")], set()) is None
+    )
+    assert nudge("Is er een vergunning aangevraagd?", [found], set()) is None
+    assert nudge(asked, [{**found, "result": "Error in ..."}], set()) is None
+
+
+@pytest.mark.parametrize(
+    ("title", "step"),
+    [
+        ("Dorpsstraat 1, verleende omgevingsvergunning verlengen dakkapel", None),
+        (
+            "Toestemming voor klaslokalen met een instandhoudingstermijn van 10 jaar",
+            None,
+        ),
+        ("Besluit op aanvraag omgevingsvergunning, Wielevenweg", None),
+        ("Verleende omgevingsvergunning, verlengen termijn tijdelijke woonunit", None),
+        ("Verleende omgevingsvergunning en melding brandveilig gebruik", None),
+        ("Verlenging beslissingstermijn omgevingsvergunning", "verlengingen"),
+        ("Verlengen behandeltermijn omgevingsvergunning", "verlengingen"),
+        ("Melding Activiteitenbesluit, Dorpsweg 36", "meldingen"),
+        ("Besluit intrekken en verlenen vergunning, Europaweg 263", None),
+        ("Besluit verlenen omgevingsvergunning en intrekken oude vergunning", None),
+        ("Verleende omgevingsvergunning schuur en intrekken oude vergunning", None),
+        ("Verlening omgevingsvergunning en intrekking oude vergunning", None),
+        ("Intrekken verleende omgevingsvergunning", "ingetrokken"),
+        ("Aanvraag omgevingsvergunning afgewezen, Dorpsstraat 1", None),
+        ("Ingetrokken aanvraag, wijzigen verleende omgevingsvergunning", "ingetrokken"),
+        ("Verlenging beslistermijn omgevingsvergunning, dakraam", "verlengingen"),
+        ("Verlenging termijn omgevingsvergunning: Vredeoord", "verlengingen"),
+        ("Aangevraagde omgevingsvergunning, Breitnerstraat 109B", "aanvragen"),
+        ("Omgevingsvergunning aangevraagd: plaatsen van bouwhekken", "aanvragen"),
+        ("Aanvraag vergunning voor een woning aan Verlengde Vaart ZZ 23", "aanvragen"),
+        ("Kennisgeving melding sloopwerkzaamheden, Meerpaal 151", "meldingen"),
+    ],
+)
+def test_a_permit_title_is_a_decision_or_another_step(title, step):
+    from govbot.agent import nudge
+
+    results = [
+        {
+            "document_id": i,
+            "title": t,
+            "type": "omgevingsvergunning",
+            "date": "2026-01-01",
+        }
+        for i, t in (("gmb-1", title), ("gmb-2", "Verleende omgevingsvergunning"))
+    ]
+    found = {
+        "tool": "search_council_announcements",
+        "args": {},
+        "result": json.dumps({"results": results, "total": 2}),
+    }
+    told = nudge("Welke vergunningen zijn afgegeven?", [found], set())
+    assert ("hold 2 decisions" in told) == (step is None)
+    assert step is None or f"1 {step}" in told
+
+
+def test_nudge_for_granted_permits_is_not_followed_by_the_one_for_publishers():
+    from govbot.agent import nudge
+
+    results = [
+        {
+            "document_id": f"gmb-{kind}",
+            "title": "Besluit aanvraag omgevingsvergunning",
+            "type": "omgevingsvergunning",
+            "date": "2026-01-01",
+            "kind": kind,
+        }
+        for kind in ("municipality", "national")
+    ]
+    calls = [
+        {
+            "tool": "search_council_announcements",
+            "args": {"query": "A28"},
+            "result": json.dumps({"results": results, "total": 2}),
+        },
+        *(
+            {"tool": "get_council_document", "args": {"document_id": r["document_id"]}}
+            for r in results
+        ),
+    ]
+    asked = "Welke vergunningen zijn verleend voor de A28?"
+    assert nudge(asked, calls, {nudge(asked, calls[:1], set())}) is None
+
+
 def test_nudge_asks_once_for_a_skipped_step():
     from govbot.agent import EU_ACT, SPEECHES, nudge
 
