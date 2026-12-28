@@ -10,8 +10,8 @@
 - date: 2026-12-28
   kind: improved
   pr: 177
-  nl: Govbot draait nu op Qwen, een open taalmodel in een datacenter in de EU. In onze eigen test gaf Qwen de meest volledige antwoorden.
-  en: Govbot now runs on Qwen, an open language model in a data centre in the EU. In our own test, Qwen gave the most complete answers.
+  nl: Govbot gebruikt nu Qwen om in de officiële bronnen te zoeken en het antwoord samen te stellen. Qwen is een open taalmodel en draait in een datacenter in de EU. In onze eigen test gaf Qwen de meest volledige antwoorden.
+  en: Govbot now uses Qwen to search the official sources and to put the answer together. Qwen is an open language model and runs in a data centre in the EU. In our own test, Qwen gave the most complete answers.
 
 - date: 2026-12-28
   kind: improved

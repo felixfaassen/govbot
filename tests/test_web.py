@@ -520,7 +520,9 @@ def test_about_follows_the_model_settings(monkeypatch):
     assert "in een datacenter in Amsterdam, Nederland." in client.get("/nl/about").text
     text = client.get("/en/about").text
     assert (
-        "<strong>mistral-small</strong>. The model runs at Elders, "
+        "<strong>mistral-small</strong> to search the official sources and to put the "
+        "answer together from what they say. The facts in every answer come from those "
+        "sources, each with its source number. The model runs at Elders, "
         "in a data centre in Amsterdam, the Netherlands."
     ) in text
     assert "OpenAI" not in text and "privacy policy" not in text
