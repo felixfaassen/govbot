@@ -1069,7 +1069,7 @@ sequenceDiagram
   participant M as Language model
   participant S as MCP servers
   W->>A: question, language
-  loop at most 8 tool calls
+  loop at most 10 tool calls
     A->>M: system prompt, question, tool results so far
     M-->>A: tool call or final answer
     A->>S: call_tool
@@ -1080,8 +1080,9 @@ sequenceDiagram
 ```
 
 1. The system prompt (`prompts/agent.md`) tells the model to answer only from tool results, cite
-   every fact, describe without opinion or voting advice, answer in the visitor's language, say
-   when nothing was found, and on a failed tool call tell the visitor and not guess.
+   every fact, describe without opinion or voting advice, answer in the visitor's language, answer
+   the part it found and say what it did not find, and on a failed tool call tell the visitor
+   and not guess.
 2. The agent lists the tools of its servers at start-up and offers them to the model. Tools of
    a pack in the country's `member_of` reach the model with the pack code as prefix
    (`eu_search_laws`) and the pack's name before their description ("Europese Unie: "); the

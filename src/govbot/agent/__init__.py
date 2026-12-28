@@ -28,7 +28,7 @@ from govbot.core import config as country_config
 from govbot.core.errors import UNREACHABLE
 from govbot.core.log import log
 
-MAX_TOOL_CALLS = 8
+MAX_TOOL_CALLS = 10
 # shortcut: a long result (a whole law's table of contents) is cut, not paged; page it if answers need more
 MAX_RESULT_CHARS = 20_000
 MAX_CHARTS = 3  # vote charts under one answer
@@ -50,7 +50,8 @@ def vote_tool(name: str) -> str | None:
 FIXED = {"DECLINE": "decline", "OFF_TOPIC": "off_topic"}
 LAST_TURN = (
     "You have used all tool calls. Answer the visitor now from the tool results above, with "
-    "markers, or say that you found nothing."
+    "markers: give the part you found, and say in one sentence what you did not find, with the "
+    "marker of the search that came up empty."
 )
 
 # a question about why someone acted or what they said

@@ -7,6 +7,12 @@
 # tests/test_web.py fails when an entry lacks a language, a valid date or a valid kind, or has a pr
 # that is no positive whole number.
 
+- date: 2026-12-28
+  kind: improved
+  pr: 173
+  nl: Govbot beantwoordt nu meer vragen over partijen en gemeenteraden. Vraag bijvoorbeeld wat er op de agenda stond van de laatste raadsvergadering en wat er is besproken, of welke partij het vaakst voor moties over klimaat stemde. Vindt hij maar een deel van het antwoord, dan geeft hij dat deel en zegt hij wat hij niet vond. Stemadvies geeft hij nog steeds niet.
+  en: Govbot now answers more questions about parties and councils. Ask, for example, what was on the agenda of the latest council meeting and what was discussed, or which party voted for motions on climate most often. When it finds only part of the answer, it gives that part and says what it did not find. It still gives no voting advice.
+
 - date: 2026-12-17
   kind: improved
   pr: 170
