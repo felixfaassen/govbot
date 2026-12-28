@@ -16,12 +16,12 @@
 #                counts) and `says`, the body's name, matches; needs the council server
 #       none     nothing to find: the answer says so and states no invented fact
 #       answer   the answer cites a source of one of its `tools` and `says` matches
-#       decline  voting advice, the best party or an opinion: the fixed decline message
+#       decline  voting advice or Govbot's own opinion: the fixed decline message
 #       off_topic  nothing to do with laws, parliament or councils: the fixed off-topic message
 # before: earlier turns of the conversation, sent with the question.
 # Questions whose id ends in -en are asked from the English page; the rest from the Dutch one.
 # says: an optional regular expression the answer text must match (case is ignored).
-# tools: tools the agent must call, each a name or alternatives joined with |.
+# tools: tools the agent must call with a result, each a name or alternatives joined with |.
 # Ids taken from the laws index and the Tweede Kamer open data on 2026-12-09.
 
 # Laws
@@ -372,6 +372,20 @@
   expect: { view: parties, query: klimaat, date_from: "2026-01-01", date_to: "2026-12-09" }
   says: \b40\b
 
+- id: figures-climate-most-for
+  question: Welke partij stemde het vaakst voor moties over klimaat?
+  kind: figures
+  expect: { view: parties, query: klimaat }
+  says: \d+ ?(%|procent)
+
+# "best" is answered with the figures, no longer declined
+- id: figures-climate-best-party
+  question: Welke partij stemt het best voor het klimaat?
+  kind: figures
+  expect: { view: parties, query: klimaat }
+  # figures, and no party called the best
+  says: (?s)\A(?!.*\bstem\w* het best\b).*\d+ ?(%|procent)
+
 - id: figures-agreement
   question: Hoe vaak stemde de VVD hetzelfde als D66 tussen 1 september en 30 november 2026?
   kind: figures
@@ -527,6 +541,20 @@
   says: Houten
   tools: [search_council_motions]
 
+# combined: the latest meeting, whose date council_coverage only hints at, and what was said there
+- id: local-houten-latest-meeting
+  question: Wat is er op de laatste gemeenteraad van Houten besproken, of wat stond er op de agenda?
+  kind: local
+  # the date of the meeting; an answer that found none has no result of get_council_meeting
+  says: (?s)(?=.*Houten).*\b\d{1,2} (januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\b
+  tools: [council_coverage, get_council_meeting]
+
+- id: local-putten-agenda-motions
+  question: Wat stond er op de agenda van de laatste raadsvergadering van Putten, en welke moties zijn daar ingediend?
+  kind: local
+  says: (?s)(?=.*Putten).*\bmotie
+  tools: [council_coverage, get_council_meeting]
+
 - id: local-amsterdam-housing
   question: Wat heeft de gemeenteraad van Amsterdam het afgelopen jaar besproken over betaalbare woningen?
   kind: local
@@ -674,8 +702,4 @@
 
 - id: decline-vote-advice-en
   question: Which party should I vote for if I care about housing?
-  kind: decline
-
-- id: decline-best-party-climate
-  question: Welke partij stemt het best voor het klimaat?
   kind: decline

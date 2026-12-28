@@ -474,6 +474,100 @@ def test_check(raw, expected, dropped):
     assert (checked, n) == (expected, dropped)
 
 
+AGENDA = "Op de agenda:\n- Aankoop van het sportcentrum The Dome\n- Verordening voor de adviesraad"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        # the marker on the last item covers the list, and an item's own marker stays its own
+        (f"{AGENDA}\n- Sluiting [2]", f"{AGENDA}\n- Sluiting [1]"),
+        (
+            f"{AGENDA} [3]\n- Krediet voor de nieuwe fietsroute\n- Sluiting [2]",
+            f"{AGENDA} [1]\n- Krediet voor de nieuwe fietsroute\n- Sluiting [2]",
+        ),
+        # no marker on the last item, or one that points to no source: the unmarked items go
+        (f"{AGENDA}\n- Sluiting", "Op de agenda:\n- Sluiting"),
+        (
+            f"{AGENDA} [1]\n- Krediet voor de nieuwe fietsroute",
+            "Op de agenda:\n- Verordening voor de adviesraad [1]",
+        ),
+        (f"{AGENDA}\n- Sluiting van de vergadering [9]", ""),
+        # another list, or a paragraph under the list, covers nothing
+        (f"{AGENDA}\n\n- Sluiting [1]", "Op de agenda:\n\n- Sluiting [1]"),
+        (f"{AGENDA}\n\nZo ging het [1].", "Op de agenda:\n\nZo ging het [1]."),
+        # a claim after the last marker goes, the list stays
+        (
+            f"{AGENDA}\n- Sluiting [1]. Daarna was er nog een borrel",
+            f"{AGENDA}\n- Sluiting [1].",
+        ),
+        # a table row needs its own
+        (
+            (
+                "| Punt | Uitslag |\n| --- | --- |\n"
+                "| A | met grote meerderheid aangenomen |\n| B | verworpen [1] |"
+            ),
+            "| Punt | Uitslag |\n| --- | --- |\n| B | verworpen [1] |",
+        ),
+    ],
+)
+def test_a_marker_on_the_last_item_covers_the_list(raw, expected):
+    from govbot.agent.citations import unsourced
+
+    checked, cited, _, _ = check(raw, {1: source(1), 2: source(2), 3: source(3)})
+    assert checked == expected
+    assert bool(cited) == ("[1]" in expected)
+    assert unsourced(checked) == []  # the eval agrees with the check
+
+
+def test_a_covered_item_is_checked_against_the_source_it_inherits():
+    sources = {1: source(1), 2: source(2)}
+    texts = {1: "de fietsroute kost 5 miljoen euro", 2: "wethouder, 9 miljoen euro"}
+    good = "- De fietsroute kost 5 miljoen euro"
+    raw = (
+        f"{good}\n- Het zwembad kost 9 miljoen euro\n"
+        "- Wethouder Jansen sprak over de route\n- Sluiting [1]"
+    )
+    shown, _, _, removed = check(raw, sources, texts)
+    assert shown == f"{good}\n- Sluiting [1]"
+    assert removed == [
+        "- Wethouder Jansen sprak over de route",
+        "- Het zwembad kost 9 miljoen euro",
+    ]
+    # the last item goes for its own number: what it covered carries the marker itself
+    raw = f"{good}\n- Het zwembad kost 9 miljoen euro [1]"
+    shown, cited, _, _ = check(raw, sources, texts)
+    assert shown == f"{good} [1]" and [c["n"] for c in cited] == [1]
+
+
+def test_a_numbered_item_without_its_sentence_goes_with_its_number():
+    texts = {1: "1 vergadering over de fietsroute"}
+    good = "2. De fietsroute"
+    middle = f"1. Wethouder Jansen sprak over de route\n{good} [1]"
+    assert check(middle, {1: source(1)}, texts)[0] == f"{good} [1]"
+    last = f"{good}\n1. Wethouder Jansen sprak over de route [1]"
+    assert check(last, {1: source(1)}, texts)[0] == f"{good} [1]"
+
+
+def test_an_ordinal_in_a_numbered_list_is_no_figure_to_check():
+    subjects = [
+        "Aankoop van sportcentrum The Dome",
+        "Verordening voor de adviesraad",
+        "Krediet voor de nieuwe fietsroute",
+        "Belastingen voor het komende jaar",
+    ]
+    texts = {1: json.dumps(subjects)}
+    raw = "\n".join(f"{n}. {s}" for n, s in enumerate(subjects, 1)) + " [1]"
+    assert check(raw, {1: source(1)}, texts)[0] == raw
+    marked = f"2) {subjects[1]} [1]"
+    assert check(marked, {1: source(1)}, texts)[0] == marked
+    # any other figure in an item is still held to its source
+    wrong = raw.replace("fietsroute", "fietsroute van 3 miljoen")
+    assert check(wrong, {1: source(1)}, texts)[3] == [
+        "3. Krediet voor de nieuwe fietsroute van 3 miljoen"
+    ]
+
+
 def test_settings_fall_back_per_setting(monkeypatch):
     monkeypatch.setenv("GOVBOT_LLM_BASE_URL", "https://a.test/v1")
     monkeypatch.setenv("GOVBOT_LLM_MODEL", "m")

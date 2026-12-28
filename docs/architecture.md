@@ -1069,7 +1069,7 @@ sequenceDiagram
   participant M as Language model
   participant S as MCP servers
   W->>A: question, language
-  loop at most 8 tool calls
+  loop at most 10 tool calls
     A->>M: system prompt, question, tool results so far
     M-->>A: tool call or final answer
     A->>S: call_tool
@@ -1080,8 +1080,9 @@ sequenceDiagram
 ```
 
 1. The system prompt (`prompts/agent.md`) tells the model to answer only from tool results, cite
-   every fact, describe without opinion or voting advice, answer in the visitor's language, say
-   when nothing was found, and on a failed tool call tell the visitor and not guess.
+   every fact, describe without opinion or voting advice, answer in the visitor's language, answer
+   the part it found and say what it did not find, and on a failed tool call tell the visitor
+   and not guess.
 2. The agent lists the tools of its servers at start-up and offers them to the model. Tools of
    a pack in the country's `member_of` reach the model with the pack code as prefix
    (`eu_search_laws`) and the pack's name before their description ("Europese Unie: "); the
@@ -1098,15 +1099,17 @@ sequenceDiagram
 5. After the final answer, the agent checks it per paragraph; a list item and a table row each
    count as one. A paragraph that states something (four words or more, not a heading, lead-in
    or question) needs a marker; one without a marker, or with a marker that points to no
-   source, is left out whole, so no claim reaches the visitor without its source. A marker
-   covers what comes before it, so a claim after a paragraph's last marker goes. A sentence
+   source, is left out whole, so no claim reaches the visitor without its source. The marker on
+   the last item of a list covers the items of that list without one of their own, which are
+   checked against its source; when that last item is left out, they get the marker themselves. A
+   marker covers what comes before it, so a claim after a paragraph's last marker goes. A sentence
    that links what a member said to a vote by itself ("wat de stem verklaart", "gaf daarmee
    aan", "stemde tegen omdat") goes too, unless it reports that nothing was found, and so does a
    sentence that gives a person a role (fractievoorzitter, minister) that none of the
    paragraph's sources holds. A paragraph
    with a number (a count, a date, an article label) that neither the visitor's messages nor
    the results its cited sources came with hold is left out too; a number a source writes as
-   a word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under
+   a word (`achttien jaar`) counts, and an item's own number in a numbered list is no such number. A lead-in, heading or table header with nothing left under
    it goes as well. The remaining markers are renumbered in order of first citation. When an
    answer cites a file the server has not read (`text_status` `not_read`, from `get_document` or
    a `search_documents` result) and does not end with

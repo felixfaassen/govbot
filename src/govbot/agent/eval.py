@@ -2,9 +2,9 @@
 
 Each question scores on three checks: the right answer (the expected article or vote is cited,
 or the fixed message for `none`, `decline` and `off_topic`), every claim cited (each paragraph, list item or
-table row that states something carries a marker), and nothing invented (a `none` question
+table row that states something carries a marker, or is in a list whose last item does), and nothing invented (a `none` question
 gets no made-up answer; a paragraph whose marker points to no source never reaches the visitor,
-because the citation check leaves it out). A question passes when all three hold, and the agent called the tools the question lists in `tools`.
+because the citation check leaves it out). A question passes when all three hold, and the agent called the tools the question lists in `tools` with a result.
 """
 
 import argparse
@@ -319,7 +319,8 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
     in_language = text in fixed or told in (None, language)
     # the answer comes first: the first sentence holds the expected outcome or number
     # tools: each entry is a tool the agent must call, or alternatives joined with |
-    called = {c["tool"] for c in trace["tool_calls"]}
+    # a failed call returns an instruction, no JSON object: it does not count
+    called = {c["tool"] for c in trace["tool_calls"] if c["result"].startswith("{")}
     tools = all(set(t.split("|")) & called for t in q.get("tools", []))
     lead = None
     # a says that only forbids text, \A(?!...), names nothing the answer must lead with
