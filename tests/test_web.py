@@ -522,7 +522,7 @@ def test_about_follows_the_model_settings(monkeypatch):
     assert (
         "<strong>mistral-small</strong> to search the official sources and to put the "
         "answer together from what they say. The facts in every answer come from those "
-        "sources, each with its source number. The model runs at Elders, "
+        "sources, with a source number. The model runs at Elders, "
         "in a data centre in Amsterdam, the Netherlands."
     ) in text
     assert "OpenAI" not in text and "privacy policy" not in text
@@ -557,6 +557,25 @@ def test_about_tells_about_qwen(monkeypatch, lang, maker, stays, gpt_nl):
     monkeypatch.setenv("GOVBOT_LLM_PROVIDER_NAME", "Elders")
     text = TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/about").text
     assert maker in text and stays not in text
+
+
+@pytest.mark.parametrize(
+    "lang, weights, praise",
+    [
+        ("nl", "gewichten zijn openbaar", "een van de beste open modellen"),
+        ("en", "weights are public", "one of the best open models"),
+    ],
+)
+def test_about_praises_only_the_qwen_model_we_tested(
+    monkeypatch, lang, weights, praise
+):
+    monkeypatch.setenv("GOVBOT_AGENT_LLM_MODEL", "qwen3.5-397b-a17b")
+    text = TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/about").text
+    assert weights in text and praise in text
+    monkeypatch.setenv("GOVBOT_AGENT_LLM_MODEL", "qwen3-8b")
+    text = TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/about").text
+    assert "<strong>qwen3-8b</strong>" in text
+    assert weights not in text and praise not in text
 
 
 def test_about_links_the_plausible_dashboard_only_when_set(monkeypatch):
