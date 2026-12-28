@@ -2,7 +2,7 @@
 
 Each question scores on three checks: the right answer (the expected article or vote is cited,
 or the fixed message for `none`, `decline` and `off_topic`), every claim cited (each paragraph, list item or
-table row that states something carries a marker), and nothing invented (a `none` question
+table row that states something carries a marker, or is in a list whose last item does), and nothing invented (a `none` question
 gets no made-up answer; a paragraph whose marker points to no source never reaches the visitor,
 because the citation check leaves it out). A question passes when all three hold, and the agent called the tools the question lists in `tools`.
 """

@@ -203,7 +203,8 @@ def check(
     A paragraph, list item or table row that states something needs a marker; one without a
     marker, or with a marker that points to no source, is left out (a number without a source
     next to one with a source only loses that number), so no claim reaches the
-    visitor without its source; so is a claim after a paragraph's last marker. A lead-in,
+    visitor without its source; so is a claim after a paragraph's last marker. The marker on
+    the last item of a list covers the items without one of their own. A lead-in,
     heading or table header with nothing left under it goes too. Returns the text, the cited
     sources with their new `n`, how many markers pointed to no source, and the paragraphs left
     out.
@@ -216,6 +217,12 @@ def check(
     found = _paragraphs(text)
     header = [_header(found, i) for i in range(len(found))]
     keep, removed, dropped = [], [], 0
+    # item: the last item of its list, and the sources that one ends with
+    inherits = {
+        i: (last, known)
+        for i, last in _covered(found).items()
+        if (known := [n for n in _closing(found[last][1]) if n in sources])
+    }
     for i, (block, p) in enumerate(found):
         # the model's own link between words and a vote goes, sentence by sentence
         sentences = SENTENCE.split(p)
@@ -226,6 +233,7 @@ def check(
         # a role for a person that none of the paragraph's sources gives goes, by sentence
         if texts is not None:
             cites = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
+            cites = cites or inherits.get(i, (i, []))[1]
             held = question + " " + " ".join(texts.get(n, "") for n in cites)
             sentences = SENTENCE.split(p)
             if any(unsupported_roles(x, held) for x in sentences):
@@ -258,6 +266,7 @@ def check(
         found[i] = (block, p)
         numbers = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
         unknown = sum(n not in sources for n in numbers)
+        numbers = numbers or inherits.get(i, (i, []))[1]
         # a paragraph the sentence rules emptied is no content
         ok = (
             bool(p.strip())
@@ -294,6 +303,11 @@ def check(
             content = content or not p.endswith("?")
         if keep[i]:
             after = p
+    # the last item left out, or without that marker now: each item it covered shows its own
+    for i, (last, known) in inherits.items():
+        if keep[i] and not (keep[last] and _closing(found[last][1]) == known):
+            block, p = found[i]
+            found[i] = (block, p.rstrip() + " " + "".join(f"[{n}]" for n in known))
 
     order: dict[int, int] = {}
 
@@ -347,6 +361,31 @@ def _paragraphs(text: str) -> list[tuple[int, str]]:
     return [(b, p) for b, p in found if p.strip()]
 
 
+def _covered(found: list[tuple[int, str]]) -> dict[int, int]:
+    """The list items without a marker whose list ends in an item with one, each with the
+    index of that last item. Consecutive items in one block are a list."""
+    covered, last = {}, None
+    for i in reversed(range(len(found))):
+        block, p = found[i]
+        if not ITEM.match(p):
+            last = None
+        elif last is None or found[last][0] != block:
+            last = i
+        elif MARKER.search(found[last][1]) and not MARKER.search(p):
+            covered[i] = last
+    return covered
+
+
+def _closing(p: str) -> list[int]:
+    """The source numbers of the last markers side by side in a paragraph."""
+    runs = [m.group() for m in RUN.finditer(p)]
+    return (
+        [int(n) for m in MARKER.finditer(runs[-1]) for n in m.group(1).split(",")]
+        if runs
+        else []
+    )
+
+
 def _header(found: list[tuple[int, str]], i: int) -> bool:
     """A table row directly above the separator row."""
     return i + 1 < len(found) and bool(SEPARATOR.fullmatch(found[i + 1][1].strip()))
@@ -369,10 +408,15 @@ def states_something(paragraph: str) -> bool:
 
 
 def unsourced(text: str) -> list[str]:
-    """Paragraphs that state something without a marker; a table's header row states nothing."""
+    """Paragraphs that state something without a marker; a table's header row states nothing, and
+    the marker on a list's last item covers the list."""
     found = _paragraphs(text)
+    covered = _covered(found)
     return [
         p
         for i, (_, p) in enumerate(found)
-        if states_something(p) and not CITED.search(p) and not _header(found, i)
+        if states_something(p)
+        and not CITED.search(p)
+        and i not in covered
+        and not _header(found, i)
     ]

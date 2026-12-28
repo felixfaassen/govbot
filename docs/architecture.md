@@ -1099,8 +1099,10 @@ sequenceDiagram
 5. After the final answer, the agent checks it per paragraph; a list item and a table row each
    count as one. A paragraph that states something (four words or more, not a heading, lead-in
    or question) needs a marker; one without a marker, or with a marker that points to no
-   source, is left out whole, so no claim reaches the visitor without its source. A marker
-   covers what comes before it, so a claim after a paragraph's last marker goes. A sentence
+   source, is left out whole, so no claim reaches the visitor without its source. The marker on
+   the last item of a list covers the items of that list without one of their own, which are
+   checked against its source; when that last item is left out, they get the marker themselves. A
+   marker covers what comes before it, so a claim after a paragraph's last marker goes. A sentence
    that links what a member said to a vote by itself ("wat de stem verklaart", "gaf daarmee
    aan", "stemde tegen omdat") goes too, unless it reports that nothing was found, and so does a
    sentence that gives a person a role (fractievoorzitter, minister) that none of the

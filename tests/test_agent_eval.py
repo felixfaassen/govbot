@@ -79,6 +79,11 @@ def test_each_paragraph_needs_a_marker():
     s = score(LAW, two, [B], trace(SEARCH))
     assert s["right"] and not s["cited"] and not s["pass"]
     assert s["uncited"] == ["De regel geldt ook voor bedrijven en verenigingen."]
+    items = (
+        "- De regel geldt ook voor bedrijven\n- En voor alle verenigingen in Nederland"
+    )
+    assert score(LAW, items + " [1]", [B], trace(SEARCH))["pass"]
+    assert len(score(LAW, items, [B], trace(SEARCH))["uncited"]) == 2
 
 
 def test_a_marker_without_source_is_left_out_so_nothing_invented_is_shown():
