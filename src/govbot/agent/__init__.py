@@ -79,8 +79,9 @@ SENATE_BILLS = (
 SENATE_LETTER = (
     "You read the Senate's letter to the House about its decision on a bill. The letter gives no "
     "day for the vote. The date in 'op ... aan haar door de Tweede Kamer toegezonden' is when "
-    "the House sent the bill to the Senate: leave that date out of your answer. Answer with the "
-    "outcome and the date of the letter itself, and say nothing about the day of the vote."
+    "the House sent the bill to the Senate: leave that date out of your answer unless the visitor "
+    "asks when the bill was sent. Answer with the outcome and the date of the letter itself, and "
+    "say nothing about the day of the vote unless another source gives it."
 )
 
 PUBLISHERS = (

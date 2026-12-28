@@ -522,7 +522,6 @@ def test_a_marker_on_the_last_item_covers_the_list(raw, expected):
 
 TABLE = "| Partij | Stemming in 2026 |\n| --- | --- |\n"
 FOR = "| PRO | stemde het vaakst voor |"
-AGAINST = "| FVD | stemde het vaakst tegen |"
 
 
 @pytest.mark.parametrize(
@@ -545,6 +544,11 @@ AGAINST = "| FVD | stemde het vaakst tegen |"
         # a lead-in without a marker, or with one that points to no source, covers nothing
         (f"Zo ging het:\n\n{TABLE}{FOR}", ""),
         (f"Zo ging het [9]:\n\n{TABLE}{FOR}", ""),
+        # and leaves the items to the marker on the last one
+        (
+            f"Op de agenda [9]:{AGENDA[13:]}\n- Sluiting [2]",
+            f"{AGENDA[14:]}\n- Sluiting [1]",
+        ),
         # nor does a plain paragraph, or a lead-in for what comes after the next paragraph
         (f"Zo ging het [2].\n\n{TABLE}{FOR}", "Zo ging het [1]."),
         (
@@ -574,6 +578,14 @@ def test_a_row_under_a_lead_in_is_checked_against_the_source_it_inherits():
     raw = f"{lead}\n\n{TABLE}{good}\n{wrong}"
     shown, _, _, removed = check(raw, sources, texts)
     assert shown == f"{lead}\n\n{TABLE}{good}" and removed == [wrong]
+    # nothing left under the lead-in: it goes too, also with a paragraph after the table
+    raw = f"{lead}\n\n{TABLE}{wrong}"
+    assert check(raw, sources, texts)[0] == ""
+    after = "PRO stemde 29 keer voor [1]."
+    assert check(f"{raw}\n\n{after}", sources, texts)[0] == after
+    # a lead-in above headings with lists of their own stays
+    raw = f"{lead}\n\n**Voor**\n- PRO stemde 29 keer voor [1]"
+    assert check(raw, sources, texts)[0] == raw
     # the lead-in goes for its own number: the row it covered shows the marker in its last cell
     raw = f"De 12 partijen stemden zo [1]:\n\n{TABLE}{good}"
     shown, cited, _, _ = check(raw, sources, texts)

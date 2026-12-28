@@ -220,7 +220,7 @@ def check(
     # an item or row without a marker: the sources of the paragraph that covers it
     inherits = {
         i: known
-        for i, by in _covered(found).items()
+        for i, by in _covered(found, sources).items()
         if (known := [n for n in _closing(found[by][1]) if n in sources])
     }
     for i, (block, p) in enumerate(found):
@@ -297,6 +297,10 @@ def check(
             keep[i] = after is not None and bool(SEPARATOR.fullmatch(after))
         elif _lead(p) and not MARKER.search(p):
             keep[i], content = content, False
+        elif p.endswith(":") and MARKER.search(p):
+            # it needs what is left of its own list or table, or else any text below it
+            under = _under(found, i)
+            keep[i] = any(keep[j] for j in under) if under else after is not None
         else:
             # a question, such as the offer to read a file, is nothing a heading introduces
             content = content or not p.endswith("?")
@@ -365,10 +369,26 @@ def _paragraphs(text: str) -> list[tuple[int, str]]:
     return [(b, p) for b, p in found if p.strip()]
 
 
-def _covered(found: list[tuple[int, str]]) -> dict[int, int]:
+def _under(found: list[tuple[int, str]], i: int) -> list[int]:
+    """The indexes of the list items, or the table rows, right under a paragraph, in one block."""
+    under: list[int] = []
+    if i + 1 < len(found):
+        block, first = found[i + 1]
+        kind = ITEM if ITEM.match(first) else ROW
+        for j in range(i + 1, len(found)):
+            if found[j][0] != block or not kind.match(found[j][1]):
+                break
+            under.append(j)
+    return under
+
+
+def _covered(
+    found: list[tuple[int, str]], known: Collection[int] | None = None
+) -> dict[int, int]:
     """The list items and table rows without a marker that another paragraph's marker covers,
     each with the index of that paragraph: the lead-in ending in ":" right above their list or
-    table, or else the last item of their list. Consecutive items in one block are a list."""
+    table, or else the last item of their list. Consecutive items in one block are a list.
+    With `known`, the numbers of the sources, a lead-in that cites none of them covers nothing."""
     covered, last = {}, None
     for i in reversed(range(len(found))):
         block, p = found[i]
@@ -378,19 +398,16 @@ def _covered(found: list[tuple[int, str]]) -> dict[int, int]:
             last = i
         elif MARKER.search(found[last][1]) and not MARKER.search(p):
             covered[i] = last
-    for i, (_, lead) in enumerate(found[:-1]):
+    for i, (_, lead) in enumerate(found):
         if (
             not lead.rstrip().endswith(":")
             or not MARKER.search(lead)
             or ITEM.match(lead)
             or ROW.match(lead)
+            or (known is not None and not set(_closing(lead)) & set(known))
         ):
             continue
-        block, first = found[i + 1]
-        kind = ITEM if ITEM.match(first) else ROW
-        for j in range(i + 1, len(found)):
-            if found[j][0] != block or not kind.match(found[j][1]):
-                break
+        for j in _under(found, i):
             p = found[j][1].strip()
             if not (MARKER.search(p) or SEPARATOR.fullmatch(p) or _header(found, j)):
                 covered[j] = i
