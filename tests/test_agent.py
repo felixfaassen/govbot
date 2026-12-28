@@ -1850,6 +1850,14 @@ def test_nudge_reads_the_senate_letter_when_no_vote_was_found():
         nudge(asked, [empty, call("search_documents", [], query=query)], set()) is None
     )
 
+    # the server sends a dossier number without a chamber to the Senate too
+    dossier = {"case_number": "36947"}
+    assert nudge(asked, [call("search_votes", [], **dossier)], set()) == FIND_LETTER
+    house = call("search_votes", [], **dossier, chamber="tweede-kamer")
+    assert nudge(asked, [house], set()) is None
+    by_dossier = call("search_votes", [{"case": {"title": bill}}], **dossier)
+    assert nudge(asked, [by_dossier, found], set()) is None
+
     # a vote was found: neither
     assert nudge(asked, [voted, found], set()) is None
     assert nudge(asked, [empty, voted], set()) is None
@@ -1859,6 +1867,16 @@ def test_nudge_reads_the_senate_letter_when_no_vote_was_found():
     assert nudge(asked, [{**empty, "result": "Error in ..."}], set()) is None
     general = call("search_documents", [letter], query="besluit Eerste Kamer")
     assert nudge(asked, [general], set()) is None
+    # with the bill's dossier, the search is on that bill
+    query = "besluit Eerste Kamer"
+    narrow = call("search_documents", [letter], query=query, dossier="36947")
+    assert nudge(asked, [narrow], set()) == READ_LETTER
+    # one letter read, with or without read_file: the letters on other bills stay closed
+    more = {"document_id": "d2", "title": "Besluit Eerste Kamer inzake warmte"}
+    both = call("search_documents", [letter, more], query="besluit milieubeheer")
+    kept = {**text, "args": {"document_id": "d1"}}
+    assert nudge(asked, [both, text], {SENATE_LETTER}) is None
+    assert nudge(asked, [both, kept], {SENATE_LETTER}) is None
 
 
 def test_nudge_asks_for_every_government_that_announced_something():

@@ -232,31 +232,41 @@ def _result(call: dict) -> dict:
 
 
 def _senate_votes(calls: list[dict]) -> list[dict]:
-    """The searches for votes or decisions of the Senate."""
+    """The searches for votes or decisions of the Senate: those with its chamber, and those on a
+    dossier number without a chamber, which the server also sends there."""
     return [
         c
         for c in calls
         if c["tool"] in ("search_votes", "search_decisions")
-        and (c.get("args") or {}).get("chamber") == "eerste-kamer"
+        and (
+            (a := c.get("args") or {}).get("chamber") == "eerste-kamer"
+            or not a.get("chamber")
+            and re.match(r"\s*\d{5}\b", str(a.get("case_number") or ""))
+        )
     ]
 
 
 def _letters(calls: list[dict]) -> dict[str, str]:
-    """The Senate's decision letters in the document searches on words of a bill, by id; a search
-    for these letters in general finds those on any bill."""
+    """The Senate's decision letters in the document searches on a bill, by its words or its
+    dossier, by id; a search for these letters in general finds those on any bill."""
     general = {*LETTER.lower().split(), "inzake"}
     return {
         r["document_id"]: r["title"]
         for c in calls
         if c["tool"] == "search_documents"
-        and set(str((c.get("args") or {}).get("query", "")).lower().split()) - general
+        and (
+            (a := c.get("args") or {}).get("dossier")
+            or set(str(a.get("query", "")).lower().split()) - general
+        )
         for r in _result(c).get("results", [])
         if r["title"].startswith(LETTER)
     }
 
 
 def _unread_letter(question: str, calls: list[dict]) -> bool:
-    """A letter found and not read, for a question about a Senate vote that no search found."""
+    """A letter found and none read, for a question about a Senate vote that no search found."""
+    if any(map(_senate_letter, calls)):
+        return False
     searches = _senate_votes(calls)
     if not searches and not SENATE_VOTE.search(question):
         return False
@@ -286,7 +296,7 @@ def _letter_not_searched(question: str, calls: list[dict]) -> bool:
     results = [
         _result(c).get("results")
         for c in _senate_votes(calls)
-        if (a := c["args"]).get("type") != "motion"
+        if (a := c.get("args") or {}).get("type") != "motion"
         and not a.get("outcome")  # a list of adopted bills
         and (a.get("query") or a.get("case_number"))
     ]
