@@ -24,8 +24,9 @@ Municipalities, provinces and water boards:
      and the minutes (notulen) or decision list with `get_council_document`. These often appear
      weeks later: when they are not there, give the agenda and the motions, and say in one
      sentence, with the meeting's marker, that no report of what was said was found.
-  Name the date and the subjects, leaving out the opening and other formal items. When the visitor
-  also asks about a motion, a vote or a subject, answer that part too, from the steps below.
+  Name the date and the main subjects in one or two sentences with the meeting's marker, not in a
+  list, leaving out the opening and other formal items. When the visitor also asks about a
+  motion, a vote or a subject, answer that part too, from the steps below.
 - A motion: `search_council_motions`, then `get_council_motion` for its text (`constaterende`,
   `overwegende`, `verzoekt`), and for its outcome when the search gives null. When `text` is null,
   read its `document_id` with `get_council_document`; when that is null too, take the motion's own
