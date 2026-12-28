@@ -474,6 +474,9 @@ def test_listed_tools_must_be_called():
     q = dict(LAW, tools=["search_laws", "get_article|get_law"])
     s = score(q, "Artikel 10 regelt dit [1].", [B], trace(SEARCH))
     assert s["right"] and not s["tools_called"] and not s["pass"]
+    failed = {"tool": "get_article", "args": {}, "result": "Error in get_article: x"}
+    s = score(q, "Artikel 10 regelt dit [1].", [B], trace(SEARCH, failed))
+    assert not s["tools_called"]  # a call without a result does not count
     got = trace(SEARCH, call("get_article", {}))
     assert score(q, "Artikel 10 regelt dit [1].", [B], got)["pass"]
 

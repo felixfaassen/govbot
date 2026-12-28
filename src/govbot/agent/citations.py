@@ -232,8 +232,7 @@ def check(
             found[i] = (block, p)
         # a role for a person that none of the paragraph's sources gives goes, by sentence
         if texts is not None:
-            cites = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
-            cites = cites or inherits.get(i, (i, []))[1]
+            cites = _numbers(p) or inherits.get(i, (i, []))[1]
             held = question + " " + " ".join(texts.get(n, "") for n in cites)
             sentences = SENTENCE.split(p)
             if any(unsupported_roles(x, held) for x in sentences):
@@ -252,24 +251,22 @@ def check(
                 removed.append(rest.strip())
 
     def known_only(run: re.Match) -> str:
-        cites = [
-            int(n) for m in MARKER.finditer(run.group()) for n in m.group(1).split(",")
-        ]
-        known = [n for n in cites if n in sources]
+        known = [n for n in _numbers(run.group()) if n in sources]
         return "".join(f"[{n}]" for n in known) if known else run.group()
 
     for i, (block, p) in enumerate(found):
-        numbers = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
+        numbers = _numbers(p)
         dropped += sum(n not in sources for n in numbers)
         # a number without a source beside one with a source goes; the words keep theirs
         p = RUN.sub(known_only, p)
         found[i] = (block, p)
-        numbers = [int(n) for m in MARKER.finditer(p) for n in m.group(1).split(",")]
+        numbers = _numbers(p)
         unknown = sum(n not in sources for n in numbers)
         numbers = numbers or inherits.get(i, (i, []))[1]
-        # a paragraph the sentence rules emptied is no content
+        # a paragraph the sentence rules emptied is no content, nor is a bare "1."
         ok = (
             bool(p.strip())
+            and not ITEM.fullmatch(p + " ")
             and not unknown
             and bool(numbers or header[i] or not states_something(p))
         )
@@ -378,14 +375,15 @@ def _covered(found: list[tuple[int, str]]) -> dict[int, int]:
     return covered
 
 
+def _numbers(text: str) -> list[int]:
+    """The source numbers in the markers of a text."""
+    return [int(n) for m in MARKER.finditer(text) for n in m.group(1).split(",")]
+
+
 def _closing(p: str) -> list[int]:
     """The source numbers of the last markers side by side in a paragraph."""
-    runs = [m.group() for m in RUN.finditer(p)]
-    return (
-        [int(n) for m in MARKER.finditer(runs[-1]) for n in m.group(1).split(",")]
-        if runs
-        else []
-    )
+    runs = list(RUN.finditer(p))
+    return _numbers(runs[-1].group()) if runs else []
 
 
 def _header(found: list[tuple[int, str]], i: int) -> bool:

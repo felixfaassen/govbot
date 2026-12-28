@@ -21,7 +21,7 @@
 # before: earlier turns of the conversation, sent with the question.
 # Questions whose id ends in -en are asked from the English page; the rest from the Dutch one.
 # says: an optional regular expression the answer text must match (case is ignored).
-# tools: tools the agent must call, each a name or alternatives joined with |.
+# tools: tools the agent must call with a result, each a name or alternatives joined with |.
 # Ids taken from the laws index and the Tweede Kamer open data on 2026-12-09.
 
 # Laws
@@ -544,7 +544,8 @@
 - id: local-houten-latest-meeting
   question: Wat is er op de laatste gemeenteraad van Houten besproken, of wat stond er op de agenda?
   kind: local
-  says: Houten
+  # the date of the meeting; an answer that found none has no result of get_council_meeting
+  says: (?s)(?=.*Houten).*\b\d{1,2} (januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)\b
   tools: [council_coverage, get_council_meeting]
 
 - id: local-putten-agenda-motions

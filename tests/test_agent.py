@@ -540,6 +540,15 @@ def test_a_covered_item_is_checked_against_the_source_it_inherits():
     assert shown == f"{good} [1]" and [c["n"] for c in cited] == [1]
 
 
+def test_a_numbered_item_without_its_sentence_goes_with_its_number():
+    texts = {1: "1 vergadering over de fietsroute"}
+    good = "2. De fietsroute"
+    middle = f"1. Wethouder Jansen sprak over de route\n{good} [1]"
+    assert check(middle, {1: source(1)}, texts)[0] == f"{good} [1]"
+    last = f"{good}\n1. Wethouder Jansen sprak over de route [1]"
+    assert check(last, {1: source(1)}, texts)[0] == f"{good} [1]"
+
+
 def test_an_ordinal_in_a_numbered_list_is_no_figure_to_check():
     subjects = [
         "Aankoop van sportcentrum The Dome",
