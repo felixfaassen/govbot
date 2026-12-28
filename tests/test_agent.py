@@ -1778,7 +1778,8 @@ def test_nudge_asks_for_the_senate_after_a_bill_search_in_the_house_only():
     from govbot.agent import SENATE_BILLS, nudge
 
     adopted = {"type": "bill", "outcome": "adopted", "query": "zorg"}
-    house = {"tool": "search_decisions", "args": adopted}
+    nothing = json.dumps({"results": []})
+    house = {"tool": "search_decisions", "args": adopted, "result": nothing}
     senate = {**house, "args": {**house["args"], "chamber": "eerste-kamer"}}
     assert nudge("Welke zorgwetten zijn aangenomen?", [house], set()) == SENATE_BILLS
     assert nudge("Welke zorgwetten zijn aangenomen?", [house], {SENATE_BILLS}) is None
@@ -1806,6 +1807,58 @@ def test_nudge_tells_the_date_of_a_senate_letter_from_the_day_the_bill_was_sent(
     assert nudge(asked, [read(title, None)], set()) is None  # the file was not read
     assert nudge(asked, [read("Brief over groen gas", "tekst")], set()) is None
     assert nudge(asked, [{**letter, "result": "Error in ..."}], set()) is None
+
+
+def test_nudge_reads_the_senate_letter_when_no_vote_was_found():
+    from govbot.agent import FIND_LETTER, READ_LETTER, SENATE_LETTER, nudge
+
+    def call(tool, results, **args):
+        return {"tool": tool, "args": args, "result": json.dumps({"results": results})}
+
+    asked = "Heeft de Eerste Kamer al gestemd over de Wet groen gas?"
+    bill = "Wijziging van de Wet milieubeheer (Wet groen gas)"
+    title = (
+        "Besluit Eerste Kamer inzake wijziging van de Wet milieubeheer (Wet groen gas) "
+    )
+    letter = {"document_id": "d1", "title": title}
+    senate = {"chamber": "eerste-kamer", "query": "groen gas"}
+    empty = call("search_decisions", [], **senate, type="bill")
+    voted = call("search_votes", [{"case": {"title": bill}}], **senate)
+    found = call("search_documents", [letter], query="groen gas")
+
+    # a letter in the results that was not read
+    assert nudge(asked, [empty, found], set()) == READ_LETTER
+    assert nudge(asked, [found], set()) == READ_LETTER
+    assert nudge(asked, [empty, found], {READ_LETTER}) is None
+    other = call("search_votes", [{"case": {"title": "Wet warmte"}}], **senate)
+    assert nudge(asked, [other, found], set()) == READ_LETTER
+    # read, a file that could not be read included; the date nudge follows its text
+    read = {"tool": "get_document", "args": {"document_id": "d1", "read_file": True}}
+    scan = {**read, "result": json.dumps({"title": title, "text": None})}
+    assert nudge(asked, [empty, found, scan], set()) is None
+    text = {**read, "result": json.dumps({"title": title, "text": "aangenomen"})}
+    assert nudge(asked, [empty, found, text], set()) == SENATE_LETTER
+
+    # an empty vote search, and no search for the letter where it can be found
+    assert nudge(asked, [empty], set()) == FIND_LETTER
+    assert nudge(asked, [empty], {FIND_LETTER}) is None
+    query = "besluit Eerste Kamer groen gas"
+    wrong = call("search_documents", [], query=query, chamber="eerste-kamer")
+    plain = call("search_documents", [], query="groen gas wetsvoorstel")
+    assert nudge(asked, [empty, wrong, plain], set()) == FIND_LETTER
+    assert (
+        nudge(asked, [empty, call("search_documents", [], query=query)], set()) is None
+    )
+
+    # a vote was found: neither
+    assert nudge(asked, [voted, found], set()) is None
+    assert nudge(asked, [empty, voted], set()) is None
+    # nor for a question on something else, a motion, a failed search or letters in general
+    assert nudge("Wat is groen gas?", [found], set()) is None
+    assert nudge("Is de motie in de Eerste Kamer aangenomen?", [empty], set()) is None
+    assert nudge(asked, [{**empty, "result": "Error in ..."}], set()) is None
+    general = call("search_documents", [letter], query="besluit Eerste Kamer")
+    assert nudge(asked, [general], set()) is None
 
 
 def test_nudge_asks_for_every_government_that_announced_something():
