@@ -36,13 +36,13 @@
       <div class="wrap prose">
         {% if lang == "nl" %}
         <h2 id="how">Hoe Govbot werkt</h2>
-        <p>Govbot zoekt bij elke vraag in de officiële bronnen en antwoordt alleen met wat hij daar vindt. Vraag je naar de huurtoeslag, dan leest Govbot het geldende artikel op wetten.overheid.nl en linkt hij ernaar.</p>
-        <p>Een algemene AI-chatbot antwoordt uit wat hij tijdens zijn training heeft gelezen. Zijn kennis stopt op de dag dat die training eindigde, en hij kan niet aanwijzen waar een zin vandaan komt. Govbot zoekt in bronnen die elke dag of elk uur worden bijgewerkt. Hij haalt de tekst van de wet, het debat of het stuk op zodra je het vraagt, en zet bij elk feit een voetnoot naar de officiële bron. Zo controleer je elk feit zelf.</p>
+        <p>Bij elke vraag zoekt en leest een taalmodel in de officiële bronnen. Het schrijft het antwoord met wat het daar vindt, niet met wat het in zijn training leerde: zo staat het in zijn instructies. Vraag je naar de huurtoeslag, dan leest Govbot het geldende artikel op wetten.overheid.nl en linkt hij ernaar.</p>
+        <p>Een algemene AI-chatbot antwoordt uit wat hij tijdens zijn training heeft gelezen. Zijn kennis stopt op de dag dat die training eindigde, en hij kan niet aanwijzen waar een zin vandaan komt. Govbot zoekt in bronnen die elke dag of elk uur worden bijgewerkt. Hij haalt de tekst van de wet, het debat of het stuk op zodra je het vraagt, en zet bij elk feit een voetnoot naar de officiële bron. Een alinea zonder bron haalt Govbot weg voordat je het antwoord ziet. Zo controleer je elk feit zelf.</p>
         <p>Vindt Govbot niets, dan zegt hij dat, in plaats van te gokken.</p>
         {% else %}
         <h2 id="how">How Govbot works</h2>
-        <p>For every question, Govbot searches the official sources and answers only with what it finds there. Ask about the housing benefit, and Govbot reads the article in force on wetten.overheid.nl and links to it.</p>
-        <p>A general AI chatbot answers from what it read during its training. Its knowledge stops on the day that training ended, and it cannot point to where a sentence comes from. Govbot searches sources that are updated every day or every hour. It fetches the text of the law, the debate or the document as soon as you ask, and puts a footnote to the official source on every fact. So you check every fact yourself.</p>
+        <p>For every question, a language model searches and reads the official sources. It writes the answer from what it finds there, not from what it learned in training: its instructions say so. Ask about the housing benefit, and Govbot reads the article in force on wetten.overheid.nl and links to it.</p>
+        <p>A general AI chatbot answers from what it read during its training. Its knowledge stops on the day that training ended, and it cannot point to where a sentence comes from. Govbot searches sources that are updated every day or every hour. It fetches the text of the law, the debate or the document as soon as you ask, and puts a footnote to the official source on every fact. Govbot removes a paragraph without a source before you see the answer. So you check every fact yourself.</p>
         <p>When Govbot finds nothing, it says so, instead of guessing.</p>
         {% endif %}
       </div>
@@ -69,11 +69,12 @@
         {% set gpt_oss = llm.model.startswith("gpt-oss") %}
         {% set scaleway = llm.provider == "Scaleway" %}
         {% set mistral = llm.model.startswith("mistral") %}
+        {% set qwen = llm.model.startswith("qwen") %}
         {% if lang == "nl" %}
         <h2 id="model">Het taalmodel</h2>
         <p>De antwoorden komen van het taalmodel <strong>{{ llm.model }}</strong>{% if gpt_oss %}, een open-weight-model van OpenAI: iedereen kan het downloaden en zelf draaien{% endif %}. Het model draait bij {{ llm.provider }}, in een datacenter in {{ llm.region[lang] }}. De website en de servers die wetten en stemmingen opzoeken draaien bij Scaleway, in Parijs.</p>
-        {% if mistral %}
-        <p>Govbot gebruikt een model van Mistral AI, een Europees bedrijf uit Frankrijk. Liever gebruiken we <a href="https://gpt-nl.nl">GPT-NL</a>, het Nederlandse taalmodel. Dat model is nog niet geschikt voor Govbot en nog niet beschikbaar. Zodra dat kan, stappen we over op GPT-NL.</p>
+        {% if mistral or qwen %}
+        <p>{% if qwen %}Govbot gebruikt Qwen, een open taalmodel van het Qwen-team van Alibaba Cloud. De gewichten zijn openbaar: iedereen kan het model downloaden en zelf draaien. Het is een van de beste open modellen, en in onze eigen test gaf het de meest volledige antwoorden.{% if scaleway %} Je vraag blijft in de EU en gaat niet naar Alibaba Cloud.{% endif %}{% else %}Govbot gebruikt een model van Mistral AI, een Europees bedrijf uit Frankrijk.{% endif %} Liever gebruiken we <a href="https://gpt-nl.nl">GPT-NL</a>, het Nederlandse taalmodel. Dat model is nog niet geschikt voor Govbot en nog niet beschikbaar. Zodra dat kan, stappen we over op GPT-NL.</p>
         {% endif %}
         <p>Om een antwoord te maken gaan je vraag en wat Govbot in de bronnen vindt naar {{ llm.provider }}. Govbot zelf bewaart geen gesprekken en schrijft je vraag niet in een logboek.</p>
         {% if scaleway %}
@@ -90,8 +91,8 @@
         {% else %}
         <h2 id="model">The language model</h2>
         <p>The answers come from the language model <strong>{{ llm.model }}</strong>{% if gpt_oss %}, an open-weight model by OpenAI: anyone can download it and run it themselves{% endif %}. The model runs at {{ llm.provider }}, in a data centre in {{ llm.region[lang] }}. The website and the servers that look up laws and votes run at Scaleway, in Paris.</p>
-        {% if mistral %}
-        <p>Govbot uses a model by Mistral AI, a European company from France. We would rather use <a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>, the Dutch language model. That model is not yet suitable for Govbot and not yet available. As soon as it is, we will switch to GPT-NL.</p>
+        {% if mistral or qwen %}
+        <p>{% if qwen %}Govbot uses Qwen, an open language model by the Qwen team of Alibaba Cloud. Its weights are public: anyone can download the model and run it themselves. It is one of the best open models, and in our own test it gave the most complete answers.{% if scaleway %} Your question stays in the EU and does not go to Alibaba Cloud.{% endif %}{% else %}Govbot uses a model by Mistral AI, a European company from France.{% endif %} We would rather use <a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>, the Dutch language model. That model is not yet suitable for Govbot and not yet available. As soon as it is, we will switch to GPT-NL.</p>
         {% endif %}
         <p>To make an answer, your question and what Govbot finds in the sources go to {{ llm.provider }}. Govbot itself stores no conversations and writes no question to a log.</p>
         {% if scaleway %}

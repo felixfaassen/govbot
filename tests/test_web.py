@@ -528,6 +528,35 @@ def test_about_follows_the_model_settings(monkeypatch):
     assert '<a href="https://gpt-nl.nl" hreflang="nl">GPT-NL</a>' in text
 
 
+@pytest.mark.parametrize(
+    "lang, maker, stays, gpt_nl",
+    [
+        (
+            "nl",
+            "Qwen-team van Alibaba Cloud",
+            "Je vraag blijft in de EU",
+            "Liever gebruiken we",
+        ),
+        (
+            "en",
+            "Qwen team of Alibaba Cloud",
+            "Your question stays in the EU",
+            "We would rather use",
+        ),
+    ],
+)
+def test_about_tells_about_qwen(monkeypatch, lang, maker, stays, gpt_nl):
+    monkeypatch.setenv("GOVBOT_LLM_MODEL", "mistral-small")
+    monkeypatch.setenv("GOVBOT_AGENT_LLM_MODEL", "qwen3.5-397b-a17b")
+    text = TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/about").text
+    assert maker in text and stays in text and gpt_nl in text
+    assert "Mistral" not in text
+    # where the question goes is known for Scaleway only
+    monkeypatch.setenv("GOVBOT_LLM_PROVIDER_NAME", "Elders")
+    text = TestClient(make_app(agent=fake_agent.answer)).get(f"/{lang}/about").text
+    assert maker in text and stays not in text
+
+
 def test_about_links_the_plausible_dashboard_only_when_set(monkeypatch):
     dashboard = "https://plausible.io/example.org"
     monkeypatch.setenv("GOVBOT_PLAUSIBLE_SCRIPT", "https://plausible.io/js/pa-test.js")

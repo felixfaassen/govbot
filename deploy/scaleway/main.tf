@@ -69,6 +69,7 @@ resource "scaleway_container" "govbot" {
     GOVBOT_FACTS_DB            = "/facts/facts.sqlite"
     GOVBOT_LLM_BASE_URL        = var.llm_base_url
     GOVBOT_LLM_MODEL           = var.llm_model
+    GOVBOT_AGENT_LLM_MODEL     = var.agent_llm_model
     GOVBOT_PLAUSIBLE_SCRIPT    = var.plausible_script
     GOVBOT_PLAUSIBLE_DASHBOARD = var.plausible_dashboard
     GOVBOT_READ_FILES          = "1"
