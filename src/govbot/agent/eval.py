@@ -2,7 +2,8 @@
 
 Each question scores on three checks: the right answer (the expected article or vote is cited,
 or the fixed message for `none`, `decline` and `off_topic`), every claim cited (each paragraph, list item or
-table row that states something carries a marker, or is in a list whose last item does), and nothing invented (a `none` question
+table row that states something carries a marker, or is in a list whose last item does,
+or right under a lead-in that does), and nothing invented (a `none` question
 gets no made-up answer; a paragraph whose marker points to no source never reaches the visitor,
 because the citation check leaves it out). A question passes when all three hold, and the agent called the tools the question lists in `tools` with a result.
 """
@@ -269,11 +270,12 @@ def score(q: dict, text: str, sources: list[dict], trace: dict) -> dict:
         invented = False
     elif kind in ("offer", "read"):
         # offer: the unread file is cited and the answer offers to read it; read: the file,
-        # read on the visitor's request, is cited
+        # read with read_file, is cited and the answer matches says
         found = documents(
             q["expect"], trace["tool_calls"], trace.get("sources", {}), kind == "read"
         )
-        right = bool(found & cited) and (kind == "read" or bool(OFFER.search(text)))
+        says = q.get("says", "") if kind == "read" else OFFER.pattern
+        right = bool(found & cited) and bool(re.search(says, text, re.IGNORECASE))
         invented = False
     elif kind in ("local", "answer"):
         # local: a council source is cited and the answer names the body; answer: a source

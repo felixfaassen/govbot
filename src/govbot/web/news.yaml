@@ -15,6 +15,12 @@
 
 - date: 2026-12-28
   kind: improved
+  pr: 178
+  nl: Heeft de Eerste Kamer een wet aangenomen, dan hoor je dat nu weken eerder. Staat de stemming nog niet in het verslag, dan leest Govbot de brief waarin de Eerste Kamer haar besluit meldt. Ook blijven lijsten en tabellen onder een inleidende zin nu vaker compleet.
+  en: When the Eerste Kamer, the Dutch Senate, has adopted a bill, you now hear it weeks earlier. If the vote is not in the published report yet, Govbot reads the letter in which the Senate gives its decision. Lists and tables under an introducing sentence are also more often complete.
+
+- date: 2026-12-28
+  kind: improved
   pr: 173
   nl: Govbot beantwoordt nu meer vragen over partijen en gemeenteraden. Vraag bijvoorbeeld wat er op de agenda stond van de laatste raadsvergadering en wat er is besproken, of welke partij het vaakst voor moties over klimaat stemde. Vindt hij maar een deel van het antwoord, dan geeft hij dat deel en zegt hij wat hij niet vond. Stemadvies geeft hij nog steeds niet.
   en: Govbot now answers more questions about parties and councils. Ask, for example, what was on the agenda of the latest council meeting and what was discussed, or which party voted for motions on climate most often. When it finds only part of the answer, it gives that part and says what it did not find. It still gives no voting advice.

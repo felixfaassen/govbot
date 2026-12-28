@@ -76,6 +76,37 @@ SENATE_BILLS = (
     "eerste-kamer, and name each bill with its date and chamber."
 )
 
+SENATE_LETTER = (
+    "You read the Senate's letter to the House about its decision on a bill. The letter gives no "
+    "day for the vote. The date in 'op ... aan haar door de Tweede Kamer toegezonden' is when "
+    "the House sent the bill to the Senate: leave that date out of your answer unless the visitor "
+    "asks when the bill was sent. Answer with the outcome and the date of the letter itself, and "
+    "say nothing about the day of the vote unless another source gives it."
+)
+
+FIND_LETTER = (
+    "The search for a Senate vote on this bill found nothing, but votes appear there about six "
+    "weeks late. Before you answer, call search_documents without chamber, with the query "
+    "'besluit Eerste Kamer' and one or two words of the bill's title. When a letter 'Besluit "
+    "Eerste Kamer inzake ...' on this bill is found, read it with get_document and read_file "
+    "true. When none is found, answer with what you have."
+)
+READ_LETTER = (
+    "The results hold a letter 'Besluit Eerste Kamer inzake ...' that you did not read. Its title "
+    "does not say whether the bill was adopted or rejected: never give an outcome from the title. "
+    "When it is on the bill the visitor asks about and you found no Senate vote on that bill, "
+    "call get_document with its document_id and read_file true before you answer. When its text "
+    "cannot be read, say only that there is a decision letter of that date."
+)
+LETTER = "Besluit Eerste Kamer"
+# a question about a vote of the Senate
+SENATE_VOTE = re.compile(
+    r"(?=.*\b(eerste kamer|sena(at|te|tor)))(?=.*(stem|aangenomen|aanvaard|verworpen|"
+    r"goedgekeurd|\bvot|adopt|pass|reject|approv))",
+    re.IGNORECASE | re.DOTALL,
+)
+MOTION = re.compile(r"\b(motie|motion)", re.IGNORECASE)
+
 PUBLISHERS = (
     "The announcements you found come from more than one government, and a visitor does not know "
     "that one place can need a permit from each. Answer the question again, complete. For each "
@@ -183,6 +214,103 @@ def _several_publishers(call: dict) -> bool:
     return len({r.get("kind") for r in result.get("results", [])}) > 1
 
 
+def _senate_letter(call: dict) -> bool:
+    """A letter of the Senate on its decision, read. The model takes the day the House sent the
+    bill, the only date in its sentence, for the day of the vote."""
+    if call["tool"] != "get_document":
+        return False
+    result = _result(call)
+    return result.get("title", "").startswith(LETTER) and bool(result.get("text"))
+
+
+def _result(call: dict) -> dict:
+    """The result of a call; empty for a failed one, whose result is instruction text."""
+    try:
+        return json.loads(call["result"])
+    except ValueError:
+        return {}
+
+
+def _senate_votes(calls: list[dict]) -> list[dict]:
+    """The searches for votes or decisions of the Senate: those with its chamber, and those on a
+    dossier number without a chamber, which the server also sends there."""
+    return [
+        c
+        for c in calls
+        if c["tool"] in ("search_votes", "search_decisions")
+        and (
+            (a := c.get("args") or {}).get("chamber") == "eerste-kamer"
+            or not a.get("chamber")
+            and re.match(r"\s*\d{5}\b", str(a.get("case_number") or ""))
+        )
+    ]
+
+
+def _letters(calls: list[dict]) -> dict[str, str]:
+    """The Senate's decision letters in the document searches on a bill, by its words or its
+    dossier, by id; a search for these letters in general finds those on any bill."""
+    general = {*LETTER.lower().split(), "inzake"}
+    return {
+        r["document_id"]: r["title"]
+        for c in calls
+        if c["tool"] == "search_documents"
+        and (
+            (a := c.get("args") or {}).get("dossier")
+            or set(str(a.get("query", "")).lower().split()) - general
+        )
+        for r in _result(c).get("results", [])
+        if r["title"].startswith(LETTER)
+    }
+
+
+def _unread_letter(question: str, calls: list[dict]) -> bool:
+    """A letter found and none read, for a question about a Senate vote that no search found."""
+    if any(map(_senate_letter, calls)):
+        return False
+    searches = _senate_votes(calls)
+    if not searches and not SENATE_VOTE.search(question):
+        return False
+    read = {
+        a.get("document_id")
+        for c in calls
+        if c["tool"] == "get_document" and (a := c.get("args") or {}).get("read_file")
+    }
+    # the letter's title holds the title of its bill
+    voted = [
+        r["case"]["title"].strip().lower()
+        for c in searches
+        for r in _result(c).get("results", [])
+        if (r.get("case") or {}).get("title")
+    ]
+    return any(
+        i not in read and not any(v in title.lower() for v in voted)
+        for i, title in _letters(calls).items()
+    )
+
+
+def _letter_not_searched(question: str, calls: list[dict]) -> bool:
+    """Searches for a Senate vote on one bill that all came up empty, with no search for the
+    letter. A search for the letter with the chamber finds none: the House publishes it."""
+    if MOTION.search(question):
+        return False
+    results = [
+        _result(c).get("results")
+        for c in _senate_votes(calls)
+        if (a := c.get("args") or {}).get("type") != "motion"
+        and not a.get("outcome")  # a list of adopted bills
+        and (a.get("query") or a.get("case_number"))
+    ]
+    searched = any(
+        c["tool"] == "search_documents"
+        and (a := c.get("args") or {}).get("chamber") != "eerste-kamer"
+        and LETTER.lower() in str(a.get("query", "")).lower()
+        for c in calls
+    )
+    # a failed search has no results at all
+    empty = bool(results) and all(r == [] for r in results)
+    return empty and not searched and not _letters(calls)
+
+
 def _names_act(call: dict) -> bool:
     """A transposition search whose results name an EU act; an empty or failed one does not."""
     if call["tool"] != "eu_search_transpositions":
@@ -197,9 +325,10 @@ def _names_act(call: dict) -> bool:
 def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
     """One extra turn for a step the model skipped, each at most once: speeches for a why or
     said question about parliament, the EU act itself after a transposition search found one,
-    the Senate's decisions after a search for bills in the House only, the text of the decisions
-    when the visitor asks which permits were granted, and every government that announced
-    something on the place asked about."""
+    the Senate's decisions after a search for bills in the House only, the Senate's letter on
+    its decision when no vote was found, which date in it is not that of the vote, the text of
+    the decisions when the visitor asks which permits were granted, and every government that
+    announced something on the place asked about."""
     tools = {c["tool"] for c in calls}
     parliament = {"search_votes", "get_vote", "search_documents", "get_document"}
     if (
@@ -215,6 +344,12 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         and "eu_get_law" not in tools
     ):
         return EU_ACT
+    if SENATE_LETTER not in given and any(map(_senate_letter, calls)):
+        return SENATE_LETTER
+    if READ_LETTER not in given and _unread_letter(question, calls):
+        return READ_LETTER
+    if FIND_LETTER not in given and _letter_not_searched(question, calls):
+        return FIND_LETTER
     before = {g for g in given if g.startswith(DECIDED)}
     if (
         len(before) < 2

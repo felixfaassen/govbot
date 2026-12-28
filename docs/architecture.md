@@ -1100,8 +1100,11 @@ sequenceDiagram
    count as one. A paragraph that states something (four words or more, not a heading, lead-in
    or question) needs a marker; one without a marker, or with a marker that points to no
    source, is left out whole, so no claim reaches the visitor without its source. The marker on
-   the last item of a list covers the items of that list without one of their own, which are
-   checked against its source; when that last item is left out, they get the marker themselves. A
+   the last item of a list covers the items of that list without one of their own. The marker in
+   a lead-in, a paragraph that ends in ":", covers the list items or table rows right under it
+   without one of their own, also after a blank line; in a list with both, the lead-in's counts.
+   What is covered is checked against the source it inherits, and gets the marker itself when the
+   lead-in or last item is left out. A
    marker covers what comes before it, so a claim after a paragraph's last marker goes. A sentence
    that links what a member said to a vote by itself ("wat de stem verklaart", "gaf daarmee
    aan", "stemde tegen omdat") goes too, unless it reports that nothing was found, and so does a
