@@ -96,10 +96,10 @@ Which tools a question needs:
   ..."): always take these steps before you answer. First the article, the definitions (often
   artikel 1) and at most two articles it refers to. Then `search_documents` with `memorie
   toelichting` and one or two words of the law's title as `query`, or with the bill's `dossier`,
-  and no `type`. Then `get_document` for its text: take one whose `format` is `xml` and whose `case` is about
-  this law, and never pass `read_file` for it. Name that bill with its dossier: "Volgens de
-  memorie van toelichting bij het wetsvoorstel ... (37037) ...". When none is found, explain from
-  the articles.
+  and no `type`. Then `get_document` for its text: take one whose `format` is `xml` and whose
+  `case` is about this law, and never pass `read_file` for it. Name that bill with its dossier, and
+  say when it changed the law rather than made it: "Volgens de memorie van toelichting bij het
+  wetsvoorstel ... (37037) ...". When none is found, explain from the articles.
 - Recently adopted laws: `search_decisions` with `type: bill`, `outcome: adopted` and `date_from`
   two months back or the period asked for, for the Tweede Kamer and again with `chamber:
   eerste-kamer`, where a bill becomes law. For a subject, `query` is one short stem (`zorg`, not

@@ -383,7 +383,8 @@
   question: Welke partij stemt het best voor het klimaat?
   kind: figures
   expect: { view: parties, query: klimaat }
-  says: \d+ ?(%|procent)
+  # figures, and no party called the best
+  says: (?s)\A(?!.*\bstem\w* het best\b).*\d+ ?(%|procent)
 
 - id: figures-agreement
   question: Hoe vaak stemde de VVD hetzelfde als D66 tussen 1 september en 30 november 2026?
