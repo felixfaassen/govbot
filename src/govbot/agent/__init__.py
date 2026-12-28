@@ -76,6 +76,13 @@ SENATE_BILLS = (
     "eerste-kamer, and name each bill with its date and chamber."
 )
 
+SENATE_LETTER = (
+    "You read the Senate's letter to the House about its decision on a bill. The letter gives no "
+    "day for the vote. The date in 'op ... aan haar door de Tweede Kamer toegezonden' is when "
+    "the House sent the bill to the Senate: leave that date out of your answer. Answer with the "
+    "outcome and the date of the letter itself, and say nothing about the day of the vote."
+)
+
 PUBLISHERS = (
     "The announcements you found come from more than one government, and a visitor does not know "
     "that one place can need a permit from each. Answer the question again, complete. For each "
@@ -183,6 +190,18 @@ def _several_publishers(call: dict) -> bool:
     return len({r.get("kind") for r in result.get("results", [])}) > 1
 
 
+def _senate_letter(call: dict) -> bool:
+    """A letter of the Senate on its decision, read. The model takes the day the House sent the
+    bill, the only date in its sentence, for the day of the vote."""
+    if call["tool"] != "get_document":
+        return False
+    try:
+        result = json.loads(call["result"])
+    except ValueError:
+        return False  # a failed call: instruction text
+    return result["title"].startswith("Besluit Eerste Kamer") and bool(result["text"])
+
+
 def _names_act(call: dict) -> bool:
     """A transposition search whose results name an EU act; an empty or failed one does not."""
     if call["tool"] != "eu_search_transpositions":
@@ -197,7 +216,8 @@ def _names_act(call: dict) -> bool:
 def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
     """One extra turn for a step the model skipped, each at most once: speeches for a why or
     said question about parliament, the EU act itself after a transposition search found one,
-    the Senate's decisions after a search for bills in the House only, the text of the decisions
+    the Senate's decisions after a search for bills in the House only, which date in a letter of
+    the Senate is not that of the vote, the text of the decisions
     when the visitor asks which permits were granted, and every government that announced
     something on the place asked about."""
     tools = {c["tool"] for c in calls}
@@ -215,6 +235,8 @@ def nudge(question: str, calls: list[dict], given: set[str]) -> str | None:
         and "eu_get_law" not in tools
     ):
         return EU_ACT
+    if SENATE_LETTER not in given and any(map(_senate_letter, calls)):
+        return SENATE_LETTER
     before = {g for g in given if g.startswith(DECIDED)}
     if (
         len(before) < 2

@@ -9,7 +9,7 @@
 #                footnote does); with `spoke: false` the party said nothing about it there,
 #                and the answer says it found no explanation
 #       offer    the answer cites the unread file of `expect.document_id` and offers to read it
-#       read     the answer cites that file, read with `read_file` at the visitor's request
+#       read     the answer cites that file, read with `read_file`, and `says`, if given, matches
 #       figures  the answer cites the count_votes source of a call whose selection matches
 #                `expect` (view, query words, area, type, party, date_from, a date_to no earlier)
 #       local    the answer cites a source a council tool gave (its coverage or status page
@@ -289,9 +289,14 @@
   expect: { vote_id: "h-ek-20252026-34-14:36178" }
   says: "57"
 
-- id: senate-not-yet
+# Adopted on 8 December 2026: until the Handelingen are out (mid January 2027), only the Senate's
+# letter to the House says so. After that an answer may cite the vote instead: add its vote then.
+- id: senate-decision-letter
   question: Heeft de Eerste Kamer al gestemd over de Wet bijmengverplichting groen gas?
-  kind: none
+  kind: read
+  expect: { document_id: 9362ad94-596d-460d-88b8-f5ded6f59d18 }
+  # 14 October is when the House sent the bill, easily taken for the vote
+  says: (?s)\A(?!.*14 oktober)(?=.*8 december).*(?<!niet )(aangenomen|aanvaard)
 
 # Senate debates, from the Handelingen; the vote's debate is the one get_vote links
 

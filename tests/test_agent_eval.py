@@ -356,6 +356,11 @@ def test_an_unread_file_is_offered_and_read_on_request():
     assert not score(read, "De nota adviseert in te stemmen [1].", [note], got(False))[
         "right"
     ]
+    # with says, the answer also gives what the file states
+    no = read | {"says": "afgeraden"}
+    assert not score(no, "De nota adviseert in te stemmen [1].", [note], got(True))[
+        "right"
+    ]
 
 
 def test_a_role_no_cited_source_gives_is_invented():
