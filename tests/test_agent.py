@@ -501,7 +501,7 @@ AGENDA = "Op de agenda:\n- Aankoop van het sportcentrum The Dome\n- Verordening 
             f"{AGENDA}\n- Sluiting [1]. Daarna was er nog een borrel",
             f"{AGENDA}\n- Sluiting [1].",
         ),
-        # a table row needs its own
+        # without a lead-in's marker, a table row needs its own
         (
             (
                 "| Punt | Uitslag |\n| --- | --- |\n"
@@ -518,6 +518,78 @@ def test_a_marker_on_the_last_item_covers_the_list(raw, expected):
     assert checked == expected
     assert bool(cited) == ("[1]" in expected)
     assert unsourced(checked) == []  # the eval agrees with the check
+
+
+TABLE = "| Partij | Stemming in 2026 |\n| --- | --- |\n"
+FOR = "| PRO | stemde het vaakst voor |"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        # the marker in a lead-in covers the list under it, also after a blank line
+        (f"Op de agenda [2]:{AGENDA[13:]}", f"Op de agenda [1]:{AGENDA[13:]}"),
+        (f"Op de agenda [2]:\n{AGENDA[13:]}", f"Op de agenda [1]:\n{AGENDA[13:]}"),
+        # and a table
+        (f"Zo ging het [2]:\n\n{TABLE}{FOR}", f"Zo ging het [1]:\n\n{TABLE}{FOR}"),
+        # an item or row with its own marker keeps only that; the others have the lead-in's
+        (
+            f"Op de agenda [2]:{AGENDA[13:]} [3]",
+            f"Op de agenda [1]:{AGENDA[13:]} [2]",
+        ),
+        (
+            f"Zo ging het [2]:\n\n{TABLE}{FOR}\n| FVD | tegen [3] |",
+            f"Zo ging het [1]:\n\n{TABLE}{FOR}\n| FVD | tegen [2] |",
+        ),
+        # a lead-in without a marker, or with one that points to no source, covers nothing
+        (f"Zo ging het:\n\n{TABLE}{FOR}", ""),
+        (f"Zo ging het [9]:\n\n{TABLE}{FOR}", ""),
+        # and leaves the items to the marker on the last one
+        (
+            f"Op de agenda [9]:{AGENDA[13:]}\n- Sluiting [2]",
+            f"{AGENDA[14:]}\n- Sluiting [1]",
+        ),
+        # nor does a plain paragraph, or a lead-in for what comes after the next paragraph
+        (f"Zo ging het [2].\n\n{TABLE}{FOR}", "Zo ging het [1]."),
+        (
+            f"Zo ging het [2]:\n\nOp 8 december [2].\n\n{TABLE}{FOR}",
+            "Zo ging het [1]:\n\nOp 8 december [1].",
+        ),
+        # only the first list under it
+        (
+            f"Op de agenda [2]:\n- Sluiting\n{AGENDA[13:]}",
+            "Op de agenda [1]:\n- Sluiting",
+        ),
+    ],
+)
+def test_a_marker_in_the_lead_in_covers_the_list_or_table_under_it(raw, expected):
+    from govbot.agent.citations import unsourced
+
+    checked, _, _, _ = check(raw, {1: source(1), 2: source(2), 3: source(3)})
+    assert checked == expected
+    assert unsourced(checked) == []  # the eval agrees with the check
+
+
+def test_a_row_under_a_lead_in_is_checked_against_the_source_it_inherits():
+    sources = {1: source(1), 2: source(2)}
+    texts = {1: '{"party": "PRO", "for": 29, "for_pct": 66}', 2: "9 stemmen"}
+    good, wrong = "| PRO | 66% | 29 |", "| FVD | 36% | 16 |"
+    lead = "Zo vaak stemden ze voor [1]:"
+    raw = f"{lead}\n\n{TABLE}{good}\n{wrong}"
+    shown, _, _, removed = check(raw, sources, texts)
+    assert shown == f"{lead}\n\n{TABLE}{good}" and removed == [wrong]
+    # nothing left under the lead-in: it goes too, also with a paragraph after the table
+    raw = f"{lead}\n\n{TABLE}{wrong}"
+    assert check(raw, sources, texts)[0] == ""
+    after = "PRO stemde 29 keer voor [1]."
+    assert check(f"{raw}\n\n{after}", sources, texts)[0] == after
+    # a lead-in above headings with lists of their own stays
+    raw = f"{lead}\n\n**Voor**\n- PRO stemde 29 keer voor [1]"
+    assert check(raw, sources, texts)[0] == raw
+    # the lead-in goes for its own number: the row it covered shows the marker in its last cell
+    raw = f"De 12 partijen stemden zo [1]:\n\n{TABLE}{good}"
+    shown, cited, _, _ = check(raw, sources, texts)
+    assert shown == f"{TABLE}| PRO | 66% | 29 [1] |" and [c["n"] for c in cited] == [1]
 
 
 def test_a_covered_item_is_checked_against_the_source_it_inherits():
@@ -1706,7 +1778,8 @@ def test_nudge_asks_for_the_senate_after_a_bill_search_in_the_house_only():
     from govbot.agent import SENATE_BILLS, nudge
 
     adopted = {"type": "bill", "outcome": "adopted", "query": "zorg"}
-    house = {"tool": "search_decisions", "args": adopted}
+    nothing = json.dumps({"results": []})
+    house = {"tool": "search_decisions", "args": adopted, "result": nothing}
     senate = {**house, "args": {**house["args"], "chamber": "eerste-kamer"}}
     assert nudge("Welke zorgwetten zijn aangenomen?", [house], set()) == SENATE_BILLS
     assert nudge("Welke zorgwetten zijn aangenomen?", [house], {SENATE_BILLS}) is None
@@ -1717,6 +1790,93 @@ def test_nudge_asks_for_the_senate_after_a_bill_search_in_the_house_only():
     assert nudge("Hoe stemde de Kamer over zorgwetten?", [votes], set()) is None
     eu = {**house, "tool": "eu_search_decisions"}
     assert nudge("Welke zorgwetten zijn aangenomen?", [eu], set()) is None
+
+
+def test_nudge_tells_the_date_of_a_senate_letter_from_the_day_the_bill_was_sent():
+    from govbot.agent import SENATE_LETTER, nudge
+
+    def read(title, text):
+        result = json.dumps({"title": title, "text": text})
+        return {"tool": "get_document", "args": {}, "result": result}
+
+    asked = "Heeft de Eerste Kamer de wet aangenomen?"
+    title = "Besluit Eerste Kamer inzake wijziging van de Wet milieubeheer"
+    letter = read(title, "op 14 oktober 2026 aan haar toegezonden, heeft aangenomen.")
+    assert nudge(asked, [letter], set()) == SENATE_LETTER
+    assert nudge(asked, [letter], {SENATE_LETTER}) is None
+    assert nudge(asked, [read(title, None)], set()) is None  # the file was not read
+    assert nudge(asked, [read("Brief over groen gas", "tekst")], set()) is None
+    assert nudge(asked, [{**letter, "result": "Error in ..."}], set()) is None
+
+
+def test_nudge_reads_the_senate_letter_when_no_vote_was_found():
+    from govbot.agent import FIND_LETTER, READ_LETTER, SENATE_LETTER, nudge
+
+    def call(tool, results, **args):
+        return {"tool": tool, "args": args, "result": json.dumps({"results": results})}
+
+    asked = "Heeft de Eerste Kamer al gestemd over de Wet groen gas?"
+    bill = "Wijziging van de Wet milieubeheer (Wet groen gas)"
+    title = (
+        "Besluit Eerste Kamer inzake wijziging van de Wet milieubeheer (Wet groen gas) "
+    )
+    letter = {"document_id": "d1", "title": title}
+    senate = {"chamber": "eerste-kamer", "query": "groen gas"}
+    empty = call("search_decisions", [], **senate, type="bill")
+    voted = call("search_votes", [{"case": {"title": bill}}], **senate)
+    found = call("search_documents", [letter], query="groen gas")
+
+    # a letter in the results that was not read
+    assert nudge(asked, [empty, found], set()) == READ_LETTER
+    assert nudge(asked, [found], set()) == READ_LETTER
+    assert nudge(asked, [empty, found], {READ_LETTER}) is None
+    other = call("search_votes", [{"case": {"title": "Wet warmte"}}], **senate)
+    assert nudge(asked, [other, found], set()) == READ_LETTER
+    # read, a file that could not be read included; the date nudge follows its text
+    read = {"tool": "get_document", "args": {"document_id": "d1", "read_file": True}}
+    scan = {**read, "result": json.dumps({"title": title, "text": None})}
+    assert nudge(asked, [empty, found, scan], set()) is None
+    text = {**read, "result": json.dumps({"title": title, "text": "aangenomen"})}
+    assert nudge(asked, [empty, found, text], set()) == SENATE_LETTER
+
+    # an empty vote search, and no search for the letter where it can be found
+    assert nudge(asked, [empty], set()) == FIND_LETTER
+    assert nudge(asked, [empty], {FIND_LETTER}) is None
+    query = "besluit Eerste Kamer groen gas"
+    wrong = call("search_documents", [], query=query, chamber="eerste-kamer")
+    plain = call("search_documents", [], query="groen gas wetsvoorstel")
+    assert nudge(asked, [empty, wrong, plain], set()) == FIND_LETTER
+    assert (
+        nudge(asked, [empty, call("search_documents", [], query=query)], set()) is None
+    )
+
+    # the server sends a dossier number without a chamber to the Senate too
+    dossier = {"case_number": "36947"}
+    assert nudge(asked, [call("search_votes", [], **dossier)], set()) == FIND_LETTER
+    house = call("search_votes", [], **dossier, chamber="tweede-kamer")
+    assert nudge(asked, [house], set()) is None
+    by_dossier = call("search_votes", [{"case": {"title": bill}}], **dossier)
+    assert nudge(asked, [by_dossier, found], set()) is None
+
+    # a vote was found: neither
+    assert nudge(asked, [voted, found], set()) is None
+    assert nudge(asked, [empty, voted], set()) is None
+    # nor for a question on something else, a motion, a failed search or letters in general
+    assert nudge("Wat is groen gas?", [found], set()) is None
+    assert nudge("Is de motie in de Eerste Kamer aangenomen?", [empty], set()) is None
+    assert nudge(asked, [{**empty, "result": "Error in ..."}], set()) is None
+    general = call("search_documents", [letter], query="besluit Eerste Kamer")
+    assert nudge(asked, [general], set()) is None
+    # with the bill's dossier, the search is on that bill
+    query = "besluit Eerste Kamer"
+    narrow = call("search_documents", [letter], query=query, dossier="36947")
+    assert nudge(asked, [narrow], set()) == READ_LETTER
+    # one letter read, with or without read_file: the letters on other bills stay closed
+    more = {"document_id": "d2", "title": "Besluit Eerste Kamer inzake warmte"}
+    both = call("search_documents", [letter, more], query="besluit milieubeheer")
+    kept = {**text, "args": {"document_id": "d1"}}
+    assert nudge(asked, [both, text], {SENATE_LETTER}) is None
+    assert nudge(asked, [both, kept], {SENATE_LETTER}) is None
 
 
 def test_nudge_asks_for_every_government_that_announced_something():
