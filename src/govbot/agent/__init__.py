@@ -719,6 +719,24 @@ def slim_sources(seen: dict) -> list[dict]:
     ]
 
 
+def whole_numbers(args: dict, schema: dict) -> dict:
+    """The arguments, with a whole number sent as text ("10") as a number where the tool's
+    input schema asks for an integer; the server's validation judges everything else."""
+    defs = schema.get("$defs", {})  # limit and offset are a $ref to "#/$defs/<name>"
+    types = {
+        k: defs.get(p.get("$ref", "").removeprefix("#/$defs/"), p).get("type")
+        for k, p in schema.get("properties", {}).items()
+    }
+    return {
+        k: int(v)
+        if types.get(k) == "integer"
+        and isinstance(v, str)
+        and re.fullmatch(r"-?[0-9]{1,18}", v)
+        else v
+        for k, v in args.items()
+    }
+
+
 async def _call(
     client: Client, tool: str, args: dict, numbering: Numbering, remote: str = ""
 ) -> tuple[str, str]:
@@ -1087,6 +1105,7 @@ async def answer(
             clients: dict[str, Client] = {}
             server_of: dict[str, str] = {}
             remote: dict[str, str] = {}
+            schemas: dict[str, dict] = {}
             fills_language: set[str] = set()
             tools: list[dict] = []
             try:
@@ -1115,6 +1134,7 @@ async def answer(
                         clients[named] = client
                         server_of[named] = name
                         remote[named] = tool.name
+                        schemas[named] = tool.input_schema
                         # an added pack's text, and council_coverage's link to the page
                         if (pack or name == "council") and "language" in (
                             tool.input_schema.get("properties", {})
@@ -1227,6 +1247,7 @@ async def answer(
                     elif calls > MAX_TOOL_CALLS:
                         content = "No more tool calls: answer with what you have."
                     else:
+                        args = whole_numbers(args, schemas[name])
                         if name in fills_language:  # in the page language
                             args.setdefault("language", language)
                         steps += 1

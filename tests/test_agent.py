@@ -765,6 +765,35 @@ def test_an_empty_argument_is_left_out():
     assert [e["type"] for e in events][-2:] == ["sources", "done"]
 
 
+def test_a_number_sent_as_text_reaches_the_tool_as_the_schema_types_it():
+    got = []
+
+    async def search(args):
+        got.append(args)
+        return await search_laws(args)
+
+    async def get_article(args):
+        got.append(args)
+        raise NotFound("There is no such article.")
+
+    laws = ToolServer(
+        "laws",
+        {"search_laws": ("Search", search), "get_article": ("Article", get_article)},
+    )
+    model = fake(
+        tool_call("search_laws", {"query": "2026", "limit": "10"}, 0),
+        tool_call("search_laws", {"query": "privacy", "limit": "abc"}, 1),
+        tool_call("get_article", {"law_id": "BWBR0001854", "article": "310"}, 2),
+        {"content": "Privacy [1]."},
+    )
+    _, trace = run(model, servers={"laws": laws.server})
+    assert got == [
+        {"query": "2026", "limit": 10},
+        {"law_id": "BWBR0001854", "article": "310"},
+    ]
+    assert "'abc' is not of type 'integer'" in trace["tool_calls"][1]["result"]
+
+
 def test_markdown_structure_passes_through_unchanged():
     answer_text = (
         "Twee moties:\n\n"
