@@ -540,6 +540,25 @@ def test_a_covered_item_is_checked_against_the_source_it_inherits():
     assert shown == f"{good} [1]" and [c["n"] for c in cited] == [1]
 
 
+def test_an_ordinal_in_a_numbered_list_is_no_figure_to_check():
+    subjects = [
+        "Aankoop van sportcentrum The Dome",
+        "Verordening voor de adviesraad",
+        "Krediet voor de nieuwe fietsroute",
+        "Belastingen voor het komende jaar",
+    ]
+    texts = {1: json.dumps(subjects)}
+    raw = "\n".join(f"{n}. {s}" for n, s in enumerate(subjects, 1)) + " [1]"
+    assert check(raw, {1: source(1)}, texts)[0] == raw
+    marked = f"2) {subjects[1]} [1]"
+    assert check(marked, {1: source(1)}, texts)[0] == marked
+    # any other figure in an item is still held to its source
+    wrong = raw.replace("fietsroute", "fietsroute van 3 miljoen")
+    assert check(wrong, {1: source(1)}, texts)[3] == [
+        "3. Krediet voor de nieuwe fietsroute van 3 miljoen"
+    ]
+
+
 def test_settings_fall_back_per_setting(monkeypatch):
     monkeypatch.setenv("GOVBOT_LLM_BASE_URL", "https://a.test/v1")
     monkeypatch.setenv("GOVBOT_LLM_MODEL", "m")

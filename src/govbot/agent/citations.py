@@ -280,7 +280,9 @@ def check(
             shares = percentages(question).union(
                 *(percentages(texts.get(n, ""), fields=True) for n in numbers)
             )
-            ok = figures(p) <= held and percentages(p) <= shares
+            # an item's own number in a list ("2.") states nothing
+            stated = p[m.end() :] if (m := ITEM.match(p)) else p
+            ok = figures(stated) <= held and percentages(stated) <= shares
         keep.append(ok)
         if not ok and p.strip():
             removed.append(p.strip())

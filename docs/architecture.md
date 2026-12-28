@@ -1109,7 +1109,7 @@ sequenceDiagram
    paragraph's sources holds. A paragraph
    with a number (a count, a date, an article label) that neither the visitor's messages nor
    the results its cited sources came with hold is left out too; a number a source writes as
-   a word (`achttien jaar`) counts. A lead-in, heading or table header with nothing left under
+   a word (`achttien jaar`) counts, and an item's own number in a numbered list is no such number. A lead-in, heading or table header with nothing left under
    it goes as well. The remaining markers are renumbered in order of first citation. When an
    answer cites a file the server has not read (`text_status` `not_read`, from `get_document` or
    a `search_documents` result) and does not end with
