@@ -26,6 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build --tag govbot:ci .
+      # as the image's own user, so a Python it cannot read fails here
+      - run: docker run --rm govbot:ci python -c "import govbot"
+      - run: docker run --rm govbot:ci govbot-parliament-index --help
 
   accessibility:
     runs-on: ubuntu-latest
