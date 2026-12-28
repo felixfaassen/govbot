@@ -98,8 +98,15 @@ variable "llm_base_url" {
 }
 
 variable "llm_model" {
-  type    = string
-  default = "mistral-medium-3.5-128b"
+  description = "GOVBOT_LLM_MODEL: the default model; the facts agent uses it."
+  type        = string
+  default     = "mistral-medium-3.5-128b"
+}
+
+variable "agent_llm_model" {
+  description = "GOVBOT_AGENT_LLM_MODEL: the model that answers in the chat, which the website names."
+  type        = string
+  default     = "qwen3.5-397b-a17b"
 }
 
 variable "llm_api_key" {

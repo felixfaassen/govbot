@@ -9,6 +9,12 @@
 
 - date: 2026-12-28
   kind: improved
+  pr: 177
+  nl: Govbot gebruikt nu Qwen om in de officiële bronnen te zoeken en het antwoord samen te stellen. Qwen is een open taalmodel en draait in een datacenter in de EU. In onze eigen test gaf Qwen de meest volledige antwoorden.
+  en: Govbot now uses Qwen to search the official sources and to put the answer together. Qwen is an open language model and runs in a data centre in the EU. In our own test, Qwen gave the most complete answers.
+
+- date: 2026-12-28
+  kind: improved
   pr: 178
   nl: Heeft de Eerste Kamer een wet aangenomen, dan hoor je dat nu weken eerder. Staat de stemming nog niet in het verslag, dan leest Govbot de brief waarin de Eerste Kamer haar besluit meldt. Ook blijven lijsten en tabellen onder een inleidende zin nu vaker compleet.
   en: When the Eerste Kamer, the Dutch Senate, has adopted a bill, you now hear it weeks earlier. If the vote is not in the published report yet, Govbot reads the letter in which the Senate gives its decision. Lists and tables under an introducing sentence are also more often complete.

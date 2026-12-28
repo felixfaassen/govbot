@@ -222,7 +222,8 @@ tofu sets every setting; the table names the ones that differ from the defaults.
 | `GOVBOT_READ_FILES` | the container | `1`: `get_document` reads a document's PDF or Word file when the visitor asks, and the Senate's letter on a bill it decided on (see the architecture document) |
 | `GOVBOT_COUNCIL` | the container | `1` (tofu variable `council`, default `true` since the release with municipalities, provinces and water boards): visitors and `/mcp/council` reach the council tools, and the site names the councils and links to `/nl/councils`. Set it to `false` to take all of it off the site again |
 | `GOVBOT_LLM_BASE_URL` | the container | `https://api.scaleway.ai/v1` |
-| `GOVBOT_LLM_MODEL` | the container | `mistral-medium-3.5-128b` |
+| `GOVBOT_LLM_MODEL` | the container | `mistral-medium-3.5-128b` (tofu variable `llm_model`): the facts agent |
+| `GOVBOT_AGENT_LLM_MODEL` | the container | `qwen3.5-397b-a17b` (tofu variable `agent_llm_model`): the chat |
 | `GOVBOT_LLM_API_KEY` | the container | the GitHub secret `GOVBOT_LLM_API_KEY` (secret) |
 
 **Client address.** Every request reaches the website through Scaleway's edge. Measured with an

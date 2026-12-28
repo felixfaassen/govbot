@@ -1434,9 +1434,10 @@ Each component reads its own setting first and falls back to the `GOVBOT_LLM_*` 
 setting. This lets a deployment run the chat on a fast model and the facts on a cheaper one, or put
 both on one provider with four settings.
 
-The public deployment uses `mistral-medium-3.5-128b` on Scaleway Generative APIs
-(`GOVBOT_LLM_BASE_URL=https://api.scaleway.ai/v1`), which supports tool calling, set in its
-service settings ([deploy.md](deploy.md)).
+The public deployment runs the chat on `qwen3.5-397b-a17b` (`GOVBOT_AGENT_LLM_MODEL`) and the facts
+on `mistral-medium-3.5-128b` (`GOVBOT_LLM_MODEL`). Both run on Scaleway Generative APIs
+(`GOVBOT_LLM_BASE_URL=https://api.scaleway.ai/v1`) and support tool calling; the models are set in
+its service settings ([deploy.md](deploy.md)).
 
 Changing provider is a change of these settings. The fixed question set (`govbot-eval`) runs
 against the configured provider, so a switch shows its effect on correctness and citation before
